@@ -1,37 +1,50 @@
 #!/bin/bash
-#SBATCH -J AMSS_CPU_Run           # 任务名
-#SBATCH -p gpu_partition                # 分区名 (请根据你们集群实际情况修改，如 w7900d, cpu, batch 等)
-#SBATCH -N 1                      # 申请 1 个节点
-#SBATCH --ntasks=16              # 申请 8 个核心 (对应 MPI_processes)
-#SBATCH --cpus-per-task=1         # 每个任务 1 个核
-#SBATCH --output=slurm_%j.out     # 标准输出日志
-#SBATCH --error=slurm_%j.err      # 错误日志
-#SBATCH --time=01:00:00           # 限制运行时间 1 小时 (测试用)
-
-# cleanup() {
-#     echo "Stopping MPS..."
-#     echo quit | nvidia-cuda-mps-control
-# }
-
-# trap cleanup EXIT INT TERM
 
 echo "Job start at $(date)"
 echo "Node: $(hostname)"
+echo "Process ID: $$"
 
-rm -rf GW150914/AMSS_NCKU_output/binary_output
-rm -rf GW150914/figure
+NFS_WORKDIR=$PWD
+SHM_WORKDIR="/dev/shm/$USER/amss_job_$$"
+
+
+echo "Cleaning old output in NFS..."
+rm -rf $NFS_WORKDIR/GW150914
+
+
+echo "Creating RAM disk workspace at: $SHM_WORKDIR"
+mkdir -p $SHM_WORKDIR
+
+echo "Copying required source files to RAM disk..."
+cp $NFS_WORKDIR/*.py $SHM_WORKDIR/
+cp -r $NFS_WORKDIR/AMSS_NCKU_source $SHM_WORKDIR/
+
+cleanup() {
+    echo "Caught exit signal or job finished. Performing final data sync..."
+    trap '' EXIT INT TERM
+    
+    if [ -d "$SHM_WORKDIR/GW150914" ]; then
+        rsync -a --update $SHM_WORKDIR/GW150914/ $NFS_WORKDIR/GW150914/
+        echo "Successfully synced GW150914 to NFS."
+    else
+        echo "Warning: GW150914 directory not found in RAM disk. Did the program fail early?"
+    fi
+    
+    rm -rf $SHM_WORKDIR
+    echo "Job exit at $(date)"
+}
+
+trap cleanup EXIT INT TERM
 
 . ~/spack/share/spack/setup-env.sh
-# spack load openmpi
 spack load intel-oneapi-compilers@2025.3.2
 spack load intel-oneapi-mpi
-
 spack load cuda
 
 source ~/anaconda3/etc/profile.d/conda.sh
 conda activate AMSS
 
-export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:$LD_LIBRARY_PATH
+export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
 
 export I_MPI_FABRICS=shm
 export I_MPI_PIN_DOMAIN=core
@@ -41,13 +54,11 @@ export OMP_NUM_THREADS=104
 export OMP_PROC_BIND=true
 export OMP_PLACES=cores
 
-export I_MPI_CUDA_SUPPORT=1
-export CUDA_VISIBLE_DEVICES=0
+# export I_MPI_CUDA_SUPPORT=1
+# export CUDA_VISIBLE_DEVICES=0
 
-# nvidia-cuda-mps-control -d
+cd $SHM_WORKDIR
+
+echo "Starting full AMSS Python pipeline in RAM disk..."
 
 python -u AMSS_NCKU_Program.py
-
-# echo quit | nvidia-cuda-mps-control
-
-echo "Job finished at $(date)"

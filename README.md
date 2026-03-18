@@ -1,4 +1,4 @@
-# AMSS-NCKU-GPU: GPU-Accelerated Numerical Relativity Code (ASC26)
+<!-- # AMSS-NCKU-GPU: GPU-Accelerated Numerical Relativity Code (ASC26)
 
 ## Overview
 
@@ -84,4 +84,4 @@ Below are the simulation results generated using the currently supported GPU con
 - **Yixun Hong** [@ForeverHYX](https://github.com/ForeverHYX) (Zhejiang University, Student)
 
 ## License
-This project is licensed under a custom Time-Delayed Academic License. It will automatically transition to the MIT License after the ASC26 Finals. See the [LICENSE](LICENSE) file for details.
+This project is licensed under a custom Time-Delayed Academic License. It will automatically transition to the MIT License after the ASC26 Finals. See the [LICENSE](LICENSE) file for details. -->

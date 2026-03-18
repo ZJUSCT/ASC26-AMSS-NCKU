@@ -8,3 +8,4 @@ build/
 *.nsys-rep
 report*
 *.tar*
+golden/
