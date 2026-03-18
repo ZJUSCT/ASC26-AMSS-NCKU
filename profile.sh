@@ -7,6 +7,8 @@ echo "Process ID: $$"
 NFS_WORKDIR=$PWD
 SHM_WORKDIR="/dev/shm/$USER/amss_profile_$$"
 
+rm -rf GW/AMSS_NCKU_output/binary_output
+
 echo "Creating RAM disk workspace at: $SHM_WORKDIR"
 mkdir -p $SHM_WORKDIR
 
