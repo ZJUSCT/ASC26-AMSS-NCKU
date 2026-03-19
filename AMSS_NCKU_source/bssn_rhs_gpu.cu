@@ -585,7 +585,7 @@ __global__ void bssn_advection_dissipation_kernel(
     // ==============================================================================
     // 双路并行处理 (Double-Buffering ILP)
     // ==============================================================================
-    #pragma unroll 1
+    // #pragma unroll 1
     for (int step = 0; step < 12; ++step) {
         const double* fA = nullptr; const double* fB = nullptr;
         double* f_rhsA = nullptr;   double* f_rhsB = nullptr;
