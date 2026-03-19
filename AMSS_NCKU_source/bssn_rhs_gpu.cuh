@@ -3,18 +3,33 @@
 
 #include "fmisc_gpu.cuh"
 
+constexpr int DIMX = 8;
+constexpr int DIMY = 8;
+constexpr int DIMZ = 4;
+constexpr int BLOCK_SIZE = DIMX * DIMY * DIMZ;
+constexpr int TILE_X_2 = DIMX + 4;
+constexpr int TILE_Y_2 = DIMY + 4;
+constexpr int TILE_Z_2 = DIMZ + 4;
+constexpr int TILE_XY_2 = TILE_X_2 * TILE_Y_2;
+constexpr int TILE_SIZE_2 = TILE_X_2 * TILE_Y_2 * TILE_Z_2;
+constexpr int TILE_X_3 = DIMX + 6;
+constexpr int TILE_Y_3 = DIMY + 6;
+constexpr int TILE_Z_3 = DIMZ + 6;
+constexpr int TILE_XY_3 = TILE_X_3 * TILE_Y_3;
+constexpr int TILE_SIZE_3 = TILE_X_3 * TILE_Y_3 * TILE_Z_3;
+
 __device__ __forceinline__ void load_field_to_smem(
-    double smem[8][12][12], const double* f,
+    double smem[TILE_Z_2][TILE_Y_2][TILE_X_2], const double* f,
     const int ex[3], int block_i, int block_j, int block_k,
     double SYM1, double SYM2, double SYM3
 ) {
     int tid = threadIdx.z * blockDim.y * blockDim.x + threadIdx.y * blockDim.x + threadIdx.x;
     double SoA[3] = {SYM1, SYM2, SYM3};
-    for(int idx = tid; idx < 1152; idx += 256) {
-        int loc_k = idx / 144;
-        int rem   = idx % 144;
-        int loc_j = rem / 12;
-        int loc_i = rem % 12;
+    for(int idx = tid; idx < TILE_SIZE_2; idx += BLOCK_SIZE) {
+        int loc_k = idx / TILE_XY_2;
+        int rem   = idx % TILE_XY_2;
+        int loc_j = rem / TILE_X_2;
+        int loc_i = rem % TILE_X_2;
 
         int glob_i = block_i + loc_i - 2;
         int glob_j = block_j + loc_j - 2;
@@ -25,7 +40,7 @@ __device__ __forceinline__ void load_field_to_smem(
 }
 
 __device__ __forceinline__ void compute_all_derivs_smem(
-    const double smem[8][12][12],
+    const double smem[TILE_Z_2][TILE_Y_2][TILE_X_2],
     double* fx, double* fy, double* fz,
     double* fxx, double* fxy, double* fxz,
     double* fyy, double* fyz, double* fzz,
@@ -109,30 +124,55 @@ __device__ __forceinline__ void compute_all_derivs_smem(
 }
 
 __device__ __forceinline__ void load_field_to_smem_rad3(
-    double smem[10][14][14], const double* f,
+    double smem[TILE_Z_3][TILE_Y_3][TILE_X_3], const double* f,
     const int ex[3], int block_i, int block_j, int block_k,
     double SYM1, double SYM2, double SYM3
 ) {
     int tid = threadIdx.z * blockDim.y * blockDim.x + threadIdx.y * blockDim.x + threadIdx.x;
     double SoA[3] = {SYM1, SYM2, SYM3};
-    // Tile 尺寸: 14 * 14 * 10 = 1960。总线程数 256
-    for(int idx = tid; idx < 1960; idx += 256) {
-        int loc_k = idx / 196;
-        int rem   = idx % 196;
-        int loc_j = rem / 14;
-        int loc_i = rem % 14;
+
+    for(int idx = tid; idx < TILE_SIZE_3; idx += BLOCK_SIZE) {
+        int loc_k = idx / TILE_XY_3;
+        int rem   = idx % TILE_XY_3;
+        int loc_j = rem / TILE_X_3;
+        int loc_i = rem % TILE_X_3;
 
         int glob_i = block_i + loc_i - 3;
         int glob_j = block_j + loc_j - 3;
         int glob_k = block_k + loc_k - 3;
 
-        // 调用原有的 symmetry boundary 函数来填充 Halo
         smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b(3, ex[0], ex[1], ex[2], f, glob_i, glob_j, glob_k, SoA[0], SoA[1], SoA[2]);
     }
 }
 
+__device__ __forceinline__ void load_2_fields_to_smem_rad3(
+    double smem[2][TILE_Z_3][TILE_Y_3][TILE_X_3],
+    const double* fA, const double* fB,
+    const int ex[3], int block_i, int block_j, int block_k,
+    double S1A, double S2A, double S3A,
+    double S1B, double S2B, double S3B
+) {
+    int tid = threadIdx.z * blockDim.y * blockDim.x + threadIdx.y * blockDim.x + threadIdx.x;
+    double SoA_A[3] = {S1A, S2A, S3A};
+    double SoA_B[3] = {S1B, S2B, S3B};
+
+    for(int idx = tid; idx < TILE_SIZE_3; idx += BLOCK_SIZE) {
+        int loc_k = idx / TILE_XY_3;
+        int rem   = idx % TILE_XY_3;
+        int loc_j = rem / TILE_X_3;
+        int loc_i = rem % TILE_X_3;
+
+        int glob_i = block_i + loc_i - 3;
+        int glob_j = block_j + loc_j - 3;
+        int glob_k = block_k + loc_k - 3;
+
+        smem[0][loc_k][loc_j][loc_i] = d_symmetry_bd_0b(3, ex[0], ex[1], ex[2], fA, glob_i, glob_j, glob_k, SoA_A[0], SoA_A[1], SoA_A[2]);
+        smem[1][loc_k][loc_j][loc_i] = d_symmetry_bd_0b(3, ex[0], ex[1], ex[2], fB, glob_i, glob_j, glob_k, SoA_B[0], SoA_B[1], SoA_B[2]);
+    }
+}
+
 __device__ __forceinline__ void compute_first_derivs_smem(
-    const double smem[8][12][12],
+    const double smem[TILE_Z_2][TILE_Y_2][TILE_X_2],
     double* fx, double* fy, double* fz,
     double dX, double dY, double dZ,
     int i, int j, int k,
