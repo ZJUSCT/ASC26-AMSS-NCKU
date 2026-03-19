@@ -1,46 +1,58 @@
 #include "rungekutta4_rout.h"
-
 #include <cuda_runtime.h>
-#include <math.h>
 
-#include "gpu_manager.h"
-
+// 使用模板将 RK4 步骤在编译期固化
+template <int RK4_STEP>
 __global__ void rungekutta4_rout_kernel(
     int n,
-    const double* f0, double* f1, double* f_rhs, double dT, int RK4
+    const double* __restrict__ f0,
+    double* __restrict__ f1,
+    double* __restrict__ f_rhs,
+    double dT
 ) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx >= n) return;
 
-    double f0_val = f0[idx];
-    double f1_val = f1[idx];
-    double f_rhs_val = f_rhs[idx];
-
-    if (RK4 == 0) {
-        f1[idx] = f0_val + 0.5 * dT * f_rhs_val;
-    } else if (RK4 == 1) {
-        f_rhs[idx] = f_rhs_val + 2.0 * f1_val;
-        f1[idx]    = f0_val + 0.5 * dT * f1_val;
-    } else if (RK4 == 2) {
-        f_rhs[idx] = f_rhs_val + 2.0 * f1_val;
-        f1[idx]    = f0_val + dT * f1_val;
-    } else if (RK4 == 3) {
-        f1[idx] = f0_val + (1.0 / 6.0) * dT * (f1_val + f_rhs_val);
+    if constexpr (RK4_STEP == 0) {
+        f1[idx] = f0[idx] + 0.5 * dT * f_rhs[idx];
+    } 
+    if constexpr (RK4_STEP == 1) {
+        double f1_val = f1[idx];
+        f_rhs[idx] = f_rhs[idx] + 2.0 * f1_val;
+        f1[idx]    = f0[idx] + 0.5 * dT * f1_val;
+    } 
+    if constexpr (RK4_STEP == 2) {
+        double f1_val = f1[idx];
+        f_rhs[idx] = f_rhs[idx] + 2.0 * f1_val;
+        f1[idx]    = f0[idx] + dT * f1_val;
+    } 
+    if constexpr (RK4_STEP == 3) {
+        f1[idx] = f0[idx] + (1.0 / 6.0) * dT * (f1[idx] + f_rhs[idx]);
     }
 }
 
 void gpu_rungekutta4_rout_launch(
     cudaStream_t &stream,
     int ex[3], double dT,
-    double* d_f0, double* d_f1, double* d_f_rhs, int RK4
+    const double* d_f0, double* d_f1, double* d_f_rhs, int RK4
 ) {
     int n = ex[0] * ex[1] * ex[2];
 
     int block = 256;
     int grid = (n + block - 1) / block;
 
-    rungekutta4_rout_kernel<<<grid, block, 0, stream>>>(
-        n,
-        d_f0, d_f1, d_f_rhs, dT, RK4
-    );
+    switch (RK4) {
+        case 0: 
+            rungekutta4_rout_kernel<0><<<grid, block, 0, stream>>>(n, d_f0, d_f1, d_f_rhs, dT); 
+            break;
+        case 1: 
+            rungekutta4_rout_kernel<1><<<grid, block, 0, stream>>>(n, d_f0, d_f1, d_f_rhs, dT); 
+            break;
+        case 2: 
+            rungekutta4_rout_kernel<2><<<grid, block, 0, stream>>>(n, d_f0, d_f1, d_f_rhs, dT); 
+            break;
+        case 3: 
+            rungekutta4_rout_kernel<3><<<grid, block, 0, stream>>>(n, d_f0, d_f1, d_f_rhs, dT); 
+            break;
+    }
 }

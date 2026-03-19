@@ -55,7 +55,7 @@ export OMP_PROC_BIND=true
 export OMP_PLACES=cores
 
 # export I_MPI_CUDA_SUPPORT=1
-# export CUDA_VISIBLE_DEVICES=0
+export CUDA_VISIBLE_DEVICES=1
 
 cd $SHM_WORKDIR
 
