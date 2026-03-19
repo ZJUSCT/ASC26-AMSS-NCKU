@@ -23,8 +23,8 @@ cleanup() {
     echo "Caught exit signal or job finished. Performing final data sync..."
     
     if [ -d "$SHM_WORKDIR/GW" ]; then
-        rsync -a --update $SHM_WORKDIR/GW/ $NFS_WORKDIR/GW/
-        echo "Successfully synced GW to NFS."
+        rsync -a --update $SHM_WORKDIR/GW/AMSS_NCKU_output/ $NFS_WORKDIR/GW/AMSS_NCKU_output/
+        echo "Successfully synced GW/AMSS_NCKU_output/ to NFS."
     else
         echo "Warning: GW directory not found in RAM disk."
     fi

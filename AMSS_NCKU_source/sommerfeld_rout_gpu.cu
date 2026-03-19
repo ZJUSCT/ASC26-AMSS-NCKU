@@ -3,10 +3,8 @@
 #include <math.h>
 
 #include "gpu_manager.h"
-#include "fmisc.h"
 #include "fmisc_gpu.cuh"
 
-constexpr int ORDN = 6;
 constexpr double ZEO = 0.0;
 constexpr double ONE = 1.0;
 constexpr double TWO = 2.0;
@@ -24,12 +22,10 @@ __device__ __forceinline__ bool is_sommerfeld_boundary(
     double dY = Y[1] - Y[0];
     double dZ = Z[1] - Z[0];
 
-    // Upper boundaries
     if (i == ex0 && fabs(X[ex0-1] - xmax) < dX) return true;
     if (j == ex1 && fabs(Y[ex1-1] - ymax) < dY) return true;
     if (k == ex2 && fabs(Z[ex2-1] - zmax) < dZ) return true;
 
-    // Lower boundaries (excluding symmetry planes)
     if (i == 1 && fabs(X[0] - xmin) < dX && !(Symmetry == OCTANT && fabs(xmin) < dX/2.0)) return true;
     if (j == 1 && fabs(Y[0] - ymin) < dY && !(Symmetry == OCTANT && fabs(ymin) < dY/2.0)) return true;
     if (k == 1 && fabs(Z[0] - zmin) < dZ && !(Symmetry > NO_SYMM && fabs(zmin) < dZ/2.0)) return true;
@@ -39,12 +35,14 @@ __device__ __forceinline__ bool is_sommerfeld_boundary(
 
 __global__ void sommerfeld_rout_kernel(
     int ex0, int ex1, int ex2,
-    const double* X, const double* Y, const double* Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
+    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
+    double inv_dX, double inv_dY, double inv_dZ,
+    bool bound_x_min, bool bound_x_max, 
+    bool bound_y_min, bool bound_y_max, 
+    bool bound_z_min, bool bound_z_max,
     double dT,
-    const double* chi0, const double* Lap0,
-    const double* f0, double* f,
+    const double* __restrict__ chi0, const double* __restrict__ Lap0,
+    const double* __restrict__ f0, double* __restrict__ f,
     const double SYM1, const double SYM2, const double SYM3, 
     int Symmetry,
     int precor
@@ -55,233 +53,99 @@ __global__ void sommerfeld_rout_kernel(
 
     if (i0 >= ex0 || j0 >= ex1 || k0 >= ex2) return;
 
-    // 转换为 Fortran 的 1-based 索引
-    int i = i0 + 1;
-    int j = j0 + 1;
-    int k = k0 + 1;
+    bool is_bound = false;
+    if ((i0 == 0 && bound_x_min) || (i0 == ex0 - 1 && bound_x_max)) is_bound = true;
+    if ((j0 == 0 && bound_y_min) || (j0 == ex1 - 1 && bound_y_max)) is_bound = true;
+    if ((k0 == 0 && bound_z_min) || (k0 == ex2 - 1 && bound_z_max)) is_bound = true;
 
-    // 仅当属于边界时才继续执行计算
-    if (!is_sommerfeld_boundary(i, j, k, ex0, ex1, ex2, X, Y, Z, xmin, ymin, zmin, xmax, ymax, zmax, Symmetry)) {
-        return;
-    }
+    if (!is_bound) return;
 
-    int ex_idx = k0 * ex1 * ex0 + j0 * ex0 + i0;
-    
-    // 局部组装 ext 数组，安全传递给底层的 device 函数，避免 Pointer Decay
-    int ext[3] = {ex0, ex1, ex2};
-    const double SoA[3] = {SYM1, SYM2, SYM3};
+    int ex_idx = (k0 * ex1 + j0) * ex0 + i0;
 
-    if (precor == CORRECTSTEP) {
+    if (precor == 1) {
         f[ex_idx] = f0[ex_idx];
-    } else {
-        double dX = X[1] - X[0];
-        double dY = Y[1] - Y[0];
-        double dZ = Z[1] - Z[0];
-
-        double r = (Lap0[ex_idx] + ONE) * sqrt(ONE + chi0[ex_idx]) * dT / 
-                   sqrt(X[i0] * X[i0] + Y[j0] * Y[j0] + Z[k0] * Z[k0]);
-        double fac = ONE - r;
-
-        double cx[3];
-        cx[0] = r * X[i0] / dX;
-        cx[1] = r * Y[j0] / dY;
-        cx[2] = r * Z[k0] / dZ;
-
-        int cxB[3];
-        cxB[0] = (cx[0] > ZEO) ? i - (int)trunc(cx[0]) - ORDN/2 : i - (int)trunc(cx[0]) - ORDN/2 + 1;
-        cxB[1] = (cx[1] > ZEO) ? j - (int)trunc(cx[1]) - ORDN/2 : j - (int)trunc(cx[1]) - ORDN/2 + 1;
-        cxB[2] = (cx[2] > ZEO) ? k - (int)trunc(cx[2]) - ORDN/2 : k - (int)trunc(cx[2]) - ORDN/2 + 1;
-
-        for (int m = 0; m < 3; ++m) {
-            if (cx[m] > ZEO) {
-                cx[m] = trunc(cx[m]) - cx[m] + ORDN/2;
-            } else {
-                cx[m] = trunc(cx[m]) - cx[m] + ORDN/2 - 1;
-            }
-        }
-
-        int cxT[3];
-        for (int m = 0; m < 3; ++m) {
-            cxT[m] = cxB[m] + ORDN - 1;
-        }
-
-        if (Symmetry == NO_SYMM && cxB[2] < 1) {
-            cx[2] += (cxB[2] - 1);
-            cxT[2] -= (cxB[2] - 1);
-            cxB[2] = 1;
-        }
-        if (Symmetry < OCTANT && cxB[1] < 1) {
-            cx[1] += (cxB[1] - 1);
-            cxT[1] -= (cxB[1] - 1);
-            cxB[1] = 1;
-        }
-        if (Symmetry < OCTANT && cxB[0] < 1) {
-            cx[0] += (cxB[0] - 1);
-            cxT[0] -= (cxB[0] - 1);
-            cxB[0] = 1;
-        }
-
-        for (int m = 0; m < 3; ++m) {
-            if (cxT[m] > ext[m]) {
-                cx[m] += (cxT[m] - ext[m]);
-                cxB[m] -= (cxT[m] - ext[m]);
-                cxT[m] = ext[m];
-            }
-        }
-
-        double ya[ORDN * ORDN * ORDN];
-        d_decide3d(ext, f0, f0, cxB, cxT, SoA, ya, ORDN, Symmetry);
-        double ddy;
-        double r_interp;
-        double xa[ORDN];
-        for(int m = 0; m < ORDN; ++ m) xa[m] = (double)m;
-        
-        d_polin3_1b(xa, xa, xa, ya, cx[0], cx[1], cx[2], r_interp, ddy, ORDN);
-        f[ex_idx] = r_interp * fac;
-    }
-}
-
-__global__ void sommerfeld_routbam_kernel(
-    int ex0, int ex1, int ex2,
-    const double* X, const double* Y, const double* Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double* f_rhs,
-    const double* f0,
-    double velocity,
-    const double SYM1, const double SYM2, const double SYM3,
-    int Symmetry
-) {
-    int i0 = blockIdx.x * blockDim.x + threadIdx.x;
-    int j0 = blockIdx.y * blockDim.y + threadIdx.y;
-    int k0 = blockIdx.z * blockDim.z + threadIdx.z;
-
-    if (i0 >= ex0 || j0 >= ex1 || k0 >= ex2) return;
-
-    int i = i0 + 1;
-    int j = j0 + 1;
-    int k = k0 + 1;
-
-    if (!is_sommerfeld_boundary(i, j, k, ex0, ex1, ex2, X, Y, Z, xmin, ymin, zmin, xmax, ymax, zmax, Symmetry)) {
         return;
     }
 
-    int ex_idx = k0 * ex1 * ex0 + j0 * ex0 + i0;
+    double R_sq = X[i0] * X[i0] + Y[j0] * Y[j0] + Z[k0] * Z[k0];
+    double r = (Lap0[ex_idx] + 1.0) * sqrt(1.0 + chi0[ex_idx]) * dT * rsqrt(R_sq);
+    double fac = 1.0 - r;
+
+    double cx_orig[3] = {r * X[i0] * inv_dX, r * Y[j0] * inv_dY, r * Z[k0] * inv_dZ};
+    
+    int i = i0 + 1; int j = j0 + 1; int k = k0 + 1;
+    int cxB_1b[3];
+    cxB_1b[0] = (cx_orig[0] > 0.0) ? i - (int)trunc(cx_orig[0]) - 3 : i - (int)trunc(cx_orig[0]) - 2;
+    cxB_1b[1] = (cx_orig[1] > 0.0) ? j - (int)trunc(cx_orig[1]) - 3 : j - (int)trunc(cx_orig[1]) - 2;
+    cxB_1b[2] = (cx_orig[2] > 0.0) ? k - (int)trunc(cx_orig[2]) - 3 : k - (int)trunc(cx_orig[2]) - 2;
+
+    double cx_eval[3];
+    for (int m = 0; m < 3; ++m) {
+        cx_eval[m] = (cx_orig[m] > 0.0) ? trunc(cx_orig[m]) - cx_orig[m] + 3.0 : trunc(cx_orig[m]) - cx_orig[m] + 2.0;
+    }
+
+    int cxT_1b[3];
+    for (int m = 0; m < 3; ++m) cxT_1b[m] = cxB_1b[m] + 5;
+
+    if (Symmetry == 0 && cxB_1b[2] < 1) { cx_eval[2] += (cxB_1b[2] - 1); cxT_1b[2] -= (cxB_1b[2] - 1); cxB_1b[2] = 1; }
+    if (Symmetry < 2 && cxB_1b[1] < 1)  { cx_eval[1] += (cxB_1b[1] - 1); cxT_1b[1] -= (cxB_1b[1] - 1); cxB_1b[1] = 1; }
+    if (Symmetry < 2 && cxB_1b[0] < 1)  { cx_eval[0] += (cxB_1b[0] - 1); cxT_1b[0] -= (cxB_1b[0] - 1); cxB_1b[0] = 1; }
+
     int ext[3] = {ex0, ex1, ex2};
+    for (int m = 0; m < 3; ++m) {
+        if (cxT_1b[m] > ext[m]) {
+            cx_eval[m] += (cxT_1b[m] - ext[m]); cxB_1b[m] -= (cxT_1b[m] - ext[m]); cxT_1b[m] = ext[m];
+        }
+    }
+
+    int cxB_0b[3] = {cxB_1b[0] - 1, cxB_1b[1] - 1, cxB_1b[2] - 1};
+
+    double raw_wx[MAX_ORDN], raw_wy[MAX_ORDN], raw_wz[MAX_ORDN];
+    get_lagrange_weights(cx_eval[0], raw_wx);
+    get_lagrange_weights(cx_eval[1], raw_wy);
+    get_lagrange_weights(cx_eval[2], raw_wz);
+
     const double SoA[3] = {SYM1, SYM2, SYM3};
+    int idx_x[MAX_ORDN], idx_y[MAX_ORDN], idx_z[MAX_ORDN];
+    double wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
 
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    double dZ = Z[1] - Z[0];
+    for (int m = 0; m < MAX_ORDN; ++m) {
+        int g = cxB_0b[0] + m; double sign = 1.0;
+        if (g < 0) { g = -g - 1; sign *= SoA[0]; }
+        if (g >= ex0) { g = 0; sign = 0.0; } 
+        idx_x[m] = g; wx[m] = raw_wx[m] * sign;
+    }
+    for (int m = 0; m < MAX_ORDN; ++m) {
+        int g = cxB_0b[1] + m; double sign = 1.0;
+        if (g < 0) { g = -g - 1; sign *= SoA[1]; }
+        if (g >= ex1) { g = 0; sign = 0.0; } 
+        idx_y[m] = g; wy[m] = raw_wy[m] * sign;
+    }
+    for (int m = 0; m < MAX_ORDN; ++m) {
+        int g = cxB_0b[2] + m; double sign = 1.0;
+        if (g < 0) { g = -g - 1; sign *= SoA[2]; }
+        if (g >= ex2) { g = 0; sign = 0.0; } 
+        idx_z[m] = g; wz[m] = raw_wz[m] * sign;
+    }
 
-    double d2dx = ONE / (TWO * dX);
-    double d2dy = ONE / (TWO * dY);
-    double d2dz = ONE / (TWO * dZ);
-
-    int imin = 1, jmin = 1, kmin = 1;
-    if (Symmetry > NO_SYMM && fabs(Z[0]) < dZ) kmin = 0;
-    if (Symmetry > EQ_SYMM && fabs(X[0]) < dX) imin = 0;
-    if (Symmetry > EQ_SYMM && fabs(Y[0]) < dY) jmin = 0;
-
-    int imax = ex0;
-    int jmax = ex1;
-    int kmax = ex2;
-
-    double R = sqrt(X[i0] * X[i0] + Y[j0] * Y[j0] + Z[k0] * Z[k0]);
-    double wx = velocity * X[i0] / R;
-    double wy = velocity * Y[j0] / R;
-    double wz = velocity * Z[k0] / R;
-
-    double fx = 0.0, fy = 0.0, fz = 0.0;
-
-    // x 方向偏导计算
-    if (wx > 0) {
-        if (i - 2 >= imin) {
-            fx = d2dx * (3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA) -
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i-1, j, k, SoA) +
-                             d_symmetry_bd_1b(1, ext, (double*)f0, i-2, j, k, SoA));
-        } else if (i - 1 >= imin) {
-            fx = d2dx * (-d_symmetry_bd_1b(1, ext, (double*)f0, i-1, j, k, SoA) +
-                          d_symmetry_bd_1b(1, ext, (double*)f0, i+1, j, k, SoA));
-        } else {
-            fx = d2dx * (-d_symmetry_bd_1b(1, ext, (double*)f0, i+2, j, k, SoA) +
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i+1, j, k, SoA) -
-                         3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA));
-        }
-    } else if (wx < 0) {
-        if (i + 2 <= imax) {
-            fx = d2dx * (-d_symmetry_bd_1b(1, ext, (double*)f0, i+2, j, k, SoA) +
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i+1, j, k, SoA) -
-                         3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA));
-        } else if (i + 1 <= imax) {
-            fx = d2dx * (-d_symmetry_bd_1b(1, ext, (double*)f0, i-1, j, k, SoA) +
-                          d_symmetry_bd_1b(1, ext, (double*)f0, i+1, j, k, SoA));
-        } else {
-            fx = d2dx * (3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA) -
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i-1, j, k, SoA) +
-                             d_symmetry_bd_1b(1, ext, (double*)f0, i-2, j, k, SoA));
+    double interp_val = 0.0;
+    
+    #pragma unroll
+    for (int kk = 0; kk < MAX_ORDN; ++kk) {
+        double w_z_val = wz[kk];
+        int z_offset = idx_z[kk] * ex1;
+        #pragma unroll
+        for (int jj = 0; jj < MAX_ORDN; ++jj) {
+            double w_zy_val = w_z_val * wy[jj];
+            int zy_offset = (z_offset + idx_y[jj]) * ex0;
+            #pragma unroll
+            for (int ii = 0; ii < MAX_ORDN; ++ii) {
+                interp_val += w_zy_val * wx[ii] * __ldg(&f0[zy_offset + idx_x[ii]]);
+            }
         }
     }
 
-    // y 方向偏导计算
-    if (wy > 0) {
-        if (j - 2 >= jmin) {
-            fy = d2dy * (3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA) -
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j-1, k, SoA) +
-                             d_symmetry_bd_1b(1, ext, (double*)f0, i, j-2, k, SoA));
-        } else if (j - 1 >= jmin) {
-            fy = d2dy * (-d_symmetry_bd_1b(1, ext, (double*)f0, i, j-1, k, SoA) +
-                          d_symmetry_bd_1b(1, ext, (double*)f0, i, j+1, k, SoA));
-        } else {
-            fy = d2dy * (-d_symmetry_bd_1b(1, ext, (double*)f0, i, j+2, k, SoA) +
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j+1, k, SoA) -
-                         3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA));
-        }
-    } else if (wy < 0) {
-        if (j + 2 <= jmax) {
-            fy = d2dy * (-d_symmetry_bd_1b(1, ext, (double*)f0, i, j+2, k, SoA) +
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j+1, k, SoA) -
-                         3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA));
-        } else if (j + 1 <= jmax) {
-            fy = d2dy * (-d_symmetry_bd_1b(1, ext, (double*)f0, i, j-1, k, SoA) +
-                          d_symmetry_bd_1b(1, ext, (double*)f0, i, j+1, k, SoA));
-        } else {
-            fy = d2dy * (3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA) -
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j-1, k, SoA) +
-                             d_symmetry_bd_1b(1, ext, (double*)f0, i, j-2, k, SoA));
-        }
-    }
-
-    // z 方向偏导计算
-    if (wz > 0) {
-        if (k - 2 >= kmin) {
-            fz = d2dz * (3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA) -
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k-1, SoA) +
-                             d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k-2, SoA));
-        } else if (k - 1 >= kmin) {
-            fz = d2dz * (-d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k-1, SoA) +
-                          d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k+1, SoA));
-        } else {
-            fz = d2dz * (-d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k+2, SoA) +
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k+1, SoA) -
-                         3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA));
-        }
-    } else if (wz < 0) {
-        if (k + 2 <= kmax) {
-            fz = d2dz * (-d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k+2, SoA) +
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k+1, SoA) -
-                         3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA));
-        } else if (k + 1 <= kmax) {
-            fz = d2dz * (-d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k-1, SoA) +
-                          d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k+1, SoA));
-        } else {
-            fz = d2dz * (3 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k, SoA) -
-                         4 * d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k-1, SoA) +
-                             d_symmetry_bd_1b(1, ext, (double*)f0, i, j, k-2, SoA));
-        }
-    }
-
-    f_rhs[ex_idx] = -velocity * (fx * X[i0] + fy * Y[j0] + fz * Z[k0] + f0[ex_idx]) / R;
+    f[ex_idx] = interp_val * fac;
 }
 
 void gpu_sommerfeld_rout_launch(
@@ -294,15 +158,158 @@ void gpu_sommerfeld_rout_launch(
     const double* d_f0, double* d_f, const double SoA[3],
     int Symmetry, int precor
 ) {
+    double dX = (xmax - xmin) / (ex[0] - 1);
+    double dY = (ymax - ymin) / (ex[1] - 1);
+    double dZ = (zmax - zmin) / (ex[2] - 1);
+
+    double inv_dX = 1.0 / dX;
+    double inv_dY = 1.0 / dY;
+    double inv_dZ = 1.0 / dZ;
+
+    bool bound_x_min = !(Symmetry == 2 && fabs(xmin) < dX / 2.0);
+    bool bound_y_min = !(Symmetry == 2 && fabs(ymin) < dY / 2.0);
+    bool bound_z_min = !(Symmetry > 0 && fabs(zmin) < dZ / 2.0);
+    bool bound_x_max = true;
+    bool bound_y_max = true;
+    bool bound_z_max = true;
+
     dim3 block(8, 8, 4);
     dim3 grid((ex[0] + block.x - 1) / block.x, 
               (ex[1] + block.y - 1) / block.y, 
               (ex[2] + block.z - 1) / block.z);
 
     sommerfeld_rout_kernel<<<grid, block, 0, stream>>>(
-        ex[0], ex[1], ex[2], d_X, d_Y, d_Z, xmin, ymin, zmin, xmax, ymax, zmax,
+        ex[0], ex[1], ex[2], d_X, d_Y, d_Z, 
+        inv_dX, inv_dY, inv_dZ, 
+        bound_x_min, bound_x_max, bound_y_min, bound_y_max, bound_z_min, bound_z_max, // 传入布尔开关
         dT, d_chi0, d_Lap0, d_f0, d_f, SoA[0], SoA[1], SoA[2], Symmetry, precor
     );
+}
+
+__global__ void sommerfeld_routbam_kernel(
+    int ex0, int ex1, int ex2,
+    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
+    double xmin, double ymin, double zmin,
+    double xmax, double ymax, double zmax,
+    double* __restrict__ f_rhs,
+    const double* __restrict__ f0,
+    double velocity,
+    const double SYM1, const double SYM2, const double SYM3,
+    int Symmetry
+) {
+    int gx = blockIdx.x * blockDim.x + threadIdx.x;
+    int gy = blockIdx.y * blockDim.y + threadIdx.y;
+    int gz = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (gx >= ex0 || gy >= ex1 || gz >= ex2) return;
+
+    int i = gx + 1;
+    int j = gy + 1;
+    int k = gz + 1;
+
+    if (!is_sommerfeld_boundary(i, j, k, ex0, ex1, ex2, X, Y, Z, xmin, ymin, zmin, xmax, ymax, zmax, Symmetry)) {
+        return;
+    }
+
+    int ex_idx = (gz * ex1 + gy) * ex0 + gx;
+    int ext[3] = {ex0, ex1, ex2};
+    const double SoA[3] = {SYM1, SYM2, SYM3};
+
+    double dX = X[1] - X[0];
+    double dY = Y[1] - Y[0];
+    double dZ = Z[1] - Z[0];
+
+    double d2dx = 0.5 / dX;
+    double d2dy = 0.5 / dY;
+    double d2dz = 0.5 / dZ;
+
+    int imin_0b = 0, jmin_0b = 0, kmin_0b = 0;
+    if (Symmetry > NO_SYMM && fabs(Z[0]) < dZ) kmin_0b = -1;
+    if (Symmetry > EQ_SYMM && fabs(X[0]) < dX) imin_0b = -1;
+    if (Symmetry > EQ_SYMM && fabs(Y[0]) < dY) jmin_0b = -1;
+
+    int imax_0b = ex0 - 1;
+    int jmax_0b = ex1 - 1;
+    int kmax_0b = ex2 - 1;
+
+    double R_sq = X[gx] * X[gx] + Y[gy] * Y[gy] + Z[gz] * Z[gz];
+    double R_inv = rsqrt(R_sq);
+
+    double wx = velocity * X[gx] * R_inv;
+    double wy = velocity * Y[gy] * R_inv;
+    double wz = velocity * Z[gz] * R_inv;
+
+    double f_curr = f0[ex_idx]; 
+    double fx = 0.0, fy = 0.0, fz = 0.0;
+
+    int sx = (wx > 0.0) ? -1 : ((wx < 0.0) ? 1 : 0);
+    if (sx != 0) {
+        int g1, g2;
+        double c0, c1, c2;
+        bool can_pref = (sx == -1) ? (gx - 2 >= imin_0b) : (gx + 2 <= imax_0b);
+        bool can_cent = (gx - 1 >= imin_0b) && (gx + 1 <= imax_0b);
+
+        if (can_pref) {
+            g1 = gx + sx; g2 = gx + 2 * sx;
+            c0 = -3.0 * sx; c1 = 4.0 * sx; c2 = -1.0 * sx;
+        } else if (can_cent) {
+            g1 = gx + sx; g2 = gx - sx;
+            c0 = 0.0; c1 = 1.0 * sx; c2 = -1.0 * sx;
+        } else {
+            g1 = gx - sx; g2 = gx - 2 * sx;
+            c0 = 3.0 * sx; c1 = -4.0 * sx; c2 = 1.0 * sx;
+        }
+        
+        double f1 = fetch_f_sym_0b(f0, ext, g1, gy, gz, SoA);
+        double f2 = fetch_f_sym_0b(f0, ext, g2, gy, gz, SoA);
+        fx = d2dx * (c0 * f_curr + c1 * f1 + c2 * f2);
+    }
+
+    int sy = (wy > 0.0) ? -1 : ((wy < 0.0) ? 1 : 0);
+    if (sy != 0) {
+        int g1, g2;
+        double c0, c1, c2;
+        bool can_pref = (sy == -1) ? (gy - 2 >= jmin_0b) : (gy + 2 <= jmax_0b);
+        bool can_cent = (gy - 1 >= jmin_0b) && (gy + 1 <= jmax_0b);
+
+        if (can_pref) {
+            g1 = gy + sy; g2 = gy + 2 * sy;
+            c0 = -3.0 * sy; c1 = 4.0 * sy; c2 = -1.0 * sy;
+        } else if (can_cent) {
+            g1 = gy + sy; g2 = gy - sy;
+            c0 = 0.0; c1 = 1.0 * sy; c2 = -1.0 * sy;
+        } else {
+            g1 = gy - sy; g2 = gy - 2 * sy;
+            c0 = 3.0 * sy; c1 = -4.0 * sy; c2 = 1.0 * sy;
+        }
+        double f1 = fetch_f_sym_0b(f0, ext, gx, g1, gz, SoA);
+        double f2 = fetch_f_sym_0b(f0, ext, gx, g2, gz, SoA);
+        fy = d2dy * (c0 * f_curr + c1 * f1 + c2 * f2);
+    }
+
+    int sz = (wz > 0.0) ? -1 : ((wz < 0.0) ? 1 : 0);
+    if (sz != 0) {
+        int g1, g2;
+        double c0, c1, c2;
+        bool can_pref = (sz == -1) ? (gz - 2 >= kmin_0b) : (gz + 2 <= kmax_0b);
+        bool can_cent = (gz - 1 >= kmin_0b) && (gz + 1 <= kmax_0b);
+
+        if (can_pref) {
+            g1 = gz + sz; g2 = gz + 2 * sz;
+            c0 = -3.0 * sz; c1 = 4.0 * sz; c2 = -1.0 * sz;
+        } else if (can_cent) {
+            g1 = gz + sz; g2 = gz - sz;
+            c0 = 0.0; c1 = 1.0 * sz; c2 = -1.0 * sz;
+        } else {
+            g1 = gz - sz; g2 = gz - 2 * sz;
+            c0 = 3.0 * sz; c1 = -4.0 * sz; c2 = 1.0 * sz;
+        }
+        double f1 = fetch_f_sym_0b(f0, ext, gx, gy, g1, SoA);
+        double f2 = fetch_f_sym_0b(f0, ext, gx, gy, g2, SoA);
+        fz = d2dz * (c0 * f_curr + c1 * f1 + c2 * f2);
+    }
+
+    f_rhs[ex_idx] = -velocity * (fx * X[gx] + fy * Y[gy] + fz * Z[gz] + f_curr) * R_inv;
 }
 
 void gpu_sommerfeld_routbam_launch(

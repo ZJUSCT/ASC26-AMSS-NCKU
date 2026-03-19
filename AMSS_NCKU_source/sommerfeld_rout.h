@@ -50,6 +50,8 @@ extern "C"
 					  int &, double *, int &);
 }
 
+#include <cuda_runtime.h>
+
 void gpu_sommerfeld_rout_launch(
     cudaStream_t &stream,
     int ex[3],
