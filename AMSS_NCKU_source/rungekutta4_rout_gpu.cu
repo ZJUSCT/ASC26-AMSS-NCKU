@@ -4,7 +4,6 @@
 // 使用模板将 RK4 步骤在编译期固化
 template <int RK4_STEP>
 __global__ void rungekutta4_rout_kernel(
-    int n_phys,
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
     const double* __restrict__ f0,
@@ -12,17 +11,13 @@ __global__ void rungekutta4_rout_kernel(
     double* __restrict__ f_rhs,
     double dT
 ) {
-    int t = blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= n_phys) return;
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    int k = blockIdx.z * blockDim.z + threadIdx.z;
 
-    // 物理线性索引 -> (i,j,k)
-    int i = t % ex0;
-    int j = (t / ex0) % ex1;
-    int k = t / (ex0 * ex1);
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
 
-    // padding 线性索引
-    size_t idx = (size_t)i + (size_t)pex0 * ((size_t)j + (size_t)pex1 * (size_t)k);
+    int idx = i + pex0 * (j + pex1 * k);
 
     if constexpr (RK4_STEP == 0) {
         f1[idx] = f0[idx] + 0.5 * dT * f_rhs[idx];
@@ -47,30 +42,30 @@ void gpu_rungekutta4_rout_launch(
     int ex[3], int pex[3], double dT,
     const double* d_f0, double* d_f1, double* d_f_rhs, int RK4
 ) {
-    int n_phys = ex[0] * ex[1] * ex[2];
-
-    int block = 256;
-    int grid = (n_phys + block - 1) / block;
+    dim3 block(32, 8, 1);
+    dim3 grid((ex[0] + block.x - 1) / block.x, 
+              (ex[1] + block.y - 1) / block.y, 
+              (ex[2] + block.z - 1) / block.z);
 
     switch (RK4) {
         case 0:
             rungekutta4_rout_kernel<0><<<grid, block, 0, stream>>>(
-                n_phys, ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT
+                ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT
             );
             break;
         case 1:
             rungekutta4_rout_kernel<1><<<grid, block, 0, stream>>>(
-                n_phys, ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT
+                ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT
             );
             break;
         case 2:
             rungekutta4_rout_kernel<2><<<grid, block, 0, stream>>>(
-                n_phys, ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT
+                ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT
             );
             break;
         case 3:
             rungekutta4_rout_kernel<3><<<grid, block, 0, stream>>>(
-                n_phys, ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT
+                ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT
             );
             break;
     }
