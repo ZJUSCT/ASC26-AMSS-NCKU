@@ -34,13 +34,14 @@ __device__ __forceinline__ void load_field_to_smem(
         int glob_j = block_j + loc_j - 2;
         int glob_k = block_k + loc_k - 2;
 
-        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-            2,
-            ex[0], ex[1], ex[2],
-            pex[0], pex[1], pex[2],
-            f, glob_i, glob_j, glob_k,
-            SYM1, SYM2, SYM3
-        );
+        // smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
+        //     2,
+        //     ex[0], ex[1], ex[2],
+        //     pex[0], pex[1], pex[2],
+        //     f, glob_i, glob_j, glob_k,
+        //     SYM1, SYM2, SYM3
+        // );
+        smem[loc_k][loc_j][loc_i] = f[(glob_k * pex[1] + glob_j) * pex[0] + glob_i];
     }
 }
 
@@ -144,13 +145,14 @@ __device__ __forceinline__ void load_field_to_smem_rad3(
         int glob_j = block_j + loc_j - 3;
         int glob_k = block_k + loc_k - 3;
 
-        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-            3,
-            ex[0], ex[1], ex[2],
-            pex[0], pex[1], pex[2],
-            f, glob_i, glob_j, glob_k,
-            SYM1, SYM2, SYM3
-        );
+        // smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
+        //     3,
+        //     ex[0], ex[1], ex[2],
+        //     pex[0], pex[1], pex[2],
+        //     f, glob_i, glob_j, glob_k,
+        //     SYM1, SYM2, SYM3
+        // );
+        smem[loc_k][loc_j][loc_i] = f[(glob_k * pex[1] + glob_j) * pex[0] + glob_i];
     }
 }
 
@@ -173,14 +175,16 @@ __device__ __forceinline__ void load_2_fields_to_smem_rad3(
         int glob_j = block_j + loc_j - 3;
         int glob_k = block_k + loc_k - 3;
 
-        smem[0][loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-            3, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
-            fA, glob_i, glob_j, glob_k, S1A, S2A, S3A
-        );
-        smem[1][loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-            3, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
-            fB, glob_i, glob_j, glob_k, S1B, S2B, S3B
-        );
+        // smem[0][loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
+        //     3, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+        //     fA, glob_i, glob_j, glob_k, S1A, S2A, S3A
+        // );
+        // smem[1][loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
+        //     3, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+        //     fB, glob_i, glob_j, glob_k, S1B, S2B, S3B
+        // );
+        smem[0][loc_k][loc_j][loc_i] = fA[(glob_k * pex[1] + glob_j) * pex[0] + glob_i];
+        smem[1][loc_k][loc_j][loc_i] = fB[(glob_k * pex[1] + glob_j) * pex[0] + glob_i];
     }
 }
 

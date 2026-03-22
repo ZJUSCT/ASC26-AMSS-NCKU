@@ -13,6 +13,7 @@ using namespace std;
 
 #include "gpu_manager.h"
 #include "gpu_info.h"
+#include "fmisc.h"
 
 Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fngfsi, int levi, const int cgpui) : rank(ranki), ingfs(ingfsi), fngfs(fngfsi), lev(levi), cgpu(cgpui)
 {

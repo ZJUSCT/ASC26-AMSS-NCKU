@@ -326,4 +326,24 @@ void gpu_global_interp_amr_launch(
     double* d_shellf
 );
 
+void gpu_apply_symmetry_bd(
+    cudaStream_t stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* __restrict__ func,
+    double SoA0, double SoA1, double SoA2
+);
+
+void gpu_apply_symmetry_bd(
+    cudaStream_t stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* chi, double* trK,
+    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
+    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
+    double* Gamx, double* Gamy, double* Gamz, double* Lap,
+    double* betax, double* betay, double* betaz,
+    double* dtSfx, double* dtSfy, double* dtSfz
+);
+
 #endif /* FMISC_H */

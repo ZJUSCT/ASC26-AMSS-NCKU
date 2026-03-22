@@ -4,6 +4,9 @@
 #include <iostream>
 #include "gpu_manager.h"
 #include "fmisc_gpu.cuh"
+#include "macrodef.h"
+#include "MyList.h"
+#include "var.h"
 
 __global__ void lowerboundset_kernel(
     int ex0, int ex1, int ex2,
@@ -427,3 +430,131 @@ void gpu_global_interp_amr_launch(
         var_idx, num_var, d_shellf
     );
 }
+
+__global__ void apply_symmetry_bd_kernel(
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* __restrict__ func,
+    double SoA0, double SoA1, double SoA2
+) {
+    int i_pad = blockIdx.x * blockDim.x + threadIdx.x;
+    int j_pad = blockIdx.y * blockDim.y + threadIdx.y;
+    int k_pad = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i_pad >= pextc0 || j_pad >= pextc1 || k_pad >= pextc2) return;
+
+    int i = i_pad - ghost_width;
+    int j = j_pad - ghost_width;
+    int k = k_pad - ghost_width;
+
+    if (i >= 0 && j >= 0 && k >= 0) {
+        return; 
+    }
+
+    double val = d_symmetry_bd_0b_pad(
+        ghost_width,
+        extc0, extc1, extc2, 
+        pextc0, pextc1, pextc2, 
+        func, 
+        i, j, k, 
+        SoA0, SoA1, SoA2
+    );
+
+    int out_idx = (k * pextc1 + j) * pextc0 + i;
+    func[out_idx] = val;
+}
+
+void gpu_apply_symmetry_bd(
+    cudaStream_t stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* __restrict__ func,
+    double SoA0, double SoA1, double SoA2
+) {
+    dim3 threads(32, 8, 1);
+    dim3 grid((pextc0 + threads.x - 1) / threads.x,
+              (pextc1 + threads.y - 1) / threads.y,
+              (pextc2 + threads.z - 1) / threads.z);
+
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(
+        extc0, extc1, extc2,
+        pextc0, pextc1, pextc2,
+        func,
+        SoA0, SoA1, SoA2
+    );
+}
+
+constexpr double ANTI = -1.0;
+constexpr double SYM = 1.0;
+
+void gpu_apply_symmetry_bd(
+    cudaStream_t stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* chi, double* trK,
+    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
+    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
+    double* Gamx, double* Gamy, double* Gamz, double* Lap,
+    double* betax, double* betay, double* betaz,
+    double* dtSfx, double* dtSfy, double* dtSfz
+) {
+    dim3 threads(32, 8, 1);
+    dim3 grid((pextc0 + threads.x - 1) / threads.x,
+              (pextc1 + threads.y - 1) / threads.y,
+              (pextc2 + threads.z - 1) / threads.z);
+
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, betax, ANTI, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, betay, SYM, ANTI, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, betaz, SYM, SYM, ANTI);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, dxx, SYM, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, dyy, SYM, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, dzz, SYM, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, gxy, ANTI, ANTI, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, gxz, ANTI, SYM, ANTI);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, gyz, SYM, ANTI, ANTI);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Axx, SYM, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Axy, ANTI, ANTI, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Axz, ANTI, SYM, ANTI);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Ayy, SYM, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Ayz, SYM, ANTI, ANTI);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Azz, SYM, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, chi, SYM, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, trK, SYM, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamx, ANTI, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamy, SYM, ANTI, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamz, SYM, SYM, ANTI);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, Lap, SYM, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfx, ANTI, SYM, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfy, SYM, ANTI, SYM);
+    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfz, SYM, SYM, ANTI);
+}
+
+// void gpu_apply_symmetry_bd(
+//     cudaStream_t stream,
+//     int extc0, int extc1, int extc2,
+//     int pextc0, int pextc1, int pextc2,
+//     double* __restrict__ func,
+//     double SoA0, double SoA1, double SoA2,
+//     MyList<var> *VarList
+// ) {
+//     dim3 threads(32, 8, 1);
+//     dim3 grid((pextc0 + threads.x - 1) / threads.x,
+//               (pextc1 + threads.y - 1) / threads.y,
+//               (pextc2 + threads.z - 1) / threads.z);
+
+//     MyList<var> *varl = VarList;
+//     while (varl) {
+//         apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(
+//             extc0, extc1, extc2,
+//             pextc0, pextc1, pextc2,
+//             varl->data->sgfn,
+//             SoA0, SoA1, SoA2
+//         );
+//     }
+//     apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(
+//         extc0, extc1, extc2,
+//         pextc0, pextc1, pextc2,
+//         func,
+//         SoA0, SoA1, SoA2
+//     );
+// }
