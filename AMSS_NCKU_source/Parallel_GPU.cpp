@@ -9,6 +9,7 @@
 #include "gpu_manager.h"
 #include "MPatch.h"
 #include "helper.h"
+#include "gpu_info.h"
 
 int Parallel::gpu_data_packer(
     double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
@@ -72,10 +73,10 @@ int Parallel::gpu_data_packer(
                             int off_z = (int)std::trunc((dst->data->llb[2] - src->data->Bg->bbox[2]) / dz + 0.4);
 
                             gpu_pack_launch(
-                                src->data->Bg->stream, 
+                                src->data->Bg->stream,
                                 d_src_ptr, d_dst_ptr,
-                                src->data->Bg->shape[0], src->data->Bg->shape[1], // 源 3D 数组的 XY 维度
-                                dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], // 目标幽灵区的大小
+                                src->data->Bg->shape_pad[0], src->data->Bg->shape_pad[1],   // 改这里
+                                dst->data->shape[0], dst->data->shape[1], dst->data->shape[2],
                                 off_x, off_y, off_z
                             );
                             break;
@@ -85,8 +86,8 @@ int Parallel::gpu_data_packer(
                             gpu_restrict3_launch(
                                 src->data->Bg->stream,
                                 d_src_ptr, d_dst_ptr, // src_f, dst_c
-                                dst->data->llb, dst->data->uub, dst->data->shape,        
-                                src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
+                                dst->data->llb, dst->data->uub, dst->data->shape, dst->data->shape,        
+                                src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, src->data->Bg->shape_pad, 
                                 dst->data->llb, dst->data->uub, 
                                 varls->data->SoA, Symmetry
                             );
@@ -97,8 +98,8 @@ int Parallel::gpu_data_packer(
                             gpu_prolong3_launch(
                                 src->data->Bg->stream,
                                 d_src_ptr, d_dst_ptr, // src_c, dst_f
-                                src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
-                                dst->data->llb, dst->data->uub, dst->data->shape,        
+                                src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, src->data->Bg->shape_pad,
+                                dst->data->llb, dst->data->uub, dst->data->shape, dst->data->shape,        
                                 dst->data->llb, dst->data->uub, 
                                 varls->data->SoA, Symmetry
                             );
@@ -121,10 +122,10 @@ int Parallel::gpu_data_packer(
                         int off_z = (int)std::trunc((dst->data->llb[2] - dst->data->Bg->bbox[2]) / dz + 0.4);
 
                         gpu_unpack_launch(
-                            dst->data->Bg->stream, 
+                            dst->data->Bg->stream,
                             d_src_ptr, d_dst_ptr,
-                            dst->data->Bg->shape[0], dst->data->Bg->shape[1], // 目标 3D 数组的 XY 维度
-                            dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], // 收到幽灵区数据的大小
+                            dst->data->Bg->shape_pad[0], dst->data->Bg->shape_pad[1],   // 改这里
+                            dst->data->shape[0], dst->data->shape[1], dst->data->shape[2],
                             off_x, off_y, off_z
                         );
                     }
@@ -483,9 +484,12 @@ void Parallel::gpu_prepare_inter_time_level(
             varl3 = VarList3;
             while (varl1)
             {
-                if (tindex == 0) gpu_average_launch(cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl3->data->sgfn]);
-                else if (tindex == 1) gpu_average3_launch(cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl3->data->sgfn]);
-                else if (tindex == -1) gpu_average3_launch(cg->stream, cg->shape, cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl3->data->sgfn]);
+                if (tindex == 0) gpu_average_launch(cg->stream, cg->shape, cg->shape_pad,
+                    cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl3->data->sgfn]);
+                else if (tindex == 1) gpu_average3_launch(cg->stream, cg->shape, cg->shape_pad,
+                    cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl3->data->sgfn]);
+                else if (tindex == -1) gpu_average3_launch(cg->stream, cg->shape, cg->shape_pad,
+                    cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl3->data->sgfn]);
                 else {
                     cout << "error tindex in Parallel::prepare_inter_time_level" << endl;
                     MPI_Abort(MPI_COMM_WORLD, 1);
@@ -527,18 +531,12 @@ void Parallel::gpu_prepare_inter_time_level(
             varl4 = VarList4;
             while (varl1)
             {
-                if (tindex == 0) gpu_average2_launch(
-                    cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn],
-                    cg->d_fgfs[varl3->data->sgfn], cg->d_fgfs[varl4->data->sgfn]
-                );
-                else if (tindex == 1) gpu_average2p_launch(
-                    cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn],
-                    cg->d_fgfs[varl3->data->sgfn], cg->d_fgfs[varl4->data->sgfn]
-                );
-                else if (tindex == -1) gpu_average2m_launch(
-                    cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn],
-                    cg->d_fgfs[varl3->data->sgfn], cg->d_fgfs[varl4->data->sgfn]
-                );
+                if (tindex == 0) gpu_average2_launch(cg->stream, cg->shape, cg->shape_pad,
+                    cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl3->data->sgfn], cg->d_fgfs[varl4->data->sgfn]);
+                else if (tindex == 1) gpu_average2p_launch(cg->stream, cg->shape, cg->shape_pad,
+                    cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl3->data->sgfn], cg->d_fgfs[varl4->data->sgfn]);
+                else if (tindex == -1) gpu_average2m_launch(cg->stream, cg->shape, cg->shape_pad,
+                    cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl3->data->sgfn], cg->d_fgfs[varl4->data->sgfn]);
                 else {
                     cout << "error tindex in long cgh::prepare_inter_time_level" << endl;
                     MPI_Abort(MPI_COMM_WORLD, 1);
@@ -608,14 +606,15 @@ bool Parallel::PatList_Interp_Points_GPU(
                 while (varl) {
                     gpu_global_interp_launch(
                         stream,
-                        NN, dim, 
+                        NN, dim,
                         d_XX[0], d_XX[1], d_XX[2],
                         shape_0, shape_1, shape_2,
+                        BP->shape_pad[0], BP->shape_pad[1], BP->shape_pad[2],
                         BP->d_X[0], BP->d_X[1], BP->d_X[2],
                         BP->d_fgfs[varl->data->sgfn],
-                        llb[0], llb[1], llb[2], 
-                        uub[0], uub[1], uub[2], 
-                        ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2], 
+                        llb[0], llb[1], llb[2],
+                        uub[0], uub[1], uub[2],
+                        ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
                         Symmetry, k, num_var, d_local_shellf, d_local_weight
                     );
                     varl = varl->next;
@@ -828,8 +827,9 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
         Block *cg = BP->data;
         if (myrank == cg->rank) {
             gpu_l2normhelper_launch(
-                cg->stream, 
-                cg->shape, cg->X[0], cg->X[1], cg->X[2],
+                cg->stream,
+                cg->shape, cg->shape_pad,      // 新增 pex
+                cg->X[0], cg->X[1], cg->X[2],
                 Pat->bbox[0], Pat->bbox[1], Pat->bbox[2],
                 Pat->bbox[3], Pat->bbox[4], Pat->bbox[5],
                 cg->d_fgfs[vf->sgfn], tvf, BDW

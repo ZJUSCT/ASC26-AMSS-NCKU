@@ -35,15 +35,16 @@ __device__ __forceinline__ bool is_sommerfeld_boundary(
 
 __global__ void sommerfeld_rout_kernel(
     int ex0, int ex1, int ex2,
+    int pex0, int pex1, int pex2,
     const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
     double inv_dX, double inv_dY, double inv_dZ,
-    bool bound_x_min, bool bound_x_max, 
-    bool bound_y_min, bool bound_y_max, 
+    bool bound_x_min, bool bound_x_max,
+    bool bound_y_min, bool bound_y_max,
     bool bound_z_min, bool bound_z_max,
     double dT,
     const double* __restrict__ chi0, const double* __restrict__ Lap0,
     const double* __restrict__ f0, double* __restrict__ f,
-    const double SYM1, const double SYM2, const double SYM3, 
+    const double SYM1, const double SYM2, const double SYM3,
     int Symmetry,
     int precor
 ) {
@@ -60,15 +61,15 @@ __global__ void sommerfeld_rout_kernel(
 
     if (!is_bound) return;
 
-    int ex_idx = (k0 * ex1 + j0) * ex0 + i0;
+    size_t idx = (size_t)i0 + (size_t)pex0 * ((size_t)j0 + (size_t)pex1 * (size_t)k0);
 
     if (precor == 1) {
-        f[ex_idx] = f0[ex_idx];
+        f[idx] = f0[idx];
         return;
     }
 
     double R_sq = X[i0] * X[i0] + Y[j0] * Y[j0] + Z[k0] * Z[k0];
-    double r = (Lap0[ex_idx] + 1.0) * sqrt(1.0 + chi0[ex_idx]) * dT * rsqrt(R_sq);
+    double r = (Lap0[idx] + 1.0) * sqrt(1.0 + chi0[idx]) * dT * rsqrt(R_sq);
     double fac = 1.0 - r;
 
     double cx_orig[3] = {r * X[i0] * inv_dX, r * Y[j0] * inv_dY, r * Z[k0] * inv_dZ};
@@ -133,24 +134,24 @@ __global__ void sommerfeld_rout_kernel(
     #pragma unroll
     for (int kk = 0; kk < MAX_ORDN; ++kk) {
         double w_z_val = wz[kk];
-        int z_offset = idx_z[kk] * ex1;
+        size_t z_offset = (size_t)idx_z[kk] * (size_t)pex1;   // ex1 -> pex1
         #pragma unroll
         for (int jj = 0; jj < MAX_ORDN; ++jj) {
             double w_zy_val = w_z_val * wy[jj];
-            int zy_offset = (z_offset + idx_y[jj]) * ex0;
+            size_t zy_offset = (z_offset + (size_t)idx_y[jj]) * (size_t)pex0; // ex0 -> pex0
             #pragma unroll
             for (int ii = 0; ii < MAX_ORDN; ++ii) {
-                interp_val += w_zy_val * wx[ii] * __ldg(&f0[zy_offset + idx_x[ii]]);
+                interp_val += w_zy_val * wx[ii] * __ldg(&f0[zy_offset + (size_t)idx_x[ii]]);
             }
         }
     }
 
-    f[ex_idx] = interp_val * fac;
+    f[idx] = interp_val * fac;
 }
 
 void gpu_sommerfeld_rout_launch(
     cudaStream_t &stream,
-    int ex[3],
+    int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
     double xmin, double ymin, double zmin,
     double xmax, double ymax, double zmax,
@@ -179,15 +180,17 @@ void gpu_sommerfeld_rout_launch(
               (ex[2] + block.z - 1) / block.z);
 
     sommerfeld_rout_kernel<<<grid, block, 0, stream>>>(
-        ex[0], ex[1], ex[2], d_X, d_Y, d_Z, 
-        inv_dX, inv_dY, inv_dZ, 
-        bound_x_min, bound_x_max, bound_y_min, bound_y_max, bound_z_min, bound_z_max, // 传入布尔开关
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+        d_X, d_Y, d_Z,
+        inv_dX, inv_dY, inv_dZ,
+        bound_x_min, bound_x_max, bound_y_min, bound_y_max, bound_z_min, bound_z_max,
         dT, d_chi0, d_Lap0, d_f0, d_f, SoA[0], SoA[1], SoA[2], Symmetry, precor
     );
 }
 
 __global__ void sommerfeld_routbam_kernel(
     int ex0, int ex1, int ex2,
+    int pex0, int pex1, int pex2,
     const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
     double xmin, double ymin, double zmin,
     double xmax, double ymax, double zmax,
@@ -202,6 +205,7 @@ __global__ void sommerfeld_routbam_kernel(
     int gz = blockIdx.z * blockDim.z + threadIdx.z;
 
     if (gx >= ex0 || gy >= ex1 || gz >= ex2) return;
+    (void)pex2; // 目前未直接使用，避免 warning
 
     int i = gx + 1;
     int j = gy + 1;
@@ -211,8 +215,9 @@ __global__ void sommerfeld_routbam_kernel(
         return;
     }
 
-    int ex_idx = (gz * ex1 + gy) * ex0 + gx;
+    size_t idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * (size_t)gz); // ex-stride -> pex-stride
     int ext[3] = {ex0, ex1, ex2};
+    int pext[3] = {pex0, pex1, pex2};
     const double SoA[3] = {SYM1, SYM2, SYM3};
 
     double dX = X[1] - X[0];
@@ -239,7 +244,7 @@ __global__ void sommerfeld_routbam_kernel(
     double wy = velocity * Y[gy] * R_inv;
     double wz = velocity * Z[gz] * R_inv;
 
-    double f_curr = f0[ex_idx]; 
+    double f_curr = f0[idx]; 
     double fx = 0.0, fy = 0.0, fz = 0.0;
 
     int sx = (wx > 0.0) ? -1 : ((wx < 0.0) ? 1 : 0);
@@ -260,8 +265,8 @@ __global__ void sommerfeld_routbam_kernel(
             c0 = 3.0 * sx; c1 = -4.0 * sx; c2 = 1.0 * sx;
         }
         
-        double f1 = fetch_f_sym_0b(f0, ext, g1, gy, gz, SoA);
-        double f2 = fetch_f_sym_0b(f0, ext, g2, gy, gz, SoA);
+        double f1 = fetch_f_sym_0b_pad(f0, ext, pext, g1, gy, gz, SoA);
+        double f2 = fetch_f_sym_0b_pad(f0, ext, pext, g2, gy, gz, SoA);
         fx = d2dx * (c0 * f_curr + c1 * f1 + c2 * f2);
     }
 
@@ -282,8 +287,8 @@ __global__ void sommerfeld_routbam_kernel(
             g1 = gy - sy; g2 = gy - 2 * sy;
             c0 = 3.0 * sy; c1 = -4.0 * sy; c2 = 1.0 * sy;
         }
-        double f1 = fetch_f_sym_0b(f0, ext, gx, g1, gz, SoA);
-        double f2 = fetch_f_sym_0b(f0, ext, gx, g2, gz, SoA);
+        double f1 = fetch_f_sym_0b_pad(f0, ext, pext, gx, g1, gz, SoA);
+        double f2 = fetch_f_sym_0b_pad(f0, ext, pext, gx, g2, gz, SoA);
         fy = d2dy * (c0 * f_curr + c1 * f1 + c2 * f2);
     }
 
@@ -304,17 +309,17 @@ __global__ void sommerfeld_routbam_kernel(
             g1 = gz - sz; g2 = gz - 2 * sz;
             c0 = 3.0 * sz; c1 = -4.0 * sz; c2 = 1.0 * sz;
         }
-        double f1 = fetch_f_sym_0b(f0, ext, gx, gy, g1, SoA);
-        double f2 = fetch_f_sym_0b(f0, ext, gx, gy, g2, SoA);
+        double f1 = fetch_f_sym_0b_pad(f0, ext, pext, gx, gy, g1, SoA);
+        double f2 = fetch_f_sym_0b_pad(f0, ext, pext, gx, gy, g2, SoA);
         fz = d2dz * (c0 * f_curr + c1 * f1 + c2 * f2);
     }
 
-    f_rhs[ex_idx] = -velocity * (fx * X[gx] + fy * Y[gy] + fz * Z[gz] + f_curr) * R_inv;
+    f_rhs[idx] = -velocity * (fx * X[gx] + fy * Y[gy] + fz * Z[gz] + f_curr) * R_inv;
 }
 
 void gpu_sommerfeld_routbam_launch(
     cudaStream_t &stream,
-    int ex[3],
+    int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
     double xmin, double ymin, double zmin,
     double xmax, double ymax, double zmax,
@@ -327,7 +332,8 @@ void gpu_sommerfeld_routbam_launch(
               (ex[2] + block.z - 1) / block.z);
 
     sommerfeld_routbam_kernel<<<grid, block, 0, stream>>>(
-        ex[0], ex[1], ex[2], d_X, d_Y, d_Z, xmin, ymin, zmin, xmax, ymax, zmax,
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+        d_X, d_Y, d_Z, xmin, ymin, zmin, xmax, ymax, zmax,
         d_f_rhs, d_f0, velocity, SoA[0], SoA[1], SoA[2], Symmetry
     );
 }

@@ -56,7 +56,7 @@ extern "C"
 
 void gpu_rungekutta4_rout_launch(
     cudaStream_t &stream,
-    int ex[3], double dT,
+    int ex[3], int pex[3], double dT,
     const double* d_f0, double* d_f1, double* d_f_rhs, int RK4
 );
 

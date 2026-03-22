@@ -59,7 +59,7 @@ extern "C"
 }
 
 void gpu_admmass_bssn_launch(
-    cudaStream_t stream, const int ext[3],
+    cudaStream_t stream, const int ext[3], const int pext[3],
     const double* d_X, const double* d_Y, const double* d_Z,
     const double* chi, const double* trK,
     const double* dxx, const double* gxy, const double* gxz, 

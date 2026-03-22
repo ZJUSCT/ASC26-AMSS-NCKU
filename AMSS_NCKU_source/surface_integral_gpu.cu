@@ -173,10 +173,7 @@ void gpu_surf_MassPAng_launch(
 
     surf_MassPAng_kernel<<<gridSize, blockSize, 0, stream>>>(
         Nmin, Nmax, N_phi, InList, Symmetry,
-        d_shellf, 
-        d_pox_0, d_pox_1, d_pox_2,
-        d_nx, d_ny, d_nz, d_wtcostheta,
-        d_reductions
+        d_shellf, d_pox_0, d_pox_1, d_pox_2, d_nx, d_ny, d_nz, d_wtcostheta, d_reductions
     );
 }
 
@@ -185,7 +182,7 @@ void surface_integral::gpu_surf_MassPAng(
     var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
     var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
     var *Gmx, var *Gmy, var *Gmz,
-    var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs, // temparay memory for mass^i
+    var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs,
     double *Rout, monitor *Monitor
 ) {
     if (myrank == 0 && GH->grids[lev] != 1)
@@ -226,7 +223,8 @@ void surface_integral::gpu_surf_MassPAng(
             if (myrank == cg->rank) {
                 gpu_admmass_bssn_launch(
                     cg->stream,
-                    cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                    cg->shape, cg->shape_pad,   // 补 padding shape
+                    cg->d_X[0], cg->d_X[1], cg->d_X[2],
                     cg->d_fgfs[chi->sgfn], cg->d_fgfs[trK->sgfn],
                     cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
                     cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],

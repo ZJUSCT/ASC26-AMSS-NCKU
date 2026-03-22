@@ -179,7 +179,7 @@ extern "C"
 
 void gpu_getnp4_launch(
     cudaStream_t stream,
-    int ex[3], 
+    int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
     const double* d_chi, const double* d_trK,
     const double* d_dxx, const double* d_gxy, const double* d_gxz,

@@ -129,7 +129,7 @@ public:
 		var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
 		var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
 		var *Gmx, var *Gmy, var *Gmz,
-		var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs, // temparay memory for mass^i
+		var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs,
 		double *Rout, monitor *Monitor
 	);
 	void gpu_surf_Wave(

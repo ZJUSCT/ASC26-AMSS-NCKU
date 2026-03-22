@@ -266,49 +266,50 @@ extern "C"
 
 void gpu_lowerboundset_launch(
     cudaStream_t &stream,
-    int ex[3],
+    int ex[3], int pex[3],
     double* d_chi0, double TINNY
 );
 
 void gpu_pack_launch(
-	cudaStream_t stream, const double* d_src_3d, double* d_dst_1d,
-	int src_nx, int src_ny, int dst_nx, int dst_ny, int dst_nz,
-	int off_x, int off_y, int off_z
+    cudaStream_t stream, const double* d_src_3d, double* d_dst_1d,
+    int src_pnx, int src_pny, int dst_nx, int dst_ny, int dst_nz,
+    int off_x, int off_y, int off_z
 );
 
 void gpu_unpack_launch(
-	cudaStream_t stream, const double* d_src_1d, double* d_dst_3d,
-	int dst_nx, int dst_ny, int src_nx, int src_ny, int src_nz,
-	int off_x, int off_y, int off_z
+    cudaStream_t stream, const double* d_src_1d, double* d_dst_3d,
+    int dst_pnx, int dst_pny, int src_nx, int src_ny, int src_nz,
+    int off_x, int off_y, int off_z
 );
 
-void gpu_average_launch(cudaStream_t stream, const int ext[3], const double* d_f1, const double* d_f2, double* d_fout);
-void gpu_average3_launch(cudaStream_t stream, const int ext[3], const double* d_f1, const double* d_f2, double* d_fout);
-void gpu_average2_launch(cudaStream_t stream, const int ext[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout);
-void gpu_average2p_launch(cudaStream_t stream, const int ext[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout);
-void gpu_average2m_launch(cudaStream_t stream, const int ext[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout);
+void gpu_average_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, double* d_fout);
+void gpu_average3_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, double* d_fout);
+void gpu_average2_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout);
+void gpu_average2p_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout);
+void gpu_average2m_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout);
 
 void gpu_global_interp_launch(
-	cudaStream_t stream,
+    cudaStream_t stream,
     int NN, int DIM,
     double* d_XX_0, double* d_XX_1, double* d_XX_2,
     int shape_0, int shape_1, int shape_2,
+    int pshape_0, int pshape_1, int pshape_2,
     double* d_X_0, double* d_X_1, double* d_X_2,
     double* d_field,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
-    int ordn, double SoA_0, double SoA_1, double SoA_2, 
+    int ordn, double SoA_0, double SoA_1, double SoA_2,
     int Symmetry, int var_idx, int num_var,
     double* d_shellf, int* d_weight
 );
 
 void gpu_l2normhelper_launch(
-	cudaStream_t stream, 
-	const int* ex, 
-	const double* X, const double* Y, const double* Z,
-	double xmin, double ymin, double zmin,
-	double xmax, double ymax, double zmax,
-	const double* d_f, double& f_out, int gw
+    cudaStream_t stream,
+    const int* ex, const int* pex,
+    const double* X, const double* Y, const double* Z,
+    double xmin, double ymin, double zmin,
+    double xmax, double ymax, double zmax,
+    const double* d_f, double& f_out, int gw
 );
 
 void gpu_global_interp_amr_launch(
@@ -317,9 +318,10 @@ void gpu_global_interp_amr_launch(
     int* d_active_indices,
     double* d_XX_0, double* d_XX_1, double* d_XX_2,
     int shape_0, int shape_1, int shape_2,
+    int pshape_0, int pshape_1, int pshape_2,
     double* d_X_0, double* d_X_1, double* d_X_2,
     double* d_field,
-    int ordn, double SoA_0, double SoA_1, double SoA_2, 
+    int ordn, double SoA_0, double SoA_1, double SoA_2,
     int Symmetry, int var_idx, int num_var,
     double* d_shellf
 );

@@ -100,3 +100,67 @@ template void GPUManager::sync_to_gpu<double>(const double* h_ptr, double* d_ptr
 template void GPUManager::sync_to_gpu<int>(const int* h_ptr, int* d_ptr, size_t num_elements, cudaStream_t stream = 0);
 template void GPUManager::sync_to_cpu<double>(double* h_ptr, const double* d_ptr, size_t num_elements, cudaStream_t stream = 0);
 template void GPUManager::sync_to_cpu<int>(int* h_ptr, const int* d_ptr, size_t num_elements, cudaStream_t stream = 0);
+
+__global__ void unpack_padding_kernel(
+    const double* __restrict__ src_unpadded, double* __restrict__ dst_shifted, 
+    int nx, int ny, int nz, int px, int py
+) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i < nx && j < ny && k < nz) {
+        dst_shifted[(k * py + j) * px + i] = src_unpadded[(k * ny + j) * nx + i];
+    }
+}
+
+__global__ void pack_padding_kernel(
+    const double* __restrict__ src_shifted, double* __restrict__ dst_unpadded, 
+    int nx, int ny, int nz, int px, int py
+) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i < nx && j < ny && k < nz) {
+        dst_unpadded[(k * ny + j) * nx + i] = src_shifted[(k * py + j) * px + i];
+    }
+}
+
+void GPUManager::unpack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream) {
+    if (stream == 0) {
+        stream = pimpl->memory_stream;
+    }
+    
+    dim3 block(32, 8, 1);
+    dim3 grid(
+        (shape[0] + block.x - 1) / block.x, 
+        (shape[1] + block.y - 1) / block.y, 
+        (shape[2] + block.z - 1) / block.z
+    );
+
+    unpack_padding_kernel<<<grid, block, 0, stream>>>(
+        src, dst, 
+        shape[0], shape[1], shape[2], 
+        shape_pad[0], shape_pad[1]
+    );
+}
+
+void GPUManager::pack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream) {
+    if (stream == 0) {
+        stream = pimpl->memory_stream;
+    }
+    
+    dim3 block(32, 8, 1);
+    dim3 grid(
+        (shape[0] + block.x - 1) / block.x, 
+        (shape[1] + block.y - 1) / block.y, 
+        (shape[2] + block.z - 1) / block.z
+    );
+    
+    pack_padding_kernel<<<grid, block, 0, stream>>>(
+        src, dst, 
+        shape[0], shape[1], shape[2], 
+        shape_pad[0], shape_pad[1]
+    );
+}

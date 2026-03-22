@@ -53,7 +53,7 @@ public:
         double *d_Shellf, int Symmetry
     );
     bool Interp_N_Points_GPU(
-        MyList<var> *VarList, 
+        MyList<var> *VarList,
         int NN, double *d_XX_0, double *d_XX_1, double *d_XX_2,
         double *d_shellf, int *d_weight, int Symmetry
     );

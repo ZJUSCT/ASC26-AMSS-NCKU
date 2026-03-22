@@ -13,6 +13,7 @@
 #include <iostream>
 
 #define IDX3D(i, j, k, nx, ny, nz) ((i) + (nx) * ((j) + (ny) * (k)))
+#define IDX3D_PAD(i, j, k, pnx, pny) ((i) + (pnx) * ((j) + (pny) * (k)))
 
 constexpr double SYM = 1.0;
 constexpr double ANTI = -1.0;
@@ -36,6 +37,7 @@ constexpr double eta = 2.0;
 __launch_bounds__(256, 2)
 __global__ void bssn_ricci_kernel(
     const int ex0, const int ex1, const int ex2, 
+    const int pex0, const int pex1, const int pex2,
     const int symmetry, const int lev,
     const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
     const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
@@ -55,7 +57,8 @@ __global__ void bssn_ricci_kernel(
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int dims[3] = {ex0, ex1, ex2};
+    int dims[3]  = {ex0, ex1, ex2};
+    int pdims[3] = {pex0, pex1, pex2};
     double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
 
     int imax = ex0 - 1; int jmax = ex1 - 1; int kmax = ex2 - 1;
@@ -72,43 +75,43 @@ __global__ void bssn_ricci_kernel(
 
     // ================== BATCH DERIVATIVES: 重命名导数变量，避免与克氏符混淆 ==================
     double dgxx_x, dgxx_y, dgxx_z, dxx_xx, dxx_xy, dxx_xz, dxx_yy, dxx_yz, dxx_zz;
-    load_field_to_smem(smem, dxx, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, dxx, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_all_derivs_smem(smem, &dgxx_x, &dgxx_y, &dgxx_z, &dxx_xx, &dxx_xy, &dxx_xz, &dxx_yy, &dxx_yz, &dxx_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double dgxy_x, dgxy_y, dgxy_z, gxy_xx, gxy_xy, gxy_xz, gxy_yy, gxy_yz, gxy_zz;
-    load_field_to_smem(smem, gxy, dims, block_i, block_j, block_k, ANTI, ANTI, SYM);
+    load_field_to_smem(smem, gxy, dims, pdims, block_i, block_j, block_k, ANTI, ANTI, SYM);
     __syncthreads(); compute_all_derivs_smem(smem, &dgxy_x, &dgxy_y, &dgxy_z, &gxy_xx, &gxy_xy, &gxy_xz, &gxy_yy, &gxy_yz, &gxy_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double dgxz_x, dgxz_y, dgxz_z, gxz_xx, gxz_xy, gxz_xz, gxz_yy, gxz_yz, gxz_zz;
-    load_field_to_smem(smem, gxz, dims, block_i, block_j, block_k, ANTI, SYM, ANTI);
+    load_field_to_smem(smem, gxz, dims, pdims, block_i, block_j, block_k, ANTI, SYM, ANTI);
     __syncthreads(); compute_all_derivs_smem(smem, &dgxz_x, &dgxz_y, &dgxz_z, &gxz_xx, &gxz_xy, &gxz_xz, &gxz_yy, &gxz_yz, &gxz_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double dgyy_x, dgyy_y, dgyy_z, dyy_xx, dyy_xy, dyy_xz, dyy_yy, dyy_yz, dyy_zz;
-    load_field_to_smem(smem, dyy, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, dyy, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_all_derivs_smem(smem, &dgyy_x, &dgyy_y, &dgyy_z, &dyy_xx, &dyy_xy, &dyy_xz, &dyy_yy, &dyy_yz, &dyy_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double dgyz_x, dgyz_y, dgyz_z, gyz_xx, gyz_xy, gyz_xz, gyz_yy, gyz_yz, gyz_zz;
-    load_field_to_smem(smem, gyz, dims, block_i, block_j, block_k, SYM, ANTI, ANTI);
+    load_field_to_smem(smem, gyz, dims, pdims, block_i, block_j, block_k, SYM, ANTI, ANTI);
     __syncthreads(); compute_all_derivs_smem(smem, &dgyz_x, &dgyz_y, &dgyz_z, &gyz_xx, &gyz_xy, &gyz_xz, &gyz_yy, &gyz_yz, &gyz_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double dgzz_x, dgzz_y, dgzz_z, dzz_xx, dzz_xy, dzz_xz, dzz_yy, dzz_yz, dzz_zz;
-    load_field_to_smem(smem, dzz, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, dzz, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_all_derivs_smem(smem, &dgzz_x, &dgzz_y, &dgzz_z, &dzz_xx, &dzz_xy, &dzz_xz, &dzz_yy, &dzz_yz, &dzz_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double dGamxx, dGamxy, dGamxz;
-    load_field_to_smem(smem, Gamx, dims, block_i, block_j, block_k, ANTI, SYM, SYM);
+    load_field_to_smem(smem, Gamx, dims, pdims, block_i, block_j, block_k, ANTI, SYM, SYM);
     __syncthreads(); compute_first_derivs_smem(smem, &dGamxx, &dGamxy, &dGamxz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double dGamyx, dGamyy, dGamyz;
-    load_field_to_smem(smem, Gamy, dims, block_i, block_j, block_k, SYM, ANTI, SYM);
+    load_field_to_smem(smem, Gamy, dims, pdims, block_i, block_j, block_k, SYM, ANTI, SYM);
     __syncthreads(); compute_first_derivs_smem(smem, &dGamyx, &dGamyy, &dGamyz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double dGamzx, dGamzy, dGamzz;
-    load_field_to_smem(smem, Gamz, dims, block_i, block_j, block_k, SYM, SYM, ANTI);
+    load_field_to_smem(smem, Gamz, dims, pdims, block_i, block_j, block_k, SYM, SYM, ANTI);
     __syncthreads(); compute_first_derivs_smem(smem, &dGamzx, &dGamzy, &dGamzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
-    int idx = IDX3D(i, j, k, ex0, ex1, ex2);
+    int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
     const double HALF = 0.5; const double TWO = 2.0; const double ONE = 1.0;
 
@@ -244,6 +247,7 @@ __global__ void bssn_ricci_kernel(
 __launch_bounds__(256, 2)
 __global__ void bssn_rhs_eval_kernel(
     const int ex0, const int ex1, const int ex2, 
+    const int pex0, const int pex1, const int pex2,
     const int symmetry, const int lev,
     const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
     const double* __restrict__ chi, const double* __restrict__ trK,
@@ -281,6 +285,7 @@ __global__ void bssn_rhs_eval_kernel(
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
     int dims[3] = {ex0, ex1, ex2};
+    int pdims[3] = {pex0, pex1, pex2};
     double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
 
     int imax = ex0 - 1; int jmax = ex1 - 1; int kmax = ex2 - 1;
@@ -296,31 +301,31 @@ __global__ void bssn_rhs_eval_kernel(
     __shared__ double smem[TILE_Z_2][TILE_Y_2][TILE_X_2];
 
     double betaxx, betaxy, betaxz, bx_gxxx, bx_gxyx, bx_gxzx, bx_gyyx, bx_gyzx, bx_gzzx;
-    load_field_to_smem(smem, betax, dims, block_i, block_j, block_k, ANTI, SYM, SYM);
+    load_field_to_smem(smem, betax, dims, pdims, block_i, block_j, block_k, ANTI, SYM, SYM);
     __syncthreads(); compute_all_derivs_smem(smem, &betaxx, &betaxy, &betaxz, &bx_gxxx, &bx_gxyx, &bx_gxzx, &bx_gyyx, &bx_gyzx, &bx_gzzx, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double betayx, betayy, betayz, by_gxxy, by_gxyy, by_gxzy, by_gyyy, by_gyzy, by_gzzy;
-    load_field_to_smem(smem, betay, dims, block_i, block_j, block_k, SYM, ANTI, SYM);
+    load_field_to_smem(smem, betay, dims, pdims, block_i, block_j, block_k, SYM, ANTI, SYM);
     __syncthreads(); compute_all_derivs_smem(smem, &betayx, &betayy, &betayz, &by_gxxy, &by_gxyy, &by_gxzy, &by_gyyy, &by_gyzy, &by_gzzy, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double betazx, betazy, betazz, bz_gxxz, bz_gxyz, bz_gxzz, bz_gyyz, bz_gyzz, bz_gzzz;
-    load_field_to_smem(smem, betaz, dims, block_i, block_j, block_k, SYM, SYM, ANTI);
+    load_field_to_smem(smem, betaz, dims, pdims, block_i, block_j, block_k, SYM, SYM, ANTI);
     __syncthreads(); compute_all_derivs_smem(smem, &betazx, &betazy, &betazz, &bz_gxxz, &bz_gxyz, &bz_gxzz, &bz_gyyz, &bz_gyzz, &bz_gzzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double Lapx, Lapy, Lapz, fxx_Lap, fxy_Lap, fxz_Lap, fyy_Lap, fyz_Lap, fzz_Lap;
-    load_field_to_smem(smem, Lap, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, Lap, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_all_derivs_smem(smem, &Lapx, &Lapy, &Lapz, &fxx_Lap, &fxy_Lap, &fxz_Lap, &fyy_Lap, &fyz_Lap, &fzz_Lap, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double chix, chiy, chiz, chixx, chixy, chixz, chiyy, chiyz, chizz;
-    load_field_to_smem(smem, chi, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, chi, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_all_derivs_smem(smem, &chix, &chiy, &chiz, &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double Kx, Ky, Kz;
-    load_field_to_smem(smem, trK, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, trK, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_first_derivs_smem(smem, &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
-    int idx = IDX3D(i, j, k, ex0, ex1, ex2);
+    int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
     const double ONE = 1.0; const double TWO = 2.0; const double F1o3 = 1.0 / 3.0; const double F2o3 = 2.0 / 3.0;
     const double F3o2 = 1.5; const double HALF = 0.5; const double EIGHT = 8.0; const double FOUR = 4.0; const double F16 = 16.0; const double PI = M_PI;
@@ -500,6 +505,7 @@ __global__ void bssn_rhs_eval_kernel(
 __launch_bounds__(256, 2)
 __global__ void bssn_advection_dissipation_kernel(
     const int ex0, const int ex1, const int ex2,
+    const int pex0, const int pex1, const int pex2,
     const int symmetry, const int lev, const double eps,
     const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
     const double* __restrict__ betax, const double* __restrict__ betay, const double* __restrict__ betaz,
@@ -526,6 +532,7 @@ __global__ void bssn_advection_dissipation_kernel(
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
     int dims[3] = {ex0, ex1, ex2};
+    int pdims[3] = {pex0, pex1, pex2};
     int block_i = blockIdx.x * blockDim.x;
     int block_j = blockIdx.y * blockDim.y;
     int block_k = blockIdx.z * blockDim.z;
@@ -547,7 +554,7 @@ __global__ void bssn_advection_dissipation_kernel(
     bool is_valid_point = (i <= imax && j <= jmax && k <= kmax);
 
     if (is_valid_point) {
-        idx = i + ex0 * (j + ex1 * k);
+        idx = i + pex0 * (j + pex1 * k);
         vx = __ldg(&betax[idx]);
         vy = __ldg(&betay[idx]);
         vz = __ldg(&betaz[idx]);
@@ -632,7 +639,7 @@ __global__ void bssn_advection_dissipation_kernel(
         }
 
         // 同步次数减半的关键点
-        load_2_fields_to_smem_rad3(smem, fA, fB, dims, block_i, block_j, block_k, S1A, S2A, S3A, S1B, S2B, S3B);
+        load_2_fields_to_smem_rad3(smem, fA, fB, dims, pdims, block_i, block_j, block_k, S1A, S2A, S3A, S1B, S2B, S3B);
         __syncthreads(); 
 
         if (is_valid_point) {
@@ -722,6 +729,7 @@ __global__ void bssn_advection_dissipation_kernel(
 __launch_bounds__(256, 2)
 __global__ void bssn_constraints_kernel(
     const int ex0, const int ex1, const int ex2,
+    const int pex0, const int pex1, const int pex2,
     const int symmetry, const int lev,
     const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
     const double* __restrict__ chi, const double* __restrict__ trK,
@@ -749,6 +757,7 @@ __global__ void bssn_constraints_kernel(
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
     int dims[3] = {ex0, ex1, ex2};
+    int pdims[3] = {pex0, pex1, pex2};
     double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
 
     int imax = ex0 - 1; int jmax = ex1 - 1; int kmax = ex2 - 1;
@@ -765,40 +774,40 @@ __global__ void bssn_constraints_kernel(
 
     // --- 外曲率 A (需一阶导数) ---
     double d_Axx_x, d_Axx_y, d_Axx_z;
-    load_field_to_smem(smem, Axx, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, Axx, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_first_derivs_smem(smem, &d_Axx_x, &d_Axx_y, &d_Axx_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double d_Axy_x, d_Axy_y, d_Axy_z;
-    load_field_to_smem(smem, Axy, dims, block_i, block_j, block_k, ANTI, ANTI, SYM);
+    load_field_to_smem(smem, Axy, dims, pdims, block_i, block_j, block_k, ANTI, ANTI, SYM);
     __syncthreads(); compute_first_derivs_smem(smem, &d_Axy_x, &d_Axy_y, &d_Axy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double d_Axz_x, d_Axz_y, d_Axz_z;
-    load_field_to_smem(smem, Axz, dims, block_i, block_j, block_k, ANTI, SYM, ANTI);
+    load_field_to_smem(smem, Axz, dims, pdims, block_i, block_j, block_k, ANTI, SYM, ANTI);
     __syncthreads(); compute_first_derivs_smem(smem, &d_Axz_x, &d_Axz_y, &d_Axz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double d_Ayy_x, d_Ayy_y, d_Ayy_z;
-    load_field_to_smem(smem, Ayy, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, Ayy, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_first_derivs_smem(smem, &d_Ayy_x, &d_Ayy_y, &d_Ayy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double d_Ayz_x, d_Ayz_y, d_Ayz_z;
-    load_field_to_smem(smem, Ayz, dims, block_i, block_j, block_k, SYM, ANTI, ANTI);
+    load_field_to_smem(smem, Ayz, dims, pdims, block_i, block_j, block_k, SYM, ANTI, ANTI);
     __syncthreads(); compute_first_derivs_smem(smem, &d_Ayz_x, &d_Ayz_y, &d_Ayz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double d_Azz_x, d_Azz_y, d_Azz_z;
-    load_field_to_smem(smem, Azz, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, Azz, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_first_derivs_smem(smem, &d_Azz_x, &d_Azz_y, &d_Azz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     // --- 标量场特化 ---
     double chix, chiy, chiz, chixx, chixy, chixz, chiyy, chiyz, chizz;
-    load_field_to_smem(smem, chi, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, chi, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_all_derivs_smem(smem, &chix, &chiy, &chiz, &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
 
     double Kx, Ky, Kz;
-    load_field_to_smem(smem, trK, dims, block_i, block_j, block_k, SYM, SYM, SYM);
+    load_field_to_smem(smem, trK, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
     __syncthreads(); compute_first_derivs_smem(smem, &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); 
 
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
-    int idx = IDX3D(i, j, k, ex0, ex1, ex2);
+    int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
     const double HALF = 0.5; const double TWO = 2.0; const double F2o3 = 2.0 / 3.0; 
     const double EIGHT = 8.0; const double F16 = 16.0; const double PI = M_PI;
@@ -894,7 +903,7 @@ __global__ void bssn_constraints_kernel(
 }
 
 void gpu_compute_rhs_bssn_launch(
-    cudaStream_t &stream, int* ex, double T, double* X, double* Y, double* Z,
+    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
     double* chi, double* trK,
     double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
     double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
@@ -926,7 +935,7 @@ void gpu_compute_rhs_bssn_launch(
 
     // 1. 生成共形几何：输出完全纯净的 Conformal R 和 Gamma
     bssn_ricci_kernel<<<grid, block, 0, stream>>>(
-        ex[0], ex[1], ex[2], symmetry, lev, X, Y, Z,
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
         dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz,
         Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
         Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
@@ -936,7 +945,7 @@ void gpu_compute_rhs_bssn_launch(
 
     // 2. 物理演化引擎：包含彻底剥离了错误复用的真实 Aup 混合张量计算
     bssn_rhs_eval_kernel<<<grid, block, 0, stream>>>(
-        ex[0], ex[1], ex[2], symmetry, lev, X, Y, Z,
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
         chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz,
         Gamx, Gamy, Gamz, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz,
@@ -953,7 +962,7 @@ void gpu_compute_rhs_bssn_launch(
 
     // 3. 耗散与平流：已附加只读 __ldg 优化
     bssn_advection_dissipation_kernel<<<grid, block, 0, stream>>>(
-        ex[0], ex[1], ex[2], symmetry, lev, eps, X, Y, Z,
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, eps, X, Y, Z,
         betax, betay, betaz, dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz, chi, trK, Gamx, Gamy, Gamz, Lap, dtSfx, dtSfy, dtSfz,
         gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
@@ -965,7 +974,7 @@ void gpu_compute_rhs_bssn_launch(
     // 4. 诊断系统：全 Shared Memory 纯净化计算
     if (co == 0) {
         bssn_constraints_kernel<<<grid, block, 0, stream>>>(
-            ex[0], ex[1], ex[2], symmetry, lev, X, Y, Z,
+            ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
             chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
             Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, rho, Sx, Sy, Sz,
             Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,

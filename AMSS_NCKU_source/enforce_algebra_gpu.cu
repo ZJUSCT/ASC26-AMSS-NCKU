@@ -6,19 +6,29 @@
 #include "gpu_manager.h"
 
 __global__ void enforce_ga_kernel(
-    int n,
+    int n_phys,
+    int ex0, int ex1, int ex2,
+    int pex0, int pex1,
     double* dxx, double* gxy, double* gxz,
     double* dyy, double* gyz, double* dzz,
     double* Axx, double* Axy, double* Axz,
     double* Ayy, double* Ayz, double* Azz
 ) {
     constexpr double ONE = 1.0;
-    constexpr double F1o3 = 1.0/3.0;
+    constexpr double F1o3 = 1.0 / 3.0;
     constexpr double TWO = 2.0;
 
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    int t = blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= n_phys) return;
 
-    if (idx >= n) return;
+    // 物理线性索引 -> (i,j,k)
+    int i = t % ex0;
+    int j = (t / ex0) % ex1;
+    int k = t / (ex0 * ex1);
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+
+    // padding 线性索引
+    size_t idx = (size_t)i + (size_t)pex0 * ((size_t)j + (size_t)pex1 * (size_t)k);
 
     double gxx = dxx[idx] + ONE;
     double gyy = dyy[idx] + ONE;
@@ -62,22 +72,24 @@ __global__ void enforce_ga_kernel(
 
 void gpu_enforce_ga_launch(
     cudaStream_t &stream,
-    int ex[3],
+    int ex[3], int pex[3],
     double* d_dxx, double* d_gxy, double* d_gxz,
     double* d_dyy, double* d_gyz, double* d_dzz,
     double* d_Axx, double* d_Axy, double* d_Axz,
     double* d_Ayy, double* d_Ayz, double* d_Azz
 ) {
-    int n = ex[0] * ex[1] * ex[2];
+    int n_phys = ex[0] * ex[1] * ex[2];
 
     int block = 256;
-    int grid = (n + block - 1) / block;
+    int grid = (n_phys + block - 1) / block;
 
     enforce_ga_kernel<<<grid, block, 0, stream>>>(
-        n,
+        n_phys,
+        ex[0], ex[1], ex[2],
+        pex[0], pex[1],
         d_dxx, d_gxy, d_gxz,
         d_dyy, d_gyz, d_dzz,
-        d_Axx, d_Axy, d_Axz, 
+        d_Axx, d_Axy, d_Axz,
         d_Ayy, d_Ayz, d_Azz
     );
 }

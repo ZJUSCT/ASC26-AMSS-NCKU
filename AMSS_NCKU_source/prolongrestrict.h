@@ -1,4 +1,3 @@
-
 #ifndef PROLONGRESTRICT_H
 #define PROLONGRESTRICT_H
 
@@ -73,8 +72,8 @@ __device__ void d_restrict3_device(
 void gpu_prolong3_launch(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 );
@@ -82,8 +81,8 @@ void gpu_prolong3_launch(
 void gpu_restrict3_launch(
     cudaStream_t stream,
     const double* d_src_f, double* d_dst_c,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 );

@@ -89,14 +89,14 @@ void bssn_class::Step_GPU(int lev, int YN) {
 			Block *cg = BP->data;
 			if (myrank == cg->rank) {
 				gpu_enforce_ga_launch(
-					cg->stream, cg->shape,
+					cg->stream, cg->shape, cg->shape_pad,
 					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
 					cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn], cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn]
 				);
 
 				gpu_compute_rhs_bssn_launch(
 					cg->stream,
-					cg->shape, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+					cg->shape, cg->shape_pad, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
 					cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
 					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], 
 					cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
@@ -115,7 +115,8 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					cg->d_fgfs[Lap_rhs->sgfn],
 					cg->d_fgfs[Sfx_rhs->sgfn], cg->d_fgfs[Sfy_rhs->sgfn], cg->d_fgfs[Sfz_rhs->sgfn],
 					cg->d_fgfs[dtSfx_rhs->sgfn], cg->d_fgfs[dtSfy_rhs->sgfn], cg->d_fgfs[dtSfz_rhs->sgfn],
-					cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
+					cg->d_fgfs[rho->sgfn], 
+					cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
 					cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn], 
 					cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
 					cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
@@ -137,7 +138,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					if (lev == 0) { // sommerfeld indeed
 						gpu_sommerfeld_routbam_launch(
 							cg->stream,
-							cg->shape,
+							cg->shape, cg->shape_pad,
 							cg->d_X[0], cg->d_X[1], cg->d_X[2],
 							Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
 							cg->d_fgfs[varlrhs->data->sgfn],
@@ -147,13 +148,13 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					}
 					gpu_rungekutta4_rout_launch(
 						cg->stream,
-						cg->shape, dT_lev, 
+						cg->shape, cg->shape_pad, dT_lev, 
 						cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl->data->sgfn], cg->d_fgfs[varlrhs->data->sgfn], iter_count
 					);
-					if (lev > 0) {// fix BD point
+					if (lev > 0) { // fix BD point
 						gpu_sommerfeld_rout_launch(
 							cg->stream,
-							cg->shape,
+							cg->shape, cg->shape_pad,
 							cg->d_X[0], cg->d_X[1], cg->d_X[2],
 							Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
 							dT_lev, cg->d_fgfs[phi0->sgfn],
@@ -166,7 +167,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					varl = varl->next;
 					varlrhs = varlrhs->next;
 				}
-				gpu_lowerboundset_launch(cg->stream, cg->shape, cg->d_fgfs[phi->sgfn], chitiny);
+				gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi->sgfn], chitiny);
 			}
 			if (BP == Pp->data->ble)
 				break;
@@ -199,14 +200,14 @@ void bssn_class::Step_GPU(int lev, int YN) {
 				Block *cg = BP->data;
 				if (myrank == cg->rank) {	
 					gpu_enforce_ga_launch(
-						cg->stream, cg->shape,
+						cg->stream, cg->shape, cg->shape_pad,
 						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
 						cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn]
 					);
 
 					gpu_compute_rhs_bssn_launch(
 						cg->stream,
-						cg->shape, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+						cg->shape, cg->shape_pad, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
 						cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
 						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], 
 						cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
@@ -247,7 +248,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					while (varl0) {
 						if (lev == 0) { // sommerfeld indeed
 							gpu_sommerfeld_routbam_launch(
-								cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+								cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
 								Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
 								cg->d_fgfs[varl1->data->sgfn],
 								cg->d_fgfs[varl->data->sgfn], varl0->data->propspeed, varl0->data->SoA,
@@ -255,12 +256,12 @@ void bssn_class::Step_GPU(int lev, int YN) {
 							);
 						}
 						gpu_rungekutta4_rout_launch(
-							cg->stream, cg->shape, dT_lev, 
+							cg->stream, cg->shape, cg->shape_pad, dT_lev, 
 							cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varlrhs->data->sgfn], iter_count
 						);
 						if (lev > 0) { // fix BD point
 							gpu_sommerfeld_rout_launch(
-								cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+								cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
 								Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
 								dT_lev, cg->d_fgfs[phi0->sgfn],
 								cg->d_fgfs[Lap0->sgfn], cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl1->data->sgfn], varl0->data->SoA,
@@ -274,7 +275,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 						varlrhs = varlrhs->next;
 					}
 
-					gpu_lowerboundset_launch(cg->stream, cg->shape, cg->d_fgfs[phi1->sgfn], chitiny);
+					gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi1->sgfn], chitiny);
 				}
 				if (BP == Pp->data->ble)
 					break;

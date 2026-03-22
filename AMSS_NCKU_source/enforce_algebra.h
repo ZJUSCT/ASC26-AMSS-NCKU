@@ -30,7 +30,7 @@ extern "C"
 
 void gpu_enforce_ga_launch(
     cudaStream_t &stream,
-    int ex[3],
+    int ex[3], int pex[3],
     double* d_dxx, double* d_gxy, double* d_gxz,
     double* d_dyy, double* d_gyz, double* d_dzz,
     double* d_Axx, double* d_Axy, double* d_Axz,
