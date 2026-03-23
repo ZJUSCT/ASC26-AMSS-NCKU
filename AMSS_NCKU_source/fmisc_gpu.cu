@@ -478,3 +478,208 @@ void gpu_fused_unpack_launch(
         off_x, off_y, off_z
     );
 }
+
+// ==========================================
+// Fused Time Level Interpolation Kernels
+// ==========================================
+
+__global__ void gpu_fused_time_interp_3_kernel(int n, FusedTimeVars3 vars, int tindex) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < n) {
+        // 融合：逐个变量计算时间层插值，保证内存合并访问
+        for(int v = 0; v < vars.num_vars; ++v) {
+            double f1 = vars.ptrs1[v][idx];
+            double f2 = vars.ptrs2[v][idx];
+            
+            if (tindex == 0) {
+                vars.ptrs3[v][idx] = 0.5 * (f1 + f2);
+            } else if (tindex == 1) {
+                vars.ptrs3[v][idx] = 0.75 * f1 + 0.25 * f2;
+            } else if (tindex == -1) {
+                // 原代码为 f2 和 f1 调换位置调用 average3
+                vars.ptrs3[v][idx] = 0.75 * f2 + 0.25 * f1; 
+            }
+        }
+    }
+}
+
+__global__ void gpu_fused_time_interp_4_kernel(int n, FusedTimeVars4 vars, int tindex) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < n) {
+        for(int v = 0; v < vars.num_vars; ++v) {
+            double f1 = vars.ptrs1[v][idx];
+            double f2 = vars.ptrs2[v][idx];
+            double f3 = vars.ptrs3[v][idx];
+            
+            if (tindex == 0) {
+                vars.ptrs4[v][idx] = (3.0 / 8.0) * f1 + (3.0 / 4.0) * f2 - (1.0 / 8.0) * f3;
+            } else if (tindex == 1) {
+                vars.ptrs4[v][idx] = (21.0 / 32.0) * f1 + (7.0 / 16.0) * f2 - (3.0 / 32.0) * f3;
+            } else if (tindex == -1) {
+                vars.ptrs4[v][idx] = (5.0 / 32.0) * f1 + (15.0 / 16.0) * f2 - (3.0 / 32.0) * f3;
+            }
+        }
+    }
+}
+
+void gpu_fused_time_interp_3_launch(cudaStream_t stream, const int ext[3], FusedTimeVars3 vars, int tindex) {
+    if (vars.num_vars == 0) return;
+    int n = ext[0] * ext[1] * ext[2];
+    int block = 256;
+    int grid = (n + block - 1) / block;
+    gpu_fused_time_interp_3_kernel<<<grid, block, 0, stream>>>(n, vars, tindex);
+}
+
+void gpu_fused_time_interp_4_launch(cudaStream_t stream, const int ext[3], FusedTimeVars4 vars, int tindex) {
+    if (vars.num_vars == 0) return;
+    int n = ext[0] * ext[1] * ext[2];
+    int block = 256;
+    int grid = (n + block - 1) / block;
+    gpu_fused_time_interp_4_kernel<<<grid, block, 0, stream>>>(n, vars, tindex);
+}
+
+// =====================================================================
+// Fused Global Interpolation Kernels
+// =====================================================================
+
+__global__ void fused_global_interp_kernel(
+    int NN, int DIM,
+    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    int ex0, int ex1, int ex2, 
+    double* d_X_0, double* d_X_1, double* d_X_2,
+    FusedVars vars,
+    double llb_0, double llb_1, double llb_2,
+    double uub_0, double uub_1, double uub_2,
+    int ordn, int Symmetry,
+    int base_var_idx, int total_num_var,
+    double* d_shellf, int* d_weight
+) {
+    int j = blockIdx.x * blockDim.x + threadIdx.x;
+    if (j >= NN) return;
+
+    double px = d_XX_0[j];
+    double py = d_XX_1[j];
+    double pz = d_XX_2[j];
+
+    // 边界检查
+    if (px < llb_0 || px > uub_0) return;
+    if (py < llb_1 || py > uub_1) return;
+    if (pz < llb_2 || pz > uub_2) return;
+
+    double* d_X_arr[3] = {d_X_0, d_X_1, d_X_2};
+    const int ex[3] = {ex0, ex1, ex2};
+
+    // 融合：一个线程一次性完成该点上所有输入变量的插值
+    for (int v = 0; v < vars.num_vars; ++v) {
+        double SoA_arr[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
+        double val = 0.0;
+        
+        global_interp_device(
+            ex, d_X_arr[0], d_X_arr[1], d_X_arr[2],
+            vars.ptrs[v], &val,
+            px, py, pz,
+            ordn, SoA_arr, Symmetry
+        );
+
+        // 使用全局偏移 (base_var_idx + v) 保证写入位置正确
+        atomicAdd(&d_shellf[j * total_num_var + (base_var_idx + v)], val);
+    }
+
+    // 只有处理第一批变量时，才累加该点的覆盖权重
+    if (base_var_idx == 0) {
+        atomicAdd(&d_weight[j], 1);
+    }
+}
+
+void gpu_fused_global_interp_launch(
+    cudaStream_t stream,
+    int NN, int DIM,
+    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    int shape_0, int shape_1, int shape_2,
+    double* d_X_0, double* d_X_1, double* d_X_2,
+    FusedVars vars,
+    double llb_0, double llb_1, double llb_2,
+    double uub_0, double uub_1, double uub_2,
+    int ordn, int Symmetry, 
+    int base_var_idx, int total_num_var,
+    double* d_shellf, int* d_weight
+) {
+    if (vars.num_vars == 0) return;
+    int blockSize = 256;
+    int gridSize = (NN + blockSize - 1) / blockSize;
+
+    fused_global_interp_kernel<<<gridSize, blockSize, 0, stream>>>(
+        NN, DIM, 
+        d_XX_0, d_XX_1, d_XX_2, 
+        shape_0, shape_1, shape_2, d_X_0, d_X_1, d_X_2, 
+        vars,
+        llb_0, llb_1, llb_2, uub_0, uub_1, uub_2,
+        ordn, Symmetry, 
+        base_var_idx, total_num_var, d_shellf, d_weight
+    );
+}
+
+// 顺便把 AMR 版本的也融合掉
+__global__ void fused_global_interp_amr_kernel(
+    int active_count, int DIM,
+    int* d_active_indices,
+    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    int ex0, int ex1, int ex2, 
+    double* d_X_0, double* d_X_1, double* d_X_2,
+    FusedVars vars,
+    int ordn, int Symmetry,
+    int base_var_idx, int total_num_var,
+    double* d_shellf
+) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= active_count) return;
+
+    int j = d_active_indices[idx]; 
+
+    double px = d_XX_0[j];
+    double py = d_XX_1[j];
+    double pz = d_XX_2[j];
+
+    double* d_X_arr[3] = {d_X_0, d_X_1, d_X_2};
+    const int ex[3] = {ex0, ex1, ex2};
+
+    for (int v = 0; v < vars.num_vars; ++v) {
+        double SoA_arr[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
+        double val = 0.0;
+        
+        global_interp_device(
+            ex, d_X_arr[0], d_X_arr[1], d_X_arr[2],
+            vars.ptrs[v], &val,
+            px, py, pz,
+            ordn, SoA_arr, Symmetry
+        );
+
+        d_shellf[j * total_num_var + (base_var_idx + v)] = val;
+    }
+}
+
+void gpu_fused_global_interp_amr_launch(
+    cudaStream_t stream,
+    int active_count, int DIM,
+    int* d_active_indices,
+    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    int shape_0, int shape_1, int shape_2,
+    double* d_X_0, double* d_X_1, double* d_X_2,
+    FusedVars vars,
+    int ordn, int Symmetry, 
+    int base_var_idx, int total_num_var,
+    double* d_shellf
+) {
+    if (active_count == 0 || vars.num_vars == 0) return;
+    int blockSize = 256;
+    int gridSize = (active_count + blockSize - 1) / blockSize;
+
+    fused_global_interp_amr_kernel<<<gridSize, blockSize, 0, stream>>>(
+        active_count, DIM, d_active_indices,
+        d_XX_0, d_XX_1, d_XX_2, 
+        shape_0, shape_1, shape_2, d_X_0, d_X_1, d_X_2, 
+        vars,
+        ordn, Symmetry, 
+        base_var_idx, total_num_var, d_shellf
+    );
+}

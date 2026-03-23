@@ -350,4 +350,52 @@ void gpu_fused_unpack_launch(
     int off_x, int off_y, int off_z
 );
 
+// 用于 t+dt, t -> t+a*dt 的三变量插值
+struct FusedTimeVars3 {
+    int num_vars;
+    double* ptrs1[MAX_FUSED_VARS];
+    double* ptrs2[MAX_FUSED_VARS];
+    double* ptrs3[MAX_FUSED_VARS];
+};
+
+// 用于 t+dt, t, t-dt -> t+a*dt 的四变量插值
+struct FusedTimeVars4 {
+    int num_vars;
+    double* ptrs1[MAX_FUSED_VARS];
+    double* ptrs2[MAX_FUSED_VARS];
+    double* ptrs3[MAX_FUSED_VARS];
+    double* ptrs4[MAX_FUSED_VARS];
+};
+
+void gpu_fused_time_interp_3_launch(cudaStream_t stream, const int ext[3], FusedTimeVars3 vars, int tindex);
+
+void gpu_fused_time_interp_4_launch(cudaStream_t stream, const int ext[3], FusedTimeVars4 vars, int tindex);
+
+void gpu_fused_global_interp_launch(
+    cudaStream_t stream,
+    int NN, int DIM,
+    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    int shape_0, int shape_1, int shape_2,
+    double* d_X_0, double* d_X_1, double* d_X_2,
+    FusedVars vars,
+    double llb_0, double llb_1, double llb_2,
+    double uub_0, double uub_1, double uub_2,
+    int ordn, int Symmetry, 
+    int base_var_idx, int total_num_var,
+    double* d_shellf, int* d_weight
+);
+
+void gpu_fused_global_interp_amr_launch(
+    cudaStream_t stream,
+    int active_count, int DIM,
+    int* d_active_indices,
+    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    int shape_0, int shape_1, int shape_2,
+    double* d_X_0, double* d_X_1, double* d_X_2,
+    FusedVars vars,
+    int ordn, int Symmetry, 
+    int base_var_idx, int total_num_var,
+    double* d_shellf
+);
+
 #endif /* FMISC_H */

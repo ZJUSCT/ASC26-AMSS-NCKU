@@ -10,142 +10,10 @@
 #include "MPatch.h"
 #include "helper.h"
 
-// int Parallel::gpu_data_packer(
-//     double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
-//     MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry
-// ) {
-//     int myrank;
-//     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
-
-//     int DIM = dim;
-
-//     if (dir != PACK && dir != UNPACK) {
-//         cout << "error dir " << dir << " for data_packer " << endl;
-//         MPI_Abort(MPI_COMM_WORLD, 1);
-//     }
-
-//     int size_out = 0;
-
-//     if (!src || !dst) return size_out;
-
-//     MyList<var> *varls, *varld;
-
-//     varls = VarLists;
-//     varld = VarListd;
-//     while (varls && varld) {
-//         varls = varls->next;
-//         varld = varld->next;
-//     }
-
-//     if (varls || varld) {
-//         cout << "error in short data packer, var lists does not match." << endl;
-//         MPI_Abort(MPI_COMM_WORLD, 1);
-//     }
-
-//     int type; /* 1 copy, 2 restrict, 3 prolong */
-//     if (src->data->Bg->lev == dst->data->Bg->lev) type = 1;
-//     else if (src->data->Bg->lev > dst->data->Bg->lev) type = 2;
-//     else type = 3;
-    
-//     while (src && dst) {
-//         if (
-//             (dir == PACK && dst->data->Bg->rank == rank_in && src->data->Bg->rank == myrank) ||
-//             (dir == UNPACK && src->data->Bg->rank == rank_in && dst->data->Bg->rank == myrank)
-//         ) {
-//             varls = VarLists;
-//             varld = VarListd;
-//             while (varls && varld) {
-//                 if (d_data) {
-//                     if (dir == PACK) {
-//                         double* d_dst_ptr = d_data + size_out; 
-//                         double* d_src_ptr = src->data->Bg->d_fgfs[varls->data->sgfn];
-
-//                         switch (type) {
-//                         case 1: {
-//                             double dx = (src->data->Bg->bbox[3] - src->data->Bg->bbox[0]) / src->data->Bg->shape[0];
-//                             double dy = (src->data->Bg->bbox[4] - src->data->Bg->bbox[1]) / src->data->Bg->shape[1];
-//                             double dz = (src->data->Bg->bbox[5] - src->data->Bg->bbox[2]) / src->data->Bg->shape[2];
-
-//                             // 计算幽灵区在源大网格中的 0-based 起始索引偏移 (使用 std::trunc 对齐 Fortran 的 idint)
-//                             int off_x = (int)std::trunc((dst->data->llb[0] - src->data->Bg->bbox[0]) / dx + 0.4);
-//                             int off_y = (int)std::trunc((dst->data->llb[1] - src->data->Bg->bbox[1]) / dy + 0.4);
-//                             int off_z = (int)std::trunc((dst->data->llb[2] - src->data->Bg->bbox[2]) / dz + 0.4);
-
-//                             gpu_pack_launch(
-//                                 src->data->Bg->stream, 
-//                                 d_src_ptr, d_dst_ptr,
-//                                 src->data->Bg->shape[0], src->data->Bg->shape[1], // 源 3D 数组的 XY 维度
-//                                 dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], // 目标幽灵区的大小
-//                                 off_x, off_y, off_z
-//                             );
-//                             break;
-//                         }
-
-//                         case 2: {
-//                             gpu_restrict3_launch(
-//                                 src->data->Bg->stream,
-//                                 d_src_ptr, d_dst_ptr, // src_f, dst_c
-//                                 dst->data->llb, dst->data->uub, dst->data->shape,        
-//                                 src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
-//                                 dst->data->llb, dst->data->uub, 
-//                                 varls->data->SoA, Symmetry
-//                             );
-//                             break;
-//                         }
-
-//                         case 3: {
-//                             gpu_prolong3_launch(
-//                                 src->data->Bg->stream,
-//                                 d_src_ptr, d_dst_ptr, // src_c, dst_f
-//                                 src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
-//                                 dst->data->llb, dst->data->uub, dst->data->shape,        
-//                                 dst->data->llb, dst->data->uub, 
-//                                 varls->data->SoA, Symmetry
-//                             );
-//                             break;
-//                         }
-//                         }
-//                     }
-                    
-//                     if (dir == UNPACK) {
-//                         double* d_src_ptr = d_data + size_out;
-//                         double* d_dst_ptr = dst->data->Bg->d_fgfs[varld->data->sgfn];
-
-//                         double dx = (dst->data->Bg->bbox[3] - dst->data->Bg->bbox[0]) / dst->data->Bg->shape[0];
-//                         double dy = (dst->data->Bg->bbox[4] - dst->data->Bg->bbox[1]) / dst->data->Bg->shape[1];
-//                         double dz = (dst->data->Bg->bbox[5] - dst->data->Bg->bbox[2]) / dst->data->Bg->shape[2];
-
-//                         // 计算收到的一维幽灵区数据在目标大网格中的 0-based 写入起始索引
-//                         int off_x = (int)std::trunc((dst->data->llb[0] - dst->data->Bg->bbox[0]) / dx + 0.4);
-//                         int off_y = (int)std::trunc((dst->data->llb[1] - dst->data->Bg->bbox[1]) / dy + 0.4);
-//                         int off_z = (int)std::trunc((dst->data->llb[2] - dst->data->Bg->bbox[2]) / dz + 0.4);
-
-//                         gpu_unpack_launch(
-//                             dst->data->Bg->stream, 
-//                             d_src_ptr, d_dst_ptr,
-//                             dst->data->Bg->shape[0], dst->data->Bg->shape[1], // 目标 3D 数组的 XY 维度
-//                             dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], // 收到幽灵区数据的大小
-//                             off_x, off_y, off_z
-//                         );
-//                     }
-//                 }
-//                 size_out += dst->data->shape[0] * dst->data->shape[1] * dst->data->shape[2];
-//                 varls = varls->next;
-//                 varld = varld->next;
-//             }
-//         }
-//         dst = dst->next;
-//         src = src->next;
-//     }
-//     GPUManager::getInstance().synchronize_all();
-
-//     return size_out;
-// }
-
 int Parallel::gpu_data_packer(
     double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
     MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry
-) {
+) { // Fused version
     int myrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
@@ -614,35 +482,40 @@ void Parallel::gpu_prepare_inter_time_level(
     Patch *Pat,
     MyList<var> *VarList1 /* source (t+dt) */, MyList<var> *VarList2 /* source (t) */,
     MyList<var> *VarList3 /* target (t+a*dt) */, int tindex
-) {
+) { // Fused version
     int myrank = 0;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-    MyList<var> *varl1;
-    MyList<var> *varl2;
-    MyList<var> *varl3;
+    if (tindex != 0 && tindex != 1 && tindex != -1) {
+        cout << "error tindex in Parallel::prepare_inter_time_level" << endl;
+        MPI_Abort(MPI_COMM_WORLD, 1);
+    }
 
     MyList<Block> *BP = Pat->blb;
-    while (BP)
-    {
+    while (BP) {
         Block *cg = BP->data;
-        if (myrank == cg->rank)
-        {
-            varl1 = VarList1;
-            varl2 = VarList2;
-            varl3 = VarList3;
-            while (varl1)
-            {
-                if (tindex == 0) gpu_average_launch(cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl3->data->sgfn]);
-                else if (tindex == 1) gpu_average3_launch(cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl3->data->sgfn]);
-                else if (tindex == -1) gpu_average3_launch(cg->stream, cg->shape, cg->d_fgfs[varl2->data->sgfn], cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl3->data->sgfn]);
-                else {
-                    cout << "error tindex in Parallel::prepare_inter_time_level" << endl;
-                    MPI_Abort(MPI_COMM_WORLD, 1);
+        if (myrank == cg->rank) {
+            MyList<var> *varl1 = VarList1;
+            MyList<var> *varl2 = VarList2;
+            MyList<var> *varl3 = VarList3;
+
+            // 分批打包发送给 GPU
+            while (varl1 && varl2 && varl3) {
+                FusedTimeVars3 fused_vars;
+                fused_vars.num_vars = 0;
+                
+                while (varl1 && varl2 && varl3 && fused_vars.num_vars < MAX_FUSED_VARS) {
+                    fused_vars.ptrs1[fused_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn];
+                    fused_vars.ptrs2[fused_vars.num_vars] = cg->d_fgfs[varl2->data->sgfn];
+                    fused_vars.ptrs3[fused_vars.num_vars] = cg->d_fgfs[varl3->data->sgfn];
+                    fused_vars.num_vars++;
+                    
+                    varl1 = varl1->next;
+                    varl2 = varl2->next;
+                    varl3 = varl3->next;
                 }
-                varl1 = varl1->next;
-                varl2 = varl2->next;
-                varl3 = varl3->next;
+                
+                gpu_fused_time_interp_3_launch(cg->stream, cg->shape, fused_vars, tindex);
             }
         }
         if (BP == Pat->ble)
@@ -656,47 +529,42 @@ void Parallel::gpu_prepare_inter_time_level(
     Patch *Pat,
     MyList<var> *VarList1 /* source (t+dt) */, MyList<var> *VarList2 /* source (t) */,
     MyList<var> *VarList3 /* source (t-dt) */, MyList<var> *VarList4 /* target (t+a*dt) */, int tindex
-) {
+) { // Fused version
     int myrank = 0;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-    MyList<var> *varl1;
-    MyList<var> *varl2;
-    MyList<var> *varl3;
-    MyList<var> *varl4;
+    if (tindex != 0 && tindex != 1 && tindex != -1) {
+        cout << "error tindex in long cgh::prepare_inter_time_level" << endl;
+        MPI_Abort(MPI_COMM_WORLD, 1);
+    }
 
     MyList<Block> *BP = Pat->blb;
-    while (BP)
-    {
+    while (BP) {
         Block *cg = BP->data;
-        if (myrank == cg->rank)
-        {
-            varl1 = VarList1;
-            varl2 = VarList2;
-            varl3 = VarList3;
-            varl4 = VarList4;
-            while (varl1)
-            {
-                if (tindex == 0) gpu_average2_launch(
-                    cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn],
-                    cg->d_fgfs[varl3->data->sgfn], cg->d_fgfs[varl4->data->sgfn]
-                );
-                else if (tindex == 1) gpu_average2p_launch(
-                    cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn],
-                    cg->d_fgfs[varl3->data->sgfn], cg->d_fgfs[varl4->data->sgfn]
-                );
-                else if (tindex == -1) gpu_average2m_launch(
-                    cg->stream, cg->shape, cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varl2->data->sgfn],
-                    cg->d_fgfs[varl3->data->sgfn], cg->d_fgfs[varl4->data->sgfn]
-                );
-                else {
-                    cout << "error tindex in long cgh::prepare_inter_time_level" << endl;
-                    MPI_Abort(MPI_COMM_WORLD, 1);
+        if (myrank == cg->rank) {
+            MyList<var> *varl1 = VarList1;
+            MyList<var> *varl2 = VarList2;
+            MyList<var> *varl3 = VarList3;
+            MyList<var> *varl4 = VarList4;
+
+            while (varl1 && varl2 && varl3 && varl4) {
+                FusedTimeVars4 fused_vars;
+                fused_vars.num_vars = 0;
+
+                while (varl1 && varl2 && varl3 && varl4 && fused_vars.num_vars < MAX_FUSED_VARS) {
+                    fused_vars.ptrs1[fused_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn];
+                    fused_vars.ptrs2[fused_vars.num_vars] = cg->d_fgfs[varl2->data->sgfn];
+                    fused_vars.ptrs3[fused_vars.num_vars] = cg->d_fgfs[varl3->data->sgfn];
+                    fused_vars.ptrs4[fused_vars.num_vars] = cg->d_fgfs[varl4->data->sgfn];
+                    fused_vars.num_vars++;
+
+                    varl1 = varl1->next;
+                    varl2 = varl2->next;
+                    varl3 = varl3->next;
+                    varl4 = varl4->next;
                 }
-                varl1 = varl1->next;
-                varl2 = varl2->next;
-                varl3 = varl3->next;
-                varl4 = varl4->next;
+
+                gpu_fused_time_interp_4_launch(cg->stream, cg->shape, fused_vars, tindex);
             }
         }
         if (BP == Pat->ble)
@@ -754,22 +622,37 @@ bool Parallel::PatList_Interp_Points_GPU(
                 int shape_2 = BP->shape[2];
 
                 varl = VarList;
-                int k = 0;
+                int k = 0; // k 作为 base_var_idx，记录当前批次在结果中的偏移
+                
+                // 引入分批打包逻辑
                 while (varl) {
-                    gpu_global_interp_launch(
+                    FusedVars fused_vars;
+                    fused_vars.num_vars = 0;
+                    
+                    while (varl && fused_vars.num_vars < MAX_FUSED_VARS) {
+                        fused_vars.ptrs[fused_vars.num_vars] = BP->d_fgfs[varl->data->sgfn];
+                        fused_vars.SoA0[fused_vars.num_vars] = varl->data->SoA[0];
+                        fused_vars.SoA1[fused_vars.num_vars] = varl->data->SoA[1];
+                        fused_vars.SoA2[fused_vars.num_vars] = varl->data->SoA[2];
+                        
+                        fused_vars.num_vars++;
+                        varl = varl->next;
+                    }
+
+                    gpu_fused_global_interp_launch(
                         stream,
                         NN, dim, 
                         d_XX[0], d_XX[1], d_XX[2],
                         shape_0, shape_1, shape_2,
                         BP->d_X[0], BP->d_X[1], BP->d_X[2],
-                        BP->d_fgfs[varl->data->sgfn],
+                        fused_vars,
                         llb[0], llb[1], llb[2], 
                         uub[0], uub[1], uub[2], 
-                        ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2], 
-                        Symmetry, k, num_var, d_local_shellf, d_local_weight
+                        ordn, Symmetry, 
+                        k, num_var, d_local_shellf, d_local_weight
                     );
-                    varl = varl->next;
-                    k ++;
+                    
+                    k += fused_vars.num_vars; // 更新偏移
                 }
             }
             Bp = Bp->next;
