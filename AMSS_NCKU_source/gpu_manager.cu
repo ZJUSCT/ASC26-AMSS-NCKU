@@ -41,8 +41,8 @@ T* GPUManager::allocate_device_memory(size_t num_elements, cudaStream_t stream) 
     if (stream == 0) {
         stream = pimpl->memory_stream;
     }
-    CUDA_CHECK(cudaMallocAsync((void**)&d_ptr, num_elements * sizeof(T), pimpl->memory_stream));
-    CUDA_CHECK(cudaMemsetAsync(d_ptr, 0, num_elements * sizeof(T), pimpl->memory_stream));
+    CUDA_CHECK(cudaMallocAsync((void**)&d_ptr, num_elements * sizeof(T), stream));
+    CUDA_CHECK(cudaMemsetAsync(d_ptr, 0, num_elements * sizeof(T), stream));
     // CUDA_CHECK(cudaStreamSynchronize(pimpl->memory_stream));
     return d_ptr;
 }

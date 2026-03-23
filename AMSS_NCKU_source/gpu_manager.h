@@ -28,7 +28,6 @@ public:
 
     template<typename T> T* allocate_device_memory(size_t num_elements, cudaStream_t stream = 0);
     template<typename T> void free_device_memory(T* d_ptr, size_t num_elements = 0, cudaStream_t stream = 0);
-    void clear_pool();
 
     template<typename T> void sync_to_gpu(const T* h_ptr, T* d_ptr, size_t num_elements, cudaStream_t stream = 0);
     template<typename T> void sync_to_cpu(T* h_ptr, const T* d_ptr, size_t num_elements, cudaStream_t stream = 0);
