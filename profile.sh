@@ -5,36 +5,36 @@ echo "Node: $(hostname)"
 echo "Process ID: $$"
 
 NFS_WORKDIR=$PWD
-SHM_WORKDIR="/dev/shm/$USER/amss_profile_$$"
+NVME_WORKDIR="/mnt/nvme/$USER/amss_profile_$$"
 
 rm -rf GW/AMSS_NCKU_output/binary_output
 
-echo "Creating RAM disk workspace at: $SHM_WORKDIR"
-mkdir -p $SHM_WORKDIR
+echo "Creating RAM disk workspace at: $NVME_WORKDIR"
+mkdir -p $NVME_WORKDIR
 
 echo "Copying required source files to RAM disk..."
 
-cp -r $NFS_WORKDIR/GW $SHM_WORKDIR/
+cp -r $NFS_WORKDIR/GW $NVME_WORKDIR/
 
-mkdir -p $SHM_WORKDIR/profile
+mkdir -p $NVME_WORKDIR/profile
 
 cleanup() {
     trap '' EXIT INT TERM
     echo "Caught exit signal or job finished. Performing final data sync..."
     
-    if [ -d "$SHM_WORKDIR/GW" ]; then
-        rsync -a --update $SHM_WORKDIR/GW/AMSS_NCKU_output/ $NFS_WORKDIR/GW/AMSS_NCKU_output/
+    if [ -d "$NVME_WORKDIR/GW" ]; then
+        rsync -a --update $NVME_WORKDIR/GW/AMSS_NCKU_output/ $NFS_WORKDIR/GW/AMSS_NCKU_output/
         echo "Successfully synced GW/AMSS_NCKU_output/ to NFS."
     else
         echo "Warning: GW directory not found in RAM disk."
     fi
     
-    if [ -d "$SHM_WORKDIR/profile" ]; then
-        rsync -a --update $SHM_WORKDIR/profile/ $NFS_WORKDIR/profile/
+    if [ -d "$NVME_WORKDIR/profile" ]; then
+        rsync -a --update $NVME_WORKDIR/profile/ $NFS_WORKDIR/profile/
         echo "Successfully synced profile to NFS."
     fi
     
-    rm -rf $SHM_WORKDIR
+    rm -rf $NVME_WORKDIR
     echo "Job exit at $(date)"
 }
 
@@ -58,7 +58,7 @@ ulimit -s unlimited
 
 export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
 
-cd $SHM_WORKDIR/GW/AMSS_NCKU_output/
+cd $NVME_WORKDIR/GW/AMSS_NCKU_output/
 
 TS=$(date +"%Y%m%d_%H%M%S")
 
