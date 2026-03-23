@@ -5,32 +5,32 @@ echo "Node: $(hostname)"
 echo "Process ID: $$"
 
 NFS_WORKDIR=$PWD
-SHM_WORKDIR="/dev/shm/$USER/amss_job_$$"
+NVME_WORKDIR="/mnt/nvme/$USER/amss_job_$$"
 
 
 echo "Cleaning old output in NFS..."
 rm -rf $NFS_WORKDIR/GW150914
 
 
-echo "Creating RAM disk workspace at: $SHM_WORKDIR"
-mkdir -p $SHM_WORKDIR
+echo "Creating RAM disk workspace at: $NVME_WORKDIR"
+mkdir -p $NVME_WORKDIR
 
 echo "Copying required source files to RAM disk..."
-cp $NFS_WORKDIR/*.py $SHM_WORKDIR/
-cp -r $NFS_WORKDIR/AMSS_NCKU_source $SHM_WORKDIR/
+cp $NFS_WORKDIR/*.py $NVME_WORKDIR/
+cp -r $NFS_WORKDIR/AMSS_NCKU_source $NVME_WORKDIR/
 
 cleanup() {
     echo "Caught exit signal or job finished. Performing final data sync..."
     trap '' EXIT INT TERM
     
-    if [ -d "$SHM_WORKDIR/GW150914" ]; then
-        rsync -a --update $SHM_WORKDIR/GW150914/ $NFS_WORKDIR/GW150914/
+    if [ -d "$NVME_WORKDIR/GW150914" ]; then
+        rsync -a --update $NVME_WORKDIR/GW150914/ $NFS_WORKDIR/GW150914/
         echo "Successfully synced GW150914 to NFS."
     else
         echo "Warning: GW150914 directory not found in RAM disk. Did the program fail early?"
     fi
     
-    rm -rf $SHM_WORKDIR
+    rm -rf $NVME_WORKDIR
     echo "Job exit at $(date)"
 }
 
@@ -57,7 +57,7 @@ export OMP_PLACES=cores
 # export I_MPI_CUDA_SUPPORT=1
 # export CUDA_VISIBLE_DEVICES=0
 
-cd $SHM_WORKDIR
+cd $NVME_WORKDIR
 
 echo "Starting full AMSS Python pipeline in RAM disk..."
 
