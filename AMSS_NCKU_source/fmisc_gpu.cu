@@ -445,55 +445,55 @@ __global__ void apply_symmetry_bd_fused_kernel(
     double* __restrict__ betax, double* __restrict__ betay, double* __restrict__ betaz,
     double* __restrict__ dtSfx, double* __restrict__ dtSfy, double* __restrict__ dtSfz
 ) {
-    int i_pad = blockIdx.x * blockDim.x + threadIdx.x;
-    int j_pad = blockIdx.y * blockDim.y + threadIdx.y;
-    int k_pad = blockIdx.z * blockDim.z + threadIdx.z;
+    // int i_pad = blockIdx.x * blockDim.x + threadIdx.x;
+    // int j_pad = blockIdx.y * blockDim.y + threadIdx.y;
+    // int k_pad = blockIdx.z * blockDim.z + threadIdx.z;
 
-    if (i_pad >= pextc0 || j_pad >= pextc1 || k_pad >= pextc2) return;
+    // if (i_pad >= pextc0 || j_pad >= pextc1 || k_pad >= pextc2) return;
 
-    int i = i_pad - ghost_width;
-    int j = j_pad - ghost_width;
-    int k = k_pad - ghost_width;
+    // int i = i_pad - ghost_width;
+    // int j = j_pad - ghost_width;
+    // int k = k_pad - ghost_width;
 
-    if (i >= 0 && j >= 0 && k >= 0) {
-        return; 
-    }
+    // if (i >= 0 && j >= 0 && k >= 0) {
+    //     return; 
+    // }
 
-    int out_idx = (k * pextc1 + j) * pextc0 + i;
+    // int out_idx = (k * pextc1 + j) * pextc0 + i;
 
-    constexpr double SYM = 1.0;
-    constexpr double ANTI = -1.0;
+    // constexpr double SYM = 1.0;
+    // constexpr double ANTI = -1.0;
 
-    chi[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, chi,   i, j, k, SYM, SYM, SYM);
-    trK[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, trK,   i, j, k, SYM, SYM, SYM);
-    dxx[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dxx,   i, j, k, SYM, SYM, SYM);
-    dyy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dyy,   i, j, k, SYM, SYM, SYM);
-    dzz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dzz,   i, j, k, SYM, SYM, SYM);
+    // chi[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, chi,   i, j, k, SYM, SYM, SYM);
+    // trK[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, trK,   i, j, k, SYM, SYM, SYM);
+    // dxx[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dxx,   i, j, k, SYM, SYM, SYM);
+    // dyy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dyy,   i, j, k, SYM, SYM, SYM);
+    // dzz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dzz,   i, j, k, SYM, SYM, SYM);
     
-    gxy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, gxy,   i, j, k, ANTI, ANTI, SYM);
-    gxz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, gxz,   i, j, k, ANTI, SYM, ANTI);
-    gyz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, gyz,   i, j, k, SYM, ANTI, ANTI);
+    // gxy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, gxy,   i, j, k, ANTI, ANTI, SYM);
+    // gxz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, gxz,   i, j, k, ANTI, SYM, ANTI);
+    // gyz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, gyz,   i, j, k, SYM, ANTI, ANTI);
     
-    Axx[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Axx,   i, j, k, SYM, SYM, SYM);
-    Ayy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Ayy,   i, j, k, SYM, SYM, SYM);
-    Azz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Azz,   i, j, k, SYM, SYM, SYM);
-    Axy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Axy,   i, j, k, ANTI, ANTI, SYM);
-    Axz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Axz,   i, j, k, ANTI, SYM, ANTI);
-    Ayz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Ayz,   i, j, k, SYM, ANTI, ANTI);
+    // Axx[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Axx,   i, j, k, SYM, SYM, SYM);
+    // Ayy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Ayy,   i, j, k, SYM, SYM, SYM);
+    // Azz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Azz,   i, j, k, SYM, SYM, SYM);
+    // Axy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Axy,   i, j, k, ANTI, ANTI, SYM);
+    // Axz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Axz,   i, j, k, ANTI, SYM, ANTI);
+    // Ayz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Ayz,   i, j, k, SYM, ANTI, ANTI);
     
-    Gamx[out_idx]  = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamx,  i, j, k, ANTI, SYM, SYM);
-    Gamy[out_idx]  = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamy,  i, j, k, SYM, ANTI, SYM);
-    Gamz[out_idx]  = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamz,  i, j, k, SYM, SYM, ANTI);
+    // Gamx[out_idx]  = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamx,  i, j, k, ANTI, SYM, SYM);
+    // Gamy[out_idx]  = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamy,  i, j, k, SYM, ANTI, SYM);
+    // Gamz[out_idx]  = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamz,  i, j, k, SYM, SYM, ANTI);
     
-    Lap[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Lap,   i, j, k, SYM, SYM, SYM);
+    // Lap[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Lap,   i, j, k, SYM, SYM, SYM);
     
-    betax[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, betax, i, j, k, ANTI, SYM, SYM);
-    betay[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, betay, i, j, k, SYM, ANTI, SYM);
-    betaz[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, betaz, i, j, k, SYM, SYM, ANTI);
+    // betax[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, betax, i, j, k, ANTI, SYM, SYM);
+    // betay[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, betay, i, j, k, SYM, ANTI, SYM);
+    // betaz[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, betaz, i, j, k, SYM, SYM, ANTI);
     
-    dtSfx[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfx, i, j, k, ANTI, SYM, SYM);
-    dtSfy[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfy, i, j, k, SYM, ANTI, SYM);
-    dtSfz[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfz, i, j, k, SYM, SYM, ANTI);
+    // dtSfx[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfx, i, j, k, ANTI, SYM, SYM);
+    // dtSfy[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfy, i, j, k, SYM, ANTI, SYM);
+    // dtSfz[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfz, i, j, k, SYM, SYM, ANTI);
 }
 
 void gpu_apply_symmetry_bd(
@@ -507,16 +507,16 @@ void gpu_apply_symmetry_bd(
     double* betax, double* betay, double* betaz,
     double* dtSfx, double* dtSfy, double* dtSfz
 ) {
-    dim3 threads(32, 8, 1);
-    dim3 grid((pextc0 + threads.x - 1) / threads.x,
-              (pextc1 + threads.y - 1) / threads.y,
-              (pextc2 + threads.z - 1) / threads.z);
+    // dim3 threads(32, 8, 1);
+    // dim3 grid((pextc0 + threads.x - 1) / threads.x,
+    //           (pextc1 + threads.y - 1) / threads.y,
+    //           (pextc2 + threads.z - 1) / threads.z);
 
-    apply_symmetry_bd_fused_kernel<<<grid, threads, 0, stream>>>(
-        extc0, extc1, extc2, pextc0, pextc1, pextc2,
-        chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-        Axx, Axy, Axz, Ayy, Ayz, Azz,
-        Gamx, Gamy, Gamz, Lap,
-        betax, betay, betaz, dtSfx, dtSfy, dtSfz
-    );
+    // apply_symmetry_bd_fused_kernel<<<grid, threads, 0, stream>>>(
+    //     extc0, extc1, extc2, pextc0, pextc1, pextc2,
+    //     chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
+    //     Axx, Axy, Axz, Ayy, Ayz, Azz,
+    //     Gamx, Gamy, Gamz, Lap,
+    //     betax, betay, betaz, dtSfx, dtSfy, dtSfz
+    // );
 }

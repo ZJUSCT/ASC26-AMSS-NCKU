@@ -3,6 +3,8 @@
 #include "fmisc.h"
 #include "fmisc_gpu.cuh"
 
+#include "gpu_misc.cuh"
+
 #include <cuda_runtime.h>
 #include <cmath>
 #include <cstdio>
@@ -52,33 +54,16 @@ __global__ void prolong3_kernel(
     int block_j_start = j_start + blockIdx.y * blockDim.y;
     int block_k_start = k_start + blockIdx.z * blockDim.z;
 
-    // 计算当前 Block 需要加载的粗网格基准点（包含了 -2 的幽灵区偏移）
     int base_c_i = (block_i_start + lbf0) / 2 - lbc0 - 2;
     int base_c_j = (block_j_start + lbf1) / 2 - lbc1 - 2;
     int base_c_k = (block_k_start + lbf2) / 2 - lbc2 - 2;
 
-    // ==========================================
-    // 2. 协同加载阶段 (Cooperative Load)
-    // 256 个线程去搬运 800 个数据，每个线程大概搬运 3~4 个
-    // ==========================================
-    for (int idx = tid; idx < 800; idx += 256) {
-        // 1D 索引还原为 Tile 内部的 3D 偏移
-        int loc_k = idx / 100;
-        int rem   = idx % 100;
-        int loc_j = rem / 10;
-        int loc_i = rem % 10;
-
-        // 调用对称取值函数，直接从 Global Memory 存入 Shared Memory
-        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-            3, 
-            extc0, extc1, extc2, 
-            pextc0, pextc1, pextc2, // 传入 stride
-            d_src_c,
-            base_c_i + loc_i, base_c_j + loc_j, base_c_k + loc_k,
-            SoA0, SoA1, SoA2
-        );
-    }
-
+    load_and_sym_smem_generic<10, 10, 8, 256>(
+        3, smem, d_src_c,
+        extc0, extc1, extc2, pextc0, pextc1, pextc2,
+        base_c_i, base_c_j, base_c_k,
+        SoA0, SoA1, SoA2
+    );
     __syncthreads();
 
     // ==========================================
@@ -243,22 +228,12 @@ __global__ void restrict3_kernel(
     int base_f_j = 2 * (block_j_start + lbc1) - lbf1 - 3;
     int base_f_k = 2 * (block_k_start + lbc2) - lbf2 - 3;
 
-    for (int idx = tid; idx < 4800; idx += 256) {
-        int loc_k = idx / 400;
-        int rem   = idx % 400;
-        int loc_j = rem / 20;
-        int loc_i = rem % 20;
-
-        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-            2,
-            extf0, extf1, extf2,
-            pextf0, pextf1, pextf2, // 使用 padding stride
-            d_src_f,
-            base_f_i + loc_i, base_f_j + loc_j, base_f_k + loc_k,
-            SoA0, SoA1, SoA2
-        );
-    }
-
+    load_and_sym_smem_generic<20, 20, 12, 256>(
+        2, smem, d_src_f,
+        extf0, extf1, extf2, pextf0, pextf1, pextf2,
+        base_f_i, base_f_j, base_f_k,
+        SoA0, SoA1, SoA2
+    );
     __syncthreads();
 
     int i_local = blockIdx.x * blockDim.x + threadIdx.x;

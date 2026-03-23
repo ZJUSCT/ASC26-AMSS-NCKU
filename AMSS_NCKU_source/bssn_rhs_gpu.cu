@@ -518,8 +518,6 @@ __global__ void bssn_advection_dissipation_kernel(
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int dims[3] = {ex0, ex1, ex2};
-    int pdims[3] = {pex0, pex1, pex2};
     int block_i = blockIdx.x * blockDim.x;
     int block_j = blockIdx.y * blockDim.y;
     int block_k = blockIdx.z * blockDim.z;
@@ -572,8 +570,23 @@ __global__ void bssn_advection_dissipation_kernel(
         edx = eps / 64.0 / dX; edy = eps / 64.0 / dY; edz = eps / 64.0 / dZ;
     }
 
+    // =========================================================================
+    // SMEM 声明：数据缓存 (31.3 KB) + 映射缓存 (9.8 KB) = 41.1 KB 完美落位！
+    // =========================================================================
     __shared__ double smem[2][TILE_Z_3][TILE_Y_3][TILE_X_3];
+    __shared__ int smem_gidx[TILE_SIZE_3];
+    __shared__ char smem_flip[TILE_SIZE_3];
 
+    // 整个 Block 只计算一次映射
+    build_smem_mapping_rad3(
+        3, smem_gidx, smem_flip,
+        ex0, ex1, ex2, pex0, pex1, pex2,
+        block_i - 3, block_j - 3, block_k - 3
+    );
+
+    // =========================================================================
+    // 循环加载与计算：毫无几何算术负担的极速滑行
+    // =========================================================================
     for (int step = 0; step < 12; ++step) {
         const double* fA = nullptr; const double* fB = nullptr;
         double* f_rhsA = nullptr;   double* f_rhsB = nullptr;
@@ -619,8 +632,11 @@ __global__ void bssn_advection_dissipation_kernel(
                 fB = dtSfz; f_rhsB = dtSfz_rhs; S1B = SYM;  S2B = SYM;  S3B = ANTI; break;
         }
 
-        load_2_fields_to_smem_rad3(smem, fA, fB, dims, pdims, block_i, block_j, block_k, S1A, S2A, S3A, S1B, S2B, S3B);
-        __syncthreads(); 
+        // ====== 极速读取映射表，无分支填充 SMEM ======
+        load_mapped_2_fields_rad3(
+            smem, fA, fB, smem_gidx, smem_flip, 
+            S1A, S2A, S3A, S1B, S2B, S3B
+        );
 
         if (is_valid_point) {
             int tx = threadIdx.x + 3;
@@ -888,7 +904,7 @@ void gpu_compute_rhs_bssn_launch(
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int co
 ) {
-    dim3 block(DIMX, DIMY, DIMZ);
+    dim3 block(GPU_DIM_X, GPU_DIM_Y, GPU_DIM_Z);
     dim3 grid(
         (ex[0] + block.x - 1) / block.x,
         (ex[1] + block.y - 1) / block.y,
