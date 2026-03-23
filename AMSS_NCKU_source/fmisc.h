@@ -324,4 +324,30 @@ void gpu_global_interp_amr_launch(
     double* d_shellf
 );
 
+#define MAX_FUSED_VARS 32
+
+struct FusedVars {
+    int num_vars;
+    double* ptrs[MAX_FUSED_VARS];
+    double SoA0[MAX_FUSED_VARS];
+    double SoA1[MAX_FUSED_VARS];
+    double SoA2[MAX_FUSED_VARS];
+};
+
+void gpu_fused_pack_launch(
+    cudaStream_t stream, 
+    FusedVars vars, double* d_dst_1d,
+    int src_nx, int src_ny, 
+    int dst_nx, int dst_ny, int dst_nz,
+    int off_x, int off_y, int off_z
+);
+
+void gpu_fused_unpack_launch(
+    cudaStream_t stream, 
+    const double* d_src_1d, FusedVars vars,
+    int dst_nx, int dst_ny, 
+    int src_nx, int src_ny, int src_nz,
+    int off_x, int off_y, int off_z
+);
+
 #endif /* FMISC_H */

@@ -10,6 +10,138 @@
 #include "MPatch.h"
 #include "helper.h"
 
+// int Parallel::gpu_data_packer(
+//     double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
+//     MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry
+// ) {
+//     int myrank;
+//     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
+
+//     int DIM = dim;
+
+//     if (dir != PACK && dir != UNPACK) {
+//         cout << "error dir " << dir << " for data_packer " << endl;
+//         MPI_Abort(MPI_COMM_WORLD, 1);
+//     }
+
+//     int size_out = 0;
+
+//     if (!src || !dst) return size_out;
+
+//     MyList<var> *varls, *varld;
+
+//     varls = VarLists;
+//     varld = VarListd;
+//     while (varls && varld) {
+//         varls = varls->next;
+//         varld = varld->next;
+//     }
+
+//     if (varls || varld) {
+//         cout << "error in short data packer, var lists does not match." << endl;
+//         MPI_Abort(MPI_COMM_WORLD, 1);
+//     }
+
+//     int type; /* 1 copy, 2 restrict, 3 prolong */
+//     if (src->data->Bg->lev == dst->data->Bg->lev) type = 1;
+//     else if (src->data->Bg->lev > dst->data->Bg->lev) type = 2;
+//     else type = 3;
+    
+//     while (src && dst) {
+//         if (
+//             (dir == PACK && dst->data->Bg->rank == rank_in && src->data->Bg->rank == myrank) ||
+//             (dir == UNPACK && src->data->Bg->rank == rank_in && dst->data->Bg->rank == myrank)
+//         ) {
+//             varls = VarLists;
+//             varld = VarListd;
+//             while (varls && varld) {
+//                 if (d_data) {
+//                     if (dir == PACK) {
+//                         double* d_dst_ptr = d_data + size_out; 
+//                         double* d_src_ptr = src->data->Bg->d_fgfs[varls->data->sgfn];
+
+//                         switch (type) {
+//                         case 1: {
+//                             double dx = (src->data->Bg->bbox[3] - src->data->Bg->bbox[0]) / src->data->Bg->shape[0];
+//                             double dy = (src->data->Bg->bbox[4] - src->data->Bg->bbox[1]) / src->data->Bg->shape[1];
+//                             double dz = (src->data->Bg->bbox[5] - src->data->Bg->bbox[2]) / src->data->Bg->shape[2];
+
+//                             // 计算幽灵区在源大网格中的 0-based 起始索引偏移 (使用 std::trunc 对齐 Fortran 的 idint)
+//                             int off_x = (int)std::trunc((dst->data->llb[0] - src->data->Bg->bbox[0]) / dx + 0.4);
+//                             int off_y = (int)std::trunc((dst->data->llb[1] - src->data->Bg->bbox[1]) / dy + 0.4);
+//                             int off_z = (int)std::trunc((dst->data->llb[2] - src->data->Bg->bbox[2]) / dz + 0.4);
+
+//                             gpu_pack_launch(
+//                                 src->data->Bg->stream, 
+//                                 d_src_ptr, d_dst_ptr,
+//                                 src->data->Bg->shape[0], src->data->Bg->shape[1], // 源 3D 数组的 XY 维度
+//                                 dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], // 目标幽灵区的大小
+//                                 off_x, off_y, off_z
+//                             );
+//                             break;
+//                         }
+
+//                         case 2: {
+//                             gpu_restrict3_launch(
+//                                 src->data->Bg->stream,
+//                                 d_src_ptr, d_dst_ptr, // src_f, dst_c
+//                                 dst->data->llb, dst->data->uub, dst->data->shape,        
+//                                 src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
+//                                 dst->data->llb, dst->data->uub, 
+//                                 varls->data->SoA, Symmetry
+//                             );
+//                             break;
+//                         }
+
+//                         case 3: {
+//                             gpu_prolong3_launch(
+//                                 src->data->Bg->stream,
+//                                 d_src_ptr, d_dst_ptr, // src_c, dst_f
+//                                 src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
+//                                 dst->data->llb, dst->data->uub, dst->data->shape,        
+//                                 dst->data->llb, dst->data->uub, 
+//                                 varls->data->SoA, Symmetry
+//                             );
+//                             break;
+//                         }
+//                         }
+//                     }
+                    
+//                     if (dir == UNPACK) {
+//                         double* d_src_ptr = d_data + size_out;
+//                         double* d_dst_ptr = dst->data->Bg->d_fgfs[varld->data->sgfn];
+
+//                         double dx = (dst->data->Bg->bbox[3] - dst->data->Bg->bbox[0]) / dst->data->Bg->shape[0];
+//                         double dy = (dst->data->Bg->bbox[4] - dst->data->Bg->bbox[1]) / dst->data->Bg->shape[1];
+//                         double dz = (dst->data->Bg->bbox[5] - dst->data->Bg->bbox[2]) / dst->data->Bg->shape[2];
+
+//                         // 计算收到的一维幽灵区数据在目标大网格中的 0-based 写入起始索引
+//                         int off_x = (int)std::trunc((dst->data->llb[0] - dst->data->Bg->bbox[0]) / dx + 0.4);
+//                         int off_y = (int)std::trunc((dst->data->llb[1] - dst->data->Bg->bbox[1]) / dy + 0.4);
+//                         int off_z = (int)std::trunc((dst->data->llb[2] - dst->data->Bg->bbox[2]) / dz + 0.4);
+
+//                         gpu_unpack_launch(
+//                             dst->data->Bg->stream, 
+//                             d_src_ptr, d_dst_ptr,
+//                             dst->data->Bg->shape[0], dst->data->Bg->shape[1], // 目标 3D 数组的 XY 维度
+//                             dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], // 收到幽灵区数据的大小
+//                             off_x, off_y, off_z
+//                         );
+//                     }
+//                 }
+//                 size_out += dst->data->shape[0] * dst->data->shape[1] * dst->data->shape[2];
+//                 varls = varls->next;
+//                 varld = varld->next;
+//             }
+//         }
+//         dst = dst->next;
+//         src = src->next;
+//     }
+//     GPUManager::getInstance().synchronize_all();
+
+//     return size_out;
+// }
+
 int Parallel::gpu_data_packer(
     double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
     MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry
@@ -54,53 +186,72 @@ int Parallel::gpu_data_packer(
         ) {
             varls = VarLists;
             varld = VarListd;
+            
+            // 增加内层分批循环，防止变量总数超过 MAX_FUSED_VARS
             while (varls && varld) {
+                FusedVars fused_vars;
+                fused_vars.num_vars = 0;
+                
+                while (varls && varld && fused_vars.num_vars < MAX_FUSED_VARS) {
+                    if (dir == PACK) {
+                        fused_vars.ptrs[fused_vars.num_vars] = src->data->Bg->d_fgfs[varls->data->sgfn];
+                    } else if (dir == UNPACK) {
+                        fused_vars.ptrs[fused_vars.num_vars] = dst->data->Bg->d_fgfs[varld->data->sgfn];
+                    }
+                    
+                    fused_vars.SoA0[fused_vars.num_vars] = varls->data->SoA[0];
+                    fused_vars.SoA1[fused_vars.num_vars] = varls->data->SoA[1];
+                    fused_vars.SoA2[fused_vars.num_vars] = varls->data->SoA[2];
+                    
+                    fused_vars.num_vars++;
+                    varls = varls->next;
+                    varld = varld->next;
+                }
+
                 if (d_data) {
                     if (dir == PACK) {
                         double* d_dst_ptr = d_data + size_out; 
-                        double* d_src_ptr = src->data->Bg->d_fgfs[varls->data->sgfn];
 
                         switch (type) {
-                        case 1: {
+                        case 1: { // COPY (PACK)
                             double dx = (src->data->Bg->bbox[3] - src->data->Bg->bbox[0]) / src->data->Bg->shape[0];
                             double dy = (src->data->Bg->bbox[4] - src->data->Bg->bbox[1]) / src->data->Bg->shape[1];
                             double dz = (src->data->Bg->bbox[5] - src->data->Bg->bbox[2]) / src->data->Bg->shape[2];
 
-                            // 计算幽灵区在源大网格中的 0-based 起始索引偏移 (使用 std::trunc 对齐 Fortran 的 idint)
                             int off_x = (int)std::trunc((dst->data->llb[0] - src->data->Bg->bbox[0]) / dx + 0.4);
                             int off_y = (int)std::trunc((dst->data->llb[1] - src->data->Bg->bbox[1]) / dy + 0.4);
                             int off_z = (int)std::trunc((dst->data->llb[2] - src->data->Bg->bbox[2]) / dz + 0.4);
 
-                            gpu_pack_launch(
+                            gpu_fused_pack_launch(
                                 src->data->Bg->stream, 
-                                d_src_ptr, d_dst_ptr,
-                                src->data->Bg->shape[0], src->data->Bg->shape[1], // 源 3D 数组的 XY 维度
-                                dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], // 目标幽灵区的大小
+                                fused_vars, d_dst_ptr,
+                                src->data->Bg->shape[0], src->data->Bg->shape[1], 
+                                dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], 
                                 off_x, off_y, off_z
                             );
                             break;
                         }
 
-                        case 2: {
-                            gpu_restrict3_launch(
+                        case 2: { // RESTRICT
+                            gpu_fused_restrict3_launch(
                                 src->data->Bg->stream,
-                                d_src_ptr, d_dst_ptr, // src_f, dst_c
+                                fused_vars, d_dst_ptr,
                                 dst->data->llb, dst->data->uub, dst->data->shape,        
                                 src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
                                 dst->data->llb, dst->data->uub, 
-                                varls->data->SoA, Symmetry
+                                Symmetry
                             );
                             break;
                         }
 
-                        case 3: {
-                            gpu_prolong3_launch(
+                        case 3: { // PROLONG
+                            gpu_fused_prolong3_launch(
                                 src->data->Bg->stream,
-                                d_src_ptr, d_dst_ptr, // src_c, dst_f
+                                fused_vars, d_dst_ptr,
                                 src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
                                 dst->data->llb, dst->data->uub, dst->data->shape,        
                                 dst->data->llb, dst->data->uub, 
-                                varls->data->SoA, Symmetry
+                                Symmetry
                             );
                             break;
                         }
@@ -109,29 +260,28 @@ int Parallel::gpu_data_packer(
                     
                     if (dir == UNPACK) {
                         double* d_src_ptr = d_data + size_out;
-                        double* d_dst_ptr = dst->data->Bg->d_fgfs[varld->data->sgfn];
 
                         double dx = (dst->data->Bg->bbox[3] - dst->data->Bg->bbox[0]) / dst->data->Bg->shape[0];
                         double dy = (dst->data->Bg->bbox[4] - dst->data->Bg->bbox[1]) / dst->data->Bg->shape[1];
                         double dz = (dst->data->Bg->bbox[5] - dst->data->Bg->bbox[2]) / dst->data->Bg->shape[2];
 
-                        // 计算收到的一维幽灵区数据在目标大网格中的 0-based 写入起始索引
                         int off_x = (int)std::trunc((dst->data->llb[0] - dst->data->Bg->bbox[0]) / dx + 0.4);
                         int off_y = (int)std::trunc((dst->data->llb[1] - dst->data->Bg->bbox[1]) / dy + 0.4);
                         int off_z = (int)std::trunc((dst->data->llb[2] - dst->data->Bg->bbox[2]) / dz + 0.4);
 
-                        gpu_unpack_launch(
+                        gpu_fused_unpack_launch(
                             dst->data->Bg->stream, 
-                            d_src_ptr, d_dst_ptr,
-                            dst->data->Bg->shape[0], dst->data->Bg->shape[1], // 目标 3D 数组的 XY 维度
-                            dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], // 收到幽灵区数据的大小
+                            d_src_ptr, fused_vars,
+                            dst->data->Bg->shape[0], dst->data->Bg->shape[1], 
+                            dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], 
                             off_x, off_y, off_z
                         );
                     }
                 }
-                size_out += dst->data->shape[0] * dst->data->shape[1] * dst->data->shape[2];
-                varls = varls->next;
-                varld = varld->next;
+                
+                // 统一累加 size_out，保证下一次循环的起始指针完全正确
+                int single_var_size = dst->data->shape[0] * dst->data->shape[1] * dst->data->shape[2];
+                size_out += single_var_size * fused_vars.num_vars;
             }
         }
         dst = dst->next;

@@ -4,6 +4,7 @@
 #include <iostream>
 #include "gpu_manager.h"
 #include "fmisc_gpu.cuh"
+#include "fmisc.h"
 
 __global__ void lowerboundset_kernel(int n, double* chi0, double TINNY) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -387,5 +388,93 @@ void gpu_global_interp_amr_launch(
         shape_0, shape_1, shape_2, d_X_0, d_X_1, d_X_2, d_field,
         ordn, SoA_0, SoA_1, SoA_2, Symmetry, 
         var_idx, num_var, d_shellf
+    );
+}
+
+// ==========================================
+// Fused Pack Kernel
+// ==========================================
+__global__ void gpu_fused_pack_kernel(
+    FusedVars vars,
+    double* __restrict__ dst_1d,
+    int src_nx, int src_ny, 
+    int dst_nx, int dst_ny, int dst_nz,
+    int off_x, int off_y, int off_z
+) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    int total_per_var = dst_nx * dst_ny * dst_nz;
+    if (idx >= total_per_var) return;
+    
+    int i = idx % dst_nx;
+    int j = (idx / dst_nx) % dst_ny;
+    int k = idx / (dst_nx * dst_ny);
+    
+    int src_idx = (k + off_z) * (src_nx * src_ny) + (j + off_y) * src_nx + (i + off_x);
+    
+    // 融合：一次性打包所有变量
+    for (int v = 0; v < vars.num_vars; ++v) {
+        dst_1d[v * total_per_var + idx] = vars.ptrs[v][src_idx];
+    }
+}
+
+void gpu_fused_pack_launch(
+    cudaStream_t stream, 
+    FusedVars vars, double* d_dst_1d,
+    int src_nx, int src_ny, 
+    int dst_nx, int dst_ny, int dst_nz,
+    int off_x, int off_y, int off_z
+) {
+    if (vars.num_vars == 0) return;
+    int n = dst_nx * dst_ny * dst_nz;
+    int block = 256;
+    int grid = (n + block - 1) / block;
+    gpu_fused_pack_kernel<<<grid, block, 0, stream>>>(
+        vars, d_dst_1d, 
+        src_nx, src_ny, dst_nx, dst_ny, dst_nz, 
+        off_x, off_y, off_z
+    );
+}
+
+// ==========================================
+// Fused Unpack Kernel
+// ==========================================
+__global__ void gpu_fused_unpack_kernel(
+    const double* __restrict__ src_1d, 
+    FusedVars vars,
+    int dst_nx, int dst_ny, 
+    int src_nx, int src_ny, int src_nz,
+    int off_x, int off_y, int off_z
+) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    int total_per_var = src_nx * src_ny * src_nz;
+    if (idx >= total_per_var) return;
+    
+    int i = idx % src_nx;
+    int j = (idx / src_nx) % src_ny;
+    int k = idx / (src_nx * src_ny);
+    
+    int dst_idx = (k + off_z) * (dst_nx * dst_ny) + (j + off_y) * dst_nx + (i + off_x);
+    
+    // 融合：一次性解包所有变量
+    for (int v = 0; v < vars.num_vars; ++v) {
+        vars.ptrs[v][dst_idx] = src_1d[v * total_per_var + idx];
+    }
+}
+
+void gpu_fused_unpack_launch(
+    cudaStream_t stream, 
+    const double* d_src_1d, FusedVars vars,
+    int dst_nx, int dst_ny, 
+    int src_nx, int src_ny, int src_nz,
+    int off_x, int off_y, int off_z
+) {
+    if (vars.num_vars == 0) return;
+    int n = src_nx * src_ny * src_nz;
+    int block = 256;
+    int grid = (n + block - 1) / block;
+    gpu_fused_unpack_kernel<<<grid, block, 0, stream>>>(
+        d_src_1d, vars, 
+        dst_nx, dst_ny, src_nx, src_ny, src_nz, 
+        off_x, off_y, off_z
     );
 }
