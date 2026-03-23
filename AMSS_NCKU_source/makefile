@@ -80,7 +80,8 @@ $(C++FILES_GPU): Block.h enforce_algebra.h fmisc.h initial_puncture.h macrodef.h
 	     NullShellPatch.h initial_maxwell.h bssnEM_class.h getnpem2.h\
 	     empart.h NullNews.h kodiss.h Parallel_bam.h ricci_gamma.h\
              initial_null2.h NullShellPatch2.h \
-             bssn_gpu_class.h bssn_macro.h helper.h
+             bssn_gpu_class.h bssn_macro.h helper.h \
+			 gpu_fusion.h
              
 $(AHFDOBJS): cctk.h cctk_Config.h cctk_Types.h cctk_Constants.h myglobal.h
 
@@ -89,7 +90,8 @@ $(C++FILES) $(C++FILES_GPU) $(AHFDOBJS) $(CUDAFILES): macrodef.h
 TwoPunctureFILES: TwoPunctures.h
 
 $(CUDAFILES): kodiss.h derivatives.h gpu_manager.h fmisc.h rungekutta4_rout.h sommerfeld_rout.h derivatives.h \
-			  fmisc_gpu.cuh diff_new_gpu.cuh misc_gpu.cuh lopsidediff_gpu.cuh kodiss_gpu.cuh bssn_rhs_gpu.cuh
+			  fmisc_gpu.cuh diff_new_gpu.cuh misc_gpu.cuh lopsidediff_gpu.cuh kodiss_gpu.cuh bssn_rhs_gpu.cuh \
+			  gpu_fusion.h
 
 misc.o : zbesh.o
 

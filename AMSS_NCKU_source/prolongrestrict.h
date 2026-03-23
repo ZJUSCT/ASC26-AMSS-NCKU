@@ -52,7 +52,7 @@ extern "C"
 					   double *, double *, double *, int &);
 }
 
-#include "fmisc.h"
+#include "gpu_fusion.h"
 
 void gpu_prolong3_launch(
     cudaStream_t stream,

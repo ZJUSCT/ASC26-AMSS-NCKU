@@ -324,15 +324,7 @@ void gpu_global_interp_amr_launch(
     double* d_shellf
 );
 
-#define MAX_FUSED_VARS 32
-
-struct FusedVars {
-    int num_vars;
-    double* ptrs[MAX_FUSED_VARS];
-    double SoA0[MAX_FUSED_VARS];
-    double SoA1[MAX_FUSED_VARS];
-    double SoA2[MAX_FUSED_VARS];
-};
+#include "gpu_fusion.h"
 
 void gpu_fused_pack_launch(
     cudaStream_t stream, 
@@ -349,23 +341,6 @@ void gpu_fused_unpack_launch(
     int src_nx, int src_ny, int src_nz,
     int off_x, int off_y, int off_z
 );
-
-// 用于 t+dt, t -> t+a*dt 的三变量插值
-struct FusedTimeVars3 {
-    int num_vars;
-    double* ptrs1[MAX_FUSED_VARS];
-    double* ptrs2[MAX_FUSED_VARS];
-    double* ptrs3[MAX_FUSED_VARS];
-};
-
-// 用于 t+dt, t, t-dt -> t+a*dt 的四变量插值
-struct FusedTimeVars4 {
-    int num_vars;
-    double* ptrs1[MAX_FUSED_VARS];
-    double* ptrs2[MAX_FUSED_VARS];
-    double* ptrs3[MAX_FUSED_VARS];
-    double* ptrs4[MAX_FUSED_VARS];
-};
 
 void gpu_fused_time_interp_3_launch(cudaStream_t stream, const int ext[3], FusedTimeVars3 vars, int tindex);
 
