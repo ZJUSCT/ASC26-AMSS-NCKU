@@ -73,4 +73,26 @@ void gpu_sommerfeld_routbam_launch(
     double velocity, const double SoA[3], int Symmetry
 );
 
+#include "gpu_fusion.h"
+
+void gpu_fused_sommerfeld_rout_launch(
+    cudaStream_t &stream,
+    int ex[3],
+    const double* d_X, const double* d_Y, const double* d_Z,
+    double xmin, double ymin, double zmin,
+    double xmax, double ymax, double zmax,
+    double dT, const double* d_chi0, const double* d_Lap0,
+    FusedSommerfeldVars vars,
+    int Symmetry, int precor
+);
+
+void gpu_fused_sommerfeld_routbam_launch(
+    cudaStream_t &stream,
+    int ex[3],
+    const double* d_X, const double* d_Y, const double* d_Z,
+    double xmin, double ymin, double zmin,
+    double xmax, double ymax, double zmax,
+    FusedSommerfeldVars vars, int Symmetry
+);
+
 #endif /* SOMMERFELD_ROUT_H */

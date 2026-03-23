@@ -134,38 +134,80 @@ void bssn_class::Step_GPU(int lev, int YN) {
 
 				MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varlrhs = RHSList; // we do not check the correspondence here
 				while (varl0) {
-					if (lev == 0) { // sommerfeld indeed
-						gpu_sommerfeld_routbam_launch(
-							cg->stream,
-							cg->shape,
-							cg->d_X[0], cg->d_X[1], cg->d_X[2],
-							Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-							cg->d_fgfs[varlrhs->data->sgfn],
-							cg->d_fgfs[varl0->data->sgfn], varl0->data->propspeed, varl0->data->SoA,
-							Symmetry
-						);
-					}
-					gpu_rungekutta4_rout_launch(
-						cg->stream,
-						cg->shape, dT_lev, 
-						cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl->data->sgfn], cg->d_fgfs[varlrhs->data->sgfn], iter_count
-					);
-					if (lev > 0) {// fix BD point
-						gpu_sommerfeld_rout_launch(
-							cg->stream,
-							cg->shape,
-							cg->d_X[0], cg->d_X[1], cg->d_X[2],
-							Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-							dT_lev, cg->d_fgfs[phi0->sgfn],
-							cg->d_fgfs[Lap0->sgfn], cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl->data->sgfn], varl0->data->SoA,
-							Symmetry, cor
-						);
-					}
+                    FusedRK4Vars rk4_vars; rk4_vars.num_vars = 0;
+                    FusedSommerfeldVars somm_vars; somm_vars.num_vars = 0;
 
-					varl0 = varl0->next;
-					varl = varl->next;
-					varlrhs = varlrhs->next;
-				}
+                    while (varl0 && rk4_vars.num_vars < MAX_FUSED_VARS) {
+                        rk4_vars.f0[rk4_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
+                        rk4_vars.f1[rk4_vars.num_vars] = cg->d_fgfs[varl->data->sgfn];
+                        rk4_vars.f_rhs[rk4_vars.num_vars] = cg->d_fgfs[varlrhs->data->sgfn];
+
+                        somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
+                        somm_vars.f_out[somm_vars.num_vars] = lev == 0 ? cg->d_fgfs[varlrhs->data->sgfn] : cg->d_fgfs[varl->data->sgfn];
+                        somm_vars.propspeed[somm_vars.num_vars] = varl0->data->propspeed;
+                        somm_vars.SoA0[somm_vars.num_vars] = varl0->data->SoA[0];
+                        somm_vars.SoA1[somm_vars.num_vars] = varl0->data->SoA[1];
+                        somm_vars.SoA2[somm_vars.num_vars] = varl0->data->SoA[2];
+
+                        rk4_vars.num_vars++;
+                        somm_vars.num_vars++;
+
+                        varl0 = varl0->next; varl = varl->next; varlrhs = varlrhs->next;
+                    }
+
+                    if (lev == 0) {
+                        gpu_fused_sommerfeld_routbam_launch(
+                            cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                            Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+                            somm_vars, Symmetry
+                        );
+                    }
+
+                    gpu_fused_rungekutta4_rout_launch(cg->stream, cg->shape, dT_lev, rk4_vars, iter_count);
+
+                    if (lev > 0) {
+                        gpu_fused_sommerfeld_rout_launch(
+                            cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                            Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+                            dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
+                            somm_vars, Symmetry, cor // 记得在 Predictor 阶段这里用 pre，Corrector 用 cor
+                        );
+                    }
+                }
+				// while (varl0) {
+				// 	if (lev == 0) { // sommerfeld indeed
+				// 		gpu_sommerfeld_routbam_launch(
+				// 			cg->stream,
+				// 			cg->shape,
+				// 			cg->d_X[0], cg->d_X[1], cg->d_X[2],
+				// 			Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+				// 			cg->d_fgfs[varlrhs->data->sgfn],
+				// 			cg->d_fgfs[varl0->data->sgfn], varl0->data->propspeed, varl0->data->SoA,
+				// 			Symmetry
+				// 		);
+				// 	}
+				// 	gpu_rungekutta4_rout_launch(
+				// 		cg->stream,
+				// 		cg->shape, dT_lev, 
+				// 		cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl->data->sgfn], cg->d_fgfs[varlrhs->data->sgfn], iter_count
+				// 	);
+				// 	if (lev > 0) {// fix BD point
+				// 		gpu_sommerfeld_rout_launch(
+				// 			cg->stream,
+				// 			cg->shape,
+				// 			cg->d_X[0], cg->d_X[1], cg->d_X[2],
+				// 			Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+				// 			dT_lev, cg->d_fgfs[phi0->sgfn],
+				// 			cg->d_fgfs[Lap0->sgfn], cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl->data->sgfn], varl0->data->SoA,
+				// 			Symmetry, cor
+				// 		);
+				// 	}
+
+				// 	varl0 = varl0->next;
+				// 	varl = varl->next;
+				// 	varlrhs = varlrhs->next;
+				// }
+				
 				gpu_lowerboundset_launch(cg->stream, cg->shape, cg->d_fgfs[phi->sgfn], chitiny);
 			}
 			if (BP == Pp->data->ble)
@@ -245,34 +287,85 @@ void bssn_class::Step_GPU(int lev, int YN) {
 
 					MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varl1 = SynchList_cor, *varlrhs = RHSList; // we do not check the correspondence here
 					while (varl0) {
-						if (lev == 0) { // sommerfeld indeed
-							gpu_sommerfeld_routbam_launch(
-								cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-								Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-								cg->d_fgfs[varl1->data->sgfn],
-								cg->d_fgfs[varl->data->sgfn], varl0->data->propspeed, varl0->data->SoA,
-								Symmetry
-							);
-						}
-						gpu_rungekutta4_rout_launch(
-							cg->stream, cg->shape, dT_lev, 
-							cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varlrhs->data->sgfn], iter_count
-						);
-						if (lev > 0) { // fix BD point
-							gpu_sommerfeld_rout_launch(
-								cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-								Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-								dT_lev, cg->d_fgfs[phi0->sgfn],
-								cg->d_fgfs[Lap0->sgfn], cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl1->data->sgfn], varl0->data->SoA,
-								Symmetry, cor
-							);
-						}
+                        FusedRK4Vars rk4_vars; 
+                        rk4_vars.num_vars = 0;
+                        FusedSommerfeldVars somm_vars; 
+                        somm_vars.num_vars = 0;
 
-						varl0 = varl0->next;
-						varl = varl->next;
-						varl1 = varl1->next;
-						varlrhs = varlrhs->next;
-					}
+                        // 分批打包
+                        while (varl0 && rk4_vars.num_vars < MAX_FUSED_VARS) {
+                            rk4_vars.f0[rk4_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
+                            rk4_vars.f1[rk4_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn]; // Corrector 写入 varl1
+                            rk4_vars.f_rhs[rk4_vars.num_vars] = cg->d_fgfs[varlrhs->data->sgfn];
+
+                            somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
+                            // lev == 0 时输出到 rhs，否则输出到 varl1
+                            somm_vars.f_out[somm_vars.num_vars] = (lev == 0) ? cg->d_fgfs[varlrhs->data->sgfn] : cg->d_fgfs[varl1->data->sgfn];
+                            somm_vars.propspeed[somm_vars.num_vars] = varl0->data->propspeed;
+                            somm_vars.SoA0[somm_vars.num_vars] = varl0->data->SoA[0];
+                            somm_vars.SoA1[somm_vars.num_vars] = varl0->data->SoA[1];
+                            somm_vars.SoA2[somm_vars.num_vars] = varl0->data->SoA[2];
+
+                            rk4_vars.num_vars++;
+                            somm_vars.num_vars++;
+
+                            varl0 = varl0->next;
+                            varl = varl->next;
+                            varl1 = varl1->next;
+                            varlrhs = varlrhs->next;
+                        }
+
+                        if (lev == 0) { // sommerfeld indeed
+                            gpu_fused_sommerfeld_routbam_launch(
+                                cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                                Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+                                somm_vars, Symmetry
+                            );
+                        }
+                        
+                        gpu_fused_rungekutta4_rout_launch(
+                            cg->stream, cg->shape, dT_lev, 
+                            rk4_vars, iter_count
+                        );
+                        
+                        if (lev > 0) { // fix BD point
+                            gpu_fused_sommerfeld_rout_launch(
+                                cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                                Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+                                dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
+                                somm_vars, Symmetry, cor
+                            );
+                        }
+                    }
+					// while (varl0) {
+					// 	if (lev == 0) { // sommerfeld indeed
+					// 		gpu_sommerfeld_routbam_launch(
+					// 			cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+					// 			Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+					// 			cg->d_fgfs[varl1->data->sgfn],
+					// 			cg->d_fgfs[varl->data->sgfn], varl0->data->propspeed, varl0->data->SoA,
+					// 			Symmetry
+					// 		);
+					// 	}
+					// 	gpu_rungekutta4_rout_launch(
+					// 		cg->stream, cg->shape, dT_lev, 
+					// 		cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl1->data->sgfn], cg->d_fgfs[varlrhs->data->sgfn], iter_count
+					// 	);
+					// 	if (lev > 0) { // fix BD point
+					// 		gpu_sommerfeld_rout_launch(
+					// 			cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+					// 			Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+					// 			dT_lev, cg->d_fgfs[phi0->sgfn],
+					// 			cg->d_fgfs[Lap0->sgfn], cg->d_fgfs[varl0->data->sgfn], cg->d_fgfs[varl1->data->sgfn], varl0->data->SoA,
+					// 			Symmetry, cor
+					// 		);
+					// 	}
+
+					// 	varl0 = varl0->next;
+					// 	varl = varl->next;
+					// 	varl1 = varl1->next;
+					// 	varlrhs = varlrhs->next;
+					// }
 
 					gpu_lowerboundset_launch(cg->stream, cg->shape, cg->d_fgfs[phi1->sgfn], chitiny);
 				}
