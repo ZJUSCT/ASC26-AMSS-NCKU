@@ -239,6 +239,7 @@ __global__ void l2normhelper_kernel(
     int jmin, int jmax,
     int kmin, int kmax,
     int nx, int ny, int nz,
+    double dv,
     double* __restrict__ d_out
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x + imin;
@@ -250,16 +251,13 @@ __global__ void l2normhelper_kernel(
     if (i <= imax && j <= jmax && k <= kmax) {
         long long idx = (long long)i + (long long)j * nx + (long long)k * nx * ny;
         double val = f[idx];
-        my_val = val * val;
+        my_val = val * val * dv;
     }
 
-    // Warp 内规约求和 (假设你的 warpReduceSum 内部使用了正确的 __shfl_down_sync)
     my_val = warpReduceSum(my_val);
 
-    // 修正: 计算当前线程在 Block 内的 1D 线性 ID
     int tid = threadIdx.x + threadIdx.y * blockDim.x + threadIdx.z * blockDim.x * blockDim.y;
 
-    // 只有每个 Warp 的第 0 个线程 (线性 ID 是 warpSize 的整数倍) 负责写入
     if ((tid % warpSize) == 0) {
         atomicAdd(d_out, my_val);
     }
@@ -271,22 +269,20 @@ void gpu_l2normhelper_launch(
 	const double* X, const double* Y, const double* Z,
 	double xmin, double ymin, double zmin,
 	double xmax, double ymax, double zmax,
-	const double* d_f, double& f_out, int gw
+	const double* d_f, double* d_sum, int gw
 ) {
     double dX = X[1] - X[0];
     double dY = Y[1] - Y[0];
     double dZ = Z[1] - Z[0];
+    double dv = dX * dY * dZ;
 
-    // 将 Fortran 的 1-indexed 逻辑转换为 C/C++ 的 0-indexed 逻辑
     int imin = gw;
     int jmin = gw;
     int kmin = gw;
-
     int imax = ex[0] - gw - 1;
     int jmax = ex[1] - gw - 1;
     int kmax = ex[2] - gw - 1;
 
-    // 边界判断 (与 Fortran 逻辑完全一致)
     if (fabs(X[ex[0] - 1] - xmax) < dX) imax = ex[0] - 1;
     if (fabs(Y[ex[1] - 1] - ymax) < dY) jmax = ex[1] - 1;
     if (fabs(Z[ex[2] - 1] - zmax) < dZ) kmax = ex[2] - 1;
@@ -300,32 +296,20 @@ void gpu_l2normhelper_launch(
     int nz_proc = kmax - kmin + 1;
 
     if (nx_proc <= 0 || ny_proc <= 0 || nz_proc <= 0) {
-        f_out = 0.0;
         return;
     }
 
-    double* d_sum = GPUManager::getInstance().allocate_device_memory<double>(1, stream);
-
-    // 设置线程块大小，通常 8x8x8 = 512 线程效率较好
     dim3 blockDim(8, 8, 8); 
     dim3 gridDim((nx_proc + blockDim.x - 1) / blockDim.x,
                  (ny_proc + blockDim.y - 1) / blockDim.y,
                  (nz_proc + blockDim.z - 1) / blockDim.z);
 
-    // 启动 Kernel
     l2normhelper_kernel<<<gridDim, blockDim, 0, stream>>>(
         d_f, 
         imin, imax, jmin, jmax, kmin, kmax, 
         ex[0], ex[1], ex[2], 
-        d_sum
+        dv, d_sum
     );
-
-    double h_sum = 0.0;
-    // 将结果拷回 CPU
-    GPUManager::getInstance().sync_to_cpu(&h_sum, d_sum, 1, stream);
-    GPUManager::getInstance().free_device_memory(d_sum, 1, stream);
-    GPUManager::synchronize_stream(stream);
-    f_out = h_sum * dX * dY * dZ;
 }
 
 __global__ void global_interp_amr_kernel(

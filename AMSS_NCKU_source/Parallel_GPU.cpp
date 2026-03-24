@@ -868,9 +868,14 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
     int myrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-    double tvf, dtvf = 0;
+    double tvf = 0.0;
     int BDW = ghost_width;
 
+    // 1. 在显存上分配当前进程的本地求和标量，并清零
+    double* d_local_sum = GPUManager::getInstance().allocate_device_memory<double>(1, 0);
+    GPUManager::getInstance().synchronize_memory();
+
+    // 2. 异步发射所有 Block 的 Kernel，它们会自动并发地归约到 d_local_sum
     MyList<Block> *BP = Pat->blb;
     while (BP) {
         Block *cg = BP->data;
@@ -880,20 +885,36 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
                 cg->shape, cg->X[0], cg->X[1], cg->X[2],
                 Pat->bbox[0], Pat->bbox[1], Pat->bbox[2],
                 Pat->bbox[3], Pat->bbox[4], Pat->bbox[5],
-                cg->d_fgfs[vf->sgfn], tvf, BDW
+                cg->d_fgfs[vf->sgfn], d_local_sum, BDW
             );
-            dtvf += tvf;
         }
         if (BP == Pat->ble)
             break;
         BP = BP->next;
     }
 
-    MPI_Allreduce(&dtvf, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    GPUManager::getInstance().synchronize_all();
 
-    tvf = sqrt(tvf);
+#if MPI_CUDA_AWARE
+    // 3A. CUDA MPI：直接在显存上进行全局 Allreduce
+    double* d_global_sum = GPUManager::getInstance().allocate_device_memory<double>(1, 0);
+    
+    MPI_Allreduce(d_local_sum, d_global_sum, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    
+    GPUManager::getInstance().sync_to_cpu(&tvf, d_global_sum, 1, 0);
+    GPUManager::getInstance().free_device_memory(d_global_sum, 1, 0);
+#else
+    // 3B. 传统 MPI 回退逻辑
+    double h_local_sum = 0.0;
+    GPUManager::getInstance().sync_to_cpu(&h_local_sum, d_local_sum, 1, 0);
+    GPUManager::getInstance().synchronize_memory(); 
 
-    return tvf;
+    MPI_Allreduce(&h_local_sum, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+#endif
+
+    GPUManager::getInstance().free_device_memory(d_local_sum, 1, 0);
+    GPUManager::getInstance().synchronize_memory();
+    return sqrt(tvf);
 }
 
 void Parallel::Dump_Data_GPU(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, double time, double dT) {
