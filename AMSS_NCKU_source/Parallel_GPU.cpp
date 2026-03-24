@@ -171,51 +171,58 @@ void Parallel::gpu_transfer(
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
     int node;
-
-    MPI_Request *reqs;
-    MPI_Status *stats;
-    reqs = new MPI_Request[2 * cpusize];
-    stats = new MPI_Status[2 * cpusize];
+    MPI_Request *reqs = new MPI_Request[2 * cpusize];
+    MPI_Status *stats = new MPI_Status[2 * cpusize];
     int req_no = 0;
 
-    double **send_data, **rec_data;
-    send_data = new double *[cpusize];
-    rec_data = new double *[cpusize];
+    double **send_data_d = new double *[cpusize];
+    double **rec_data_d  = new double *[cpusize];
     int length;
+
     for (node = 0; node < cpusize; node++) {
-        send_data[node] = rec_data[node] = 0;
+        send_data_d[node] = rec_data_d[node] = nullptr;
+
         if (node == myrank) {
-            if (length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry)) {
-                rec_data[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
-                gpu_data_packer(rec_data[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+            length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+            if (length > 0) {
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
+                gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             }
         }
         else {
-            if (length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry)) {
-                send_data[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
-                gpu_data_packer(send_data[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-                MPI_Isend((void *)send_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no ++);
+            length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+            if (length > 0) {
+                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
+                gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+                MPI_Isend((void *)send_data_d[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
             }
-            if (length = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry)) {
-                rec_data[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
-                MPI_Irecv((void *)rec_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no ++);
+
+            length = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+            if (length > 0) {
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
+                MPI_Irecv((void *)rec_data_d[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
             }
         }
     }
+
     MPI_Waitall(req_no, reqs, stats);
+
     for (node = 0; node < cpusize; node++) {
-        if (rec_data[node]) gpu_data_packer(rec_data[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+        // 修正：移除 node != myrank 的错误判断，确保本地和远端数据均被解包
+        if (rec_data_d[node]) {
+            gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+        }
     }
         
     for (node = 0; node < cpusize; node++) {
-        if (send_data[node]) GPUManager::getInstance().free_device_memory(send_data[node], 0);
-        if (rec_data[node]) GPUManager::getInstance().free_device_memory(rec_data[node], 0);
+        if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node], 0);
+        if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node], 0);
     }
 
     delete[] reqs;
     delete[] stats;
-    delete[] send_data;
-    delete[] rec_data;
+    delete[] send_data_d;
+    delete[] rec_data_d;
 }
 #else
 void Parallel::gpu_transfer(
@@ -661,9 +668,15 @@ bool Parallel::PatList_Interp_Points_GPU(
         PL = PL->next;
     }
 
+int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+
 #if MPI_CUDA_AWARE
-    // TODO
+    // CUDA MPI 分支：全在显存上操作
+    GPUManager::synchronize_stream(stream);
+    MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(d_local_weight, d_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 #else
+    // 传统 MPI 分支：涉及大量 Host 数组声明与 CPU 拷贝
     double *h_local_shellf = new double[NN * num_var];
     int    *h_local_weight = new int[NN];
     GPUManager::getInstance().sync_to_cpu(h_local_shellf, d_local_shellf, NN * num_var, stream);
@@ -674,11 +687,10 @@ bool Parallel::PatList_Interp_Points_GPU(
     GPUManager::synchronize_stream(stream);
     MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
     MPI_Allreduce(h_local_weight, h_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-#endif
+
     GPUManager::getInstance().sync_to_gpu(h_global_shellf, d_Shellf, NN * num_var, stream);
-    
-    int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
     GPUManager::getInstance().sync_to_gpu(h_global_weight, d_global_weight, NN, stream);
+#endif
 
     int *d_err_flag = GPUManager::getInstance().allocate_device_memory<int>(1, stream);
 
@@ -688,7 +700,6 @@ bool Parallel::PatList_Interp_Points_GPU(
     GPUManager::getInstance().sync_to_cpu(&h_err_flag, d_err_flag, 1, stream);
 
     bool success = true;
-
     GPUManager::synchronize_stream(stream);
 
     if (h_err_flag > 0) {
@@ -696,15 +707,19 @@ bool Parallel::PatList_Interp_Points_GPU(
         success = false;
     }
 
+#if !MPI_CUDA_AWARE
+    // 只有在非 CUDA MPI 下才需要释放这些 Host 数组
     delete[] h_local_shellf; 
     delete[] h_local_weight;
     delete[] h_global_shellf; 
     delete[] h_global_weight;
+#endif
+
     GPUManager::getInstance().free_device_memory(d_local_shellf, NN * num_var, stream);
     GPUManager::getInstance().free_device_memory(d_local_weight, NN, stream);
     GPUManager::getInstance().free_device_memory(d_global_weight, NN, stream);
     GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
-    GPUManager::synchronize_stream(stream);
+    
     return success;
 }
 
