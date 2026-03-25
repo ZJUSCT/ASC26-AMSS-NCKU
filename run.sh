@@ -4,6 +4,19 @@ echo "Job start at $(date)"
 echo "Node: $(hostname)"
 echo "Process ID: $$"
 
+# ================= 0. 参数解析 =================
+# 接受命令行参数 (如 ./run.sh cuda)，默认值为 intel
+BACKEND=${1:-intel}
+
+if [ "$BACKEND" == "cuda" ]; then
+    export USE_CUDA_MPI=1
+    echo -e "[\033[32m>>> Target Backend: CUDA MPI (HPC-X)\033[0m]"
+else
+    export USE_CUDA_MPI=0
+    echo -e "[\033[34m>>> Target Backend: Intel MPI\033[0m]"
+fi
+# ===============================================
+
 NFS_WORKDIR=$PWD
 NVME_WORKDIR="/mnt/nvme/$USER/amss_job_$$"
 
@@ -25,7 +38,7 @@ cleanup() {
         rsync -a --update $NVME_WORKDIR/GW150914/ $NFS_WORKDIR/GW150914/
         echo "Successfully synced GW150914 to NFS."
     else
-        echo "Warning: GW150914 directory not found in RAM disk. Did the program fail early?"
+        echo -e "[\033[31mWarning: GW150914 directory not found in RAM disk. Did the program fail early?\033[0m]"
     fi
     
     rm -rf $NVME_WORKDIR
@@ -34,43 +47,49 @@ cleanup() {
 
 trap cleanup EXIT INT TERM
 
+# ================= 1. Environment Loading =================
 . ~/spack/share/spack/setup-env.sh
-# 仅保留 Intel 编译器和 CUDA
 spack load intel-oneapi-compilers@2025.3.2
 spack load cuda
 
 source ~/anaconda3/etc/profile.d/conda.sh
 conda activate AMSS
 
-# ================= HPC-X / CUDA-Aware MPI 自适应核心配置 =================
-source /home/jjsnam/hpcx/hpcx-init.sh
-hpcx_load
+# ================= 2. MPI Branching =================
+if [ "$USE_CUDA_MPI" == "1" ]; then
+    source /home/jjsnam/hpcx/hpcx-init.sh
+    hpcx_load
 
-export OMPI_CXX=icpx
-export OMPI_CC=icx
-export OMPI_FC=ifx
+    export OMPI_CXX=icpx
+    export OMPI_CC=icx
+    export OMPI_FC=ifx
+    export OMPI_MCA_opal_cuda_support=1
+    export UCX_LOG_LEVEL=error
 
-export OMPI_MCA_opal_cuda_support=1
-export UCX_LOG_LEVEL=error
-
-if [ "$GPU_COUNT" -gt 1 ]; then
-    if command -v nvidia-smi &> /dev/null && nvidia-smi topo -m 2>/dev/null | grep "^GPU" | grep -qE "SYS|NODE"; then
-        echo "[Adaptive Routing] Cross-NUMA or cross-system GPU topology detected."
-        echo "                   Disabling CUDA IPC to prevent PCIe deadlock."
-        export UCX_CUDA_IPC_ENABLE=no
-        export UCX_TLS=rc,tcp,shm,cuda_copy
+    GPU_COUNT=$(nvidia-smi -L 2>/dev/null | wc -l)
+    if [ "$GPU_COUNT" -gt 1 ]; then
+        if command -v nvidia-smi &> /dev/null && nvidia-smi topo -m 2>/dev/null | grep "^GPU" | grep -qE "SYS|NODE"; then
+            echo -e "[\033[33mAdaptive Routing] Cross-NUMA/SYS detected. Disabling CUDA IPC.\033[0m]"
+            export UCX_CUDA_IPC_ENABLE=no
+            export UCX_TLS=rc,tcp,shm,cuda_copy
+        else
+            echo -e "[\033[33mAdaptive Routing] Same NUMA. Enabling CUDA IPC.\033[0m]"
+            export UCX_CUDA_IPC_ENABLE=yes
+            export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
+        fi
     else
-        echo "[Adaptive Routing] GPUs are on the same NUMA node or single GPU environment."
-        echo "                   Enabling CUDA IPC for maximum P2P bandwidth."
+        echo -e "[\033[33mAdaptive Routing] Single GPU detected. Enabling CUDA IPC.\033[0m]"
         export UCX_CUDA_IPC_ENABLE=yes
         export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
     fi
 else
-    echo "[Adaptive Routing] Single GPU detected. Enabling CUDA IPC for maximum performance."
-    export UCX_CUDA_IPC_ENABLE=yes
-    export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
+    spack load intel-oneapi-mpi
+    export I_MPI_FABRICS=shm
+    export I_MPI_PIN_DOMAIN=core
+    export I_MPI_DEBUG=0
+    export I_MPI_HYDRA_BOOTSTRAP=fork 
 fi
-# =========================================================================
+# ====================================================
 
 export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
 
@@ -81,5 +100,5 @@ export OMP_PLACES=cores
 
 cd $NVME_WORKDIR
 
-echo "Starting full AMSS Python pipeline in RAM disk with HPC-X..."
+echo "Starting full AMSS Python pipeline in RAM disk..."
 python -u AMSS_NCKU_Program.py

@@ -1,9 +1,44 @@
 #!/bin/bash
 
-# ================= 1. Environment Loading =================
-. /home/jjsnam/spack/share/spack/setup-env.sh
+# ================= 0. 参数解析与状态检测 =================
+BACKEND=${1:-intel} # or cuda
+MODE=${2:-incremental} # or full
 
-# Load Intel Compilers, VTune, and CUDA. Do NOT load Intel MPI.
+PROJECT_ROOT="$(pwd)"
+WORK_DIR="${PROJECT_ROOT}/GW"
+ORIGINAL_SRC="${PROJECT_ROOT}/AMSS_NCKU_source"
+TARGET_SRC="${WORK_DIR}/AMSS_NCKU_source_copy"
+OUTPUT_RUN_DIR="${WORK_DIR}/AMSS_NCKU_output"
+OUTPUT_BIN_DIR="${OUTPUT_RUN_DIR}/binary_output"
+FIGURE_DIR="${WORK_DIR}/figure"
+INPUT_FILE="${PROJECT_ROOT}/AMSS_NCKU_Input.py"
+
+mkdir -p "${WORK_DIR}"
+
+STATE_FILE="${WORK_DIR}/.mpi_backend"
+if [ -f "$STATE_FILE" ]; then
+    LAST_BACKEND=$(cat "$STATE_FILE")
+else
+    LAST_BACKEND="none"
+fi
+
+if [ "$LAST_BACKEND" != "$BACKEND" ] && [ "$LAST_BACKEND" != "none" ]; then
+    echo -e "\n\033[33m>>> [Warning] MPI backend changed from '${LAST_BACKEND}' to '${BACKEND}'.\033[0m"
+    echo -e "\033[33m>>> Forcing FULL rebuild to prevent MPI library linkage conflicts.\033[0m"
+    MODE="full"
+fi
+
+# 更新状态文件
+echo "$BACKEND" > "$STATE_FILE"
+
+if [ "$BACKEND" == "cuda" ]; then
+    USE_CUDA_MPI=1
+else
+    USE_CUDA_MPI=0
+fi
+
+# ================= 1. 环境加载 =================
+. /home/jjsnam/spack/share/spack/setup-env.sh
 spack load intel-oneapi-vtune
 spack load intel-oneapi-compilers@2025.3.2
 spack load cuda
@@ -11,23 +46,24 @@ spack load cuda
 source /home/jjsnam/anaconda3/etc/profile.d/conda.sh
 conda activate AMSS
 
-# ================= HPC-X / CUDA-Aware MPI Core Setup =================
-source /home/jjsnam/hpcx/hpcx-init.sh
-hpcx_load
-
-# Force OpenMPI to use Intel compilers under the hood (matches your makefile)
-export OMPI_CXX=icpx
-export OMPI_CC=icx
-export OMPI_FC=ifx
-
-# Basic OpenMPI parameters (Topological adaptation is mostly for runtime, not compile time)
-export OMPI_MCA_opal_cuda_support=1
-export UCX_LOG_LEVEL=error
-# =====================================================================
+if [ "$USE_CUDA_MPI" == "1" ]; then
+    echo -e "\n>>> Building with [\033[33mCUDA-Aware MPI (HPC-X)\033[0m]"
+    source /home/jjsnam/hpcx/hpcx-init.sh
+    hpcx_load
+    export OMPI_CXX=icpx
+    export OMPI_CC=icx
+    export OMPI_FC=ifx
+    export OMPI_MCA_opal_cuda_support=1
+    export UCX_LOG_LEVEL=error
+else
+    echo -e "\n>>> Building with [\033[33mIntel MPI (CPU Staging)\033[0m]"
+    spack load intel-oneapi-mpi
+    export I_MPI_FABRICS=shm
+    export I_MPI_PIN_DOMAIN=core
+    export I_MPI_DEBUG=5 
+fi
 
 ulimit -s unlimited
-# TwoPunctureABE uses OpenMP: set thread count here (16 recommended for the solver;
-# the BSSN main run still uses OMP_NUM_THREADS=1 set below).
 export OMP_NUM_THREADS=16
 
 # ================= 2. Variable Definition =================
@@ -102,8 +138,6 @@ if [ -n "$TP_SRC" ]; then
 fi
 
 # ================= 5. Source Synchronization =================
-MODE=$1 
-
 if [ "$MODE" == "full" ]; then
     echo -e "\n>>> [Step 3] Mode: \033[31mFULL REBUILD\033[0m"
     if [ -d "$TARGET_SRC" ]; then
@@ -160,11 +194,11 @@ fi
 J_NUM=16
 
 echo -e "   [Make] TwoPunctureABE..."
-make -j${J_NUM} TwoPunctureABE
+make USE_CUDA_MPI=${USE_CUDA_MPI} -j${J_NUM} TwoPunctureABE
 if [ $? -ne 0 ]; then echo "Error: TwoPunctureABE build failed!"; exit 1; fi
 
 echo -e "   [Make] ABEGPU..."
-make -j${J_NUM} ABEGPU
+make USE_CUDA_MPI=${USE_CUDA_MPI} -j${J_NUM} ABEGPU
 if [ $? -ne 0 ]; then echo "Error: ABEGPU build failed!"; exit 1; fi
 
 # ================= 8. Install Binaries =================
