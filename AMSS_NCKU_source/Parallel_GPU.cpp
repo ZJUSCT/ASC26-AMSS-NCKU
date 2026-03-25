@@ -186,6 +186,7 @@ void Parallel::gpu_transfer(
             length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (length > 0) {
                 rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
+                GPUManager::getInstance().synchronize_memory();
                 gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             }
         }
@@ -193,6 +194,7 @@ void Parallel::gpu_transfer(
             length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (length > 0) {
                 send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
+                GPUManager::getInstance().synchronize_memory();
                 gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
                 MPI_Isend((void *)send_data_d[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
             }
@@ -200,6 +202,7 @@ void Parallel::gpu_transfer(
             length = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
             if (length > 0) {
                 rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
+                GPUManager::getInstance().synchronize_memory();
                 MPI_Irecv((void *)rec_data_d[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
             }
         }
@@ -208,15 +211,14 @@ void Parallel::gpu_transfer(
     MPI_Waitall(req_no, reqs, stats);
 
     for (node = 0; node < cpusize; node++) {
-        // 修正：移除 node != myrank 的错误判断，确保本地和远端数据均被解包
         if (rec_data_d[node]) {
             gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
         }
     }
         
     for (node = 0; node < cpusize; node++) {
-        if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node], 0);
-        if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node], 0);
+        if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node]);
+        if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node]);
     }
 
     delete[] reqs;
@@ -309,8 +311,8 @@ void Parallel::gpu_transfer(
         
     // 释放所有资源
     for (node = 0; node < cpusize; node++) {
-        if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node], 0);
-        if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node], 0);
+        if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node]);
+        if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node]);
         if (send_data_h[node]) delete[] send_data_h[node];
         if (rec_data_h[node]) delete[] rec_data_h[node];
     }
@@ -872,7 +874,7 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
     int BDW = ghost_width;
 
     // 1. 在显存上分配当前进程的本地求和标量，并清零
-    double* d_local_sum = GPUManager::getInstance().allocate_device_memory<double>(1, 0);
+    double* d_local_sum = GPUManager::getInstance().allocate_device_memory<double>(1);
     GPUManager::getInstance().synchronize_memory();
 
     // 2. 异步发射所有 Block 的 Kernel，它们会自动并发地归约到 d_local_sum
@@ -897,22 +899,23 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
 
 #if MPI_CUDA_AWARE
     // 3A. CUDA MPI：直接在显存上进行全局 Allreduce
-    double* d_global_sum = GPUManager::getInstance().allocate_device_memory<double>(1, 0);
-    
+    double* d_global_sum = GPUManager::getInstance().allocate_device_memory<double>(1);
+    GPUManager::getInstance().synchronize_memory();
+
     MPI_Allreduce(d_local_sum, d_global_sum, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
     
-    GPUManager::getInstance().sync_to_cpu(&tvf, d_global_sum, 1, 0);
-    GPUManager::getInstance().free_device_memory(d_global_sum, 1, 0);
+    GPUManager::getInstance().sync_to_cpu(&tvf, d_global_sum, 1);
+    GPUManager::getInstance().free_device_memory(d_global_sum, 1);
 #else
     // 3B. 传统 MPI 回退逻辑
     double h_local_sum = 0.0;
-    GPUManager::getInstance().sync_to_cpu(&h_local_sum, d_local_sum, 1, 0);
+    GPUManager::getInstance().sync_to_cpu(&h_local_sum, d_local_sum, 1);
     GPUManager::getInstance().synchronize_memory(); 
 
     MPI_Allreduce(&h_local_sum, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
 #endif
 
-    GPUManager::getInstance().free_device_memory(d_local_sum, 1, 0);
+    GPUManager::getInstance().free_device_memory(d_local_sum, 1);
     GPUManager::getInstance().synchronize_memory();
     return sqrt(tvf);
 }

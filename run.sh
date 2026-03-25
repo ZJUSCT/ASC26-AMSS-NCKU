@@ -58,23 +58,18 @@ if [ "$GPU_COUNT" -gt 1 ]; then
         echo "[Adaptive Routing] Cross-NUMA or cross-system GPU topology detected."
         echo "                   Disabling CUDA IPC to prevent PCIe deadlock."
         export UCX_CUDA_IPC_ENABLE=no
+        export UCX_TLS=rc,tcp,shm,cuda_copy
     else
         echo "[Adaptive Routing] GPUs are on the same NUMA node or single GPU environment."
         echo "                   Enabling CUDA IPC for maximum P2P bandwidth."
         export UCX_CUDA_IPC_ENABLE=yes
+        export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
     fi
 else
     echo "[Adaptive Routing] Single GPU detected. Enabling CUDA IPC for maximum performance."
     export UCX_CUDA_IPC_ENABLE=yes
+    export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
 fi
-
-# 智能传输层白名单 (UCX 将从左至右组合出最高效的安全路径)
-# rc: 跨节点 RDMA 直通
-# tcp: 跨节点 以太网兜底
-# shm: 节点内 CPU 共享内存
-# cuda_copy: 节点内/跨 NUMA 显存流水线互拷
-# cuda_ipc: 节点内显存直通 (是否生效受上方侦测逻辑控制)
-export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
 # =========================================================================
 
 export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}

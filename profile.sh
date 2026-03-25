@@ -61,18 +61,18 @@ if [ "$GPU_COUNT" -gt 1 ]; then
         echo "[Adaptive Routing] Cross-NUMA or cross-system GPU topology detected."
         echo "                   Disabling CUDA IPC to prevent PCIe deadlock."
         export UCX_CUDA_IPC_ENABLE=no
+        export UCX_TLS=rc,tcp,shm,cuda_copy
     else
         echo "[Adaptive Routing] GPUs are on the same NUMA node or single GPU environment."
         echo "                   Enabling CUDA IPC for maximum P2P bandwidth."
         export UCX_CUDA_IPC_ENABLE=yes
+        export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
     fi
 else
     echo "[Adaptive Routing] Single GPU detected. Enabling CUDA IPC for maximum performance."
     export UCX_CUDA_IPC_ENABLE=yes
+    export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
 fi
-
-# Smart Transport Layer Whitelist
-export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
 # ======================================================================
 
 ulimit -s unlimited
