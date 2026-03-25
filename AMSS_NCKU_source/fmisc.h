@@ -308,7 +308,7 @@ void gpu_l2normhelper_launch(
 	const double* X, const double* Y, const double* Z,
 	double xmin, double ymin, double zmin,
 	double xmax, double ymax, double zmax,
-	const double* d_f, double& f_out, int gw
+	const double* d_f, double* d_sum, int gw
 );
 
 void gpu_global_interp_amr_launch(

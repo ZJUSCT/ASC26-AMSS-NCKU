@@ -194,29 +194,15 @@ void surface_integral::gpu_surf_MassPAng(
         else
             cout << "WARNING: surface integral on multipatches" << endl;
 
-    double mass, px, py, pz, sx, sy, sz;
-
     const int InList = 17;
 
     MyList<var> *DG_List = new MyList<var>(Sfx_rhs);
-    DG_List->insert(Sfy_rhs);
-    DG_List->insert(Sfz_rhs);
-    DG_List->insert(chi);
-    DG_List->insert(trK);
-    DG_List->insert(gxx);
-    DG_List->insert(gxy);
-    DG_List->insert(gxz);
-    DG_List->insert(gyy);
-    DG_List->insert(gyz);
-    DG_List->insert(gzz);
-    DG_List->insert(Axx);
-    DG_List->insert(Axy);
-    DG_List->insert(Axz);
-    DG_List->insert(Ayy);
-    DG_List->insert(Ayz);
-    DG_List->insert(Azz);
-
-    // Helper::move_to_gpu_whole(GH->PatL[lev], myrank, DG_List);
+    DG_List->insert(Sfy_rhs); DG_List->insert(Sfz_rhs);
+    DG_List->insert(chi); DG_List->insert(trK);
+    DG_List->insert(gxx); DG_List->insert(gxy); DG_List->insert(gxz);
+    DG_List->insert(gyy); DG_List->insert(gyz); DG_List->insert(gzz);
+    DG_List->insert(Axx); DG_List->insert(Axy); DG_List->insert(Axz);
+    DG_List->insert(Ayy); DG_List->insert(Ayz); DG_List->insert(Azz);
 
     MyList<Patch> *Pp = GH->PatL[lev];
     while (Pp) {
@@ -243,76 +229,60 @@ void surface_integral::gpu_surf_MassPAng(
     }
     GPUManager::getInstance().synchronize_all();
 
-    // int n;
     double *d_pox[3];
     for (int i = 0; i < 3; i++) d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
     double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
-
     GH->PatL[lev]->data->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
-    const double f1o8 = 0.125;
-
     int mp, Lp, Nmin, Nmax;
-
     mp = n_tot / cpusize;
     Lp = n_tot - cpusize * mp;
 
-    if (Lp > myrank)
-    {
+    if (Lp > myrank) {
         Nmin = myrank * mp + myrank;
         Nmax = Nmin + mp;
-    }
-    else
-    {
+    } else {
         Nmin = myrank * mp + Lp;
         Nmax = Nmin + mp - 1;
     }
 
-    double h_reductions[7] = {0}; 
     double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
         Nmin, Nmax, N_phi, InList, Symmetry,
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
+
+    double h_reductions[7] = {0};
+
+#if MPI_CUDA_AWARE
+    // 确保内核计算完成
+    GPUManager::synchronize_stream(this->stream);
+    // CUDA MPI：一次性完成长度为 7 的规约
+    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    // 拷贝结果回 CPU 进行后续系数相乘
     GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
-    double Mass_out = h_reductions[0];
-    double p_outx   = h_reductions[1];
-    double p_outy   = h_reductions[2];
-    double p_outz   = h_reductions[3];
-    double ang_outx = h_reductions[4];
-    double ang_outy = h_reductions[5];
-    double ang_outz = h_reductions[6];
+#else
+    double h_reductions_local[7] = {0};
+    GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
+    GPUManager::synchronize_stream(this->stream);
+    MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+#endif
 
-    MPI_Allreduce(&Mass_out, &mass, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    // 最后乘上积分面元权重及常数系数
+    double scale_mass = rex * rex * dphi * factor;
+    double scale_ang  = scale_mass * (1.0 / PI);
 
-    MPI_Allreduce(&ang_outx, &sx, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(&ang_outy, &sy, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(&ang_outz, &sz, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-
-    MPI_Allreduce(&p_outx, &px, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(&p_outy, &py, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(&p_outz, &pz, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    mass = mass * rex * rex * dphi * factor;
-
-    sx = sx * rex * rex * dphi * (1.0 / PI) * factor;
-    sy = sy * rex * rex * dphi * (1.0 / PI) * factor;
-    sz = sz * rex * rex * dphi * (1.0 / PI) * factor;
-
-    px = px * rex * rex * dphi * (1.0 / PI) * factor;
-    py = py * rex * rex * dphi * (1.0 / PI) * factor;
-    pz = pz * rex * rex * dphi * (1.0 / PI) * factor;
-
-    Rout[0] = mass;
-    Rout[1] = px;
-    Rout[2] = py;
-    Rout[3] = pz;
-    Rout[4] = sx;
-    Rout[5] = sy;
-    Rout[6] = sz;
+    Rout[0] = h_reductions[0] * scale_mass; // mass
+    Rout[1] = h_reductions[1] * scale_ang;  // px
+    Rout[2] = h_reductions[2] * scale_ang;  // py
+    Rout[3] = h_reductions[3] * scale_ang;  // pz
+    Rout[4] = h_reductions[4] * scale_ang;  // sx
+    Rout[5] = h_reductions[5] * scale_ang;  // sy
+    Rout[6] = h_reductions[6] * scale_ang;  // sz
 
     GPUManager::getInstance().free_device_memory(d_pox[0], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
@@ -471,22 +441,15 @@ void surface_integral::gpu_surf_Wave(
     MyList<var> *DG_List = new MyList<var>(Rpsi4);
     DG_List->insert(Ipsi4);
 
-    // Helper::move_to_gpu_whole(GH->PatL[lev], myrank, DG_List);
-
-    // 1. 生成球面插值点坐标 (完全在 GPU 上，无 Host 开销)
     double *d_pox[3];
     for (int i = 0; i < 3; i++) {
         d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
     }
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    // 2. 准备接收插值结果的 GPU 数组
     double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
-
-    // 3. 执行全 GPU 的插值过程
     GH->PatL[lev]->data->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
-    // 4. 任务分配，计算当前 rank 负责的积分球点范围 (Nmin 到 Nmax)
     int mp, Lp, Nmin, Nmax;
     mp = n_tot / cpusize;
     Lp = n_tot - cpusize * mp;
@@ -499,15 +462,12 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    // 5. 准备 GPU 端的输出数组，并清零
     double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
     double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
 
-    // 6. 提取变量自带的对称性 SoA 标记（用于传入 Kernel 做边界判断）
     double R_SoA[3] = {Rpsi4->SoA[0], Rpsi4->SoA[1], Rpsi4->SoA[2]};
     double I_SoA[3] = {Ipsi4->SoA[0], Ipsi4->SoA[1], Ipsi4->SoA[2]};
 
-    // 7. 启动引力波提取核心积分 Kernel
     gpu_surf_Wave_launch(
         this->stream,
         Nmin, Nmax, N_phi, Symmetry,
@@ -517,33 +477,45 @@ void surface_integral::gpu_surf_Wave(
         I_SoA[0], I_SoA[1], I_SoA[2],
         d_RP_out, d_IP_out
     );
-    
-    double *h_RP_out = new double[NN];
-    double *h_IP_out = new double[NN];
-    GPUManager::getInstance().sync_to_cpu(h_RP_out, d_RP_out, NN, this->stream);
-    GPUManager::getInstance().sync_to_cpu(h_IP_out, d_IP_out, NN, this->stream);
 
+#if MPI_CUDA_AWARE
+    GPUManager::synchronize_stream(this->stream);
+    
+    // 直接在 GPU 上做就地规约
+    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+
+    // 将最终规约后的结果拉回目标数组 RP/IP 中
+    GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
+    GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
+    GPUManager::synchronize_stream(this->stream);
+#else
+    double *h_RP_local = new double[NN];
+    double *h_IP_local = new double[NN];
+    GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
+    GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
 
-    // 8. 全局规约 (还原 Host 侧的乘法系数及 MPI 聚合)
+    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    
+    delete[] h_RP_local;
+    delete[] h_IP_local;
+#endif
+
+    // 根据分配律，最后在目标 CPU 数组上统一乘上常数项即可，避免在规约前浪费 N 次运算开销
+    double scale = rex * dphi;
     for (int ii = 0; ii < NN; ii++) {
-        h_RP_out[ii] = h_RP_out[ii] * rex * dphi;
-        h_IP_out[ii] = h_IP_out[ii] * rex * dphi;
+        RP[ii] *= scale;
+        IP[ii] *= scale;
     }
 
-    MPI_Allreduce(h_RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    GPUManager::getInstance().free_device_memory(d_pox[0], n_tot, this->stream);
+    GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
+    GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
+    GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
+    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
 
-    // 9. 清理内存
-    GPUManager::getInstance().free_device_memory(d_pox[0], n_tot);
-    GPUManager::getInstance().free_device_memory(d_pox[1], n_tot);
-    GPUManager::getInstance().free_device_memory(d_pox[2], n_tot);
-    GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN);
-
-    delete[] h_RP_out;
-    delete[] h_IP_out;
     DG_List->clearList();
-    GPUManager::synchronize_stream(this->stream);
 }

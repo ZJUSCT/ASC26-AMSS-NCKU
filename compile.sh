@@ -1,52 +1,95 @@
 #!/bin/bash
 
+# ================= 0. 参数解析与状态检测 =================
+BACKEND=${1:-intel} # or cuda
+MODE=${2:-incremental} # or full
+
+PROJECT_ROOT="$(pwd)"
+WORK_DIR="${PROJECT_ROOT}/GW"
+ORIGINAL_SRC="${PROJECT_ROOT}/AMSS_NCKU_source"
+TARGET_SRC="${WORK_DIR}/AMSS_NCKU_source_copy"
+OUTPUT_RUN_DIR="${WORK_DIR}/AMSS_NCKU_output"
+OUTPUT_BIN_DIR="${OUTPUT_RUN_DIR}/binary_output"
+FIGURE_DIR="${WORK_DIR}/figure"
+INPUT_FILE="${PROJECT_ROOT}/AMSS_NCKU_Input.py"
+
+mkdir -p "${WORK_DIR}"
+
+STATE_FILE="${WORK_DIR}/.mpi_backend"
+if [ -f "$STATE_FILE" ]; then
+    LAST_BACKEND=$(cat "$STATE_FILE")
+else
+    LAST_BACKEND="none"
+fi
+
+if [ "$LAST_BACKEND" != "$BACKEND" ] && [ "$LAST_BACKEND" != "none" ]; then
+    echo -e "\n\033[33m>>> [Warning] MPI backend changed from '${LAST_BACKEND}' to '${BACKEND}'.\033[0m"
+    echo -e "\033[33m>>> Forcing FULL rebuild to prevent MPI library linkage conflicts.\033[0m"
+    MODE="full"
+fi
+
+# 更新状态文件
+echo "$BACKEND" > "$STATE_FILE"
+
+if [ "$BACKEND" == "cuda" ]; then
+    USE_CUDA_MPI=1
+else
+    USE_CUDA_MPI=0
+fi
+
 # ================= 1. 环境加载 =================
 . /home/jjsnam/spack/share/spack/setup-env.sh
 spack load intel-oneapi-vtune
-spack load intel-oneapi-mpi
-# spack load openmpi
-spack load intel-oneapi-compilers
-
+spack load intel-oneapi-compilers@2025.3.2
 spack load cuda
 
 source /home/jjsnam/anaconda3/etc/profile.d/conda.sh
 conda activate AMSS
 
-# MPI 优化参数
-export I_MPI_FABRICS=shm
-export I_MPI_PIN_DOMAIN=core
-export I_MPI_DEBUG=5 
+if [ "$USE_CUDA_MPI" == "1" ]; then
+    echo -e "\n>>> Building with [\033[33mCUDA-Aware MPI (HPC-X)\033[0m]"
+    source /home/jjsnam/hpcx/hpcx-init.sh
+    hpcx_load
+    export OMPI_CXX=icpx
+    export OMPI_CC=icx
+    export OMPI_FC=ifx
+    export OMPI_MCA_opal_cuda_support=1
+    export UCX_LOG_LEVEL=error
+else
+    echo -e "\n>>> Building with [\033[33mIntel MPI (CPU Staging)\033[0m]"
+    spack load intel-oneapi-mpi
+    export I_MPI_FABRICS=shm
+    export I_MPI_PIN_DOMAIN=core
+    export I_MPI_DEBUG=5 
+fi
 
 ulimit -s unlimited
-# TwoPunctureABE uses OpenMP: set thread count here (16 recommended for the solver;
-# the BSSN main run still uses OMP_NUM_THREADS=1 set below).
 export OMP_NUM_THREADS=16
-# For the BSSN GPU run, reset to 1 before mpirun (done in run.sh).
 
-# ================= 2. 变量定义 [关键修复] =================
-# 获取当前脚本所在的绝对路径，防止 cd 后相对路径失效
+# ================= 2. Variable Definition =================
+# Get absolute path to prevent relative path failure after 'cd'
 PROJECT_ROOT="$(pwd)"
 
-# 使用绝对路径定义工作目录
+# Use absolute paths for working directories
 WORK_DIR="${PROJECT_ROOT}/GW"
 ORIGINAL_SRC="${PROJECT_ROOT}/AMSS_NCKU_source"
 
-# 编译源码的位置
+# Target source for compilation
 TARGET_SRC="${WORK_DIR}/AMSS_NCKU_source_copy"
-# 最终运行目录 (存放二进制文件)
+# Final run directory (contains binaries)
 OUTPUT_RUN_DIR="${WORK_DIR}/AMSS_NCKU_output"
-# 最终数据目录
+# Final data directory
 OUTPUT_BIN_DIR="${OUTPUT_RUN_DIR}/binary_output"
 FIGURE_DIR="${WORK_DIR}/figure"
 INPUT_FILE="${PROJECT_ROOT}/AMSS_NCKU_Input.py"
 
-# 检查原始源码
+# Check original source
 if [ ! -d "$ORIGINAL_SRC" ]; then
     echo "Error: Source directory '$ORIGINAL_SRC' not found!"
     exit 1
 fi
 
-# ================= 3. 预处理：构建目录结构 =================
+# ================= 3. Pre-processing: Build Directories =================
 echo -e "\n>>> [Step 1] Building directory structure in ${WORK_DIR}..."
 
 mkdir -p "${WORK_DIR}"
@@ -56,30 +99,30 @@ mkdir -p "${FIGURE_DIR}"
 
 cp -u "${INPUT_FILE}" "${WORK_DIR}/"
 
-# ================= 4. 生成配置 =================
+# ================= 4. Generate Configurations =================
 echo -e "\n>>> [Step 2] Generating configuration files from ${INPUT_FILE}..."
 
-# 1. 生成 macrodef.h
+# 1. Generate macrodef.h
 python3 -c "import generate_macrodef; generate_macrodef.generate_macrodef_h()"
 if [ $? -ne 0 ]; then 
     echo "Error: Failed to generate macrodef.h"
     exit 1
 fi
 
-# 2. 生成 macrodef.fh
+# 2. Generate macrodef.fh
 python3 -c "import generate_macrodef; generate_macrodef.generate_macrodef_fh()"
 if [ $? -ne 0 ]; then 
     echo "Warning: Failed to generate macrodef.fh (ignore if not needed)"
 fi
 
-# 3. 生成 TwoPuncture 输入文件
+# 3. Generate TwoPuncture input
 python3 -c "import generate_TwoPuncture_input; generate_TwoPuncture_input.generate_AMSSNCKU_TwoPuncture_input()"
 if [ $? -ne 0 ]; then 
     echo "Error: Failed to generate TwoPuncture input"
     exit 1
 fi
 
-# 拷贝生成的 input 到 output 目录并改名为 TwoPunctureinput.par
+# Copy generated input to output directory
 TP_INPUT_NAME="AMSS-NCKU-TwoPuncture.input"
 if [ -f "${WORK_DIR}/${TP_INPUT_NAME}" ]; then
     TP_SRC="${WORK_DIR}/${TP_INPUT_NAME}"
@@ -94,9 +137,7 @@ if [ -n "$TP_SRC" ]; then
     echo "   Copied ${TP_INPUT_NAME} -> ${OUTPUT_RUN_DIR}/TwoPunctureinput.par"
 fi
 
-# ================= 5. 源码同步 =================
-MODE=$1 
-
+# ================= 5. Source Synchronization =================
 if [ "$MODE" == "full" ]; then
     echo -e "\n>>> [Step 3] Mode: \033[31mFULL REBUILD\033[0m"
     if [ -d "$TARGET_SRC" ]; then
@@ -108,15 +149,13 @@ else
     if [ ! -d "$TARGET_SRC" ]; then
         cp -r "${ORIGINAL_SRC}" "${TARGET_SRC}"
     else
-        # 增量更新源码
         cp -rup "${ORIGINAL_SRC}/"* "${TARGET_SRC}/"
     fi
 fi
 
-# ================= 6. [智能] 注入配置参数 =================
+# ================= 6. Smart Config Injection =================
 echo -e "\n>>> [Step 4] Injecting generated configs into build tree..."
 
-# 定义一个智能拷贝函数：只在内容改变时才拷贝
 smart_copy() {
     local src="$1"
     local dest_dir="$2"
@@ -127,12 +166,10 @@ smart_copy() {
         return
     fi
 
-    # 如果目标文件不存在，直接拷贝
     if [ ! -f "$dest_file" ]; then
         cp -p "$src" "$dest_file"
         echo "   [New] Copied $filename"
     else
-        # 核心逻辑：比较内容 (cmp -s 静默比较)
         if cmp -s "$src" "$dest_file"; then
             echo "   [Skip] $filename unchanged (Preserving timestamp)"
         else
@@ -142,12 +179,11 @@ smart_copy() {
     fi
 }
 
-# 应用智能拷贝到所有生成的配置文件
 smart_copy "${WORK_DIR}/macrodef.h"       "${TARGET_SRC}"
 smart_copy "${WORK_DIR}/macrodef.fh"      "${TARGET_SRC}"
 smart_copy "${WORK_DIR}/TwoPunctures.par" "${TARGET_SRC}"
 
-# ================= 7. 执行编译 =================
+# ================= 7. Execute Compilation =================
 cd "${TARGET_SRC}" || exit
 echo -e "\n>>> [Step 5] Starting Compilation in $(pwd)..."
 
@@ -158,17 +194,16 @@ fi
 J_NUM=16
 
 echo -e "   [Make] TwoPunctureABE..."
-make -j${J_NUM} TwoPunctureABE
+make USE_CUDA_MPI=${USE_CUDA_MPI} -j${J_NUM} TwoPunctureABE
 if [ $? -ne 0 ]; then echo "Error: TwoPunctureABE build failed!"; exit 1; fi
 
 echo -e "   [Make] ABEGPU..."
-make -j${J_NUM} ABEGPU
+make USE_CUDA_MPI=${USE_CUDA_MPI} -j${J_NUM} ABEGPU
 if [ $? -ne 0 ]; then echo "Error: ABEGPU build failed!"; exit 1; fi
 
-# ================= 8. 安装二进制文件 =================
+# ================= 8. Install Binaries =================
 echo -e "\n>>> [Step 6] Installing executables to ${OUTPUT_RUN_DIR}..."
 
-# 因为前面使用了绝对路径 OUTPUT_RUN_DIR，这里就算在 source_copy 目录下也没问题
 if [ -f "ABE" ]; then
     cp -u "ABE" "${OUTPUT_RUN_DIR}/"
     echo "   Installed: ABE"

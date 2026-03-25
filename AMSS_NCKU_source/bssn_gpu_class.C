@@ -2057,22 +2057,17 @@ void bssn_class::RestrictProlong(
         if (lev > trfls && YN == 0) { // time refinement levels and for intermediat time level
             Pp = GH->PatL[lev - 1];
             while (Pp) {
-                // if (BB) Parallel::prepare_inter_time_level(Pp->data, SL, OL, corL, SynchList_pre, 0); // use SynchList_pre as temporal storage space
-                // else Parallel::prepare_inter_time_level(Pp->data, SL, OL, SynchList_pre, 0); // use SynchList_pre as temporal storage space
                 if (BB) Parallel::gpu_prepare_inter_time_level(Pp->data, SL, OL, corL, SynchList_pre, 0); // use SynchList_pre as temporal storage space
                 else Parallel::gpu_prepare_inter_time_level(Pp->data, SL, OL, SynchList_pre, 0); // use SynchList_pre as temporal storage space
                 Pp = Pp->next;
             }
             Parallel::Restrict_GPU(GH->PatL[lev - 1], GH->PatL[lev], SL, SynchList_pre, Symmetry);
-            // Parallel::Restrict(GH->PatL[lev - 1], GH->PatL[lev], SL, SynchList_pre, Symmetry);
             Parallel::Sync_GPU(GH->PatL[lev - 1], SynchList_pre, Symmetry);
-            // Parallel::Sync(GH->PatL[lev - 1], SynchList_pre, Symmetry);
             Ppc = GH->PatL[lev - 1];
             while (Ppc) {
                 Pp = GH->PatL[lev];
                 while (Pp) {
                     Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, SynchList_pre, SL, Symmetry);
-                    // Parallel::OutBdLow2Hi(Ppc->data, Pp->data, SynchList_pre, SL, Symmetry);
                     Pp = Pp->next;
                 }
                 Ppc = Ppc->next;
@@ -2080,23 +2075,19 @@ void bssn_class::RestrictProlong(
         }
         else { // no time refinement levels and for all same time levels
             Parallel::Restrict_GPU(GH->PatL[lev - 1], GH->PatL[lev], SL, SL, Symmetry);
-            // Parallel::Restrict(GH->PatL[lev - 1], GH->PatL[lev], SL, SL, Symmetry);
             Parallel::Sync_GPU(GH->PatL[lev - 1], SL, Symmetry);
-            // Parallel::Sync(GH->PatL[lev - 1], SL, Symmetry);
 
             Ppc = GH->PatL[lev - 1];
             while (Ppc) {
                 Pp = GH->PatL[lev];
                 while (Pp) {
                     Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, SL, SL, Symmetry);
-                    // Parallel::OutBdLow2Hi(Ppc->data, Pp->data, SL, SL, Symmetry);
                     Pp = Pp->next;
                 }
                 Ppc = Ppc->next;
             }
         }
         Parallel::Sync_GPU(GH->PatL[lev], SL, Symmetry);
-        // Parallel::Sync(GH->PatL[lev], SL, Symmetry);
     }
 }
 
@@ -2397,11 +2388,8 @@ void bssn_class::Compute_Psi4(int lev)
         Pp = Pp->next;
     }
     Parallel::Sync_GPU(GH->PatL[lev], DG_List, Symmetry);
-    // Parallel::Sync(GH->PatL[lev], DG_List, Symmetry);
 
     DG_List->clearList();
-
-    //    misc::tillherecheck(GH->Commlev[lev],GH->start_rank[lev],"end of Compute_Psi4");
 }
 
 //================================================================================================
@@ -2882,12 +2870,6 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev) {
         RoutMAP = new double[7];
         double Rex = maxrex;
         for (int i = 0; i < decn; i++) {
-            // Waveshell->surf_Wave(Rex, lev, GH, Rpsi4, Ipsi4, 2, maxl, NN, RP, IP, ErrorMonitor);
-            // Waveshell->surf_MassPAng(Rex, lev, GH, phi0, trK0,
-            //                                                  gxx0, gxy0, gxz0, gyy0, gyz0, gzz0,
-            //                                                  Axx0, Axy0, Axz0, Ayy0, Ayz0, Azz0,
-            //                                                  Gmx0, Gmy0, Gmz0, Sfx1, Sfy1, Sfz1, // here we can not touch rhs variables, but 1 variables
-            //                                                  RoutMAP, ErrorMonitor);
             Waveshell->gpu_surf_Wave(Rex, lev, GH, Rpsi4, Ipsi4, 2, maxl, NN, RP, IP, ErrorMonitor);
             Waveshell->gpu_surf_MassPAng(
                 Rex, lev, GH, phi0, trK0,
@@ -3357,21 +3339,31 @@ void bssn_class::Interp_Constraint(bool infg)
     GPUManager::getInstance().synchronize_all();
     for (int* ptr : d_indices_to_free) GPUManager::getInstance().free_device_memory(ptr, 0);
 
-    // 5. 拷回 CPU 并做一次性全局归约
+    // 5. 规约与同步
+#if MPI_CUDA_AWARE
+    // 使用 MPI_IN_PLACE 在显存上就地规约
+    MPI_Allreduce(MPI_IN_PLACE, d_shellf, n * InList, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    
+    // 规约完毕后，仅分配一个 CPU 数组拉回结果用于写文件
+    double *global_shellf = new double[n * InList];
+    GPUManager::getInstance().sync_to_cpu(global_shellf, d_shellf, n * InList);
+#else
+    // 传统 MPI 回退逻辑
     double *shellf = new double[n * InList];
     GPUManager::getInstance().sync_to_cpu(shellf, d_shellf, n * InList);
+    
+    double *global_shellf = new double[n * InList];
+    MPI_Allreduce(shellf, global_shellf, n * InList, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    delete[] shellf;
+#endif
 
     delete[] assigned_bp;
 
-    double *global_shellf = new double[n * InList];
-    MPI_Allreduce(shellf, global_shellf, n * InList, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-
-    // 6. Rank 0 写文件 (复用原有逻辑，使用 global_shellf)
+    // 6. Rank 0 写文件 (修正了原先输出 local shellf 的严重 Bug)
     if (myrank == 0) {
         ofstream outfile;
         char filename[50];
         sprintf(filename, "%s/interp_constraint_%05d.dat", ErrorMonitor->out_dir.c_str(), int(PhysTime / dT + 0.5)); 
-        // 0.5 for round off
         
         outfile.open(filename);
         outfile << "#  corrdinate, H_Res, Px_Res, Py_Res, Pz_Res, Gx_Res, Gy_Res, Gz_Res, ...." << endl;
@@ -3379,7 +3371,8 @@ void bssn_class::Interp_Constraint(bool infg)
         {
             outfile << setw(10) << setprecision(10) << y1[i];
             for (int j = 0; j < InList; j++)
-                outfile << " " << setw(16) << setprecision(15) << shellf[InList * i + j];
+                // 修复 BUG: 必须输出 global_shellf
+                outfile << " " << setw(16) << setprecision(15) << global_shellf[InList * i + j];
             outfile << endl;
         }
         outfile.close();
@@ -3389,152 +3382,10 @@ void bssn_class::Interp_Constraint(bool infg)
     GPUManager::getInstance().free_device_memory(d_y1, n * sizeof(double));
     GPUManager::getInstance().free_device_memory(d_z1, n * sizeof(double));
     GPUManager::getInstance().free_device_memory(d_shellf, n * InList * sizeof(double));
-    delete[] shellf; delete[] global_shellf;
+    delete[] global_shellf;
     delete[] x1; delete[] y1; delete[] z1;
     GPUManager::getInstance().synchronize_memory();
 }
-// void bssn_class::Interp_Constraint(bool infg)
-// {
-//     if (infg)
-//     {
-//         // we do not support a_lev != 0 yet.
-//         if (a_lev > 0)
-//             return;
-
-//         // recompute least the constraint data lost for moved new grid
-//         for (int lev = 0; lev < GH->levels; lev++)
-//         {
-//             // make sure the data consistent for higher levels
-//             if (lev > 0) // if the constrait quantities can be reused from the step rhs calculation
-//             {
-//                 double TRK4 = PhysTime;
-//                 double ndeps = numepsb;
-//                 int pre = 0;
-//                 MyList<Patch> *Pp = GH->PatL[lev];
-//                 while (Pp)
-//                 {
-//                     MyList<Block> *BP = Pp->data->blb;
-//                     while (BP)
-//                     {
-//                         Block *cg = BP->data;
-//                         if (myrank == cg->rank)
-//                         {
-//                             if (use_gpu == 1) {
-//                                 gpu_compute_rhs_bssn_launch(
-//                                     cg->stream,
-//                                     cg->shape, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-//                                     cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
-//                                     cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], 
-//                                     cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
-//                                     cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn], 
-//                                     cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
-//                                     cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
-//                                     cg->d_fgfs[Lap0->sgfn], 
-//                                     cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
-//                                     cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],
-//                                     cg->d_fgfs[phi_rhs->sgfn], cg->d_fgfs[trK_rhs->sgfn],
-//                                     cg->d_fgfs[gxx_rhs->sgfn], cg->d_fgfs[gxy_rhs->sgfn], cg->d_fgfs[gxz_rhs->sgfn],
-//                                     cg->d_fgfs[gyy_rhs->sgfn], cg->d_fgfs[gyz_rhs->sgfn], cg->d_fgfs[gzz_rhs->sgfn],
-//                                     cg->d_fgfs[Axx_rhs->sgfn], cg->d_fgfs[Axy_rhs->sgfn], cg->d_fgfs[Axz_rhs->sgfn],
-//                                     cg->d_fgfs[Ayy_rhs->sgfn], cg->d_fgfs[Ayz_rhs->sgfn], cg->d_fgfs[Azz_rhs->sgfn],
-//                                     cg->d_fgfs[Gmx_rhs->sgfn], cg->d_fgfs[Gmy_rhs->sgfn], cg->d_fgfs[Gmz_rhs->sgfn],
-//                                     cg->d_fgfs[Lap_rhs->sgfn],
-//                                     cg->d_fgfs[Sfx_rhs->sgfn], cg->d_fgfs[Sfy_rhs->sgfn], cg->d_fgfs[Sfz_rhs->sgfn],
-//                                     cg->d_fgfs[dtSfx_rhs->sgfn], cg->d_fgfs[dtSfy_rhs->sgfn], cg->d_fgfs[dtSfz_rhs->sgfn],
-//                                     cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
-//                                     cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn], 
-//                                     cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
-//                                     cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
-//                                     cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
-//                                     cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
-//                                     cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
-//                                     cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
-//                                     cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
-//                                     cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn], 
-//                                     cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
-//                                     cg->d_fgfs[Cons_Ham->sgfn],
-//                                     cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
-//                                     cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
-//                                     Symmetry, lev, ndeps, pre
-//                                 );
-
-//                                 GPUManager::getInstance().synchronize_all();
-//                             }
-//                             else
-//                                 f_compute_rhs_bssn(RHS_PARA_CALLED_Interp_Constraint);
-//                         }
-//                         if (BP == Pp->data->ble)
-//                             break;
-//                         BP = BP->next;
-//                     }
-//                     Pp = Pp->next;
-//                 }
-//             }
-//             Parallel::Sync(GH->PatL[lev], ConstraintList, Symmetry);
-//         }
-//     }
-//     //    interpolate
-//     double *x1, *y1, *z1;
-//     const int n = 1000;
-//     double lmax, lmin, dd;
-//     lmin = 0;
-//     lmax = GH->bbox[0][0][4];
-//     dd = (lmax - lmin) / n;
-//     x1 = new double[n];
-//     y1 = new double[n];
-//     z1 = new double[n];
-//     for (int i = 0; i < n; i++)
-//     {
-//         x1[i] = 0;
-//         y1[i] = lmin + (i + 0.5) * dd;
-//         z1[i] = 0;
-//     }
-
-//     int InList = 0;
-
-//     MyList<var> *varl = ConstraintList;
-//     while (varl)
-//     {
-//         InList++;
-//         varl = varl->next;
-//     }
-//     double *shellf;
-//     shellf = new double[n * InList];
-//     for (int i = 0; i < n; i++)
-//     {
-//         double XX[3];
-//         XX[0] = x1[i];
-//         XX[1] = y1[i];
-//         XX[2] = z1[i];
-//         bool fg = GH->Interp_One_Point(ConstraintList, XX, shellf + i * InList, Symmetry);
-//         if (!fg && myrank == 0)
-//         {
-//             cout << "bssn_class::Interp_Constraint meets wrong" << endl;
-//             MPI_Abort(MPI_COMM_WORLD, 1);
-//         }
-//     }
-
-//     if (myrank == 0)
-//     {
-//         ofstream outfile;
-//         char filename[50];
-//         sprintf(filename, "%s/interp_constraint_%05d.dat", ErrorMonitor->out_dir.c_str(), int(PhysTime / dT + 0.5)); 
-//         // 0.5 for round off
-        
-//         outfile.open(filename);
-//         outfile << "#  corrdinate, H_Res, Px_Res, Py_Res, Pz_Res, Gx_Res, Gy_Res, Gz_Res, ...." << endl;
-//         for (int i = 0; i < n; i++)
-//         {
-//             outfile << setw(10) << setprecision(10) << y1[i];
-//             for (int j = 0; j < InList; j++)
-//                 outfile << " " << setw(16) << setprecision(15) << shellf[InList * i + j];
-//             outfile << endl;
-//         }
-//         outfile.close();
-//     }
-
-//     delete[] shellf;
-// }
 
 //================================================================================================
 

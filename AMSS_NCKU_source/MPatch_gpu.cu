@@ -57,19 +57,18 @@ void Patch::Interp_Points_GPU(
         varl = varl->next;
     }
 
-    double *DH, *llb, *uub;
-    DH = new double[dim];
-    for (int i = 0; i < dim; i++) {
-        DH[i] = getdX(i);
-    }
-    llb = new double[dim];
-    uub = new double[dim];
-
-    // TODO: Sanity check
+    double *DH = new double[dim];
+    for (int i = 0; i < dim; i++) DH[i] = getdX(i);
+    double *llb = new double[dim];
+    double *uub = new double[dim];
 
     double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
     int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
+    
+    int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+    
     GPUManager::getInstance().synchronize_memory();
+    
     MyList<Block> *Bp = blb;
     while (Bp) {
         Block *BP = Bp->data;
@@ -111,14 +110,12 @@ void Patch::Interp_Points_GPU(
 
     GPUManager::getInstance().synchronize_all();
 
-    // =================================================================================
-    // 3. MPI Allreduce 规约全局数据
-    // 注：如果你使用的 MPI 版本(如 OpenMPI)支持 CUDA-aware，可以直接把 device 指针塞给 MPI！
-    // 下面写的是安全通用的做法（拷回 Host -> MPI_Allreduce -> 拷回 Device）
-    // =================================================================================
 #if MPI_CUDA_AWARE
-    MPI_Allreduce(d_Shellf, d_local_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    // CUDA MPI 分支：直接传递设备指针
+    MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(d_local_weight, d_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 #else
+    // 传统 MPI 分支：严格控制 Host 变量作用域
     double *h_local_shellf = new double[NN * num_var];
     int    *h_local_weight = new int[NN];
     GPUManager::getInstance().sync_to_cpu(h_local_shellf, d_local_shellf, NN * num_var);
@@ -133,21 +130,24 @@ void Patch::Interp_Points_GPU(
     MPI_Allreduce(h_local_weight, h_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 
     GPUManager::getInstance().sync_to_gpu(h_global_shellf, d_Shellf, NN * num_var, stream);
-    int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
     GPUManager::getInstance().sync_to_gpu(h_global_weight, d_global_weight, NN, stream);
+
+    delete[] h_local_shellf; delete[] h_local_weight;
+    delete[] h_global_shellf; delete[] h_global_weight;
 #endif
 
     int *d_err_flag = GPUManager::getInstance().allocate_device_memory<int>(1, stream);
-
     gpu_normalize_shellf_launch(stream, NN, num_var, d_Shellf, d_global_weight, d_err_flag);
 
     int h_err_flag = 0;
     GPUManager::getInstance().sync_to_cpu(&h_err_flag, d_err_flag, 1, stream);
-
     GPUManager::synchronize_stream(stream);
 
     if (h_err_flag > 0) {
         if (myrank == 0) {
+            int *h_temp_weight = new int[NN];
+            GPUManager::getInstance().sync_to_cpu(h_temp_weight, d_global_weight, NN);
+            
             double *h_XX[3];
             for (int i=0; i<dim; i++) {
                 h_XX[i] = new double[NN];
@@ -156,10 +156,10 @@ void Patch::Interp_Points_GPU(
             GPUManager::getInstance().synchronize_memory();
             
             for (int i = 0; i < NN; i++) {
-                if (h_global_weight[i] > 1) {
+                if (h_temp_weight[i] > 1) {
                     cout << "WARNING: Patch::Interp_Points meets multiple weight at point " << i << endl;
                 }
-                else if (h_global_weight[i] == 0) {
+                else if (h_temp_weight[i] == 0) {
                     cout << "ERROR: Patch::Interp_Points fails to find point (";
                     for (int j = 0; j < dim; j++) {
                         cout << h_XX[j][i];
@@ -168,18 +168,17 @@ void Patch::Interp_Points_GPU(
                     }
                 }
             }
+            delete[] h_temp_weight;
+            for (int i=0; i<dim; i++) delete[] h_XX[i];
         }
         MPI_Abort(MPI_COMM_WORLD, 1);
     }
 
     delete[] DH; delete[] llb; delete[] uub;
-    delete[] h_local_shellf; delete[] h_local_weight;
-    delete[] h_global_shellf; delete[] h_global_weight;
     GPUManager::getInstance().free_device_memory(d_local_shellf, NN * num_var);
     GPUManager::getInstance().free_device_memory(d_local_weight, NN);
-    GPUManager::getInstance().free_device_memory(d_global_weight, NN);
-    GPUManager::getInstance().free_device_memory(d_err_flag, 1);
-    GPUManager::getInstance().synchronize_memory();
+    GPUManager::getInstance().free_device_memory(d_global_weight, NN, stream);
+    GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
 }
 
 bool Patch::Interp_N_Points_GPU(
@@ -191,11 +190,9 @@ bool Patch::Interp_N_Points_GPU(
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
     int ordn = 2 * ghost_width;
-    MyList<var> *varl;
+    MyList<var> *varl = VarList;
     int num_var = 0;
-    varl = VarList;
-    while (varl)
-    {
+    while (varl) {
         num_var++;
         varl = varl->next;
     }
@@ -237,15 +234,32 @@ bool Patch::Interp_N_Points_GPU(
 
     GPUManager::getInstance().synchronize_all();
     
+#if MPI_CUDA_AWARE
+    // 使用 MPI_IN_PLACE 直接就地规约，极其高效
+    MPI_Allreduce(MPI_IN_PLACE, d_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+#else
     double *h_shellf_local = new double[NN * num_var];
     double *h_shellf_global = new double[NN * num_var];
+    int *h_weight_local = new int[NN];
+    int *h_weight_global = new int[NN];
+
     GPUManager::getInstance().sync_to_cpu(h_shellf_local, d_shellf, NN * num_var);
+    GPUManager::getInstance().sync_to_cpu(h_weight_local, d_weight, NN);
     GPUManager::getInstance().synchronize_memory();
+
     MPI_Allreduce(h_shellf_local, h_shellf_global, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_weight_local, h_weight_global, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+
     GPUManager::getInstance().sync_to_gpu(h_shellf_global, d_shellf, NN * num_var);
+    GPUManager::getInstance().sync_to_gpu(h_weight_global, d_weight, NN);
+    GPUManager::getInstance().synchronize_memory();
 
     delete[] h_shellf_local;
     delete[] h_shellf_global;
-    GPUManager::getInstance().synchronize_memory();
+    delete[] h_weight_local;
+    delete[] h_weight_global;
+#endif
+
     return true;
 }
