@@ -2,7 +2,6 @@
 #define BSSN_RHS_GPU_CUH
 
 #include "fmisc_gpu.cuh"
-#include <cuda/pipeline>
 
 constexpr int DIMX = 8;
 constexpr int DIMY = 8;
@@ -18,30 +17,6 @@ constexpr int TILE_Y_3 = DIMY + 6;
 constexpr int TILE_Z_3 = DIMZ + 6;
 constexpr int TILE_XY_3 = TILE_X_3 * TILE_Y_3;
 constexpr int TILE_SIZE_3 = TILE_X_3 * TILE_Y_3 * TILE_Z_3;
-
-__device__ __forceinline__ void load_1_field_to_smem_rad3_async(
-    double smem[TILE_Z_3][TILE_Y_3][TILE_X_3],
-    const double* __restrict__ f,
-    const int pex[3], int block_i, int block_j, int block_k,
-    cuda::pipeline<cuda::thread_scope_thread>& pipe
-) {
-    int tid = threadIdx.z * blockDim.y * blockDim.x + threadIdx.y * blockDim.x + threadIdx.x;
-    for(int idx = tid; idx < TILE_SIZE_3; idx += BLOCK_SIZE) {
-        int loc_k = idx / TILE_XY_3;
-        int rem   = idx % TILE_XY_3;
-        int loc_j = rem / TILE_X_3;
-        int loc_i = rem % TILE_X_3;
-
-        int glob_i = block_i + loc_i - 3;
-        int glob_j = block_j + loc_j - 3;
-        int glob_k = block_k + loc_k - 3;
-
-        size_t g_idx = (glob_k * pex[1] + glob_j) * pex[0] + glob_i;
-        
-        // 异步 DMA 拷贝，直接全局内存到共享内存
-        cuda::memcpy_async(&smem[loc_k][loc_j][loc_i], &f[g_idx], sizeof(double), pipe);
-    }
-}
 
 __device__ __forceinline__ void load_field_to_smem(
     double smem[TILE_Z_2][TILE_Y_2][TILE_X_2], const double* f,
