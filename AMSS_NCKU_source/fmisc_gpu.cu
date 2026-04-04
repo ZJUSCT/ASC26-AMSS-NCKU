@@ -7,6 +7,7 @@
 #include "macrodef.h"
 #include "MyList.h"
 #include "var.h"
+#include "MPatch.h"
 
 __global__ void lowerboundset_kernel(
     int ex0, int ex1, int ex2,
@@ -432,6 +433,31 @@ void gpu_global_interp_amr_launch(
     );
 }
 
+__global__ void apply_symmetry_bd_kernel(
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* __restrict__ f,
+    double SYM0, double SYM1, double SYM2
+) {
+    int i_pad = blockIdx.x * blockDim.x + threadIdx.x;
+    int j_pad = blockIdx.y * blockDim.y + threadIdx.y;
+    int k_pad = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i_pad >= pextc0 || j_pad >= pextc1 || k_pad >= pextc2) return;
+
+    int i = i_pad - ghost_width;
+    int j = j_pad - ghost_width;
+    int k = k_pad - ghost_width;
+
+    if (i >= 0 && j >= 0 && k >= 0) {
+        return; 
+    }
+
+    int out_idx = (k * pextc1 + j) * pextc0 + i;
+
+    f[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, f, i, j, k, SYM0, SYM1, SYM2);
+}
+
 __global__ void apply_symmetry_bd_fused_kernel(
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
@@ -496,7 +522,7 @@ __global__ void apply_symmetry_bd_fused_kernel(
     dtSfz[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfz, i, j, k, SYM, SYM, ANTI);
 }
 
-void gpu_apply_symmetry_bd(
+void gpu_apply_symmetry_bd_fused_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
@@ -519,4 +545,32 @@ void gpu_apply_symmetry_bd(
         Gamx, Gamy, Gamz, Lap,
         betax, betay, betaz, dtSfx, dtSfy, dtSfz
     );
+}
+
+void gpu_apply_symmetry_bd( // deprecated, to enhance later
+    MyList<Patch> *PatL, MyList<var> *VarList
+) {
+    dim3 threads(32, 8, 1);
+    
+    MyList<Patch> *Pp = PatL;
+    while (Pp) {
+        MyList<Block> *BP = Pp->data->blb;
+        while (BP) {
+            Block *cg = BP->data;
+            MyList<var> *varl = VarList;
+            while (varl) {
+                dim3 grid((cg->shape_pad[0] + threads.x - 1) / threads.x,
+                        (cg->shape_pad[1] + threads.y - 1) / threads.y,
+                        (cg->shape_pad[2] + threads.z - 1) / threads.z);
+                apply_symmetry_bd_kernel<<<grid, threads, 0, cg->stream>>>(
+                    cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+                    cg->d_fgfs[varl->data->sgfn], varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2]
+                );
+                varl = varl->next;
+            }
+            BP = BP->next;
+        }
+        Pp = Pp->next;
+    }
+    GPUManager::getInstance().synchronize_all();
 }

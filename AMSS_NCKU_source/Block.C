@@ -6,6 +6,7 @@
 #include <string>
 #include <cmath>
 #include <new>
+#include <cassert>
 using namespace std;
 
 #include "Block.h"
@@ -14,6 +15,8 @@ using namespace std;
 #include "gpu_manager.h"
 #include "gpu_info.h"
 #include "fmisc.h"
+
+constexpr int pad_x_left = (ghost_width + GPU_ALIGNMENT_DOUBLE - 1) / GPU_ALIGNMENT_DOUBLE * GPU_ALIGNMENT_DOUBLE;
 
 Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fngfsi, int levi, const int cgpui) : rank(ranki), ingfs(ingfsi), fngfs(fngfsi), lev(levi), cgpu(cgpui)
 {
@@ -27,18 +30,18 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 	}
 
 	bool flag = false;
-	for (int i = 0; i < dim; i++)
-	{
+	for (int i = 0; i < dim; i ++) {
 		shape[i] = shapei[i];
-		shape_pad[i] = shape[i] + 2 * ghost_width; // for GPU memory allocation
 		if (shape[i] <= 0)
 			flag = true;
 		bbox[i] = bboxi[i];
 		bbox[dim + i] = bboxi[dim + i];
-	}
-	shape_pad[0] += GPU_DIM_X;
-	shape_pad[1] += GPU_DIM_Y;
-	shape_pad[2] += GPU_DIM_Z;
+	} 
+	int raw_shape_pad_x = pad_x_left + shape[0] + ghost_width /* + GPU_DIM_X - 1 */;
+	shape_pad[0] = (raw_shape_pad_x + GPU_ALIGNMENT_ASYNC_DOUBLE - 1) / GPU_ALIGNMENT_ASYNC_DOUBLE * GPU_ALIGNMENT_ASYNC_DOUBLE;
+	shape_pad[1] = shape[1] + 2 * ghost_width + GPU_DIM_Y - 1;
+	shape_pad[2] = shape[2] + 2 * ghost_width + GPU_DIM_Z - 1;
+	// cout << "shape_pad: (" << shape_pad[0] << "," << shape_pad[1] << "," << shape_pad[2] << ")" << endl;
 
 	int myrank;
 	MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -64,7 +67,7 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 		}
 
 		int nn = shape[0] * shape[1] * shape[2];
-		int nn_pad = shape_pad[0] * shape_pad[1] * shape_pad[2];
+		int nn_pad = shape_pad[0] * shape_pad[1] * shape_pad[2] + GPU_DIM_X - 1;
 		fgfs = new double *[fngfs];
 		
 		// initialize GPU shadow pointers and valid flags
@@ -73,7 +76,7 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 		cpu_valid = new bool[fngfs];
 		gpu_valid = new bool[fngfs];
 
-		int offset = (ghost_width * shape_pad[1] + ghost_width) * shape_pad[0] + ghost_width;
+		int offset = (ghost_width * shape_pad[1] + ghost_width) * shape_pad[0] + pad_x_left;
 		d_fgfs_transfer_buffer = GPUManager::getInstance().allocate_device_memory<double>(nn);
 
 		for (int i = 0; i < fngfs; i++) {
@@ -87,6 +90,8 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
             
             d_fgfs_base[i] = GPUManager::getInstance().allocate_device_memory<double>(nn_pad);
 			d_fgfs[i] = d_fgfs_base[i] + offset; // point to the start of the actual data region, skipping ghost zones
+			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs[i]) % 32 == 0);
+			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs_base[i]) % 128 == 0);
             cpu_valid[i] = true;
             gpu_valid[i] = false;
 		}

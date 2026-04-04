@@ -77,6 +77,7 @@ __global__ void prolong3_kernel(
             base_c_i + loc_i, base_c_j + loc_j, base_c_k + loc_k,
             SoA0, SoA1, SoA2
         );
+        // smem[loc_k][loc_j][loc_i] = d_src_c[((base_c_k + loc_k) * pextc1 + base_c_j + loc_j) * pextc0 + base_c_i + loc_i];
     }
 
     __syncthreads();
@@ -257,6 +258,7 @@ __global__ void restrict3_kernel(
             base_f_i + loc_i, base_f_j + loc_j, base_f_k + loc_k,
             SoA0, SoA1, SoA2
         );
+        // smem[loc_k][loc_j][loc_i] = d_src_f[((base_f_k + loc_k) * pextf1 + base_f_j + loc_j) * pextf0 + base_f_i + loc_i];
     }
 
     __syncthreads();

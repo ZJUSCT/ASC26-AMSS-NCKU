@@ -332,6 +332,7 @@ void Parallel::Sync_GPU(Patch *Pat, MyList<var> *VarList, int Symmetry) {
 }
 
 void Parallel::Sync_GPU(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry) {
+    // gpu_apply_symmetry_bd(PatL, VarList); // deprecated
     // Patch inner Synch
     MyList<Patch> *Pp = PatL;
     while (Pp) {

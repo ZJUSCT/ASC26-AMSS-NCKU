@@ -2957,7 +2957,7 @@ void bssn_class::Constraint_Out()
                         if (myrank == cg->rank)
                         {
                             if (use_gpu == 1) {
-                                gpu_apply_symmetry_bd(
+                                gpu_apply_symmetry_bd_fused_launch(
 					                cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
                                     cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
                                     cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], 
@@ -3079,7 +3079,7 @@ void bssn_class::Interp_Constraint(bool infg)
                         if (myrank == cg->rank)
                         {
                             if (use_gpu == 1) {
-                                gpu_apply_symmetry_bd(
+                                gpu_apply_symmetry_bd_fused_launch(
                                     cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
                                     cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
                                     cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], 
@@ -3354,7 +3354,7 @@ void bssn_class::Compute_Constraint()
                         cg->move_to_gpu(MiscList);
                         GPUManager::getInstance().synchronize_memory();
                         
-                        gpu_apply_symmetry_bd(
+                        gpu_apply_symmetry_bd_fused_launch(
                             cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
                             cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
                             cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], 

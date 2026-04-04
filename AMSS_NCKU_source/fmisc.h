@@ -263,6 +263,9 @@ extern "C"
 }
 
 #include <cuda_runtime.h>
+#include "MPatch.h"
+#include "MyList.h"
+#include "var.h"
 
 void gpu_lowerboundset_launch(
     cudaStream_t &stream,
@@ -334,7 +337,7 @@ void gpu_apply_symmetry_bd(
     double SoA0, double SoA1, double SoA2
 );
 
-void gpu_apply_symmetry_bd(
+void gpu_apply_symmetry_bd_fused_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
@@ -344,6 +347,10 @@ void gpu_apply_symmetry_bd(
     double* Gamx, double* Gamy, double* Gamz, double* Lap,
     double* betax, double* betay, double* betaz,
     double* dtSfx, double* dtSfy, double* dtSfz
+);
+
+void gpu_apply_symmetry_bd(
+    MyList<Patch> *PatL, MyList<var> *VarList
 );
 
 #endif /* FMISC_H */
