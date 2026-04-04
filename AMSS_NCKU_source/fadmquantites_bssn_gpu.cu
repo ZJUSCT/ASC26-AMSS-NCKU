@@ -11,6 +11,7 @@
 
 __global__ void admmass_bssn_kernel(
     int ex0, int ex1, int ex2,
+    int pex0, int pex1, int pex2,
     const double* __restrict__ d_X, const double* __restrict__ d_Y, const double* __restrict__ d_Z,
     const double* __restrict__ chi, const double* __restrict__ trK,
     const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz, 
@@ -27,30 +28,21 @@ __global__ void admmass_bssn_kernel(
 
     if (i0 >= ex0 || j0 >= ex1 || k0 >= ex2) return;
 
-    int idx = (k0 * ex1 + j0) * ex0 + i0;
+    int idx = (k0 * pex1 + j0) * pex0 + i0;
 
     double F1o2pi = 1.0 / (2.0 * M_PI);
     double F1o8 = 1.0 / 8.0;
 
-    // =========================================================
-    // 1. 调用已有的 device 函数计算 chi 的偏导数
-    // =========================================================
-    // 转换为 Fortran 的 1-based 索引
-    int i = i0 + 1;
-    int j = j0 + 1;
-    int k = k0 + 1;
-    int ext[3] = {ex0, ex1, ex2};
-    
+    int ext[3]  = {ex0, ex1, ex2};
+    int pext[3] = {pex0, pex1, pex2};
+
     double chix = 0.0, chiy = 0.0, chiz = 0.0;
-    
-    // Fortran 原代码为: call fderivs(ex,chi,chix,chiy,chiz,X,Y,Z,SYM,SYM,SYM,Symmetry,0)
-    // 其中 SYM = 1.D0
     d_fderivs_point(
-        ext, chi, 
-        &chix, &chiy, &chiz, 
-        d_X, d_Y, d_Z, 
-        1.0, 1.0, 1.0, 
-        symmetry, 0, 
+        ext, pext, chi,
+        &chix, &chiy, &chiz,
+        d_X, d_Y, d_Z,
+        1.0, 1.0, 1.0,
+        symmetry, 0,
         i0, j0, k0
     );
 
@@ -89,7 +81,7 @@ __global__ void admmass_bssn_kernel(
 }
 
 void gpu_admmass_bssn_launch(
-    cudaStream_t stream, const int ext[3],
+    cudaStream_t stream, const int ext[3], const int pext[3],
     const double* d_X, const double* d_Y, const double* d_Z,
     const double* chi, const double* trK,
     const double* dxx, const double* gxy, const double* gxz, 
@@ -106,7 +98,8 @@ void gpu_admmass_bssn_launch(
               (ext[2] + block.z - 1) / block.z);
 
     admmass_bssn_kernel<<<grid, block, 0, stream>>>(
-        ext[0], ext[1], ext[2], 
+        ext[0], ext[1], ext[2],
+        pext[0], pext[1], pext[2],
         d_X, d_Y, d_Z,
         chi, trK, 
         dxx, gxy, gxz, dyy, gyz, dzz,

@@ -1,4 +1,3 @@
-
 #include <iostream>
 #include <iomanip>
 #include <fstream>
@@ -293,6 +292,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
     shellf = new double[NN * num_var];
     memset(shellf, 0, sizeof(double) * NN * num_var);
 
+    // we use weight to monitor code, later some day we can move it for optimization
     int *weight;
     weight = new int[NN];
     memset(weight, 0, sizeof(int) * NN);
@@ -337,15 +337,14 @@ void Patch::Interp_Points(MyList<var> *VarList,
     // 1. 分配 GPU 内存并将所有插值点坐标一次性拷贝至 GPU
     double *d_XX[3] = {nullptr, nullptr, nullptr};
     for (int i = 0; i < dim; i++) {
-		d_XX[i] = GPUManager::getInstance().allocate_device_memory<double>(NN);
+        d_XX[i] = GPUManager::getInstance().allocate_device_memory<double>(NN);
         GPUManager::getInstance().sync_to_gpu(XX[i], d_XX[i], NN);
     }
 
     double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
-
     int *d_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
 
-	GPUManager::getInstance().synchronize_memory();
+    GPUManager::getInstance().synchronize_memory();
 
     // 2. Block-Centric 遍历：以 Block 为单位启动 Kernel
     MyList<Block> *Bp = blb;
@@ -367,6 +366,10 @@ void Patch::Interp_Points(MyList<var> *VarList,
             int shape_1 = (dim > 1) ? BP->shape[1] : 1;
             int shape_2 = (dim > 2) ? BP->shape[2] : 1;
 
+            int pshape_0 = BP->shape_pad[0];
+            int pshape_1 = (dim > 1) ? BP->shape_pad[1] : 1;
+            int pshape_2 = (dim > 2) ? BP->shape_pad[2] : 1;
+
             double llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
             double uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
 
@@ -375,10 +378,11 @@ void Patch::Interp_Points(MyList<var> *VarList,
             while (varl) 
             {
                 gpu_global_interp_launch(
-					BP->stream,
+                    BP->stream,
                     NN, dim, 
                     d_XX[0], d_XX[1], d_XX[2],
                     shape_0, shape_1, shape_2,
+                    pshape_0, pshape_1, pshape_2,  // 新增
                     BP->d_X[0], BP->d_X[1], BP->d_X[2],
                     BP->d_fgfs[varl->data->sgfn],
                     llb_0, llb_1, llb_2, 
@@ -1176,57 +1180,6 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 			notfind = false;
 			if (myrank == BP->rank)
 			{
-// test old code
-#if 0
-#define floorint(a) ((a) < 0 ? int(a) - 1 : int(a))
-//---> interpolation
-								int ixl,iyl,izl,ixu,iyu,izu;
-				double Delx,Dely,Delz;
-
-		ixl = 1+floorint((pox[0]-BP->X[0][0])/DH[0]);
-		 	iyl = 1+floorint((pox[1]-BP->X[1][0])/DH[1]);
-		 	izl = 1+floorint((pox[2]-BP->X[2][0])/DH[2]);
-
-		int nn=ordn/2;
-
-		ixl = ixl-nn;
-		iyl = iyl-nn;
-		izl = izl-nn;
-		 
-		int tmi;
-		tmi = (Symmetry==2)?-1:0;
-		if(ixl<tmi) ixl=tmi;
-		 	if(iyl<tmi) iyl=tmi;
-		tmi = (Symmetry>0)?-1:0;
-		 	if(izl<tmi) izl=tmi;
-			
-		 	if(ixl+ordn>BP->shape[0]) ixl=BP->shape[0]-ordn;
-		 	if(iyl+ordn>BP->shape[1]) iyl=BP->shape[1]-ordn;
-		 	if(izl+ordn>BP->shape[2]) izl=BP->shape[2]-ordn;
-// support cell center
-		if(ixl>=0) Delx = ( pox[0] - BP->X[0][ixl] )/ DH[0];
-		else       Delx = ( pox[0] + BP->X[0][0] )/ DH[0];
-								if(iyl>=0) Dely = ( pox[1] - BP->X[1][iyl] )/ DH[1];
-		else       Dely = ( pox[1] + BP->X[1][0] )/ DH[1];
-								if(izl>=0) Delz = ( pox[2] - BP->X[2][izl] )/ DH[2];
-		else       Delz = ( pox[2] + BP->X[2][0] )/ DH[2];
-//change to fortran index
-								ixl++;
-		 	iyl++;
-		 	izl++;
-		 	ixu = ixl + ordn - 1;
-		 	iyu = iyl + ordn - 1;
-		 	izu = izl + ordn - 1;
-				varl=VarList;
-		int j=0;
-				while(varl)
-		{
-								 f_interp_2(BP->shape,BP->fgfs[varl->data->sgfn],shellf[j],ixl,ixu,iyl,iyu,izl,izu,Delx,Dely,Delz,
-																		 ordn,varl->data->SoA,Symmetry);
-		 varl=varl->next;
-		 j++;
-		} //varl
-#else
 				//---> interpolation
 				varl = VarList;
 				int k = 0;
@@ -1239,7 +1192,6 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 					varl = varl->next;
 					k++;
 				}
-#endif
 			}
 		}
 		if (Bp == ble)

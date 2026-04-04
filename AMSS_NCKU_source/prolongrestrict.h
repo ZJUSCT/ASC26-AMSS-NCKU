@@ -57,8 +57,8 @@ extern "C"
 void gpu_prolong3_launch(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 );
@@ -66,8 +66,8 @@ void gpu_prolong3_launch(
 void gpu_restrict3_launch(
     cudaStream_t stream,
     const double* d_src_f, double* d_dst_c,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 );
@@ -75,7 +75,7 @@ void gpu_restrict3_launch(
 void gpu_fused_prolong3_launch(
     cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
     const double* llbf, const double* uubf, const int* extf,
     const double* llbt, const double* uubt,
     int Symmetry
@@ -85,7 +85,7 @@ void gpu_fused_restrict3_launch(
     cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
     const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
     const double* llbt, const double* uubt,
     int Symmetry
 );

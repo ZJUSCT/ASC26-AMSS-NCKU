@@ -32,6 +32,9 @@ public:
     template<typename T> void sync_to_gpu(const T* h_ptr, T* d_ptr, size_t num_elements, cudaStream_t stream = 0);
     template<typename T> void sync_to_cpu(T* h_ptr, const T* d_ptr, size_t num_elements, cudaStream_t stream = 0);
 
+    void unpack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream = 0);
+    void pack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream = 0);
+
     cudaStream_t get_stream();
     void synchronize_all();
     void synchronize_memory();

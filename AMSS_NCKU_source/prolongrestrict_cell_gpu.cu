@@ -30,7 +30,9 @@ __global__ void prolong3_kernel(
     int lbc0, int lbc1, int lbc2,
     int lbf0, int lbf1, int lbf2,
     int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
     int extf0, int extf1, int extf2,
+    int pextf0, int pextf1, int pextf2,
     const double* __restrict__ d_src_c,
     double* __restrict__ d_dst_f,
     double SoA0, double SoA1, double SoA2,
@@ -67,8 +69,11 @@ __global__ void prolong3_kernel(
         int loc_i = rem % 10;
 
         // 调用对称取值函数，直接从 Global Memory 存入 Shared Memory
-        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b(
-            3, extc0, extc1, extc2, d_src_c,
+        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
+            3,
+            extc0, extc1, extc2,
+            pextc0, pextc1, pextc2,
+            d_src_c,
             base_c_i + loc_i, base_c_j + loc_j, base_c_k + loc_k,
             SoA0, SoA1, SoA2
         );
@@ -144,16 +149,16 @@ __global__ void prolong3_kernel(
         final_val += C_PROLONG[c_idx] * tmp1[step];
     }
 
-    // 写入细网格显存
-    int out_idx = k * (extf0 * extf1) + j * extf0 + i;
+    // 写入细网格显存（使用 padding stride）
+    int out_idx = (k * pextf1 + j) * pextf0 + i;
     d_dst_f[out_idx] = final_val;
 }
 
 void gpu_prolong3_launch(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 ) {
@@ -198,12 +203,14 @@ void gpu_prolong3_launch(
               (nk + block.z - 1) / block.z);
 
     prolong3_kernel<<<grid, block, 0, stream>>>(
-        ni, nj, nk, 
+        ni, nj, nk,
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
         lbf[0], lbf[1], lbf[2],
         extc[0], extc[1], extc[2],
+        pextc[0], pextc[1], pextc[2],
         extf[0], extf[1], extf[2],
+        pextf[0], pextf[1], pextf[2],
         d_src_c, d_dst_f,
         SoA[0], SoA[1], SoA[2],
         Symmetry
@@ -216,7 +223,9 @@ __global__ void restrict3_kernel(
     int lbc0, int lbc1, int lbc2,
     int lbf0, int lbf1, int lbf2,
     int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
     int extf0, int extf1, int extf2,
+    int pextf0, int pextf1, int pextf2,
     const double* __restrict__ d_src_f,
     double* __restrict__ d_dst_c,
     double SoA0, double SoA1, double SoA2,
@@ -250,8 +259,11 @@ __global__ void restrict3_kernel(
         int loc_j = rem / 20;
         int loc_i = rem % 20;
 
-        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b(
-            2, extf0, extf1, extf2, d_src_f,
+        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
+            2,
+            extf0, extf1, extf2,
+            pextf0, pextf1, pextf2,
+            d_src_f,
             base_f_i + loc_i, base_f_j + loc_j, base_f_k + loc_k,
             SoA0, SoA1, SoA2
         );
@@ -324,16 +336,16 @@ __global__ void restrict3_kernel(
     final_val += C_RESTRICT[1] * (tmp1[1] + tmp1[4]);
     final_val += C_RESTRICT[2] * (tmp1[2] + tmp1[3]);
 
-    // 写入目标粗网格显存
-    int out_idx = k * (extc0 * extc1) + j * extc0 + i;
+    // 写入目标粗网格显存（使用 padding stride）
+    int out_idx = (k * pextc1 + j) * pextc0 + i;
     d_dst_c[out_idx] = final_val;
 }
 
 void gpu_restrict3_launch(
     cudaStream_t stream,
     const double* d_src_f, double* d_dst_c,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 ) {
@@ -378,13 +390,14 @@ void gpu_restrict3_launch(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    // 4. 传递标量
     restrict3_kernel<<<grid, block, 0, stream>>>(
         ni, nj, nk, i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
         lbf[0], lbf[1], lbf[2],
         extc[0], extc[1], extc[2],
+        pextc[0], pextc[1], pextc[2],
         extf[0], extf[1], extf[2],
+        pextf[0], pextf[1], pextf[2],
         d_src_f, d_dst_c,
         SoA[0], SoA[1], SoA[2],
         Symmetry
@@ -397,6 +410,7 @@ __global__ void fused_prolong3_kernel(
     int lbc0, int lbc1, int lbc2,
     int lbf0, int lbf1, int lbf2,
     int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
     int extf0, int extf1, int extf2,
     FusedVars vars,
     double* __restrict__ d_dst_1d, // 指向通信 buffer 的连续内存
@@ -430,8 +444,10 @@ __global__ void fused_prolong3_kernel(
             int loc_j = rem / 10;
             int loc_i = rem % 10;
 
-            smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b(
-                3, extc0, extc1, extc2, vars.ptrs[v], // 使用当前变量的指针
+            smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
+                3, extc0, extc1, extc2,
+                pextc0, pextc1, pextc2,
+                vars.ptrs[v], // 使用当前变量的指针
                 base_c_i + loc_i, base_c_j + loc_j, base_c_k + loc_k,
                 vars.SoA0[v], vars.SoA1[v], vars.SoA2[v] // 使用当前变量的对称性
             );
@@ -510,7 +526,7 @@ __global__ void fused_prolong3_kernel(
 void gpu_fused_prolong3_launch(
     cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
     const double* llbf, const double* uubf, const int* extf,
     const double* llbt, const double* uubt,
     int Symmetry
@@ -556,11 +572,12 @@ void gpu_fused_prolong3_launch(
               (nk + block.z - 1) / block.z);
 
     fused_prolong3_kernel<<<grid, block, 0, stream>>>(
-        ni, nj, nk, 
+        ni, nj, nk,
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
         lbf[0], lbf[1], lbf[2],
         extc[0], extc[1], extc[2],
+        pextc[0], pextc[1], pextc[2],
         extf[0], extf[1], extf[2],
         vars, d_dst_1d, Symmetry
     );
@@ -573,6 +590,7 @@ __global__ void fused_restrict3_kernel(
     int lbf0, int lbf1, int lbf2,
     int extc0, int extc1, int extc2,
     int extf0, int extf1, int extf2,
+    int pextf0, int pextf1, int pextf2,
     FusedVars vars,
     double* __restrict__ d_dst_1d, // 指向通信 buffer 的连续内存
     int Symmetry
@@ -604,10 +622,12 @@ __global__ void fused_restrict3_kernel(
             int loc_j = rem / 20;
             int loc_i = rem % 20;
 
-            smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b(
-                2, extf0, extf1, extf2, vars.ptrs[v], 
+            smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
+                2, extf0, extf1, extf2,
+                pextf0, pextf1, pextf2,
+                vars.ptrs[v],
                 base_f_i + loc_i, base_f_j + loc_j, base_f_k + loc_k,
-                vars.SoA0[v], vars.SoA1[v], vars.SoA2[v] 
+                vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]
             );
         }
 
@@ -676,7 +696,7 @@ void gpu_fused_restrict3_launch(
     cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
     const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
     const double* llbt, const double* uubt,
     int Symmetry
 ) {
@@ -726,6 +746,7 @@ void gpu_fused_restrict3_launch(
         lbf[0], lbf[1], lbf[2],
         extc[0], extc[1], extc[2],
         extf[0], extf[1], extf[2],
+        pextf[0], pextf[1], pextf[2],
         vars, d_dst_1d, Symmetry
     );
 }

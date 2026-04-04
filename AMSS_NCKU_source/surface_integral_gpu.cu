@@ -212,7 +212,7 @@ void surface_integral::gpu_surf_MassPAng(
             if (myrank == cg->rank) {
                 gpu_admmass_bssn_launch(
                     cg->stream,
-                    cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                    cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
                     cg->d_fgfs[chi->sgfn], cg->d_fgfs[trK->sgfn],
                     cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
                     cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],

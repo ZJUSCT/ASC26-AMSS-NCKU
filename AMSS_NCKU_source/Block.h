@@ -23,8 +23,10 @@ public:
    double *(*fgfs); // fine grid functions
 
    // GPU Shadow pointers and valid flags
+   int shape_pad[dim]; // shape with ghost zones for GPU memory allocation
    double *d_X[dim];
-   double *(*d_fgfs);
+   double *(*d_fgfs), *(*d_fgfs_base);
+   double *d_fgfs_transfer_buffer;
    bool *cpu_valid;
    bool *gpu_valid;
    cudaStream_t stream;

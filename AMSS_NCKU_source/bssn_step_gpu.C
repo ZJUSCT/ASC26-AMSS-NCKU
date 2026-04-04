@@ -89,21 +89,34 @@ void bssn_class::Step_GPU(int lev, int YN) {
 			Block *cg = BP->data;
 			if (myrank == cg->rank) {
 				gpu_enforce_ga_launch(
-					cg->stream, cg->shape,
+					cg->stream, cg->shape, cg->shape_pad,
 					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
 					cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn], cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn]
 				);
 
-				gpu_compute_rhs_bssn_launch(
-					cg->stream,
-					cg->shape, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+				gpu_apply_symmetry_bd_fused_launch(
+					cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
 					cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
-					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], 
+					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
 					cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
-					cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn], 
+					cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
 					cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
 					cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
-					cg->d_fgfs[Lap0->sgfn], 
+					cg->d_fgfs[Lap0->sgfn],
+					cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
+					cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn]
+				);
+
+				gpu_compute_rhs_bssn_launch(
+					cg->stream,
+					cg->shape, cg->shape_pad, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+					cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+					cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+					cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+					cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+					cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
+					cg->d_fgfs[Lap0->sgfn],
 					cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
 					cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],
 					cg->d_fgfs[phi_rhs->sgfn], cg->d_fgfs[trK_rhs->sgfn],
@@ -157,17 +170,17 @@ void bssn_class::Step_GPU(int lev, int YN) {
 
                     if (lev == 0) {
                         gpu_fused_sommerfeld_routbam_launch(
-                            cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                            cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
                             Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
                             somm_vars, Symmetry
                         );
                     }
 
-                    gpu_fused_rungekutta4_rout_launch(cg->stream, cg->shape, dT_lev, rk4_vars, iter_count);
+                    gpu_fused_rungekutta4_rout_launch(cg->stream, cg->shape, cg->shape_pad, dT_lev, rk4_vars, iter_count);
 
                     if (lev > 0) {
                         gpu_fused_sommerfeld_rout_launch(
-                            cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                            cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
                             Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
                             dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
                             somm_vars, Symmetry, cor // 记得在 Predictor 阶段这里用 pre，Corrector 用 cor
@@ -175,7 +188,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
                     }
                 }
 				
-				gpu_lowerboundset_launch(cg->stream, cg->shape, cg->d_fgfs[phi->sgfn], chitiny);
+				gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi->sgfn], chitiny);
 			}
 			if (BP == Pp->data->ble)
 				break;
@@ -208,21 +221,34 @@ void bssn_class::Step_GPU(int lev, int YN) {
 				Block *cg = BP->data;
 				if (myrank == cg->rank) {	
 					gpu_enforce_ga_launch(
-						cg->stream, cg->shape,
+						cg->stream, cg->shape, cg->shape_pad,
 						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
 						cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn]
+					);
+					
+					gpu_apply_symmetry_bd_fused_launch(
+						cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+						cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
+						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
+						cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
+						cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn],
+						cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],
+						cg->d_fgfs[Gmx->sgfn], cg->d_fgfs[Gmy->sgfn], cg->d_fgfs[Gmz->sgfn],
+						cg->d_fgfs[Lap->sgfn],
+						cg->d_fgfs[Sfx->sgfn], cg->d_fgfs[Sfy->sgfn], cg->d_fgfs[Sfz->sgfn],
+						cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn]
 					);
 
 					gpu_compute_rhs_bssn_launch(
 						cg->stream,
-						cg->shape, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+						cg->shape, cg->shape_pad, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
 						cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
-						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], 
+						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
 						cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
-						cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], 
+						cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn],
 						cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],
 						cg->d_fgfs[Gmx->sgfn], cg->d_fgfs[Gmy->sgfn], cg->d_fgfs[Gmz->sgfn],
-						cg->d_fgfs[Lap->sgfn], 
+						cg->d_fgfs[Lap->sgfn],
 						cg->d_fgfs[Sfx->sgfn], cg->d_fgfs[Sfy->sgfn], cg->d_fgfs[Sfz->sgfn],
 						cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn],
 						cg->d_fgfs[phi1->sgfn], cg->d_fgfs[trK1->sgfn],
@@ -288,20 +314,20 @@ void bssn_class::Step_GPU(int lev, int YN) {
 
                         if (lev == 0) {
                             gpu_fused_sommerfeld_routbam_launch(
-                                cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                                cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
                                 Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
                                 somm_vars, Symmetry
                             );
                         }
-                        
+
                         gpu_fused_rungekutta4_rout_launch(
-                            cg->stream, cg->shape, dT_lev, 
+                            cg->stream, cg->shape, cg->shape_pad, dT_lev,
                             rk4_vars, iter_count
                         );
-                        
-                        if (lev > 0) { 
+
+                        if (lev > 0) {
                             gpu_fused_sommerfeld_rout_launch(
-                                cg->stream, cg->shape, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                                cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
                                 Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
                                 dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
                                 somm_vars, Symmetry, cor
@@ -309,7 +335,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
                         }
                     }
 
-					gpu_lowerboundset_launch(cg->stream, cg->shape, cg->d_fgfs[phi1->sgfn], chitiny);
+					gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi1->sgfn], chitiny);
 				}
 				if (BP == Pp->data->ble)
 					break;

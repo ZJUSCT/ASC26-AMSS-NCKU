@@ -9,7 +9,8 @@
 // CUDA Kernel
 // ---------------------------------------------------------
 __global__ void getnp4_kernel(
-    int ex0, int ex1, int ex2, 
+    int ex0, int ex1, int ex2,
+    int pex0, int pex1, int pex2,
     const double* X, const double* Y, const double* Z,
     const double* chi, const double* trK,
     const double* dxx, const double* gxy, const double* gxz,
@@ -33,11 +34,10 @@ __global__ void getnp4_kernel(
 
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
 
-    // 适配 Fortran 的 Column-Major (列优先) 内存布局
-    size_t idx = i + j * ex0 + k * ex0 * ex1;
+    size_t idx = i + j * pex0 + k * (size_t)pex0 * pex1;
 
-    // 构造局部 ex 数组以匹配 d_fderivs_point 的签名
-    const int ex[3] = {ex0, ex1, ex2};
+    const int ex[3]  = {ex0, ex1, ex2};
+    const int pex[3] = {pex0, pex1, pex2};
 
     const double ZEO = 0.0;
     const double ONE = 1.0;
@@ -131,28 +131,28 @@ __global__ void getnp4_kernel(
 
     // 计算导数
     double Axxx, Axxy, Axxz;
-    d_fderivs_point(ex, Axx, &Axxx, &Axxy, &Axxz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
-    
+    d_fderivs_point(ex, pex, Axx, &Axxx, &Axxy, &Axxz, X, Y, Z, SYM,  SYM,  SYM,  symmetry, 0, i, j, k);
+
     double Axyx, Axyy, Axyz;
-    d_fderivs_point(ex, Axy, &Axyx, &Axyy, &Axyz, X, Y, Z, ANTI, ANTI, SYM, symmetry, 0, i, j, k);
-    
+    d_fderivs_point(ex, pex, Axy, &Axyx, &Axyy, &Axyz, X, Y, Z, ANTI, ANTI, SYM,  symmetry, 0, i, j, k);
+
     double Axzx, Axzy, Axzz;
-    d_fderivs_point(ex, Axz, &Axzx, &Axzy, &Axzz, X, Y, Z, ANTI, SYM, ANTI, symmetry, 0, i, j, k);
-    
+    d_fderivs_point(ex, pex, Axz, &Axzx, &Axzy, &Axzz, X, Y, Z, ANTI, SYM,  ANTI, symmetry, 0, i, j, k);
+
     double Ayyx, Ayyy, Ayyz;
-    d_fderivs_point(ex, Ayy, &Ayyx, &Ayyy, &Ayyz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
-    
+    d_fderivs_point(ex, pex, Ayy, &Ayyx, &Ayyy, &Ayyz, X, Y, Z, SYM,  SYM,  SYM,  symmetry, 0, i, j, k);
+
     double Ayzx, Ayzy, Ayzz;
-    d_fderivs_point(ex, Ayz, &Ayzx, &Ayzy, &Ayzz, X, Y, Z, SYM, ANTI, ANTI, symmetry, 0, i, j, k);
-    
+    d_fderivs_point(ex, pex, Ayz, &Ayzx, &Ayzy, &Ayzz, X, Y, Z, SYM,  ANTI, ANTI, symmetry, 0, i, j, k);
+
     double Azzx, Azzy, Azzz;
-    d_fderivs_point(ex, Azz, &Azzx, &Azzy, &Azzz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
-    
+    d_fderivs_point(ex, pex, Azz, &Azzx, &Azzy, &Azzz, X, Y, Z, SYM,  SYM,  SYM,  symmetry, 0, i, j, k);
+
     double chix, chiy, chiz;
-    d_fderivs_point(ex, chi, &chix, &chiy, &chiz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
-    
+    d_fderivs_point(ex, pex, chi, &chix, &chiy, &chiz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
+
     double fx_trk, fy_trk, fz_trk;
-    d_fderivs_point(ex, trK, &fx_trk, &fy_trk, &fz_trk, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
+    d_fderivs_point(ex, pex, trK, &fx_trk, &fy_trk, &fz_trk, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
 
     // 加载当前点的无迹外曲率分量
     double l_Axx = Axx[idx];
@@ -258,7 +258,7 @@ __global__ void getnp4_kernel(
 
 void gpu_getnp4_launch(
     cudaStream_t stream,
-    int ex[3], 
+    int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
     const double* d_chi, const double* d_trK,
     const double* d_dxx, const double* d_gxy, const double* d_gxz,
@@ -285,6 +285,7 @@ void gpu_getnp4_launch(
 
     getnp4_kernel<<<gridDim, blockDim, 0, stream>>>(
         ex[0], ex[1], ex[2],
+        pex[0], pex[1], pex[2],
         d_X, d_Y, d_Z,
         d_chi, d_trK,
         d_dxx, d_gxy, d_gxz, d_dyy, d_gyz, d_dzz,

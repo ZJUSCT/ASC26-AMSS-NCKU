@@ -9,6 +9,7 @@
 #include "gpu_manager.h"
 #include "MPatch.h"
 #include "helper.h"
+#include "gpu_info.h"
 
 int Parallel::gpu_data_packer(
     double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
@@ -91,10 +92,10 @@ int Parallel::gpu_data_packer(
                             int off_z = (int)std::trunc((dst->data->llb[2] - src->data->Bg->bbox[2]) / dz + 0.4);
 
                             gpu_fused_pack_launch(
-                                src->data->Bg->stream, 
+                                src->data->Bg->stream,
                                 fused_vars, d_dst_ptr,
-                                src->data->Bg->shape[0], src->data->Bg->shape[1], 
-                                dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], 
+                                src->data->Bg->shape_pad[0], src->data->Bg->shape_pad[1],
+                                dst->data->shape[0], dst->data->shape[1], dst->data->shape[2],
                                 off_x, off_y, off_z
                             );
                             break;
@@ -104,9 +105,9 @@ int Parallel::gpu_data_packer(
                             gpu_fused_restrict3_launch(
                                 src->data->Bg->stream,
                                 fused_vars, d_dst_ptr,
-                                dst->data->llb, dst->data->uub, dst->data->shape,        
-                                src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
-                                dst->data->llb, dst->data->uub, 
+                                dst->data->llb, dst->data->uub, dst->data->shape,
+                                src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, src->data->Bg->shape_pad,
+                                dst->data->llb, dst->data->uub,
                                 Symmetry
                             );
                             break;
@@ -116,9 +117,9 @@ int Parallel::gpu_data_packer(
                             gpu_fused_prolong3_launch(
                                 src->data->Bg->stream,
                                 fused_vars, d_dst_ptr,
-                                src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, 
-                                dst->data->llb, dst->data->uub, dst->data->shape,        
-                                dst->data->llb, dst->data->uub, 
+                                src->data->Bg->bbox, src->data->Bg->bbox + dim, src->data->Bg->shape, src->data->Bg->shape_pad,
+                                dst->data->llb, dst->data->uub, dst->data->shape,
+                                dst->data->llb, dst->data->uub,
                                 Symmetry
                             );
                             break;
@@ -138,10 +139,10 @@ int Parallel::gpu_data_packer(
                         int off_z = (int)std::trunc((dst->data->llb[2] - dst->data->Bg->bbox[2]) / dz + 0.4);
 
                         gpu_fused_unpack_launch(
-                            dst->data->Bg->stream, 
+                            dst->data->Bg->stream,
                             d_src_ptr, fused_vars,
-                            dst->data->Bg->shape[0], dst->data->Bg->shape[1], 
-                            dst->data->shape[0], dst->data->shape[1], dst->data->shape[2], 
+                            dst->data->Bg->shape_pad[0], dst->data->Bg->shape_pad[1],
+                            dst->data->shape[0], dst->data->shape[1], dst->data->shape[2],
                             off_x, off_y, off_z
                         );
                     }
@@ -358,6 +359,7 @@ void Parallel::Sync_GPU(Patch *Pat, MyList<var> *VarList, int Symmetry) {
 }
 
 void Parallel::Sync_GPU(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry) {
+    // gpu_apply_symmetry_bd(PatL, VarList); // deprecated
     // Patch inner Synch
     MyList<Patch> *Pp = PatL;
     while (Pp) {
@@ -524,7 +526,7 @@ void Parallel::gpu_prepare_inter_time_level(
                     varl3 = varl3->next;
                 }
                 
-                gpu_fused_time_interp_3_launch(cg->stream, cg->shape, fused_vars, tindex);
+                gpu_fused_time_interp_3_launch(cg->stream, cg->shape, cg->shape_pad, fused_vars, tindex);
             }
         }
         if (BP == Pat->ble)
@@ -573,7 +575,7 @@ void Parallel::gpu_prepare_inter_time_level(
                     varl4 = varl4->next;
                 }
 
-                gpu_fused_time_interp_4_launch(cg->stream, cg->shape, fused_vars, tindex);
+                gpu_fused_time_interp_4_launch(cg->stream, cg->shape, cg->shape_pad, fused_vars, tindex);
             }
         }
         if (BP == Pat->ble)
@@ -650,14 +652,15 @@ bool Parallel::PatList_Interp_Points_GPU(
 
                     gpu_fused_global_interp_launch(
                         stream,
-                        NN, dim, 
+                        NN, dim,
                         d_XX[0], d_XX[1], d_XX[2],
                         shape_0, shape_1, shape_2,
+                        BP->shape_pad[0], BP->shape_pad[1], BP->shape_pad[2],
                         BP->d_X[0], BP->d_X[1], BP->d_X[2],
                         fused_vars,
-                        llb[0], llb[1], llb[2], 
-                        uub[0], uub[1], uub[2], 
-                        ordn, Symmetry, 
+                        llb[0], llb[1], llb[2],
+                        uub[0], uub[1], uub[2],
+                        ordn, Symmetry,
                         k, num_var, d_local_shellf, d_local_weight
                     );
                     
@@ -883,8 +886,9 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
         Block *cg = BP->data;
         if (myrank == cg->rank) {
             gpu_l2normhelper_launch(
-                cg->stream, 
-                cg->shape, cg->X[0], cg->X[1], cg->X[2],
+                cg->stream,
+                cg->shape, cg->shape_pad,
+                cg->X[0], cg->X[1], cg->X[2],
                 Pat->bbox[0], Pat->bbox[1], Pat->bbox[2],
                 Pat->bbox[3], Pat->bbox[4], Pat->bbox[5],
                 cg->d_fgfs[vf->sgfn], d_local_sum, BDW
