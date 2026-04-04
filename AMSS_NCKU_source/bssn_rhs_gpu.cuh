@@ -2,6 +2,8 @@
 #define BSSN_RHS_GPU_CUH
 
 #include "fmisc_gpu.cuh"
+#include <cuda_pipeline.h>
+
 
 constexpr int DIMX = 8;
 constexpr int DIMY = 8;
@@ -17,6 +19,38 @@ constexpr int TILE_Y_3 = DIMY + 6;
 constexpr int TILE_Z_3 = DIMZ + 6;
 constexpr int TILE_XY_3 = TILE_X_3 * TILE_Y_3;
 constexpr int TILE_SIZE_3 = TILE_X_3 * TILE_Y_3 * TILE_Z_3;
+
+constexpr int TILE_X_3_SMEM = 16;  // 解决 Bank Conflict 的完美 Pitch
+constexpr int LOAD_X_3 = 16;       // 保证 16 字节对齐的单行加载跨度
+constexpr int LOAD_XY_3 = LOAD_X_3 * TILE_Y_3;
+constexpr int LOAD_SIZE_3 = LOAD_X_3 * TILE_Y_3 * TILE_Z_3; // 共 2240 个 double
+
+// --- 新增对齐加载函数 ---
+__device__ __forceinline__ void load_2_fields_to_smem_rad3_aligned(
+    double smem[2][TILE_Z_3][TILE_Y_3][TILE_X_3_SMEM],
+    const double* fA, const double* fB,
+    const int pex[3], int block_i, int block_j, int block_k
+) {
+    int tid = threadIdx.z * blockDim.y * blockDim.x + threadIdx.y * blockDim.x + threadIdx.x;
+
+    // 直接使用 1D 展平遍历，总循环次数固定，消除了所有的线程 Divergence
+    for(int idx = tid; idx < LOAD_SIZE_3; idx += BLOCK_SIZE) {
+        int loc_k = idx / LOAD_XY_3;
+        int rem   = idx % LOAD_XY_3;
+        int loc_j = rem / LOAD_X_3;
+        int loc_i = rem % LOAD_X_3;
+
+        // X 起点强行左移到 -4，以严格对齐全局内存的 16 字节边界
+        int glob_i = block_i + loc_i - 4; 
+        int glob_j = block_j + loc_j - 3;
+        int glob_k = block_k + loc_k - 3;
+
+        // 直接读写，依赖于 Block.cpp 中 pad_x_left 提供的物理安全区
+        int gm_idx = (glob_k * pex[1] + glob_j) * pex[0] + glob_i;
+        smem[0][loc_k][loc_j][loc_i] = fA[gm_idx];
+        smem[1][loc_k][loc_j][loc_i] = fB[gm_idx];
+    }
+}
 
 __device__ __forceinline__ void load_field_to_smem(
     double smem[TILE_Z_2][TILE_Y_2][TILE_X_2], const double* f,

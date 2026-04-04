@@ -11,6 +11,7 @@
 #include <math.h>
 #include <device_launch_parameters.h>
 #include <iostream>
+#include <cuda/pipeline>
 
 #define IDX3D(i, j, k, nx, ny, nz) ((i) + (nx) * ((j) + (ny) * (k)))
 #define IDX3D_PAD(i, j, k, pnx, pny) ((i) + (pnx) * ((j) + (pny) * (k)))
@@ -489,6 +490,36 @@ __global__ void bssn_rhs_eval_kernel(
     Gamx_rhs[idx] = val_Gamx_rhs; Gamy_rhs[idx] = val_Gamy_rhs; Gamz_rhs[idx] = val_Gamz_rhs;
 }
 
+// 将 24 个变量完全平铺，配合 Ping-Pong 双缓冲
+#define GET_SINGLE_STEP_POINTERS(step_idx) \
+    f = nullptr; f_rhs = nullptr; \
+    switch (step_idx) { \
+        case 0:  f = dxx; f_rhs = gxx_rhs; break; \
+        case 1:  f = gxy; f_rhs = gxy_rhs; break; \
+        case 2:  f = gxz; f_rhs = gxz_rhs; break; \
+        case 3:  f = dyy; f_rhs = gyy_rhs; break; \
+        case 4:  f = gyz; f_rhs = gyz_rhs; break; \
+        case 5:  f = dzz; f_rhs = gzz_rhs; break; \
+        case 6:  f = Axx; f_rhs = Axx_rhs; break; \
+        case 7:  f = Axy; f_rhs = Axy_rhs; break; \
+        case 8:  f = Axz; f_rhs = Axz_rhs; break; \
+        case 9:  f = Ayy; f_rhs = Ayy_rhs; break; \
+        case 10: f = Ayz; f_rhs = Ayz_rhs; break; \
+        case 11: f = Azz; f_rhs = Azz_rhs; break; \
+        case 12: f = chi; f_rhs = chi_rhs; break; \
+        case 13: f = trK; f_rhs = trK_rhs; break; \
+        case 14: f = Gamx; f_rhs = Gamx_rhs; break; \
+        case 15: f = Gamy; f_rhs = Gamy_rhs; break; \
+        case 16: f = Gamz; f_rhs = Gamz_rhs; break; \
+        case 17: f = Lap;  f_rhs = Lap_rhs;  break; \
+        case 18: f = betax; f_rhs = betax_rhs; break; \
+        case 19: f = betay; f_rhs = betay_rhs; break; \
+        case 20: f = betaz; f_rhs = betaz_rhs; break; \
+        case 21: f = dtSfx; f_rhs = dtSfx_rhs; break; \
+        case 22: f = dtSfy; f_rhs = dtSfy_rhs; break; \
+        case 23: f = dtSfz; f_rhs = dtSfz_rhs; break; \
+    }
+
 __launch_bounds__(256, 2)
 __global__ void bssn_advection_dissipation_kernel(
     const int ex0, const int ex1, const int ex2,
@@ -514,20 +545,19 @@ __global__ void bssn_advection_dissipation_kernel(
     double* __restrict__ betax_rhs, double* __restrict__ betay_rhs, double* __restrict__ betaz_rhs,
     double* __restrict__ dtSfx_rhs, double* __restrict__ dtSfy_rhs, double* __restrict__ dtSfz_rhs
 ) {
+    // 纯静态共享内存，声明即对齐，告别动态分配！
+    __shared__ __align__(16) double smem[2][TILE_Z_3][TILE_Y_3][TILE_X_3_SMEM];
+
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int dims[3] = {ex0, ex1, ex2};
-    int pdims[3] = {pex0, pex1, pex2};
     int block_i = blockIdx.x * blockDim.x;
     int block_j = blockIdx.y * blockDim.y;
     int block_k = blockIdx.z * blockDim.z;
 
     double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
-    double d12dx = 1.0 / 12.0 / dX;
-    double d12dy = 1.0 / 12.0 / dY;
-    double d12dz = 1.0 / 12.0 / dZ;
+    double d12dx = 1.0 / 12.0 / dX; double d12dy = 1.0 / 12.0 / dY; double d12dz = 1.0 / 12.0 / dZ;
 
     int imax = ex0 - 1; int jmax = ex1 - 1; int kmax = ex2 - 1;
     int imin = 0, jmin = 0, kmin = 0;
@@ -537,8 +567,8 @@ __global__ void bssn_advection_dissipation_kernel(
     if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -3;
 
     double vx = 0.0, vy = 0.0, vz = 0.0;
-    int idx = 0;
     bool is_valid_point = (i <= imax && j <= jmax && k <= kmax);
+    int idx = 0;
 
     if (is_valid_point) {
         idx = i + pex0 * (j + pex1 * k);
@@ -550,154 +580,132 @@ __global__ void bssn_advection_dissipation_kernel(
     double v_dx = vx * d12dx; double v_dy = vy * d12dy; double v_dz = vz * d12dz;
     int sx = 0, sy = 0, sz = 0;
 
-    if (vx > 0.0) {
-        if (i + 3 <= imax) sx = 3; else if (i + 2 <= imax) sx = 2; else if (i + 1 <= imax) sx = 1;
-    } else if (vx < 0.0) {
-        if (i - 3 >= imin) sx = -3; else if (i - 2 >= imin) sx = -2; else if (i - 1 >= imin) sx = -1;
-    }
-    if (vy > 0.0) {
-        if (j + 3 <= jmax) sy = 3; else if (j + 2 <= jmax) sy = 2; else if (j + 1 <= jmax) sy = 1;
-    } else if (vy < 0.0) {
-        if (j - 3 >= jmin) sy = -3; else if (j - 2 >= jmin) sy = -2; else if (j - 1 >= jmin) sy = -1;
-    }
-    if (vz > 0.0) {
-        if (k + 3 <= kmax) sz = 3; else if (k + 2 <= kmax) sz = 2; else if (k + 1 <= kmax) sz = 1;
-    } else if (vz < 0.0) {
-        if (k - 3 >= kmin) sz = -3; else if (k - 2 >= kmin) sz = -2; else if (k - 1 >= kmin) sz = -1;
-    }
+    if (vx > 0.0) { if (i + 3 <= imax) sx = 3; else if (i + 2 <= imax) sx = 2; else if (i + 1 <= imax) sx = 1; } 
+    else if (vx < 0.0) { if (i - 3 >= imin) sx = -3; else if (i - 2 >= imin) sx = -2; else if (i - 1 >= imin) sx = -1; }
+    if (vy > 0.0) { if (j + 3 <= jmax) sy = 3; else if (j + 2 <= jmax) sy = 2; else if (j + 1 <= jmax) sy = 1; } 
+    else if (vy < 0.0) { if (j - 3 >= jmin) sy = -3; else if (j - 2 >= jmin) sy = -2; else if (j - 1 >= jmin) sy = -1; }
+    if (vz > 0.0) { if (k + 3 <= kmax) sz = 3; else if (k + 2 <= kmax) sz = 2; else if (k + 1 <= kmax) sz = 1; } 
+    else if (vz < 0.0) { if (k - 3 >= kmin) sz = -3; else if (k - 2 >= kmin) sz = -2; else if (k - 1 >= kmin) sz = -1; }
 
     bool do_dissipation = (eps > 0.0 && i - 3 >= imin && i + 3 <= imax && j - 3 >= jmin && j + 3 <= jmax && k - 3 >= kmin && k + 3 <= kmax);
     double edx = 0.0, edy = 0.0, edz = 0.0;
-    if (do_dissipation) {
-        edx = eps / 64.0 / dX; edy = eps / 64.0 / dY; edz = eps / 64.0 / dZ;
+    if (do_dissipation) { edx = eps / 64.0 / dX; edy = eps / 64.0 / dY; edz = eps / 64.0 / dZ; }
+
+    int tid = threadIdx.z * blockDim.y * blockDim.x + threadIdx.y * blockDim.x + threadIdx.x;
+    // 每次以 16字节(double2) 为单位搬运，计算总搬运次数
+    int async_tasks = (LOAD_X_3 / 2) * TILE_Y_3 * TILE_Z_3; 
+    
+    // 一个线程最多分配 5 次加载任务（1120 / 256 = 4.3）
+    int smem_offsets[5];
+    int gm_offsets[5];
+    int load_count = 0;
+
+    for(int load_idx = tid; load_idx < async_tasks; load_idx += BLOCK_SIZE) {
+        int loc_k = load_idx / (TILE_Y_3 * 8);
+        int rem   = load_idx % (TILE_Y_3 * 8);
+        int loc_j = rem / 8;
+        int loc_i = (rem % 8) * 2;
+
+        // 计算 1D 展平后的 smem 偏移量 (以 double 为单位)
+        smem_offsets[load_count] = (loc_k * TILE_Y_3 + loc_j) * TILE_X_3_SMEM + loc_i;
+
+        // 计算 GM 的偏移量
+        int glob_i = block_i + loc_i - 4; 
+        int glob_j = block_j + loc_j - 3;
+        int glob_k = block_k + loc_k - 3;
+        gm_offsets[load_count] = (glob_k * pex1 + glob_j) * pex0 + glob_i;
+        
+        load_count++;
     }
 
-    __shared__ double smem[2][TILE_Z_3][TILE_Y_3][TILE_X_3];
+    auto pipeline = cuda::make_pipeline();
+    const double *f; 
+    double *f_rhs;
 
-    for (int step = 0; step < 12; ++step) {
-        const double* fA = nullptr; const double* fB = nullptr;
-        double* f_rhsA = nullptr;   double* f_rhsB = nullptr;
-        double S1A = SYM, S2A = SYM, S3A = SYM;
-        double S1B = SYM, S2B = SYM, S3B = SYM;
+    // 25次循环：0~23 发任务，1~24 算任务
+    for (int step = 0; step < 25; ++step) {
+        int load_stage = step % 2;
+        int compute_stage = (step - 1) % 2;
 
-        switch (step) {
-            case 0:  
-                fA = dxx; f_rhsA = gxx_rhs; S1A = SYM;  S2A = SYM;  S3A = SYM;
-                fB = gxy; f_rhsB = gxy_rhs; S1B = ANTI; S2B = ANTI; S3B = SYM;  break;
-            case 1:  
-                fA = gxz; f_rhsA = gxz_rhs; S1A = ANTI; S2A = SYM;  S3A = ANTI;
-                fB = dyy; f_rhsB = gyy_rhs; S1B = SYM;  S2B = SYM;  S3B = SYM;  break;
-            case 2:  
-                fA = gyz; f_rhsA = gyz_rhs; S1A = SYM;  S2A = ANTI; S3A = ANTI;
-                fB = dzz; f_rhsB = gzz_rhs; S1B = SYM;  S2B = SYM;  S3B = SYM;  break;
-            case 3:  
-                fA = Axx; f_rhsA = Axx_rhs; S1A = SYM;  S2A = SYM;  S3A = SYM;
-                fB = Axy; f_rhsB = Axy_rhs; S1B = ANTI; S2B = ANTI; S3B = SYM;  break;
-            case 4:  
-                fA = Axz; f_rhsA = Axz_rhs; S1A = ANTI; S2A = SYM;  S3A = ANTI;
-                fB = Ayy; f_rhsB = Ayy_rhs; S1B = SYM;  S2B = SYM;  S3B = SYM;  break;
-            case 5:  
-                fA = Ayz; f_rhsA = Ayz_rhs; S1A = SYM;  S2A = ANTI; S3A = ANTI;
-                fB = Azz; f_rhsB = Azz_rhs; S1B = SYM;  S2B = SYM;  S3B = SYM;  break;
-            case 6:  
-                fA = chi; f_rhsA = chi_rhs; S1A = SYM;  S2A = SYM;  S3A = SYM;
-                fB = trK; f_rhsB = trK_rhs; S1B = SYM;  S2B = SYM;  S3B = SYM;  break;
-            case 7:  
-                fA = Gamx; f_rhsA = Gamx_rhs; S1A = ANTI; S2A = SYM;  S3A = SYM;
-                fB = Gamy; f_rhsB = Gamy_rhs; S1B = SYM;  S2B = ANTI; S3B = SYM;  break;
-            case 8:  
-                fA = Gamz; f_rhsA = Gamz_rhs; S1A = SYM;  S2A = SYM;  S3A = ANTI;
-                fB = Lap;  f_rhsB = Lap_rhs;  S1B = SYM;  S2B = SYM;  S3B = SYM;  break;
-            case 9:  
-                fA = betax; f_rhsA = betax_rhs; S1A = ANTI; S2A = SYM;  S3A = SYM;
-                fB = betay; f_rhsB = betay_rhs; S1B = SYM;  S2B = ANTI; S3B = SYM;  break;
-            case 10: 
-                fA = betaz; f_rhsA = betaz_rhs; S1A = SYM;  S2A = SYM;  S3A = ANTI;
-                fB = dtSfx; f_rhsB = dtSfx_rhs; S1B = ANTI; S2B = SYM;  S3B = SYM;  break;
-            case 11: 
-                fA = dtSfy; f_rhsA = dtSfy_rhs; S1A = SYM;  S2A = ANTI; S3A = SYM;
-                fB = dtSfz; f_rhsB = dtSfz_rhs; S1B = SYM;  S2B = SYM;  S3B = ANTI; break;
+        // --- 1. 发射异步读取指令（无除法极速版） ---
+        if (step < 24) {
+            GET_SINGLE_STEP_POINTERS(step);
+            
+            // 获取当前 stage smem 的首地址指针
+            double* smem_base = &smem[load_stage][0][0][0];
+
+            // 循环展开：直接从寄存器读取预计算的 offset
+            #pragma unroll
+            for(int c = 0; c < 5; ++c) {
+                if (c < load_count) {
+                    cuda::memcpy_async(smem_base + smem_offsets[c], f + gm_offsets[c], sizeof(double2), pipeline);
+                }
+            }
+            pipeline.producer_commit();
         }
 
-        load_2_fields_to_smem_rad3(smem, fA, fB, dims, pdims, block_i, block_j, block_k, S1A, S2A, S3A, S1B, S2B, S3B);
-        __syncthreads(); 
+        // --- 2. 消费上一阶段的成果（保持原样） ---
+        if (step > 0) {
+            pipeline.consumer_wait();
+            __syncthreads();
 
-        if (is_valid_point) {
-            int tx = threadIdx.x + 3;
-            int ty = threadIdx.y + 3;
-            int tz = threadIdx.z + 3;
+            int comp_step = step - 1;
+            GET_SINGLE_STEP_POINTERS(comp_step);
 
-            double rhs_A = 0.0;
-            double rhs_B = 0.0;
+            auto& s_cur = smem[compute_stage]; // 抓取就绪的 smem 切片
 
-            if (sx == 3) {
-                rhs_A += v_dx * (-3.0*smem[0][tz][ty][tx-1] - 10.0*smem[0][tz][ty][tx] + 18.0*smem[0][tz][ty][tx+1] - 6.0*smem[0][tz][ty][tx+2] + smem[0][tz][ty][tx+3]);
-                rhs_B += v_dx * (-3.0*smem[1][tz][ty][tx-1] - 10.0*smem[1][tz][ty][tx] + 18.0*smem[1][tz][ty][tx+1] - 6.0*smem[1][tz][ty][tx+2] + smem[1][tz][ty][tx+3]);
-            } else if (sx == 2) {
-                rhs_A += v_dx * (smem[0][tz][ty][tx-2] - 8.0*smem[0][tz][ty][tx-1] + 8.0*smem[0][tz][ty][tx+1] - smem[0][tz][ty][tx+2]);
-                rhs_B += v_dx * (smem[1][tz][ty][tx-2] - 8.0*smem[1][tz][ty][tx-1] + 8.0*smem[1][tz][ty][tx+1] - smem[1][tz][ty][tx+2]);
-            } else if (sx == 1 || sx == -3) {
-                rhs_A += v_dx * (3.0*smem[0][tz][ty][tx+1] + 10.0*smem[0][tz][ty][tx] - 18.0*smem[0][tz][ty][tx-1] + 6.0*smem[0][tz][ty][tx-2] - smem[0][tz][ty][tx-3]);
-                rhs_B += v_dx * (3.0*smem[1][tz][ty][tx+1] + 10.0*smem[1][tz][ty][tx] - 18.0*smem[1][tz][ty][tx-1] + 6.0*smem[1][tz][ty][tx-2] - smem[1][tz][ty][tx-3]);
-            } else if (sx == -2) {
-                rhs_A += v_dx * (smem[0][tz][ty][tx-2] - 8.0*smem[0][tz][ty][tx-1] + 8.0*smem[0][tz][ty][tx+1] - smem[0][tz][ty][tx+2]);
-                rhs_B += v_dx * (smem[1][tz][ty][tx-2] - 8.0*smem[1][tz][ty][tx-1] + 8.0*smem[1][tz][ty][tx+1] - smem[1][tz][ty][tx+2]);
-            } else if (sx == -1) {
-                rhs_A += v_dx * (-3.0*smem[0][tz][ty][tx-1] - 10.0*smem[0][tz][ty][tx] + 18.0*smem[0][tz][ty][tx+1] - 6.0*smem[0][tz][ty][tx+2] + smem[0][tz][ty][tx+3]);
-                rhs_B += v_dx * (-3.0*smem[1][tz][ty][tx-1] - 10.0*smem[1][tz][ty][tx] + 18.0*smem[1][tz][ty][tx+1] - 6.0*smem[1][tz][ty][tx+2] + smem[1][tz][ty][tx+3]);
+            if (is_valid_point) {
+                // 锚点右移一位，适配 -4 开头的加载
+                int tx = threadIdx.x + 4; 
+                int ty = threadIdx.y + 3;
+                int tz = threadIdx.z + 3;
+                double rhs_val = 0.0;
+
+                // X 方向
+                if (sx == 3) {
+                    rhs_val += v_dx * (-3.0*s_cur[tz][ty][tx-1] - 10.0*s_cur[tz][ty][tx] + 18.0*s_cur[tz][ty][tx+1] - 6.0*s_cur[tz][ty][tx+2] + s_cur[tz][ty][tx+3]);
+                } else if (sx == 2 || sx == -2) {
+                    rhs_val += v_dx * (s_cur[tz][ty][tx-2] - 8.0*s_cur[tz][ty][tx-1] + 8.0*s_cur[tz][ty][tx+1] - s_cur[tz][ty][tx+2]);
+                } else if (sx == 1 || sx == -3) {
+                    rhs_val += v_dx * (3.0*s_cur[tz][ty][tx+1] + 10.0*s_cur[tz][ty][tx] - 18.0*s_cur[tz][ty][tx-1] + 6.0*s_cur[tz][ty][tx-2] - s_cur[tz][ty][tx-3]);
+                } else if (sx == -1) {
+                    rhs_val += v_dx * (-3.0*s_cur[tz][ty][tx-1] - 10.0*s_cur[tz][ty][tx] + 18.0*s_cur[tz][ty][tx+1] - 6.0*s_cur[tz][ty][tx+2] + s_cur[tz][ty][tx+3]);
+                }
+
+                // Y 方向
+                if (sy == 3) {
+                    rhs_val += v_dy * (-3.0*s_cur[tz][ty-1][tx] - 10.0*s_cur[tz][ty][tx] + 18.0*s_cur[tz][ty+1][tx] - 6.0*s_cur[tz][ty+2][tx] + s_cur[tz][ty+3][tx]);
+                } else if (sy == 2 || sy == -2) {
+                    rhs_val += v_dy * (s_cur[tz][ty-2][tx] - 8.0*s_cur[tz][ty-1][tx] + 8.0*s_cur[tz][ty+1][tx] - s_cur[tz][ty+2][tx]);
+                } else if (sy == 1 || sy == -3) {
+                    rhs_val += v_dy * (3.0*s_cur[tz][ty+1][tx] + 10.0*s_cur[tz][ty][tx] - 18.0*s_cur[tz][ty-1][tx] + 6.0*s_cur[tz][ty-2][tx] - s_cur[tz][ty-3][tx]);
+                } else if (sy == -1) {
+                    rhs_val += v_dy * (-3.0*s_cur[tz][ty-1][tx] - 10.0*s_cur[tz][ty][tx] + 18.0*s_cur[tz][ty+1][tx] - 6.0*s_cur[tz][ty+2][tx] + s_cur[tz][ty+3][tx]);
+                }
+
+                // Z 方向
+                if (sz == 3) {
+                    rhs_val += v_dz * (-3.0*s_cur[tz-1][ty][tx] - 10.0*s_cur[tz][ty][tx] + 18.0*s_cur[tz+1][ty][tx] - 6.0*s_cur[tz+2][ty][tx] + s_cur[tz+3][ty][tx]);
+                } else if (sz == 2 || sz == -2) {
+                    rhs_val += v_dz * (s_cur[tz-2][ty][tx] - 8.0*s_cur[tz-1][ty][tx] + 8.0*s_cur[tz+1][ty][tx] - s_cur[tz+2][ty][tx]);
+                } else if (sz == 1 || sz == -3) {
+                    rhs_val += v_dz * (3.0*s_cur[tz+1][ty][tx] + 10.0*s_cur[tz][ty][tx] - 18.0*s_cur[tz-1][ty][tx] + 6.0*s_cur[tz-2][ty][tx] - s_cur[tz-3][ty][tx]);
+                } else if (sz == -1) {
+                    rhs_val += v_dz * (-3.0*s_cur[tz-1][ty][tx] - 10.0*s_cur[tz][ty][tx] + 18.0*s_cur[tz+1][ty][tx] - 6.0*s_cur[tz+2][ty][tx] + s_cur[tz+3][ty][tx]);
+                }
+
+                if (do_dissipation) {
+                    double c0 = s_cur[tz][ty][tx];
+                    rhs_val += edx * (s_cur[tz][ty][tx-3] - 6.0*s_cur[tz][ty][tx-2] + 15.0*s_cur[tz][ty][tx-1] - 20.0*c0 + 15.0*s_cur[tz][ty][tx+1] - 6.0*s_cur[tz][ty][tx+2] + s_cur[tz][ty][tx+3]);
+                    rhs_val += edy * (s_cur[tz][ty-3][tx] - 6.0*s_cur[tz][ty-2][tx] + 15.0*s_cur[tz][ty-1][tx] - 20.0*c0 + 15.0*s_cur[tz][ty+1][tx] - 6.0*s_cur[tz][ty+2][tx] + s_cur[tz][ty+3][tx]);
+                    rhs_val += edz * (s_cur[tz-3][ty][tx] - 6.0*s_cur[tz-2][ty][tx] + 15.0*s_cur[tz-1][ty][tx] - 20.0*c0 + 15.0*s_cur[tz+1][ty][tx] - 6.0*s_cur[tz+2][ty][tx] + s_cur[tz+3][ty][tx]);
+                }
+
+                f_rhs[idx] += rhs_val;
             }
-
-            if (sy == 3) {
-                rhs_A += v_dy * (-3.0*smem[0][tz][ty-1][tx] - 10.0*smem[0][tz][ty][tx] + 18.0*smem[0][tz][ty+1][tx] - 6.0*smem[0][tz][ty+2][tx] + smem[0][tz][ty+3][tx]);
-                rhs_B += v_dy * (-3.0*smem[1][tz][ty-1][tx] - 10.0*smem[1][tz][ty][tx] + 18.0*smem[1][tz][ty+1][tx] - 6.0*smem[1][tz][ty+2][tx] + smem[1][tz][ty+3][tx]);
-            } else if (sy == 2) {
-                rhs_A += v_dy * (smem[0][tz][ty-2][tx] - 8.0*smem[0][tz][ty-1][tx] + 8.0*smem[0][tz][ty+1][tx] - smem[0][tz][ty+2][tx]);
-                rhs_B += v_dy * (smem[1][tz][ty-2][tx] - 8.0*smem[1][tz][ty-1][tx] + 8.0*smem[1][tz][ty+1][tx] - smem[1][tz][ty+2][tx]);
-            } else if (sy == 1 || sy == -3) {
-                rhs_A += v_dy * (3.0*smem[0][tz][ty+1][tx] + 10.0*smem[0][tz][ty][tx] - 18.0*smem[0][tz][ty-1][tx] + 6.0*smem[0][tz][ty-2][tx] - smem[0][tz][ty-3][tx]);
-                rhs_B += v_dy * (3.0*smem[1][tz][ty+1][tx] + 10.0*smem[1][tz][ty][tx] - 18.0*smem[1][tz][ty-1][tx] + 6.0*smem[1][tz][ty-2][tx] - smem[1][tz][ty-3][tx]);
-            } else if (sy == -2) {
-                rhs_A += v_dy * (smem[0][tz][ty-2][tx] - 8.0*smem[0][tz][ty-1][tx] + 8.0*smem[0][tz][ty+1][tx] - smem[0][tz][ty+2][tx]);
-                rhs_B += v_dy * (smem[1][tz][ty-2][tx] - 8.0*smem[1][tz][ty-1][tx] + 8.0*smem[1][tz][ty+1][tx] - smem[1][tz][ty+2][tx]);
-            } else if (sy == -1) {
-                rhs_A += v_dy * (-3.0*smem[0][tz][ty-1][tx] - 10.0*smem[0][tz][ty][tx] + 18.0*smem[0][tz][ty+1][tx] - 6.0*smem[0][tz][ty+2][tx] + smem[0][tz][ty+3][tx]);
-                rhs_B += v_dy * (-3.0*smem[1][tz][ty-1][tx] - 10.0*smem[1][tz][ty][tx] + 18.0*smem[1][tz][ty+1][tx] - 6.0*smem[1][tz][ty+2][tx] + smem[1][tz][ty+3][tx]);
-            }
-
-            if (sz == 3) {
-                rhs_A += v_dz * (-3.0*smem[0][tz-1][ty][tx] - 10.0*smem[0][tz][ty][tx] + 18.0*smem[0][tz+1][ty][tx] - 6.0*smem[0][tz+2][ty][tx] + smem[0][tz+3][ty][tx]);
-                rhs_B += v_dz * (-3.0*smem[1][tz-1][ty][tx] - 10.0*smem[1][tz][ty][tx] + 18.0*smem[1][tz+1][ty][tx] - 6.0*smem[1][tz+2][ty][tx] + smem[1][tz+3][ty][tx]);
-            } else if (sz == 2) {
-                rhs_A += v_dz * (smem[0][tz-2][ty][tx] - 8.0*smem[0][tz-1][ty][tx] + 8.0*smem[0][tz+1][ty][tx] - smem[0][tz+2][ty][tx]);
-                rhs_B += v_dz * (smem[1][tz-2][ty][tx] - 8.0*smem[1][tz-1][ty][tx] + 8.0*smem[1][tz+1][ty][tx] - smem[1][tz+2][ty][tx]);
-            } else if (sz == 1 || sz == -3) {
-                rhs_A += v_dz * (3.0*smem[0][tz+1][ty][tx] + 10.0*smem[0][tz][ty][tx] - 18.0*smem[0][tz-1][ty][tx] + 6.0*smem[0][tz-2][ty][tx] - smem[0][tz-3][ty][tx]);
-                rhs_B += v_dz * (3.0*smem[1][tz+1][ty][tx] + 10.0*smem[1][tz][ty][tx] - 18.0*smem[1][tz-1][ty][tx] + 6.0*smem[1][tz-2][ty][tx] - smem[1][tz-3][ty][tx]);
-            } else if (sz == -2) {
-                rhs_A += v_dz * (smem[0][tz-2][ty][tx] - 8.0*smem[0][tz-1][ty][tx] + 8.0*smem[0][tz+1][ty][tx] - smem[0][tz+2][ty][tx]);
-                rhs_B += v_dz * (smem[1][tz-2][ty][tx] - 8.0*smem[1][tz-1][ty][tx] + 8.0*smem[1][tz+1][ty][tx] - smem[1][tz+2][ty][tx]);
-            } else if (sz == -1) {
-                rhs_A += v_dz * (-3.0*smem[0][tz-1][ty][tx] - 10.0*smem[0][tz][ty][tx] + 18.0*smem[0][tz+1][ty][tx] - 6.0*smem[0][tz+2][ty][tx] + smem[0][tz+3][ty][tx]);
-                rhs_B += v_dz * (-3.0*smem[1][tz-1][ty][tx] - 10.0*smem[1][tz][ty][tx] + 18.0*smem[1][tz+1][ty][tx] - 6.0*smem[1][tz+2][ty][tx] + smem[1][tz+3][ty][tx]);
-            }
-
-            if (do_dissipation) {
-                double c0_A = smem[0][tz][ty][tx];
-                double c0_B = smem[1][tz][ty][tx];
-                rhs_A += edx * (smem[0][tz][ty][tx-3] - 6.0*smem[0][tz][ty][tx-2] + 15.0*smem[0][tz][ty][tx-1] - 20.0*c0_A + 15.0*smem[0][tz][ty][tx+1] - 6.0*smem[0][tz][ty][tx+2] + smem[0][tz][ty][tx+3]);
-                rhs_B += edx * (smem[1][tz][ty][tx-3] - 6.0*smem[1][tz][ty][tx-2] + 15.0*smem[1][tz][ty][tx-1] - 20.0*c0_B + 15.0*smem[1][tz][ty][tx+1] - 6.0*smem[1][tz][ty][tx+2] + smem[1][tz][ty][tx+3]);
-
-                rhs_A += edy * (smem[0][tz][ty-3][tx] - 6.0*smem[0][tz][ty-2][tx] + 15.0*smem[0][tz][ty-1][tx] - 20.0*c0_A + 15.0*smem[0][tz][ty+1][tx] - 6.0*smem[0][tz][ty+2][tx] + smem[0][tz][ty+3][tx]);
-                rhs_B += edy * (smem[1][tz][ty-3][tx] - 6.0*smem[1][tz][ty-2][tx] + 15.0*smem[1][tz][ty-1][tx] - 20.0*c0_B + 15.0*smem[1][tz][ty+1][tx] - 6.0*smem[1][tz][ty+2][tx] + smem[1][tz][ty+3][tx]);
-
-                rhs_A += edz * (smem[0][tz-3][ty][tx] - 6.0*smem[0][tz-2][ty][tx] + 15.0*smem[0][tz-1][ty][tx] - 20.0*c0_A + 15.0*smem[0][tz+1][ty][tx] - 6.0*smem[0][tz+2][ty][tx] + smem[0][tz+3][ty][tx]);
-                rhs_B += edz * (smem[1][tz-3][ty][tx] - 6.0*smem[1][tz-2][ty][tx] + 15.0*smem[1][tz-1][ty][tx] - 20.0*c0_B + 15.0*smem[1][tz+1][ty][tx] - 6.0*smem[1][tz+2][ty][tx] + smem[1][tz+3][ty][tx]);
-            }
-
-            f_rhsA[idx] += rhs_A;
-            f_rhsB[idx] += rhs_B;
+            pipeline.consumer_release();
+            __syncthreads(); 
         }
-        __syncthreads(); 
     }
 }
 
