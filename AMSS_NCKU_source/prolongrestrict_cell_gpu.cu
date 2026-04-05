@@ -6,6 +6,7 @@
 #include <cuda_runtime.h>
 #include <cmath>
 #include <cstdio>
+#include <cuda/pipeline>
 
 // Prolongation Coefficients (5th order)
 __constant__ double C_PROLONG[6] = {
@@ -417,88 +418,78 @@ __global__ void fused_prolong3_kernel(
     int j_local = blockIdx.y * blockDim.y + threadIdx.y;
     int k_local = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int total_per_var = extf0 * extf1 * extf2; // Prolong 目标是细网格，按细网格尺寸分块
+    int total_per_var = extf0 * extf1 * extf2;
 
-    // 外层循环：遍历所有需要同步的变量
+    // 预提取计算域状态，避免在循环内部重复判断
+    bool is_valid = (i_local < ni && j_local < nj && k_local < nk);
+    int out_idx, smem_i_base, smem_j_base, smem_k_base;
+    bool k_even, j_even, i_even;
+
+    if (is_valid) {
+        int i = i_start + i_local;
+        int j = j_start + j_local;
+        int k = k_start + k_local;
+
+        int ii = i + lbf0;
+        int jj = j + lbf1;
+        int kk = k + lbf2;
+
+        int cxI_i_0b = ii / 2 - lbc0; 
+        int cxI_j_0b = jj / 2 - lbc1;
+        int cxI_k_0b = kk / 2 - lbc2;
+
+        k_even = ((kk / 2) * 2 == kk);
+        j_even = ((jj / 2) * 2 == jj);
+        i_even = ((ii / 2) * 2 == ii);
+
+        smem_i_base = cxI_i_0b - 2 - base_c_i;
+        smem_j_base = cxI_j_0b - 2 - base_c_j;
+        smem_k_base = cxI_k_0b - 2 - base_c_k;
+        
+        out_idx = k * (extf0 * extf1) + j * extf0 + i;
+    }
+
+    // 回归单缓冲循环，享受 L1 Cache
     for (int v = 0; v < vars.num_vars; ++v) {
         
-        // --- 1. 协同加载阶段 ---
+        // --- 1. 同步加载阶段 ---
         for (int idx = tid; idx < 800; idx += 256) {
             int loc_k = idx / 100;
             int rem   = idx % 100;
             int loc_j = rem / 10;
             int loc_i = rem % 10;
-
             smem[loc_k][loc_j][loc_i] = vars.ptrs[v][((base_c_k + loc_k) * pextc1 + (base_c_j + loc_j)) * pextc0 + (base_c_i + loc_i)];
         }
-
-        // 确保当前变量的幽灵区完全加载完毕
         __syncthreads();
 
-        // --- 2. 插值计算阶段 ---
-        if (i_local < ni && j_local < nj && k_local < nk) {
-            int i = i_start + i_local;
-            int j = j_start + j_local;
-            int k = k_start + k_local;
-
-            int ii = i + lbf0;
-            int jj = j + lbf1;
-            int kk = k + lbf2;
-
-            int cxI_i_0b = (i + lbf0) / 2 - lbc0; 
-            int cxI_j_0b = (j + lbf1) / 2 - lbc1;
-            int cxI_k_0b = (k + lbf2) / 2 - lbc2;
-
-            bool k_even = ((kk / 2) * 2 == kk);
-            bool j_even = ((jj / 2) * 2 == jj);
-            bool i_even = ((ii / 2) * 2 == ii);
-
-            int smem_i_base = cxI_i_0b - 2 - base_c_i;
-            int smem_j_base = cxI_j_0b - 2 - base_c_j;
-            int smem_k_base = cxI_k_0b - 2 - base_c_k;
-
-            double tmp2[6][6];
-            double tmp1[6];
-
-            for (int m = 0; m < 6; m++) {
-                for (int n = 0; n < 6; n++) {
-                    int cur_i_smem = smem_i_base + n;
-                    int cur_j_smem = smem_j_base + m;
-                    double val = 0.0;
-                    
-                    #pragma unroll
-                    for (int step = 0; step < 6; step++) {
-                        int c_idx = k_even ? step : (5 - step);
-                        val += C_PROLONG[c_idx] * smem[smem_k_base + step][cur_j_smem][cur_i_smem];
-                    }
-                    tmp2[m][n] = val;
-                }
-            }
-
-            for (int n = 0; n < 6; n++) {
-                double val = 0.0;
-                #pragma unroll
-                for (int step = 0; step < 6; step++) {
-                    int c_idx = j_even ? step : (5 - step);
-                    val += C_PROLONG[c_idx] * tmp2[step][n];
-                }
-                tmp1[n] = val;
-            }
-
+        // --- 2. 无数组寄存器的折叠插值阶段 ---
+        if (is_valid) {
             double final_val = 0.0;
+            
             #pragma unroll
-            for (int step = 0; step < 6; step++) {
-                int c_idx = i_even ? step : (5 - step);
-                final_val += C_PROLONG[c_idx] * tmp1[step];
-            }
+            for (int step_x = 0; step_x < 6; step_x++) {
+                int c_idx_x = i_even ? step_x : (5 - step_x);
+                int cur_i_smem = smem_i_base + step_x;
 
-            int out_idx = k * (extf0 * extf1) + j * extf0 + i;
-            // 按照打包顺序依次写入 1D Buffer
+                double val_y = 0.0;
+                #pragma unroll
+                for (int step_y = 0; step_y < 6; step_y++) {
+                    int c_idx_y = j_even ? step_y : (5 - step_y);
+                    int cur_j_smem = smem_j_base + step_y;
+
+                    double val_z = 0.0;
+                    #pragma unroll
+                    for (int step_z = 0; step_z < 6; step_z++) {
+                        int c_idx_z = k_even ? step_z : (5 - step_z);
+                        val_z += C_PROLONG[c_idx_z] * smem[smem_k_base + step_z][cur_j_smem][cur_i_smem];
+                    }
+                    val_y += C_PROLONG[c_idx_y] * val_z;
+                }
+                final_val += C_PROLONG[c_idx_x] * val_y;
+            }
             d_dst_1d[v * total_per_var + out_idx] = final_val;
         }
-
-        // 确保所有线程的计算和写入都完成，避免下一轮循环的加载破坏当前的 Shared Memory
-        __syncthreads();
+        __syncthreads(); // 等待所有线程算完，再加载下一个变量
     }
 }
 
@@ -590,77 +581,65 @@ __global__ void fused_restrict3_kernel(
     int j_local = blockIdx.y * blockDim.y + threadIdx.y;
     int k_local = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int total_per_var = extc0 * extc1 * extc2; // Restrict 目标是粗网格
+    int total_per_var = extc0 * extc1 * extc2; 
+
+    // 预提取域状态
+    bool is_valid = (i_local < ni && j_local < nj && k_local < nk);
+    int out_idx, smem_i_start, smem_j_start, smem_k_start;
+
+    if (is_valid) {
+        int i = i_start + i_local;
+        int j = j_start + j_local;
+        int k = k_start + k_local;
+
+        smem_i_start = 2 * threadIdx.x;
+        smem_j_start = 2 * threadIdx.y;
+        smem_k_start = 2 * threadIdx.z;
+        out_idx = k * (extc0 * extc1) + j * extc0 + i;
+    }
 
     for (int v = 0; v < vars.num_vars; ++v) {
-
-        // --- 1. 协同加载阶段 ---
+        
+        // --- 1. 同步加载阶段 ---
         for (int idx = tid; idx < 4800; idx += 256) {
             int loc_k = idx / 400; 
             int rem   = idx % 400;
             int loc_j = rem / 20;
             int loc_i = rem % 20;
-
             smem[loc_k][loc_j][loc_i] = vars.ptrs[v][((base_f_k + loc_k) * pextf1 + (base_f_j + loc_j)) * pextf0 + (base_f_i + loc_i)];
         }
-
         __syncthreads();
 
-        // --- 2. 限制计算阶段 ---
-        if (i_local < ni && j_local < nj && k_local < nk) {
-            int i = i_start + i_local;
-            int j = j_start + j_local;
-            int k = k_start + k_local;
-
-            int smem_i_start = 2 * threadIdx.x;
-            int smem_j_start = 2 * threadIdx.y;
-            int smem_k_start = 2 * threadIdx.z;
-
-            double tmp2[6][6];
-            double tmp1[6];
-
-            for (int m = 0; m < 6; m++) {
-                for (int n = 0; n < 6; n++) {
-                    int cur_j_smem = smem_j_start + m;
-                    int cur_i_smem = smem_i_start + n;
-                    
-                    double val = 0.0;
-                    val += C_RESTRICT[0] * (
-                        smem[smem_k_start][cur_j_smem][cur_i_smem] + 
-                        smem[smem_k_start + 5][cur_j_smem][cur_i_smem]
-                    );
-                    val += C_RESTRICT[1] * (
-                        smem[smem_k_start + 1][cur_j_smem][cur_i_smem] + 
-                        smem[smem_k_start + 4][cur_j_smem][cur_i_smem]
-                    );
-                    val += C_RESTRICT[2] * (
-                        smem[smem_k_start + 2][cur_j_smem][cur_i_smem] + 
-                        smem[smem_k_start + 3][cur_j_smem][cur_i_smem]
-                    );
-                    
-                    tmp2[m][n] = val;
-                }
-            }
-
-            #pragma unroll
-            for (int n = 0; n < 6; n++) {
-                double val = 0.0;
-                val += C_RESTRICT[0] * (tmp2[0][n] + tmp2[5][n]);
-                val += C_RESTRICT[1] * (tmp2[1][n] + tmp2[4][n]);
-                val += C_RESTRICT[2] * (tmp2[2][n] + tmp2[3][n]);
-                tmp1[n] = val;
-            }
-
+        // --- 2. 无数组寄存器的对称限制插值 ---
+        if (is_valid) {
             double final_val = 0.0;
-            final_val += C_RESTRICT[0] * (tmp1[0] + tmp1[5]);
-            final_val += C_RESTRICT[1] * (tmp1[1] + tmp1[4]);
-            final_val += C_RESTRICT[2] * (tmp1[2] + tmp1[3]);
+            
+            #pragma unroll
+            for (int step_x = 0; step_x < 6; step_x++) {
+                int cur_i_smem = smem_i_start + step_x;
+                // 系数对称折叠：0->C0, 1->C1, 2->C2, 3->C2, 4->C1, 5->C0
+                int c_idx_x = (step_x < 3) ? step_x : (5 - step_x);
 
-            int out_idx = k * (extc0 * extc1) + j * extc0 + i;
-            // 按照打包顺序依次写入 1D Buffer
+                double val_y = 0.0;
+                #pragma unroll
+                for (int step_y = 0; step_y < 6; step_y++) {
+                    int cur_j_smem = smem_j_start + step_y;
+                    int c_idx_y = (step_y < 3) ? step_y : (5 - step_y);
+
+                    double val_z = 0.0;
+                    #pragma unroll
+                    for (int step_z = 0; step_z < 6; step_z++) {
+                        int cur_k_smem = smem_k_start + step_z;
+                        int c_idx_z = (step_z < 3) ? step_z : (5 - step_z);
+
+                        val_z += C_RESTRICT[c_idx_z] * smem[cur_k_smem][cur_j_smem][cur_i_smem];
+                    }
+                    val_y += C_RESTRICT[c_idx_y] * val_z;
+                }
+                final_val += C_RESTRICT[c_idx_x] * val_y;
+            }
             d_dst_1d[v * total_per_var + out_idx] = final_val;
         }
-
         __syncthreads();
     }
 }
