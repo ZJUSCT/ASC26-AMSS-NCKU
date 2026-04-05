@@ -442,13 +442,23 @@ __global__ void apply_symmetry_bd_kernel(
     int j = j_pad - ghost_width;
     int k = k_pad - ghost_width;
 
-    if (i >= 0 && j >= 0 && k >= 0) {
-        return;
-    }
+    if (i >= 0 && j >= 0 && k >= 0) return;
+    if (i >= extc0 || j >= extc1 || k >= extc2) return; // 上/下 ghost 混合角点，跳过
 
     int out_idx = (k * pextc1 + j) * pextc0 + i;
 
-    f[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, f, i, j, k, SYM0, SYM1, SYM2);
+    bool i_neg = (i < 0);
+    bool j_neg = (j < 0);
+    bool k_neg = (k < 0);
+    int ri = i_neg ? (-i - 1) : i;
+    int rj = j_neg ? (-j - 1) : j;
+    int rk = k_neg ? (-k - 1) : k;
+    int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
+
+    double factor = (i_neg ? SYM0 : 1.0)
+                  * (j_neg ? SYM1 : 1.0)
+                  * (k_neg ? SYM2 : 1.0);
+    f[out_idx] = f[src_idx] * factor;
 }
 
 __global__ void apply_symmetry_bd_fused_kernel(
@@ -474,45 +484,64 @@ __global__ void apply_symmetry_bd_fused_kernel(
     int j = j_pad - ghost_width;
     int k = k_pad - ghost_width;
 
-    if (i >= 0 && j >= 0 && k >= 0) {
-        return;
-    }
+    if (i >= 0 && j >= 0 && k >= 0) return;
+    if (i >= extc0 || j >= extc1 || k >= extc2) return; // 上/下 ghost 混合角点，跳过
 
     int out_idx = (k * pextc1 + j) * pextc0 + i;
 
-    constexpr double SYM = 1.0;
-    constexpr double ANTI = -1.0;
+    // 预算反射后的源索引（所有 var 共用）
+    bool i_neg = (i < 0);
+    bool j_neg = (j < 0);
+    bool k_neg = (k < 0);
+    int ri = i_neg ? (-i - 1) : i;
+    int rj = j_neg ? (-j - 1) : j;
+    int rk = k_neg ? (-k - 1) : k;
+    int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
 
-    chi[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, chi,   i, j, k, SYM, SYM, SYM);
-    trK[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, trK,   i, j, k, SYM, SYM, SYM);
-    dxx[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dxx,   i, j, k, SYM, SYM, SYM);
-    dyy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dyy,   i, j, k, SYM, SYM, SYM);
-    dzz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dzz,   i, j, k, SYM, SYM, SYM);
+    // 各轴 ANTI 因子：轴为负时取 -1，否则取 1（SYM 轴始终贡献 1，无需单独存储）
+    double fi = i_neg ? -1.0 : 1.0;
+    double fj = j_neg ? -1.0 : 1.0;
+    double fk = k_neg ? -1.0 : 1.0;
 
-    gxy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, gxy,   i, j, k, ANTI, ANTI, SYM);
-    gxz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, gxz,   i, j, k, ANTI, SYM, ANTI);
-    gyz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, gyz,   i, j, k, SYM, ANTI, ANTI);
+    // 预算 7 种 SoA 组合的因子
+    double f_sss = 1.0;      // SYM, SYM, SYM
+    double f_aas = fi * fj;  // ANTI,ANTI,SYM
+    double f_asa = fi * fk;  // ANTI,SYM, ANTI
+    double f_saa = fj * fk;  // SYM, ANTI,ANTI
+    double f_ass = fi;       // ANTI,SYM, SYM
+    double f_sas = fj;       // SYM, ANTI,SYM
+    double f_ssa = fk;       // SYM, SYM, ANTI
 
-    Axx[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Axx,   i, j, k, SYM, SYM, SYM);
-    Ayy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Ayy,   i, j, k, SYM, SYM, SYM);
-    Azz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Azz,   i, j, k, SYM, SYM, SYM);
-    Axy[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Axy,   i, j, k, ANTI, ANTI, SYM);
-    Axz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Axz,   i, j, k, ANTI, SYM, ANTI);
-    Ayz[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Ayz,   i, j, k, SYM, ANTI, ANTI);
+    chi[out_idx]   = chi[src_idx]   * f_sss;
+    trK[out_idx]   = trK[src_idx]   * f_sss;
+    dxx[out_idx]   = dxx[src_idx]   * f_sss;
+    dyy[out_idx]   = dyy[src_idx]   * f_sss;
+    dzz[out_idx]   = dzz[src_idx]   * f_sss;
 
-    Gamx[out_idx]  = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamx,  i, j, k, ANTI, SYM, SYM);
-    Gamy[out_idx]  = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamy,  i, j, k, SYM, ANTI, SYM);
-    Gamz[out_idx]  = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Gamz,  i, j, k, SYM, SYM, ANTI);
+    gxy[out_idx]   = gxy[src_idx]   * f_aas;
+    gxz[out_idx]   = gxz[src_idx]   * f_asa;
+    gyz[out_idx]   = gyz[src_idx]   * f_saa;
 
-    Lap[out_idx]   = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, Lap,   i, j, k, SYM, SYM, SYM);
+    Axx[out_idx]   = Axx[src_idx]   * f_sss;
+    Ayy[out_idx]   = Ayy[src_idx]   * f_sss;
+    Azz[out_idx]   = Azz[src_idx]   * f_sss;
+    Axy[out_idx]   = Axy[src_idx]   * f_aas;
+    Axz[out_idx]   = Axz[src_idx]   * f_asa;
+    Ayz[out_idx]   = Ayz[src_idx]   * f_saa;
 
-    betax[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, betax, i, j, k, ANTI, SYM, SYM);
-    betay[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, betay, i, j, k, SYM, ANTI, SYM);
-    betaz[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, betaz, i, j, k, SYM, SYM, ANTI);
+    Gamx[out_idx]  = Gamx[src_idx]  * f_ass;
+    Gamy[out_idx]  = Gamy[src_idx]  * f_sas;
+    Gamz[out_idx]  = Gamz[src_idx]  * f_ssa;
 
-    dtSfx[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfx, i, j, k, ANTI, SYM, SYM);
-    dtSfy[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfy, i, j, k, SYM, ANTI, SYM);
-    dtSfz[out_idx] = d_symmetry_bd_0b_pad(ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2, dtSfz, i, j, k, SYM, SYM, ANTI);
+    Lap[out_idx]   = Lap[src_idx]   * f_sss;
+
+    betax[out_idx] = betax[src_idx] * f_ass;
+    betay[out_idx] = betay[src_idx] * f_sas;
+    betaz[out_idx] = betaz[src_idx] * f_ssa;
+
+    dtSfx[out_idx] = dtSfx[src_idx] * f_ass;
+    dtSfy[out_idx] = dtSfy[src_idx] * f_sas;
+    dtSfz[out_idx] = dtSfz[src_idx] * f_ssa;
 }
 
 void gpu_apply_symmetry_bd(
@@ -891,12 +920,21 @@ __global__ void apply_symmetry_bd_fused_vars_kernel(
 
     int out_idx = (k * pextc1 + j) * pextc0 + i;
 
+    if (i >= extc0 || j >= extc1 || k >= extc2) return; // 上/下 ghost 混合角点，跳过
+
+    bool i_neg = (i < 0);
+    bool j_neg = (j < 0);
+    bool k_neg = (k < 0);
+    int ri = i_neg ? (-i - 1) : i;
+    int rj = j_neg ? (-j - 1) : j;
+    int rk = k_neg ? (-k - 1) : k;
+    int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
+
     for (int v = 0; v < vars.num_vars; ++v) {
-        vars.ptrs[v][out_idx] = d_symmetry_bd_0b_pad(
-            ghost_width, extc0, extc1, extc2, pextc0, pextc1, pextc2,
-            vars.ptrs[v], i, j, k,
-            vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]
-        );
+        double factor = (i_neg ? vars.SoA0[v] : 1.0)
+                      * (j_neg ? vars.SoA1[v] : 1.0)
+                      * (k_neg ? vars.SoA2[v] : 1.0);
+        vars.ptrs[v][out_idx] = vars.ptrs[v][src_idx] * factor;
     }
 }
 
