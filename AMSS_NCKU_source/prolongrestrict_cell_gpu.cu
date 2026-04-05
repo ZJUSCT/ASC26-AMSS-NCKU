@@ -68,15 +68,7 @@ __global__ void prolong3_kernel(
         int loc_j = rem / 10;
         int loc_i = rem % 10;
 
-        // 调用对称取值函数，直接从 Global Memory 存入 Shared Memory
-        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-            3,
-            extc0, extc1, extc2,
-            pextc0, pextc1, pextc2,
-            d_src_c,
-            base_c_i + loc_i, base_c_j + loc_j, base_c_k + loc_k,
-            SoA0, SoA1, SoA2
-        );
+        smem[loc_k][loc_j][loc_i] = d_src_c[((base_c_k + loc_k) * pextc1 + (base_c_j + loc_j)) * pextc0 + (base_c_i + loc_i)];
     }
 
     __syncthreads();
@@ -259,14 +251,7 @@ __global__ void restrict3_kernel(
         int loc_j = rem / 20;
         int loc_i = rem % 20;
 
-        smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-            2,
-            extf0, extf1, extf2,
-            pextf0, pextf1, pextf2,
-            d_src_f,
-            base_f_i + loc_i, base_f_j + loc_j, base_f_k + loc_k,
-            SoA0, SoA1, SoA2
-        );
+        smem[loc_k][loc_j][loc_i] = d_src_f[((base_f_k + loc_k) * pextf1 + (base_f_j + loc_j)) * pextf0 + (base_f_i + loc_i)];
     }
 
     __syncthreads();
@@ -444,13 +429,7 @@ __global__ void fused_prolong3_kernel(
             int loc_j = rem / 10;
             int loc_i = rem % 10;
 
-            smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-                3, extc0, extc1, extc2,
-                pextc0, pextc1, pextc2,
-                vars.ptrs[v], // 使用当前变量的指针
-                base_c_i + loc_i, base_c_j + loc_j, base_c_k + loc_k,
-                vars.SoA0[v], vars.SoA1[v], vars.SoA2[v] // 使用当前变量的对称性
-            );
+            smem[loc_k][loc_j][loc_i] = vars.ptrs[v][((base_c_k + loc_k) * pextc1 + (base_c_j + loc_j)) * pextc0 + (base_c_i + loc_i)];
         }
 
         // 确保当前变量的幽灵区完全加载完毕
@@ -622,13 +601,7 @@ __global__ void fused_restrict3_kernel(
             int loc_j = rem / 20;
             int loc_i = rem % 20;
 
-            smem[loc_k][loc_j][loc_i] = d_symmetry_bd_0b_pad(
-                2, extf0, extf1, extf2,
-                pextf0, pextf1, pextf2,
-                vars.ptrs[v],
-                base_f_i + loc_i, base_f_j + loc_j, base_f_k + loc_k,
-                vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]
-            );
+            smem[loc_k][loc_j][loc_i] = vars.ptrs[v][((base_f_k + loc_k) * pextf1 + (base_f_j + loc_j)) * pextf0 + (base_f_i + loc_i)];
         }
 
         __syncthreads();

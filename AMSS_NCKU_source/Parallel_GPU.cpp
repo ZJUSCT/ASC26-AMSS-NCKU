@@ -102,6 +102,12 @@ int Parallel::gpu_data_packer(
                         }
 
                         case 2: { // RESTRICT
+                            gpu_apply_symmetry_bd_vars_launch(
+                                src->data->Bg->stream,
+                                src->data->Bg->shape[0], src->data->Bg->shape[1], src->data->Bg->shape[2],
+                                src->data->Bg->shape_pad[0], src->data->Bg->shape_pad[1], src->data->Bg->shape_pad[2],
+                                fused_vars
+                            );
                             gpu_fused_restrict3_launch(
                                 src->data->Bg->stream,
                                 fused_vars, d_dst_ptr,
@@ -114,6 +120,12 @@ int Parallel::gpu_data_packer(
                         }
 
                         case 3: { // PROLONG
+                            gpu_apply_symmetry_bd_vars_launch(
+                                src->data->Bg->stream,
+                                src->data->Bg->shape[0], src->data->Bg->shape[1], src->data->Bg->shape[2],
+                                src->data->Bg->shape_pad[0], src->data->Bg->shape_pad[1], src->data->Bg->shape_pad[2],
+                                fused_vars
+                            );
                             gpu_fused_prolong3_launch(
                                 src->data->Bg->stream,
                                 fused_vars, d_dst_ptr,
@@ -359,7 +371,6 @@ void Parallel::Sync_GPU(Patch *Pat, MyList<var> *VarList, int Symmetry) {
 }
 
 void Parallel::Sync_GPU(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry) {
-    // gpu_apply_symmetry_bd(PatL, VarList); // deprecated
     // Patch inner Synch
     MyList<Patch> *Pp = PatL;
     while (Pp) {
@@ -673,7 +684,7 @@ bool Parallel::PatList_Interp_Points_GPU(
         PL = PL->next;
     }
 
-int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+    int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
 
 #if MPI_CUDA_AWARE
     // CUDA MPI 分支：全在显存上操作
