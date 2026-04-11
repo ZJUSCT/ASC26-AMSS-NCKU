@@ -4,7 +4,6 @@
 #include "fmisc_gpu.cuh"
 #include <cuda_pipeline.h>
 
-
 constexpr int DIMX = 8;
 constexpr int DIMY = 8;
 constexpr int DIMZ = 4;
@@ -24,6 +23,29 @@ constexpr int TILE_X_3_SMEM = 16;  // 解决 Bank Conflict 的完美 Pitch
 constexpr int LOAD_X_3 = 16;       // 保证 16 字节对齐的单行加载跨度
 constexpr int LOAD_XY_3 = LOAD_X_3 * TILE_Y_3;
 constexpr int LOAD_SIZE_3 = LOAD_X_3 * TILE_Y_3 * TILE_Z_3; // 共 2240 个 double
+
+__device__ __forceinline__ void load_3_fields_to_smem(
+    double smem[3][TILE_Z_2][TILE_Y_2][TILE_X_2],
+    const double* fA, const double* fB, const double* fC,
+    const int pex[3], int block_i, int block_j, int block_k
+) {
+    int tid = threadIdx.z * blockDim.y * blockDim.x + threadIdx.y * blockDim.x + threadIdx.x;
+    for(int idx = tid; idx < TILE_SIZE_2; idx += BLOCK_SIZE) {
+        int loc_k = idx / TILE_XY_2;
+        int rem   = idx % TILE_XY_2;
+        int loc_j = rem / TILE_X_2;
+        int loc_i = rem % TILE_X_2;
+
+        int glob_i = block_i + loc_i - 2;
+        int glob_j = block_j + loc_j - 2;
+        int glob_k = block_k + loc_k - 2;
+
+        int gm_idx = (glob_k * pex[1] + glob_j) * pex[0] + glob_i;
+        smem[0][loc_k][loc_j][loc_i] = fA[gm_idx];
+        smem[1][loc_k][loc_j][loc_i] = fB[gm_idx];
+        smem[2][loc_k][loc_j][loc_i] = fC[gm_idx];
+    }
+}
 
 // --- 新增对齐加载函数 ---
 __device__ __forceinline__ void load_2_fields_to_smem_rad3_aligned(

@@ -57,7 +57,6 @@ __global__ void bssn_ricci_kernel(
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int dims[3]  = {ex0, ex1, ex2};
     int pdims[3] = {pex0, pex1, pex2};
     double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
 
@@ -77,7 +76,7 @@ __global__ void bssn_ricci_kernel(
     const double HALF = 0.5; const double TWO = 2.0; const double ONE = 1.0;
 
     // =========================================================================
-    // 0. 前置计算逆度规 (为代数折叠做准备)
+    // 0. 前置计算逆度规
     // =========================================================================
     double l_gxx = 0, l_gxy = 0, l_gxz = 0, l_gyy = 0, l_gyz = 0, l_gzz = 0;
     double gupxx = 0, gupxy = 0, gupxz = 0, gupyy = 0, gupyz = 0, gupzz = 0;
@@ -97,81 +96,81 @@ __global__ void bssn_ricci_kernel(
         gupzz = (l_gxx * l_gyy - l_gxy * l_gxy) * inv_det;
     }
 
-    __shared__ double smem[TILE_Z_2][TILE_Y_2][TILE_X_2];
+    // 扩大 Smem 至容纳 3 个场，占用约 27KB，不会影响 48KB 限制下的 Occupancy
+    __shared__ double smem3[3][TILE_Z_2][TILE_Y_2][TILE_X_2];
 
     // =========================================================================
-    // 1. 代数折叠流水线：加载 -> 一阶/二阶求导 -> 当场缩并二阶导 -> 丢弃二阶导
-    // 36个二阶导数变量直接被斩断为 6 个 contract 标量！
+    // 1. 批量 Load，串行 Compute
     // =========================================================================
+    
+    // --- Batch 1: dxx, gxy, gxz ---
+    load_3_fields_to_smem(smem3, dxx, gxy, gxz, pdims, block_i, block_j, block_k);
+    __syncthreads(); // 仅需一次同步等待三个场加载完成
+
     double dgxx_x, dgxx_y, dgxx_z, contract_xx = 0;
     {
         double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
-        load_field_to_smem(smem, dxx, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM); __syncthreads();
-        compute_all_derivs_smem(smem, &dgxx_x, &dgxx_y, &dgxx_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        compute_all_derivs_smem(smem3[0], &dgxx_x, &dgxx_y, &dgxx_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_xx = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
-        __syncthreads(); // 必须等所有人算完 contract 才能加载下一个 field，此时 d2 变量立刻死亡被编译器回收
-    }
+    } // d2 寄存器在此处安全死亡
 
     double dgxy_x, dgxy_y, dgxy_z, contract_xy = 0;
     {
         double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
-        load_field_to_smem(smem, gxy, dims, pdims, block_i, block_j, block_k, ANTI, ANTI, SYM); __syncthreads();
-        compute_all_derivs_smem(smem, &dgxy_x, &dgxy_y, &dgxy_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        compute_all_derivs_smem(smem3[1], &dgxy_x, &dgxy_y, &dgxy_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_xy = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
-        __syncthreads();
     }
 
     double dgxz_x, dgxz_y, dgxz_z, contract_xz = 0;
     {
         double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
-        load_field_to_smem(smem, gxz, dims, pdims, block_i, block_j, block_k, ANTI, SYM, ANTI); __syncthreads();
-        compute_all_derivs_smem(smem, &dgxz_x, &dgxz_y, &dgxz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        compute_all_derivs_smem(smem3[2], &dgxz_x, &dgxz_y, &dgxz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_xz = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
-        __syncthreads();
     }
+    __syncthreads(); // 等待所有线程算完 Batch 1，才能覆写 smem3
+
+    // --- Batch 2: dyy, gyz, dzz ---
+    load_3_fields_to_smem(smem3, dyy, gyz, dzz, pdims, block_i, block_j, block_k);
+    __syncthreads();
 
     double dgyy_x, dgyy_y, dgyy_z, contract_yy = 0;
     {
         double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
-        load_field_to_smem(smem, dyy, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM); __syncthreads();
-        compute_all_derivs_smem(smem, &dgyy_x, &dgyy_y, &dgyy_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        compute_all_derivs_smem(smem3[0], &dgyy_x, &dgyy_y, &dgyy_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_yy = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
-        __syncthreads();
     }
 
     double dgyz_x, dgyz_y, dgyz_z, contract_yz = 0;
     {
         double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
-        load_field_to_smem(smem, gyz, dims, pdims, block_i, block_j, block_k, SYM, ANTI, ANTI); __syncthreads();
-        compute_all_derivs_smem(smem, &dgyz_x, &dgyz_y, &dgyz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        compute_all_derivs_smem(smem3[1], &dgyz_x, &dgyz_y, &dgyz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_yz = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
-        __syncthreads();
     }
 
     double dgzz_x, dgzz_y, dgzz_z, contract_zz = 0;
     {
         double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
-        load_field_to_smem(smem, dzz, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM); __syncthreads();
-        compute_all_derivs_smem(smem, &dgzz_x, &dgzz_y, &dgzz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        compute_all_derivs_smem(smem3[2], &dgzz_x, &dgzz_y, &dgzz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_zz = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
-        __syncthreads();
     }
+    __syncthreads();
+
+    // --- Batch 3: Gamx, Gamy, Gamz ---
+    load_3_fields_to_smem(smem3, Gamx, Gamy, Gamz, pdims, block_i, block_j, block_k);
+    __syncthreads();
 
     double dGamxx, dGamxy, dGamxz;
-    load_field_to_smem(smem, Gamx, dims, pdims, block_i, block_j, block_k, ANTI, SYM, SYM); __syncthreads();
-    compute_first_derivs_smem(smem, &dGamxx, &dGamxy, &dGamxz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_first_derivs_smem(smem3[0], &dGamxx, &dGamxy, &dGamxz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double dGamyx, dGamyy, dGamyz;
-    load_field_to_smem(smem, Gamy, dims, pdims, block_i, block_j, block_k, SYM, ANTI, SYM); __syncthreads();
-    compute_first_derivs_smem(smem, &dGamyx, &dGamyy, &dGamyz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_first_derivs_smem(smem3[1], &dGamyx, &dGamyy, &dGamyz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double dGamzx, dGamzy, dGamzz;
-    load_field_to_smem(smem, Gamz, dims, pdims, block_i, block_j, block_k, SYM, SYM, ANTI); __syncthreads();
-    compute_first_derivs_smem(smem, &dGamzx, &dGamzy, &dGamzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); 
-    // 不再需要同步，smem 读取结束
+    compute_first_derivs_smem(smem3[2], &dGamzx, &dGamzy, &dGamzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    // 此处不需要 __syncthreads()，因为 smem 已经完成了它的历史使命
 
     // =========================================================================
-    // 2. 组装 Christoffel 与 Ricci 张量 (依赖 6 个 contract 标量和一阶导数)
+    // 2. 组装 Christoffel 与 Ricci 张量 (与原逻辑完全一致，无任何变更)
     // =========================================================================
     double G1_xxx = HALF * dgxx_x;
     double G1_xxy = HALF * dgxx_y;
@@ -227,7 +226,6 @@ __global__ void bssn_ricci_kernel(
         Gamzxx_out[idx] = G2_zxx; Gamzxy_out[idx] = G2_zxy; Gamzxz_out[idx] = G2_zxz;
         Gamzyy_out[idx] = G2_zyy; Gamzyz_out[idx] = G2_zyz; Gamzzz_out[idx] = G2_zzz;
 
-        // 核心非线性计算：使用 contract_** 直接替代原始方程的第一项
         double l_Rxx = -HALF * contract_xx + l_gxx * dGamxx + l_gxy * dGamyx + l_gxz * dGamzx + Gamxa * G1_xxx + Gamya * G1_xxy + Gamza * G1_xxz + 
               gupxx * (TWO*(G2_xxx*G1_xxx + G2_yxx*G1_xxy + G2_zxx*G1_xxz) + G2_xxx*G1_xxx + G2_yxx*G1_yxx + G2_zxx*G1_zxx) +
               gupxy * (TWO*(G2_xxx*G1_xxy + G2_yxx*G1_xyy + G2_zxx*G1_xyz + G2_xxy*G1_xxx + G2_yxy*G1_xxy + G2_zxy*G1_xxz) + G2_xxy*G1_xxx + G2_yxy*G1_yxx + G2_zxy*G1_zxx + G2_xxx*G1_xxy + G2_yxx*G1_yxy + G2_zxx*G1_zxy) + 
@@ -335,32 +333,45 @@ __global__ void bssn_rhs_eval_kernel(
     int block_j = blockIdx.y * blockDim.y;
     int block_k = blockIdx.z * blockDim.z;
 
-    __shared__ double smem[TILE_Z_2][TILE_Y_2][TILE_X_2];
+    // 复用之前定义的 3 层 smem (大小约 27KB)
+    __shared__ double smem3[3][TILE_Z_2][TILE_Y_2][TILE_X_2];
+
+    // =========================================================================
+    // 1. Batch 1: \beta^x, \beta^y, \beta^z
+    // =========================================================================
+    load_3_fields_to_smem(smem3, betax, betay, betaz, pdims, block_i, block_j, block_k);
+    __syncthreads();
 
     double betaxx, betaxy, betaxz, bx_gxxx, bx_gxyx, bx_gxzx, bx_gyyx, bx_gyzx, bx_gzzx;
-    load_field_to_smem(smem, betax, dims, pdims, block_i, block_j, block_k, ANTI, SYM, SYM);
-    __syncthreads(); compute_all_derivs_smem(smem, &betaxx, &betaxy, &betaxz, &bx_gxxx, &bx_gxyx, &bx_gxzx, &bx_gyyx, &bx_gyzx, &bx_gzzx, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_all_derivs_smem(smem3[0], &betaxx, &betaxy, &betaxz, &bx_gxxx, &bx_gxyx, &bx_gxzx, &bx_gyyx, &bx_gyzx, &bx_gzzx, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double betayx, betayy, betayz, by_gxxy, by_gxyy, by_gxzy, by_gyyy, by_gyzy, by_gzzy;
-    load_field_to_smem(smem, betay, dims, pdims, block_i, block_j, block_k, SYM, ANTI, SYM);
-    __syncthreads(); compute_all_derivs_smem(smem, &betayx, &betayy, &betayz, &by_gxxy, &by_gxyy, &by_gxzy, &by_gyyy, &by_gyzy, &by_gzzy, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_all_derivs_smem(smem3[1], &betayx, &betayy, &betayz, &by_gxxy, &by_gxyy, &by_gxzy, &by_gyyy, &by_gyzy, &by_gzzy, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double betazx, betazy, betazz, bz_gxxz, bz_gxyz, bz_gxzz, bz_gyyz, bz_gyzz, bz_gzzz;
-    load_field_to_smem(smem, betaz, dims, pdims, block_i, block_j, block_k, SYM, SYM, ANTI);
-    __syncthreads(); compute_all_derivs_smem(smem, &betazx, &betazy, &betazz, &bz_gxxz, &bz_gxyz, &bz_gxzz, &bz_gyyz, &bz_gyzz, &bz_gzzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_all_derivs_smem(smem3[2], &betazx, &betazy, &betazz, &bz_gxxz, &bz_gxyz, &bz_gxzz, &bz_gyyz, &bz_gyzz, &bz_gzzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    
+    __syncthreads(); // 等待所有线程算完 Batch 1，才能覆写 smem3
+
+    // =========================================================================
+    // 2. Batch 2: \alpha (Lap), \chi, K (trK)
+    // =========================================================================
+    load_3_fields_to_smem(smem3, Lap, chi, trK, pdims, block_i, block_j, block_k);
+    __syncthreads();
 
     double Lapx, Lapy, Lapz, fxx_Lap, fxy_Lap, fxz_Lap, fyy_Lap, fyz_Lap, fzz_Lap;
-    load_field_to_smem(smem, Lap, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
-    __syncthreads(); compute_all_derivs_smem(smem, &Lapx, &Lapy, &Lapz, &fxx_Lap, &fxy_Lap, &fxz_Lap, &fyy_Lap, &fyz_Lap, &fzz_Lap, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_all_derivs_smem(smem3[0], &Lapx, &Lapy, &Lapz, &fxx_Lap, &fxy_Lap, &fxz_Lap, &fyy_Lap, &fyz_Lap, &fzz_Lap, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double chix, chiy, chiz, chixx, chixy, chixz, chiyy, chiyz, chizz;
-    load_field_to_smem(smem, chi, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
-    __syncthreads(); compute_all_derivs_smem(smem, &chix, &chiy, &chiz, &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_all_derivs_smem(smem3[1], &chix, &chiy, &chiz, &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double Kx, Ky, Kz;
-    load_field_to_smem(smem, trK, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
-    __syncthreads(); compute_first_derivs_smem(smem, &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    compute_first_derivs_smem(smem3[2], &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    // 此处不需要 __syncthreads()，因为 smem 的使命已经结束
 
+    // =========================================================================
+    // 3. 物理组装 (完全保留原有数学逻辑)
+    // =========================================================================
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
     int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
@@ -414,7 +425,6 @@ __global__ void bssn_rhs_eval_kernel(
     double Aup_yz = Au_d_yx * gupxz + Au_d_yy * gupyz + Au_d_yz * gupzz;
     double Aup_zz = Au_d_zx * gupxz + Au_d_zy * gupyz + Au_d_zz * gupzz;
 
-    // 【强宣誓常量化】：切断共形克氏符被篡改的通道
     const double l_Gamxxx = Gamxxx_in[idx]; const double l_Gamxxy = Gamxxy_in[idx]; const double l_Gamxxz = Gamxxz_in[idx];
     const double l_Gamxyy = Gamxyy_in[idx]; const double l_Gamxyz = Gamxyz_in[idx]; const double l_Gamxzz = Gamxzz_in[idx];
     const double l_Gamyxx = Gamyxx_in[idx]; const double l_Gamyxy = Gamyxy_in[idx]; const double l_Gamyxz = Gamyxz_in[idx];
@@ -468,13 +478,11 @@ __global__ void bssn_rhs_eval_kernel(
     l_Rxz += (fxz - chix*chiz*inv_chin1*HALF + l_gxz * f_scalar)*inv_chin1*HALF;
     l_Ryz += (fyz - chiy*chiz*inv_chin1*HALF + l_gyz * f_scalar)*inv_chin1*HALF;
 
-    // 【全新架构】：直接提取共形导数，绕开对物理克氏符的 18 次昂贵更新
     double gx_phy = (gupxx * chix + gupxy * chiy + gupxz * chiz) * inv_chin1;
     double gy_phy = (gupxy * chix + gupyy * chiy + gupyz * chiz) * inv_chin1;
     double gz_phy = (gupxz * chix + gupyz * chiy + gupzz * chiz) * inv_chin1;
     double chi_dot_Lap = gx_phy * Lapx + gy_phy * Lapy + gz_phy * Lapz;
 
-    // 1. 先用恒定的共形克氏符计算共形 Hessian
     double D2_Lap_xx = fxx_Lap - l_Gamxxx*Lapx - l_Gamyxx*Lapy - l_Gamzxx*Lapz;
     double D2_Lap_yy = fyy_Lap - l_Gamxyy*Lapx - l_Gamyyy*Lapy - l_Gamzyy*Lapz;
     double D2_Lap_zz = fzz_Lap - l_Gamxzz*Lapx - l_Gamyzz*Lapy - l_Gamzzz*Lapz;
@@ -482,7 +490,6 @@ __global__ void bssn_rhs_eval_kernel(
     double D2_Lap_xz = fxz_Lap - l_Gamxxz*Lapx - l_Gamyxz*Lapy - l_Gamzxz*Lapz;
     double D2_Lap_yz = fyz_Lap - l_Gamxyz*Lapx - l_Gamyyz*Lapy - l_Gamzyz*Lapz;
 
-    // 2. 利用数学等价代换直接获得物理 Hessian，避免 18 个物理克氏符的计算
     double fxx_Lap_phy = D2_Lap_xx + (chix * Lapx) * inv_chin1 - HALF * l_gxx * chi_dot_Lap;
     double fyy_Lap_phy = D2_Lap_yy + (chiy * Lapy) * inv_chin1 - HALF * l_gyy * chi_dot_Lap;
     double fzz_Lap_phy = D2_Lap_zz + (chiz * Lapz) * inv_chin1 - HALF * l_gzz * chi_dot_Lap;
@@ -490,7 +497,6 @@ __global__ void bssn_rhs_eval_kernel(
     double fxz_Lap_phy = D2_Lap_xz + HALF * (chix * Lapz + chiz * Lapx) * inv_chin1 - HALF * l_gxz * chi_dot_Lap;
     double fyz_Lap_phy = D2_Lap_yz + HALF * (chiy * Lapz + chiz * Lapy) * inv_chin1 - HALF * l_gyz * chi_dot_Lap;
 
-    // 【迹的数学捷径】：无需针对物理 Hessian 再做 6 次 MADD 缩并
     double conf_trK_rhs = gupxx * D2_Lap_xx + gupyy * D2_Lap_yy + gupzz * D2_Lap_zz + TWO * (gupxy * D2_Lap_xy + gupxz * D2_Lap_xz + gupyz * D2_Lap_yz);
     double trK_rhs_val = conf_trK_rhs - HALF * chi_dot_Lap; 
 
@@ -504,13 +510,11 @@ __global__ void bssn_rhs_eval_kernel(
     double term_yz = l_Axy * Au_d_xz + l_Ayy * Au_d_yz + l_Ayz * Au_d_zz;
     double term_zz = l_Axz * Au_d_xz + l_Ayz * Au_d_yz + l_Azz * Au_d_zz;
 
-    // 【二次收缩捷径】：利用现成的 Aup 算迹，省掉对 term_ij 的矩阵收缩
     double trA2 = l_Axx * Aup_xx + l_Ayy * Aup_yy + l_Azz * Aup_zz + TWO * (l_Axy * Aup_xy + l_Axz * Aup_xz + l_Ayz * Aup_yz);
 
     double f = F2o3 * val_trK * val_trK - trA2 - F16*PI*rho[idx] + EIGHT*PI*S;
     double f_trace = -F1o3 * (trK_rhs_val + alpn1*inv_chin1 * f);
 
-    // 换用无污染的物理 Hessian
     double src_xx = alpn1 * (l_Rxx - EIGHT*PI*l_Sxx) - fxx_Lap_phy;
     double src_yy = alpn1 * (l_Ryy - EIGHT*PI*l_Syy) - fyy_Lap_phy;
     double src_zz = alpn1 * (l_Rzz - EIGHT*PI*l_Szz) - fzz_Lap_phy;
@@ -789,7 +793,6 @@ __global__ void bssn_constraints_kernel(
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int dims[3]  = {ex0, ex1, ex2};
     int pdims[3] = {pex0, pex1, pex2};
     double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
 
@@ -803,42 +806,59 @@ __global__ void bssn_constraints_kernel(
     int block_j = blockIdx.y * blockDim.y;
     int block_k = blockIdx.z * blockDim.z;
 
-    __shared__ double smem[TILE_Z_2][TILE_Y_2][TILE_X_2];
+    // 复用 3 层 smem (大小约 27KB)
+    __shared__ double smem3[3][TILE_Z_2][TILE_Y_2][TILE_X_2];
 
-    // --- 外曲率 A (需一阶导数) ---
+    // =========================================================================
+    // 1. Batch 1: Axx, Axy, Axz
+    // =========================================================================
+    load_3_fields_to_smem(smem3, Axx, Axy, Axz, pdims, block_i, block_j, block_k);
+    __syncthreads();
+
     double d_Axx_x, d_Axx_y, d_Axx_z;
-    load_field_to_smem(smem, Axx, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
-    __syncthreads(); compute_first_derivs_smem(smem, &d_Axx_x, &d_Axx_y, &d_Axx_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_first_derivs_smem(smem3[0], &d_Axx_x, &d_Axx_y, &d_Axx_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double d_Axy_x, d_Axy_y, d_Axy_z;
-    load_field_to_smem(smem, Axy, dims, pdims, block_i, block_j, block_k, ANTI, ANTI, SYM);
-    __syncthreads(); compute_first_derivs_smem(smem, &d_Axy_x, &d_Axy_y, &d_Axy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_first_derivs_smem(smem3[1], &d_Axy_x, &d_Axy_y, &d_Axy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double d_Axz_x, d_Axz_y, d_Axz_z;
-    load_field_to_smem(smem, Axz, dims, pdims, block_i, block_j, block_k, ANTI, SYM, ANTI);
-    __syncthreads(); compute_first_derivs_smem(smem, &d_Axz_x, &d_Axz_y, &d_Axz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_first_derivs_smem(smem3[2], &d_Axz_x, &d_Axz_y, &d_Axz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    
+    __syncthreads(); // 等待所有线程算完 Batch 1
+
+    // =========================================================================
+    // 2. Batch 2: Ayy, Ayz, Azz
+    // =========================================================================
+    load_3_fields_to_smem(smem3, Ayy, Ayz, Azz, pdims, block_i, block_j, block_k);
+    __syncthreads();
 
     double d_Ayy_x, d_Ayy_y, d_Ayy_z;
-    load_field_to_smem(smem, Ayy, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
-    __syncthreads(); compute_first_derivs_smem(smem, &d_Ayy_x, &d_Ayy_y, &d_Ayy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_first_derivs_smem(smem3[0], &d_Ayy_x, &d_Ayy_y, &d_Ayy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double d_Ayz_x, d_Ayz_y, d_Ayz_z;
-    load_field_to_smem(smem, Ayz, dims, pdims, block_i, block_j, block_k, SYM, ANTI, ANTI);
-    __syncthreads(); compute_first_derivs_smem(smem, &d_Ayz_x, &d_Ayz_y, &d_Ayz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_first_derivs_smem(smem3[1], &d_Ayz_x, &d_Ayz_y, &d_Ayz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double d_Azz_x, d_Azz_y, d_Azz_z;
-    load_field_to_smem(smem, Azz, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
-    __syncthreads(); compute_first_derivs_smem(smem, &d_Azz_x, &d_Azz_y, &d_Azz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_first_derivs_smem(smem3[2], &d_Azz_x, &d_Azz_y, &d_Azz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    // --- 标量场特化 ---
+    __syncthreads();
+
+    // =========================================================================
+    // 3. Batch 3: chi, trK (借用 load_3_fields，第三个参数传 trK 占位)
+    // =========================================================================
+    load_3_fields_to_smem(smem3, chi, trK, trK, pdims, block_i, block_j, block_k);
+    __syncthreads();
+
     double chix, chiy, chiz, chixx, chixy, chixz, chiyy, chiyz, chizz;
-    load_field_to_smem(smem, chi, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
-    __syncthreads(); compute_all_derivs_smem(smem, &chix, &chiy, &chiz, &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); __syncthreads();
+    compute_all_derivs_smem(smem3[0], &chix, &chiy, &chiz, &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     double Kx, Ky, Kz;
-    load_field_to_smem(smem, trK, dims, pdims, block_i, block_j, block_k, SYM, SYM, SYM);
-    __syncthreads(); compute_first_derivs_smem(smem, &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax); 
+    compute_first_derivs_smem(smem3[1], &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    // 此处无需 __syncthreads()，数据提取完毕
 
+    // =========================================================================
+    // 4. 数学降维与物理组装 (完全保留原有数学逻辑)
+    // =========================================================================
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
     int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
@@ -863,7 +883,6 @@ __global__ void bssn_constraints_kernel(
     double gupyz = (l_gxy * l_gxz - l_gxx * l_gyz) * inv_det;
     double gupzz = (l_gxx * l_gyy - l_gxy * l_gxy) * inv_det;
 
-    // 直接从内存读取共形克氏符，不可被污染
     const double l_Gamxxx = Gamxxx_in[idx]; const double l_Gamxxy = Gamxxy_in[idx]; const double l_Gamxxz = Gamxxz_in[idx];
     const double l_Gamxyy = Gamxyy_in[idx]; const double l_Gamxyz = Gamxyz_in[idx]; const double l_Gamxzz = Gamxzz_in[idx];
     const double l_Gamyxx = Gamyxx_in[idx]; const double l_Gamyxy = Gamyxy_in[idx]; const double l_Gamyxz = Gamyxz_in[idx];
@@ -877,7 +896,6 @@ __global__ void bssn_constraints_kernel(
 
     Gmx_Res[idx] = Gamx[idx] - Gamxa; Gmy_Res[idx] = Gamy[idx] - Gamya; Gmz_Res[idx] = Gamz[idx] - Gamza;
 
-    // 【数学降维 1：混合张量 $\tilde{A}^i_j$ 直接用于哈密顿迹计算】
     double Au_d_xx = gupxx * l_Axx + gupxy * l_Axy + gupxz * l_Axz;
     double Au_d_xy = gupxx * l_Axy + gupxy * l_Ayy + gupxz * l_Ayz;
     double Au_d_xz = gupxx * l_Axz + gupxy * l_Ayz + gupxz * l_Azz;
@@ -888,10 +906,8 @@ __global__ void bssn_constraints_kernel(
     double Au_d_zy = gupxz * l_Axy + gupyz * l_Ayy + gupzz * l_Ayz;
     double Au_d_zz = gupxz * l_Axz + gupyz * l_Ayz + gupzz * l_Azz;
 
-    // 原来那 6 个巨大的 `term_xx` 展开被这个优雅的点积完美替代
     double trA2 = Au_d_xx*Au_d_xx + Au_d_yy*Au_d_yy + Au_d_zz*Au_d_zz + TWO*(Au_d_xy*Au_d_yx + Au_d_xz*Au_d_zx + Au_d_yz*Au_d_zy);
 
-    // 【数学降维 2：哈密顿标量捷径】
     double conf_R = gupxx * Rxx_in[idx] + gupyy * Ryy_in[idx] + gupzz * Rzz_in[idx] + TWO * (gupxy * Rxy_in[idx] + gupxz * Rxz_in[idx] + gupyz * Ryz_in[idx]);
     
     double fxx = chixx - l_Gamxxx * chix - l_Gamyxx * chiy - l_Gamzxx * chiz;
@@ -904,32 +920,25 @@ __global__ void bssn_constraints_kernel(
     double D2_chi = gupxx * fxx + gupyy * fyy + gupzz * fzz + TWO * (gupxy * fxy + gupxz * fxz + gupyz * fyz);
     double grad_chi_sq = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz + TWO * (gupxy * chix*chiy + gupxz * chix*chiz + gupyz * chiy*chiz);
     
-    // 直接组装物理标量曲率，绕过 6 个物理里奇张量的强行更新
     double phys_R = chin1 * conf_R + TWO * D2_chi - 2.5 * inv_chin1 * grad_chi_sq;
     ham_Res[idx] = phys_R + F2o3 * val_trK * val_trK - trA2 - F16 * PI * rho[idx];
 
-    // 【数学降维 3：动量约束的无物理克氏符推导】
-    // \partial_j \tilde{A}^j_i 项：直接矩阵偏导
     double div_A_x = gupxx * d_Axx_x + gupyy * d_Axy_y + gupzz * d_Axz_z + gupxy * (d_Axx_y + d_Axy_x) + gupxz * (d_Axx_z + d_Axz_x) + gupyz * (d_Axy_z + d_Axz_y);
     double div_A_y = gupxx * d_Axy_x + gupyy * d_Ayy_y + gupzz * d_Ayz_z + gupxy * (d_Axy_y + d_Ayy_x) + gupxz * (d_Axy_z + d_Ayz_x) + gupyz * (d_Ayy_z + d_Ayz_y);
     double div_A_z = gupxx * d_Axz_x + gupyy * d_Ayz_y + gupzz * d_Azz_z + gupxy * (d_Axz_y + d_Ayz_x) + gupxz * (d_Axz_z + d_Azz_x) + gupyz * (d_Ayz_z + d_Azz_y);
 
-    // 第一类共形导数补偿： - \tilde{\Gamma}^l \tilde{A}_{li}
     double Gam_A_x = Gamxa * l_Axx + Gamya * l_Axy + Gamza * l_Axz;
     double Gam_A_y = Gamxa * l_Axy + Gamya * l_Ayy + Gamza * l_Ayz;
     double Gam_A_z = Gamxa * l_Axz + Gamya * l_Ayz + Gamza * l_Azz;
 
-    // 第二类共形导数补偿： - \tilde{A}^j_l \tilde{\Gamma}^l_{ji}
     double A_Gam_x = Au_d_xx * l_Gamxxx + Au_d_yx * l_Gamxxy + Au_d_zx * l_Gamxxz + Au_d_xy * l_Gamyxx + Au_d_yy * l_Gamyxy + Au_d_zy * l_Gamyxz + Au_d_xz * l_Gamzxx + Au_d_yz * l_Gamzxy + Au_d_zz * l_Gamzxz;
     double A_Gam_y = Au_d_xx * l_Gamxxy + Au_d_yx * l_Gamxyy + Au_d_zx * l_Gamxyz + Au_d_xy * l_Gamyxy + Au_d_yy * l_Gamyyy + Au_d_zy * l_Gamyyz + Au_d_xz * l_Gamzxy + Au_d_yz * l_Gamzyy + Au_d_zz * l_Gamzyz;
     double A_Gam_z = Au_d_xx * l_Gamxxz + Au_d_yx * l_Gamxyz + Au_d_zx * l_Gamxzz + Au_d_xy * l_Gamyxz + Au_d_yy * l_Gamyyz + Au_d_zy * l_Gamyzz + Au_d_xz * l_Gamzxz + Au_d_yz * l_Gamzyz + Au_d_zz * l_Gamzzz;
 
-    // Conformal factor 修正项
     double chi_A_x = 1.5 * inv_chin1 * (Au_d_xx * chix + Au_d_yx * chiy + Au_d_zx * chiz);
     double chi_A_y = 1.5 * inv_chin1 * (Au_d_xy * chix + Au_d_yy * chiy + Au_d_zy * chiz);
     double chi_A_z = 1.5 * inv_chin1 * (Au_d_xz * chix + Au_d_yz * chiy + Au_d_zz * chiz);
 
-    // 最终组装物理动量约束 (彻底埋葬那 18 块臭长又慢的 `DA_ijk`)
     movx_Res[idx] = div_A_x - Gam_A_x - A_Gam_x - chi_A_x - F2o3 * Kx - EIGHT * PI * Sx[idx];
     movy_Res[idx] = div_A_y - Gam_A_y - A_Gam_y - chi_A_y - F2o3 * Ky - EIGHT * PI * Sy[idx];
     movz_Res[idx] = div_A_z - Gam_A_z - A_Gam_z - chi_A_z - F2o3 * Kz - EIGHT * PI * Sz[idx];
