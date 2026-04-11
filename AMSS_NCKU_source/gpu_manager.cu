@@ -88,6 +88,12 @@ void GPUManager::synchronize_all() {
     CUDA_CHECK(cudaDeviceSynchronize());
 }
 
+void GPUManager::synchronize_pool() {
+    for (int i = 0; i < Impl::NUM_STREAMS; ++i)
+        CUDA_CHECK(cudaStreamSynchronize(pimpl->stream_pool[i]));
+    CUDA_CHECK(cudaStreamSynchronize(pimpl->memory_stream));
+}
+
 void GPUManager::synchronize_stream(cudaStream_t stream) {
     CUDA_CHECK(cudaStreamSynchronize(stream));
 }

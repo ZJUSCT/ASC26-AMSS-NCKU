@@ -168,8 +168,6 @@ int Parallel::gpu_data_packer(
         dst = dst->next;
         src = src->next;
     }
-    GPUManager::getInstance().synchronize_all();
-
     return size_out;
 }
 
@@ -183,53 +181,75 @@ void Parallel::gpu_transfer(
     MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-    int node;
+    double **send_data_d = new double *[cpusize];
+    double **rec_data_d  = new double *[cpusize];
+    int *send_len = new int[cpusize];
+    int *recv_len = new int[cpusize];
+
+    // Phase 1: Size calc + allocate
+    for (int node = 0; node < cpusize; node++) {
+        send_data_d[node] = rec_data_d[node] = nullptr;
+        send_len[node] = recv_len[node] = 0;
+
+        if (node == myrank) {
+            recv_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+            if (recv_len[node] > 0)
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+        } else {
+            send_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+            if (send_len[node] > 0)
+                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(send_len[node]);
+
+            recv_len[node] = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+            if (recv_len[node] > 0)
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+        }
+    }
+
+    // Phase 2: All PACK (no sync between individual packs)
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank) {
+            if (recv_len[node] > 0)
+                gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+        } else {
+            if (send_len[node] > 0)
+                gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+        }
+    }
+
+    // Phase 3: Sync once — all PACK kernels complete before MPI
+    GPUManager::getInstance().synchronize_all();
+
+    // Phase 4: MPI communication
     MPI_Request *reqs = new MPI_Request[2 * cpusize];
     MPI_Status *stats = new MPI_Status[2 * cpusize];
     int req_no = 0;
 
-    double **send_data_d = new double *[cpusize];
-    double **rec_data_d  = new double *[cpusize];
-    int length;
-
-    for (node = 0; node < cpusize; node++) {
-        send_data_d[node] = rec_data_d[node] = nullptr;
-
-        if (node == myrank) {
-            length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-            if (length > 0) {
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
-                GPUManager::getInstance().synchronize_memory();
-                gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-            }
-        }
-        else {
-            length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-            if (length > 0) {
-                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
-                GPUManager::getInstance().synchronize_memory();
-                gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-                MPI_Isend((void *)send_data_d[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
-            }
-
-            length = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
-            if (length > 0) {
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
-                GPUManager::getInstance().synchronize_memory();
-                MPI_Irecv((void *)rec_data_d[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
-            }
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank) {
+            if (send_len[node] > 0)
+                MPI_Isend((void *)send_data_d[node], send_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+            if (recv_len[node] > 0)
+                MPI_Irecv((void *)rec_data_d[node], recv_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
         }
     }
-
     MPI_Waitall(req_no, reqs, stats);
 
-    for (node = 0; node < cpusize; node++) {
-        if (rec_data_d[node]) {
-            gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+    // Phase 5: All UNPACK
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank) {
+            // Self-copy: PACK wrote to rec_data_d[myrank], now UNPACK to dst[myrank]
+            if (rec_data_d[node])
+                gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+        } else {
+            if (rec_data_d[node])
+                gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
         }
     }
-        
-    for (node = 0; node < cpusize; node++) {
+
+    // Phase 6: Sync + cleanup
+    GPUManager::getInstance().synchronize_all();
+    for (int node = 0; node < cpusize; node++) {
         if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node]);
         if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node]);
     }
@@ -238,6 +258,8 @@ void Parallel::gpu_transfer(
     delete[] stats;
     delete[] send_data_d;
     delete[] rec_data_d;
+    delete[] send_len;
+    delete[] recv_len;
 }
 #else
 void Parallel::gpu_transfer(
@@ -249,81 +271,93 @@ void Parallel::gpu_transfer(
     MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-    int node;
+    double **send_data_d = new double *[cpusize];
+    double **rec_data_d  = new double *[cpusize];
+    double **send_data_h = new double *[cpusize];
+    double **rec_data_h  = new double *[cpusize];
+    int *send_len = new int[cpusize];
+    int *recv_len = new int[cpusize];
+
+    // Phase 1: Size calc + allocate (no sync)
+    for (int node = 0; node < cpusize; node++) {
+        send_data_d[node] = rec_data_d[node] = nullptr;
+        send_data_h[node] = rec_data_h[node] = nullptr;
+        send_len[node] = recv_len[node] = 0;
+
+        if (node == myrank) {
+            recv_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+            if (recv_len[node] > 0)
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+        } else {
+            send_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+            if (send_len[node] > 0) {
+                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(send_len[node]);
+                send_data_h[node] = new double[send_len[node]];
+            }
+            recv_len[node] = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+            if (recv_len[node] > 0) {
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+                rec_data_h[node] = new double[recv_len[node]];
+            }
+        }
+    }
+
+    // Phase 2: All PACK kernels (no sync between individual packs)
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank) {
+            if (recv_len[node] > 0)
+                gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+        } else {
+            if (send_len[node] > 0)
+                gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+        }
+    }
+
+    // Phase 2.5: Ensure all PACK kernels complete before D2H copies or self-copy UNPACK
+    GPUManager::getInstance().synchronize_all();
+
+    // Phase 3: D2H copies for PACK results
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && send_len[node] > 0)
+            GPUManager::getInstance().sync_to_cpu(send_data_h[node], send_data_d[node], send_len[node]);
+    }
+    GPUManager::getInstance().synchronize_memory();
+
+    // Phase 4: MPI communication
     MPI_Request *reqs = new MPI_Request[2 * cpusize];
     MPI_Status *stats = new MPI_Status[2 * cpusize];
     int req_no = 0;
-
-    // 分离 GPU 指针和 CPU 指针
-    double **send_data_d = new double *[cpusize];
-    double **rec_data_d  = new double *[cpusize];
-    double **send_data_h = new double *[cpusize]; // CPU 发送暂存
-    double **rec_data_h  = new double *[cpusize]; // CPU 接收暂存
-    int length;
-
-    for (node = 0; node < cpusize; node++) {
-        send_data_d[node] = rec_data_d[node] = nullptr;
-        send_data_h[node] = rec_data_h[node] = nullptr;
-
-        if (node == myrank) { // 同节点 D2D 直接拷贝，不涉及 MPI
-            if ((length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry))) {
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
-                GPUManager::getInstance().synchronize_memory();
-                gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-            }
-        }
-        else { // 跨节点通信，走 CPU Staging
-            // PACK 阶段
-            if ((length = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry))) {
-                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
-                send_data_h[node] = new double[length]; // 分配 CPU 内存
-                GPUManager::getInstance().synchronize_memory();
-                // 1. GPU 内部完成打包
-                gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-                
-                // 2. D2H: 将打包好的连续数组拷回 CPU
-                GPUManager::getInstance().sync_to_cpu(send_data_h[node], send_data_d[node], length);
-                GPUManager::getInstance().synchronize_memory();
-                // 3. 将 CPU 指针交给 MPI (绝对安全)
-                MPI_Isend((void *)send_data_h[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
-            }
-            // UNPACK 的准备阶段
-            if ((length = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry))) {
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(length);
-                rec_data_h[node] = new double[length]; // 分配 CPU 内存
-                GPUManager::getInstance().synchronize_memory();
-                // 接收到 CPU 内存
-                MPI_Irecv((void *)rec_data_h[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
-            }
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank) {
+            if (send_len[node] > 0)
+                MPI_Isend((void *)send_data_h[node], send_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+            if (recv_len[node] > 0)
+                MPI_Irecv((void *)rec_data_h[node], recv_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
         }
     }
-
-    // 等待所有 MPI 请求完成
     MPI_Waitall(req_no, reqs, stats);
-    // puts("MPI communication completed, starting unpacking on GPU...");
 
-    for (node = 0; node < cpusize; node++) {
+    // Phase 5: H2D copies for UNPACK inputs
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && recv_len[node] > 0)
+            GPUManager::getInstance().sync_to_gpu(rec_data_h[node], rec_data_d[node], recv_len[node]);
+    }
+    GPUManager::getInstance().synchronize_memory();
+
+    // Phase 6: All UNPACK kernels
+    for (int node = 0; node < cpusize; node++) {
         if (node == myrank) {
-            if (rec_data_d[node]) {
+            if (rec_data_d[node])
                 gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
-            }
-        } 
-        else {
-            if (rec_data_h[node]) {
-                // 获取需要拷贝的长度
-                length = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
-                
-                // 1. H2D: 将收到的 CPU 数据推上 GPU
-                GPUManager::getInstance().sync_to_gpu(rec_data_h[node], rec_data_d[node], length);
-                GPUManager::getInstance().synchronize_memory();
-                // 2. GPU 内部完成解包映射
+        } else {
+            if (rec_data_h[node])
                 gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
-            }
         }
     }
-        
-    // 释放所有资源
-    for (node = 0; node < cpusize; node++) {
+
+    // Phase 7: Sync + cleanup
+    GPUManager::getInstance().synchronize_all();
+    for (int node = 0; node < cpusize; node++) {
         if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node]);
         if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node]);
         if (send_data_h[node]) delete[] send_data_h[node];
@@ -336,7 +370,8 @@ void Parallel::gpu_transfer(
     delete[] rec_data_d;
     delete[] send_data_h;
     delete[] rec_data_h;
-    GPUManager::getInstance().synchronize_memory();
+    delete[] send_len;
+    delete[] recv_len;
 }
 #endif
 
@@ -544,7 +579,6 @@ void Parallel::gpu_prepare_inter_time_level(
             break;
         BP = BP->next;
     }
-    GPUManager::getInstance().synchronize_all();
 }
 
 void Parallel::gpu_prepare_inter_time_level(
@@ -593,7 +627,6 @@ void Parallel::gpu_prepare_inter_time_level(
             break;
         BP = BP->next;
     }
-    GPUManager::getInstance().synchronize_all();
 }
 
 bool Parallel::PatList_Interp_Points_GPU(
@@ -892,6 +925,8 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
     GPUManager::getInstance().synchronize_memory();
 
     // 2. 异步发射所有 Block 的 Kernel，它们会自动并发地归约到 d_local_sum
+
+    // 2. 异步发射所有 Block 的 Kernel，它们会自动并发地归约到 d_local_sum
     MyList<Block> *BP = Pat->blb;
     while (BP) {
         Block *cg = BP->data;
@@ -915,8 +950,6 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
 #if MPI_CUDA_AWARE
     // 3A. CUDA MPI：直接在显存上进行全局 Allreduce
     double* d_global_sum = GPUManager::getInstance().allocate_device_memory<double>(1);
-    GPUManager::getInstance().synchronize_memory();
-
     MPI_Allreduce(d_local_sum, d_global_sum, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
     
     GPUManager::getInstance().sync_to_cpu(&tvf, d_global_sum, 1);
@@ -931,7 +964,6 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
 #endif
 
     GPUManager::getInstance().free_device_memory(d_local_sum, 1);
-    GPUManager::getInstance().synchronize_memory();
     return sqrt(tvf);
 }
 

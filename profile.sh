@@ -5,7 +5,7 @@ echo "Node: $(hostname)"
 echo "Process ID: $$"
 
 NFS_WORKDIR=$PWD
-NVME_WORKDIR="/mnt/nvme/$USER/amss_profile_$$"
+NVME_WORKDIR="/local/nvme-0/$USER/amss_profile_$$"
 
 STATE_FILE="${NFS_WORKDIR}/GW/.mpi_backend"
 if [ -f "$STATE_FILE" ]; then
@@ -23,9 +23,6 @@ else
     USE_CUDA_MPI=0
     echo -e ">>> [\033[33mAuto-detected backend: Intel MPI\033[0m]"
 fi
-
-NFS_WORKDIR=$PWD
-NVME_WORKDIR="/mnt/nvme/$USER/amss_profile_$$"
 
 rm -rf GW/AMSS_NCKU_output/binary_output
 

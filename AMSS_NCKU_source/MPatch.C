@@ -489,7 +489,6 @@ void Patch::Interp_Points(MyList<var> *VarList,
     delete[] DH;
     delete[] llb;
     delete[] uub;
-	GPUManager::getInstance().synchronize_memory();
 }
 
 // void Patch::Interp_Points(MyList<var> *VarList,

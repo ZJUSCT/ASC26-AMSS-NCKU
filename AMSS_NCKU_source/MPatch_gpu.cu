@@ -159,8 +159,8 @@ void Patch::Interp_Points_GPU(
                 h_XX[i] = new double[NN];
                 GPUManager::getInstance().sync_to_cpu(h_XX[i], d_XX[i], NN);
             }
-            GPUManager::getInstance().synchronize_memory();
-            
+            GPUManager::synchronize_stream(stream);
+
             for (int i = 0; i < NN; i++) {
                 if (h_temp_weight[i] > 1) {
                     cout << "WARNING: Patch::Interp_Points meets multiple weight at point " << i << endl;
@@ -240,7 +240,7 @@ bool Patch::Interp_N_Points_GPU(
     }
 
     GPUManager::getInstance().synchronize_all();
-    
+
 #if MPI_CUDA_AWARE
     // 使用 MPI_IN_PLACE 直接就地规约，极其高效
     MPI_Allreduce(MPI_IN_PLACE, d_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);

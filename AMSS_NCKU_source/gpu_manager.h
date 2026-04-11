@@ -37,6 +37,7 @@ public:
 
     cudaStream_t get_stream();
     void synchronize_all();
+    void synchronize_pool();
     void synchronize_memory();
     static void synchronize_stream(cudaStream_t stream);
 };

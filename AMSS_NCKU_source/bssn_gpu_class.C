@@ -2793,7 +2793,6 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
     GPUManager::getInstance().free_device_memory(d_shellf, InList);
     // 清理资源
     DG_List->clearList();
-    GPUManager::getInstance().synchronize_memory();
 }
 // void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, var *fory, var *forz, int ilev)
 // {
@@ -2999,7 +2998,6 @@ void bssn_class::Constraint_Out()
                     }
                     Pp = Pp->next;
                 }
-                GPUManager::getInstance().synchronize_all();
             }
             Parallel::Sync_GPU(GH->PatL[lev], ConstraintList, Symmetry);
         }
@@ -3219,7 +3217,6 @@ void bssn_class::Interp_Constraint(bool infg)
                     }
                     Pp = Pp->next;
                 }
-                GPUManager::getInstance().synchronize_all();
             }
             Parallel::Sync_GPU(GH->PatL[lev], ConstraintList, Symmetry);
         }
@@ -3310,7 +3307,6 @@ void bssn_class::Interp_Constraint(bool infg)
             }
         }
     }
-    GPUManager::getInstance().synchronize_memory();
     // 3. 遍历 Block 并针对活跃点派发 GPU 任务
     std::vector<int*> d_indices_to_free;
 
@@ -3410,7 +3406,6 @@ void bssn_class::Interp_Constraint(bool infg)
     GPUManager::getInstance().free_device_memory(d_shellf, n * InList * sizeof(double));
     delete[] global_shellf;
     delete[] x1; delete[] y1; delete[] z1;
-    GPUManager::getInstance().synchronize_memory();
 }
 
 //================================================================================================
@@ -3499,7 +3494,6 @@ void bssn_class::Compute_Constraint()
                         cg->move_to_cpu(RHSList);
                         cg->move_to_cpu(ConstraintList);
                         GPUManager::getInstance().synchronize_all();
-                        GPUManager::getInstance().synchronize_memory();
                     }
                     if (BP == Pp->data->ble)
                         break;

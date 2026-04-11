@@ -191,7 +191,6 @@ surface_integral::~surface_integral() {
     GPUManager::getInstance().free_device_memory(d_nx_g, n_tot);
     GPUManager::getInstance().free_device_memory(d_ny_g, n_tot);
     GPUManager::getInstance().free_device_memory(d_nz_g, n_tot);
-    GPUManager::getInstance().synchronize_memory();
 }
 //|----------------------------------------------------------------
 //  spin weighted spinw component of psi4, general routine
