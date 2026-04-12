@@ -1,61 +1,178 @@
 #!/bin/bash
 
+# ============================================================
+#  AMSS Profile Runner — Single & Multi-Node
+# ============================================================
+#  Usage: ./profile.sh [BACKEND] [MODE] [HOST_SPEC]
+#
+#  BACKEND   : cuda | intel | auto   (default: auto)
+#  MODE      : single | multi        (default: single)
+#  HOST_SPEC : host1:slots,host2:slots  (multi mode; optional)
+#              slots can be a number or 'auto' for GPU detection
+#
+#  Examples:
+#    ./profile.sh cuda single                 # 1 node, 2 GPU procs
+#    ./profile.sh cuda multi                  # multi, auto-detect GPUs
+#    ./profile.sh cuda multi m602:1,m603:1    # multi, 1 proc per node
+#    ./profile.sh cuda multi m602:auto,m603:auto  # multi, auto-detect
+#
+#  Environment overrides:
+#    AMSS_HOSTS=m602:1,m603:1   Default host spec for multi mode
+#    AMSS_NO_NVME=1             Skip NVMe staging, use NFS directly
+# ============================================================
+
+# ---- Cluster defaults (edit here for your environment) ----
+DEFAULT_HOSTS="${AMSS_HOSTS:-m602:auto,m603:auto}"
+NVME_BASE="/local/nvme-0"
+# -----------------------------------------------------------
+
 echo "Job start at $(date)"
-echo "Node: $(hostname)"
-echo "Process ID: $$"
+echo "Launcher: $(hostname)  PID: $$"
 
 NFS_WORKDIR=$PWD
-NVME_WORKDIR="/local/nvme-0/$USER/amss_profile_$$"
+SESSION_ID=$$
+NVME_WORKDIR="${NVME_BASE}/$USER/amss_profile_${SESSION_ID}"
+LOCAL_HOST=$(hostname -s 2>/dev/null || hostname | sed 's/\..*//')
+
+# ======================== Args ========================
+BACKEND=${1:-auto}
+MODE=${2:-single}
+HOST_SPEC=${3:-$DEFAULT_HOSTS}
 
 STATE_FILE="${NFS_WORKDIR}/GW/.mpi_backend"
-if [ -f "$STATE_FILE" ]; then
-    COMPILED_BACKEND=$(cat "$STATE_FILE")
-else
-    COMPILED_BACKEND="intel"
+COMPILED_BACKEND=$(cat "$STATE_FILE" 2>/dev/null || echo "intel")
+[ "$BACKEND" == "auto" ] && BACKEND=$COMPILED_BACKEND
+
+USE_CUDA_MPI=0
+[ "$BACKEND" == "cuda" ] && USE_CUDA_MPI=1
+
+echo -e ">>> Backend: \033[33m$BACKEND\033[0m  Mode: \033[33m$MODE\033[0m"
+
+# ================ Host Resolution (multi) =============
+declare -a HOSTS=() SLOTS=()
+TOTAL_PROCS=0
+
+if [ "$MODE" == "multi" ]; then
+    IFS=',' read -ra ENTRIES <<< "$HOST_SPEC"
+    for entry in "${ENTRIES[@]}"; do
+        h=${entry%%:*}
+        s=${entry##*:}
+        # Auto-detect slot count if omitted, 'auto', or same as hostname
+        if [[ -z "$s" || "$s" == "$h" || "$s" == "auto" ]]; then
+            if [ "$USE_CUDA_MPI" == "1" ]; then
+                s=$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$h" \
+                     "nvidia-smi -L 2>/dev/null | wc -l" 2>/dev/null || echo 1)
+                echo "  Auto-detected $h → $s GPU(s)"
+            else
+                s=$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$h" \
+                     "nproc" 2>/dev/null || echo 1)
+                echo "  Auto-detected $h → $s CPU core(s)"
+            fi
+        fi
+        HOSTS+=("$h")
+        SLOTS+=("$s")
+        TOTAL_PROCS=$((TOTAL_PROCS + s))
+    done
+
+    # Pre-flight SSH check
+    echo "Pre-flight connectivity check..."
+    for node in "${HOSTS[@]}"; do
+        if [[ "$node" == "$LOCAL_HOST" ]]; then continue; fi
+        if ! ssh -o BatchMode=yes -o ConnectTimeout=5 "$node" "true" 2>/dev/null; then
+            echo "ERROR: Cannot reach $node via SSH. Aborting."
+            exit 1
+        fi
+        echo "  $node: OK"
+    done
+
+    echo -e ">>> \033[35mMulti-Node\033[0m: $TOTAL_PROCS proc(s) across ${#HOSTS[@]} node(s)"
+    for i in "${!HOSTS[@]}"; do
+        echo "    ${HOSTS[$i]}: ${SLOTS[$i]} slot(s)"
+    done
 fi
 
-BACKEND=${1:-$COMPILED_BACKEND}
-
-if [ "$BACKEND" == "cuda" ]; then
-    USE_CUDA_MPI=1
-    echo -e ">>> [\033[33mAuto-detected backend: CUDA MPI\033[0m]"
-else
-    USE_CUDA_MPI=0
-    echo -e ">>> [\033[33mAuto-detected backend: Intel MPI\033[0m]"
-fi
-
+# ================= Workspace Setup ====================
 rm -rf GW/AMSS_NCKU_output/binary_output
 
-echo "Creating RAM disk workspace at: $NVME_WORKDIR"
-mkdir -p $NVME_WORKDIR
-
-echo "Copying required source files to RAM disk..."
-cp -r $NFS_WORKDIR/GW $NVME_WORKDIR/
-mkdir -p $NVME_WORKDIR/profile
-
-cleanup() {
-    trap '' EXIT INT TERM
-    echo "Caught exit signal or job finished. Performing final data sync..."
-    
-    if [ -d "$NVME_WORKDIR/GW" ]; then
-        rsync -a --update $NVME_WORKDIR/GW/AMSS_NCKU_output/ $NFS_WORKDIR/GW/AMSS_NCKU_output/
-        echo "Successfully synced GW/AMSS_NCKU_output/ to NFS."
+setup_nvme_on() {
+    local node=$1
+    local cmd="mkdir -p '${NVME_WORKDIR}' && \
+               cp -r '${NFS_WORKDIR}/GW' '${NVME_WORKDIR}/' && \
+               mkdir -p '${NVME_WORKDIR}/profile'"
+    if [[ "$node" == "$LOCAL_HOST" ]]; then
+        echo "  [local] Staging GW → NVMe..."
+        eval "$cmd"
     else
-        echo "Warning: GW directory not found in RAM disk."
+        echo "  [$node] Staging GW → NVMe via SSH..."
+        ssh -o BatchMode=yes "$node" "$cmd"
     fi
-    
-    if [ -d "$NVME_WORKDIR/profile" ]; then
-        rsync -a --update $NVME_WORKDIR/profile/ $NFS_WORKDIR/profile/
-        echo "Successfully synced profile to NFS."
-    fi
-    
-    rm -rf $NVME_WORKDIR
-    echo "Job exit at $(date)"
 }
 
+if [ "${AMSS_NO_NVME:-0}" == "1" ]; then
+    echo ">>> NVMe staging disabled (AMSS_NO_NVME=1). Using NFS."
+    WORKDIR="${NFS_WORKDIR}/GW/AMSS_NCKU_output"
+elif [ "$MODE" == "multi" ]; then
+    echo ">>> Staging to NVMe on all nodes..."
+    for node in "${HOSTS[@]}"; do setup_nvme_on "$node" & done
+    wait
+    WORKDIR="${NVME_WORKDIR}/GW/AMSS_NCKU_output"
+else
+    echo "Creating RAM disk workspace at: $NVME_WORKDIR"
+    mkdir -p "$NVME_WORKDIR"
+    cp -r "$NFS_WORKDIR/GW" "$NVME_WORKDIR/"
+    mkdir -p "$NVME_WORKDIR/profile"
+    WORKDIR="${NVME_WORKDIR}/GW/AMSS_NCKU_output"
+fi
+
+# ===================== Cleanup =========================
+cleanup() {
+    trap '' EXIT INT TERM
+    echo "Cleaning up..."
+
+    if [ "${AMSS_NO_NVME:-0}" == "1" ]; then
+        echo "Job exit at $(date)"
+        return
+    fi
+
+    if [ "$MODE" == "multi" ]; then
+        echo "Syncing results from all nodes..."
+        for node in "${HOSTS[@]}"; do
+            (
+            if [[ "$node" == "$LOCAL_HOST" ]]; then
+                rsync -a --update "${NVME_WORKDIR}/GW/AMSS_NCKU_output/" \
+                    "${NFS_WORKDIR}/GW/AMSS_NCKU_output/" 2>/dev/null
+                rsync -a --update "${NVME_WORKDIR}/profile/" \
+                    "${NFS_WORKDIR}/profile/" 2>/dev/null
+                rm -rf "${NVME_WORKDIR}"
+            else
+                rsync -a --update -e ssh "${node}:${NVME_WORKDIR}/GW/AMSS_NCKU_output/" \
+                    "${NFS_WORKDIR}/GW/AMSS_NCKU_output/" 2>/dev/null
+                rsync -a --update -e ssh "${node}:${NVME_WORKDIR}/profile/" \
+                    "${NFS_WORKDIR}/profile/" 2>/dev/null
+                ssh -o BatchMode=yes "$node" "rm -rf '${NVME_WORKDIR}'" 2>/dev/null
+            fi
+            ) &
+        done
+        wait
+        echo "All nodes synced and cleaned."
+    else
+        if [ -d "${NVME_WORKDIR}/GW" ]; then
+            rsync -a --update "${NVME_WORKDIR}/GW/AMSS_NCKU_output/" \
+                "${NFS_WORKDIR}/GW/AMSS_NCKU_output/"
+            echo "Synced GW/AMSS_NCKU_output/ to NFS."
+        fi
+        if [ -d "${NVME_WORKDIR}/profile" ]; then
+            rsync -a --update "${NVME_WORKDIR}/profile/" \
+                "${NFS_WORKDIR}/profile/"
+            echo "Synced profile/ to NFS."
+        fi
+        rm -rf "${NVME_WORKDIR}"
+    fi
+    echo "Job exit at $(date)"
+}
 trap cleanup EXIT INT TERM
 
-# ================= 1. Environment Loading =================
+# ============== 1. Environment Loading ================
 . /home/jjsnam/spack/share/spack/setup-env.sh
 spack load intel-oneapi-vtune
 spack load intel-oneapi-compilers@2025.3.2
@@ -64,7 +181,7 @@ spack load cuda
 source /home/jjsnam/anaconda3/etc/profile.d/conda.sh
 conda activate AMSS
 
-# ================= 2. MPI Branching =================
+# ============== 2. MPI Backend Setup ==================
 if [ "$USE_CUDA_MPI" == "1" ]; then
     source /home/jjsnam/hpcx/hpcx-init.sh
     hpcx_load
@@ -74,12 +191,12 @@ if [ "$USE_CUDA_MPI" == "1" ]; then
 
     GPU_COUNT=$(nvidia-smi -L 2>/dev/null | wc -l)
     if [ "$GPU_COUNT" -gt 1 ]; then
-        if command -v nvidia-smi &> /dev/null && nvidia-smi topo -m 2>/dev/null | grep "^GPU" | grep -qE "SYS|NODE"; then
-            echo -e ">>> [\033[33m[Adaptive Routing] Cross-NUMA/SYS detected. Disabling CUDA IPC.\033[0m]"
+        if nvidia-smi topo -m 2>/dev/null | grep "^GPU" | grep -qE "SYS|NODE"; then
+            echo -e ">>> [\033[33mTopology: Cross-NUMA/SYS. CUDA IPC disabled.\033[0m]"
             export UCX_CUDA_IPC_ENABLE=no
             export UCX_TLS=rc,tcp,shm,cuda_copy
         else
-            echo -e ">>> [\033[33m[Adaptive Routing] Same NUMA. Enabling CUDA IPC.\033[0m]"
+            echo -e ">>> [\033[33mTopology: Same NUMA. CUDA IPC enabled.\033[0m]"
             export UCX_CUDA_IPC_ENABLE=yes
             export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
         fi
@@ -89,7 +206,11 @@ if [ "$USE_CUDA_MPI" == "1" ]; then
     fi
 else
     spack load intel-oneapi-mpi
-    export I_MPI_FABRICS=shm
+    if [ "$MODE" == "multi" ]; then
+        export I_MPI_FABRICS=shm:ofi
+    else
+        export I_MPI_FABRICS=shm
+    fi
     export I_MPI_PIN_DOMAIN=core
     export I_MPI_DEBUG=0
 fi
@@ -97,21 +218,49 @@ fi
 ulimit -s unlimited
 export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
 
-cd $NVME_WORKDIR/GW/AMSS_NCKU_output/
+cd "$WORKDIR"
 
 TS=$(date +"%Y%m%d_%H%M%S")
+echo "Starting profile run in $WORKDIR ..."
 
-echo "Starting profile run in RAM disk..."
+# ============== 3. Launch ============================
+if [ "$MODE" == "multi" ]; then
+    echo -e "\n>>> [\033[35mMulti-Node\033[0m] $TOTAL_PROCS proc(s)"
 
-if [ "$USE_CUDA_MPI" == "1" ]; then
-    echo -e "\n>>> Running with [\033[32mCUDA-Aware MPI (HPC-X)\033[0m]"
+    if [ "$USE_CUDA_MPI" == "1" ]; then
+        # OpenMPI (HPC-X) hostfile format: host slots=N
+        HOSTFILE="${NFS_WORKDIR}/hostfile_${SESSION_ID}"
+        > "$HOSTFILE"
+        for i in "${!HOSTS[@]}"; do
+            echo "${HOSTS[$i]} slots=${SLOTS[$i]}" >> "$HOSTFILE"
+        done
+        echo "Hostfile ($HOSTFILE):"
+        cat "$HOSTFILE"
+        echo
+        mpirun -np "$TOTAL_PROCS" --hostfile "$HOSTFILE" \
+            -x LD_LIBRARY_PATH -x PATH \
+            ./ABEGPU
+        rm -f "$HOSTFILE"
+    else
+        # Intel MPI: build -hosts string  host1,n1,host2,n2
+        IMPI_HOSTS=""
+        for i in "${!HOSTS[@]}"; do
+            [ -n "$IMPI_HOSTS" ] && IMPI_HOSTS+=","
+            IMPI_HOSTS+="${HOSTS[$i]},${SLOTS[$i]}"
+        done
+        echo "Intel MPI hosts: $IMPI_HOSTS"
+        mpirun -hosts "$IMPI_HOSTS" -np "$TOTAL_PROCS" ./ABEGPU
+    fi
+
+elif [ "$USE_CUDA_MPI" == "1" ]; then
+    echo -e "\n>>> [\033[32mCUDA-Aware MPI (HPC-X)\033[0m] Single Node"
     mpirun -np 2 ./ABEGPU
 else
-    echo -e "\n>>> Running with [\033[34mIntel MPI (CPU Staging)\033[0m]"
+    echo -e "\n>>> [\033[34mIntel MPI (CPU Staging)\033[0m]"
     mpirun -bootstrap fork -np 1 ./ABEGPU
 fi
 
-# ================= Profiling Command Archive =================
+# ==================== Profiling Command Archive =================
 # vtune -collect hotspots -result-dir ../../profile/TwoPunctureABE/${TS}/ -- ./TwoPunctureABE
 # ./TwoPunctureABE
 #
