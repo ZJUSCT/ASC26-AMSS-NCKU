@@ -408,6 +408,21 @@ __global__ void bssn_rhs_eval_kernel(
     double gupyz = (l_gxy * l_gxz - l_gxx * l_gyz) * inv_det;
     double gupzz = (l_gxx * l_gyy - l_gxy * l_gxy) * inv_det;
 
+    // 提前消费 18 个 β 二阶导 + 3 个 fXX_beta，在 l_GamXXX 加载前使其死亡
+    // 节省约 21 个寄存器的 peak liveness
+    double fxx_beta = bx_gxxx + by_gxyy + bz_gxzz;
+    double fxy_beta = bx_gxyx + by_gyyy + bz_gyzz;
+    double fxz_beta = bx_gxzx + by_gyzy + bz_gzzz;
+    double partial_Gamx = F1o3 * (gupxx * fxx_beta + gupxy * fxy_beta + gupxz * fxz_beta)
+        + gupxx * bx_gxxx + gupyy * bx_gyyx + gupzz * bx_gzzx
+        + TWO * (gupxy * bx_gxyx + gupxz * bx_gxzx + gupyz * bx_gyzx);
+    double partial_Gamy = F1o3 * (gupxy * fxx_beta + gupyy * fxy_beta + gupyz * fxz_beta)
+        + gupxx * by_gxxy + gupyy * by_gyyy + gupzz * by_gzzy
+        + TWO * (gupxy * by_gxyy + gupxz * by_gxzy + gupyz * by_gyzy);
+    double partial_Gamz = F1o3 * (gupxz * fxx_beta + gupyz * fxy_beta + gupzz * fxz_beta)
+        + gupxx * bz_gxxz + gupyy * bz_gyyz + gupzz * bz_gzzz
+        + TWO * (gupxy * bz_gxyz + gupxz * bz_gxzz + gupyz * bz_gyzz);
+
     double Au_d_xx = gupxx * l_Axx + gupxy * l_Axy + gupxz * l_Axz;
     double Au_d_xy = gupxx * l_Axy + gupxy * l_Ayy + gupxz * l_Ayz;
     double Au_d_xz = gupxx * l_Axz + gupxy * l_Ayz + gupxz * l_Azz;
@@ -424,6 +439,14 @@ __global__ void bssn_rhs_eval_kernel(
     double Aup_yy = Au_d_yx * gupxy + Au_d_yy * gupyy + Au_d_yz * gupyz;
     double Aup_yz = Au_d_yx * gupxz + Au_d_yy * gupyz + Au_d_yz * gupzz;
     double Aup_zz = Au_d_zx * gupxz + Au_d_zy * gupyz + Au_d_zz * gupzz;
+
+    // 提前消费 Au_d_XX (9 个)，节省净 3 个寄存器
+    double term_xx = l_Axx * Au_d_xx + l_Axy * Au_d_yx + l_Axz * Au_d_zx;
+    double term_xy = l_Axx * Au_d_xy + l_Axy * Au_d_yy + l_Axz * Au_d_zy;
+    double term_xz = l_Axx * Au_d_xz + l_Axy * Au_d_yz + l_Axz * Au_d_zz;
+    double term_yy = l_Axy * Au_d_xy + l_Ayy * Au_d_yy + l_Ayz * Au_d_zy;
+    double term_yz = l_Axy * Au_d_xz + l_Ayy * Au_d_yz + l_Ayz * Au_d_zz;
+    double term_zz = l_Axz * Au_d_xz + l_Ayz * Au_d_yz + l_Azz * Au_d_zz;
 
     const double l_Gamxxx = Gamxxx_in[idx]; const double l_Gamxxy = Gamxxy_in[idx]; const double l_Gamxxz = Gamxxz_in[idx];
     const double l_Gamxyy = Gamxyy_in[idx]; const double l_Gamxyz = Gamxyz_in[idx]; const double l_Gamxzz = Gamxzz_in[idx];
@@ -449,17 +472,13 @@ __global__ void bssn_rhs_eval_kernel(
         TWO * alpn1 * (-F3o2 * inv_chin1 * (chix * Aup_xz + chiy * Aup_yz + chiz * Aup_zz) - gupxz * (F2o3 * Kx + EIGHT * PI * val_Sx) - gupyz * (F2o3 * Ky + EIGHT * PI * val_Sy) - gupzz * (F2o3 * Kz + EIGHT * PI * val_Sz) + 
         l_Gamzxx * Aup_xx + l_Gamzyy * Aup_yy + l_Gamzzz * Aup_zz + TWO * (l_Gamzxy * Aup_xy + l_Gamzxz * Aup_xz + l_Gamzyz * Aup_yz));
 
-    double fxx_beta = bx_gxxx + by_gxyy + bz_gxzz;
-    double fxy_beta = bx_gxyx + by_gyyy + bz_gyzz;
-    double fxz_beta = bx_gxzx + by_gyzy + bz_gzzz;
-
     double Gamxa = gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz + TWO * (gupxy * l_Gamxxy + gupxz * l_Gamxxz + gupyz * l_Gamxyz);
     double Gamya = gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz + TWO * (gupxy * l_Gamyxy + gupxz * l_Gamyxz + gupyz * l_Gamyyz);
     double Gamza = gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz + TWO * (gupxy * l_Gamzxy + gupxz * l_Gamzxz + gupyz * l_Gamzyz);
-    
-    val_Gamx_rhs += F2o3 * Gamxa * div_beta - (Gamxa * betaxx + Gamya * betaxy + Gamza * betaxz) + F1o3 * (gupxx * fxx_beta + gupxy * fxy_beta + gupxz * fxz_beta) + gupxx * bx_gxxx + gupyy * bx_gyyx + gupzz * bx_gzzx + TWO * (gupxy * bx_gxyx + gupxz * bx_gxzx + gupyz * bx_gyzx);
-    val_Gamy_rhs += F2o3 * Gamya * div_beta - (Gamxa * betayx + Gamya * betayy + Gamza * betayz) + F1o3 * (gupxy * fxx_beta + gupyy * fxy_beta + gupyz * fxz_beta) + gupxx * by_gxxy + gupyy * by_gyyy + gupzz * by_gzzy + TWO * (gupxy * by_gxyy + gupxz * by_gxzy + gupyz * by_gyzy);
-    val_Gamz_rhs += F2o3 * Gamza * div_beta - (Gamxa * betazx + Gamya * betazy + Gamza * betazz) + F1o3 * (gupxz * fxx_beta + gupyz * fxy_beta + gupzz * fxz_beta) + gupxx * bz_gxxz + gupyy * bz_gyyz + gupzz * bz_gzzz + TWO * (gupxy * bz_gxyz + gupxz * bz_gxzz + gupyz * bz_gyzz);
+
+    val_Gamx_rhs += partial_Gamx + F2o3 * Gamxa * div_beta - (Gamxa * betaxx + Gamya * betaxy + Gamza * betaxz);
+    val_Gamy_rhs += partial_Gamy + F2o3 * Gamya * div_beta - (Gamxa * betayx + Gamya * betayy + Gamza * betayz);
+    val_Gamz_rhs += partial_Gamz + F2o3 * Gamza * div_beta - (Gamxa * betazx + Gamya * betazy + Gamza * betazz);
     
     double fxx = chixx - l_Gamxxx * chix - l_Gamyxx * chiy - l_Gamzxx * chiz;
     double fxy = chixy - l_Gamxxy * chix - l_Gamyxy * chiy - l_Gamzxy * chiz;
@@ -502,13 +521,6 @@ __global__ void bssn_rhs_eval_kernel(
 
     double l_Sxx = Sxx[idx], l_Sxy = Sxy[idx], l_Sxz = Sxz[idx], l_Syy = Syy[idx], l_Syz = Syz[idx], l_Szz = Szz[idx];
     double S = chin1 * (gupxx * l_Sxx + gupyy * l_Syy + gupzz * l_Szz + TWO * (gupxy * l_Sxy + gupxz * l_Sxz + gupyz * l_Syz));
-
-    double term_xx = l_Axx * Au_d_xx + l_Axy * Au_d_yx + l_Axz * Au_d_zx;
-    double term_xy = l_Axx * Au_d_xy + l_Axy * Au_d_yy + l_Axz * Au_d_zy;
-    double term_xz = l_Axx * Au_d_xz + l_Axy * Au_d_yz + l_Axz * Au_d_zz;
-    double term_yy = l_Axy * Au_d_xy + l_Ayy * Au_d_yy + l_Ayz * Au_d_zy;
-    double term_yz = l_Axy * Au_d_xz + l_Ayy * Au_d_yz + l_Ayz * Au_d_zz;
-    double term_zz = l_Axz * Au_d_xz + l_Ayz * Au_d_yz + l_Azz * Au_d_zz;
 
     double trA2 = l_Axx * Aup_xx + l_Ayy * Aup_yy + l_Azz * Aup_zz + TWO * (l_Axy * Aup_xy + l_Axz * Aup_xz + l_Ayz * Aup_yz);
 
