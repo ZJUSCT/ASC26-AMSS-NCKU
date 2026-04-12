@@ -279,7 +279,7 @@ __global__ void bssn_ricci_kernel(
     }
 }
 
-__launch_bounds__(256, 2)
+__launch_bounds__(256, 1)
 __global__ void bssn_rhs_eval_kernel(
     const int ex0, const int ex1, const int ex2, 
     const int pex0, const int pex1, const int pex2,
