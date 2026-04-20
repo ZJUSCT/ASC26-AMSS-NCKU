@@ -4,6 +4,7 @@
 #include <math.h>
 
 #include "gpu_manager.h"
+#include "gpu_common.cuh"
 
 __global__ void enforce_ga_kernel(
     int ex0, int ex1, int ex2,
@@ -17,11 +18,10 @@ __global__ void enforce_ga_kernel(
     constexpr double F1o3 = 1.0 / 3.0;
     constexpr double TWO = 2.0;
 
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
 
     // padding 线性索引
     int idx = i + pex0 * (j + pex1 * k);
@@ -74,10 +74,9 @@ void gpu_enforce_ga_launch(
     double* d_Axx, double* d_Axy, double* d_Axz,
     double* d_Ayy, double* d_Ayz, double* d_Azz
 ) {
-    dim3 block(32, 8, 1);
-    dim3 grid((ex[0] + block.x - 1) / block.x, 
-              (ex[1] + block.y - 1) / block.y, 
-              (ex[2] + block.z - 1) / block.z);
+    int total = ex[0] * ex[1] * ex[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
     enforce_ga_kernel<<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2],

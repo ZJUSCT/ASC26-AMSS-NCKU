@@ -10,3 +10,4 @@ report*
 *.tar*
 golden/
 test/
+CLAUDE.md

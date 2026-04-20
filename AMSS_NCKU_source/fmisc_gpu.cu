@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include "gpu_manager.h"
+#include "gpu_common.cuh"
 #include "fmisc_gpu.cuh"
 #include "fmisc.h"
 #include "macrodef.h"
@@ -15,11 +16,10 @@ __global__ void lowerboundset_kernel(
     int pex0, int pex1,
     double* chi0, double TINNY
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
-
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + j * pex0 + k * pex0 * pex1;
     if (chi0[idx] < TINNY) chi0[idx] = TINNY;
 }
@@ -29,10 +29,9 @@ void gpu_lowerboundset_launch(
     int ex[3], int pex[3],
     double* d_chi0, double TINNY
 ) {
-    dim3 block(32, 8, 1);
-    dim3 grid((ex[0] + block.x - 1) / block.x,
-              (ex[1] + block.y - 1) / block.y,
-              (ex[2] + block.z - 1) / block.z);
+    int total = ex[0] * ex[1] * ex[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
     lowerboundset_kernel<<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], d_chi0, TINNY
@@ -45,10 +44,10 @@ __global__ void gpu_pack_kernel(
     int dst_nx, int dst_ny, int dst_nz,
     int off_x, int off_y, int off_z
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= dst_nx || j >= dst_ny || k >= dst_nz) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= dst_nx * dst_ny * dst_nz) return;
+    int i, j, k;
+    linear_to_ijk(tid, dst_nx, dst_ny, i, j, k);
 
     int src_idx = (i + off_x)
                    + src_pnx * ((j + off_y)
@@ -66,10 +65,10 @@ __global__ void gpu_unpack_kernel(
     int src_nx, int src_ny, int src_nz,
     int off_x, int off_y, int off_z
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= src_nx || j >= src_ny || k >= src_nz) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= src_nx * src_ny * src_nz) return;
+    int i, j, k;
+    linear_to_ijk(tid, src_nx, src_ny, i, j, k);
 
     int src_idx = i
                    + src_nx * (j + src_ny * k);
@@ -86,10 +85,9 @@ void gpu_pack_launch(
     int src_pnx, int src_pny, int dst_nx, int dst_ny, int dst_nz,
     int off_x, int off_y, int off_z
 ) {
-    dim3 block(32, 8, 1);
-    dim3 grid((dst_nx + block.x - 1) / block.x,
-              (dst_ny + block.y - 1) / block.y,
-              (dst_nz + block.z - 1) / block.z);
+    int total = dst_nx * dst_ny * dst_nz;
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
     gpu_pack_kernel<<<grid, block, 0, stream>>>(
         d_src_3d, d_dst_1d, src_pnx, src_pny, dst_nx, dst_ny, dst_nz, off_x, off_y, off_z
@@ -101,10 +99,9 @@ void gpu_unpack_launch(
     int dst_pnx, int dst_pny, int src_nx, int src_ny, int src_nz,
     int off_x, int off_y, int off_z
 ) {
-    dim3 block(32, 8, 1);
-    dim3 grid((src_nx + block.x - 1) / block.x,
-              (src_ny + block.y - 1) / block.y,
-              (src_nz + block.z - 1) / block.z);
+    int total = src_nx * src_ny * src_nz;
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
     gpu_unpack_kernel<<<grid, block, 0, stream>>>(
         d_src_1d, d_dst_3d, dst_pnx, dst_pny, src_nx, src_ny, src_nz, off_x, off_y, off_z
@@ -119,11 +116,10 @@ __global__ void average_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
     const double* f1, const double* f2, double* fout
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
-
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + j * pex0 + k * pex0 * pex1;
     fout[idx] = 0.5 * (f1[idx] + f2[idx]);
 }
@@ -132,11 +128,10 @@ __global__ void average3_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
     const double* f1, const double* f2, double* fout
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
-
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + j * pex0 + k * pex0 * pex1;
     fout[idx] = 0.75 * f1[idx] + 0.25 * f2[idx];
 }
@@ -145,11 +140,10 @@ __global__ void average2_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
     const double* f1, const double* f2, const double* f3, double* fout
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
-
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + j * pex0 + k * pex0 * pex1;
     fout[idx] = (3.0 / 8.0) * f1[idx] + (3.0 / 4.0) * f2[idx] - (1.0 / 8.0) * f3[idx];
 }
@@ -158,11 +152,10 @@ __global__ void average2p_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
     const double* f1, const double* f2, const double* f3, double* fout
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
-
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + j * pex0 + k * pex0 * pex1;
     fout[idx] = (21.0 / 32.0) * f1[idx] + (7.0 / 16.0) * f2[idx] - (3.0 / 32.0) * f3[idx];
 }
@@ -171,52 +164,46 @@ __global__ void average2m_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
     const double* f1, const double* f2, const double* f3, double* fout
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
-
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + j * pex0 + k * pex0 * pex1;
     fout[idx] = (5.0 / 32.0) * f1[idx] + (15.0 / 16.0) * f2[idx] - (3.0 / 32.0) * f3[idx];
 }
 
 void gpu_average_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, double* d_fout) {
-    dim3 block(32, 8, 1);
-    dim3 grid((ex[0] + block.x - 1) / block.x,
-              (ex[1] + block.y - 1) / block.y,
-              (ex[2] + block.z - 1) / block.z);
+    int total = ex[0] * ex[1] * ex[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
     average_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_f1, d_f2, d_fout);
 }
 
 void gpu_average3_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, double* d_fout) {
-    dim3 block(32, 8, 1);
-    dim3 grid((ex[0] + block.x - 1) / block.x,
-              (ex[1] + block.y - 1) / block.y,
-              (ex[2] + block.z - 1) / block.z);
+    int total = ex[0] * ex[1] * ex[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
     average3_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_f1, d_f2, d_fout);
 }
 
 void gpu_average2_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout) {
-    dim3 block(32, 8, 1);
-    dim3 grid((ex[0] + block.x - 1) / block.x,
-              (ex[1] + block.y - 1) / block.y,
-              (ex[2] + block.z - 1) / block.z);
+    int total = ex[0] * ex[1] * ex[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
     average2_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_f1, d_f2, d_f3, d_fout);
 }
 
 void gpu_average2p_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout) {
-    dim3 block(32, 8, 1);
-    dim3 grid((ex[0] + block.x - 1) / block.x,
-              (ex[1] + block.y - 1) / block.y,
-              (ex[2] + block.z - 1) / block.z);
+    int total = ex[0] * ex[1] * ex[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
     average2p_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_f1, d_f2, d_f3, d_fout);
 }
 
 void gpu_average2m_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout) {
-    dim3 block(32, 8, 1);
-    dim3 grid((ex[0] + block.x - 1) / block.x,
-              (ex[1] + block.y - 1) / block.y,
-              (ex[2] + block.z - 1) / block.z);
+    int total = ex[0] * ex[1] * ex[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
     average2m_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_f1, d_f2, d_f3, d_fout);
 }
 
@@ -432,11 +419,10 @@ __global__ void apply_symmetry_bd_kernel(
     double* __restrict__ f,
     double SYM0, double SYM1, double SYM2
 ) {
-    int i_pad = blockIdx.x * blockDim.x + threadIdx.x;
-    int j_pad = blockIdx.y * blockDim.y + threadIdx.y;
-    int k_pad = blockIdx.z * blockDim.z + threadIdx.z;
-
-    if (i_pad >= pextc0 || j_pad >= pextc1 || k_pad >= pextc2) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= pextc0 * pextc1 * pextc2) return;
+    int i_pad, j_pad, k_pad;
+    linear_to_ijk(tid, pextc0, pextc1, i_pad, j_pad, k_pad);
 
     int i = i_pad - ghost_width;
     int j = j_pad - ghost_width;
@@ -474,11 +460,10 @@ __global__ void apply_symmetry_bd_fused_kernel(
     double* __restrict__ betax, double* __restrict__ betay, double* __restrict__ betaz,
     double* __restrict__ dtSfx, double* __restrict__ dtSfy, double* __restrict__ dtSfz
 ) {
-    int i_pad = blockIdx.x * blockDim.x + threadIdx.x;
-    int j_pad = blockIdx.y * blockDim.y + threadIdx.y;
-    int k_pad = blockIdx.z * blockDim.z + threadIdx.z;
-
-    if (i_pad >= pextc0 || j_pad >= pextc1 || k_pad >= pextc2) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= pextc0 * pextc1 * pextc2) return;
+    int i_pad, j_pad, k_pad;
+    linear_to_ijk(tid, pextc0, pextc1, i_pad, j_pad, k_pad);
 
     int i = i_pad - ghost_width;
     int j = j_pad - ghost_width;
@@ -551,12 +536,11 @@ void gpu_apply_symmetry_bd(
     double* __restrict__ func,
     double SoA0, double SoA1, double SoA2
 ) {
-    dim3 threads(32, 8, 1);
-    dim3 grid((pextc0 + threads.x - 1) / threads.x,
-              (pextc1 + threads.y - 1) / threads.y,
-              (pextc2 + threads.z - 1) / threads.z);
+    int total = pextc0 * pextc1 * pextc2;
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
-    apply_symmetry_bd_kernel<<<grid, threads, 0, stream>>>(
+    apply_symmetry_bd_kernel<<<grid, block, 0, stream>>>(
         extc0, extc1, extc2, pextc0, pextc1, pextc2,
         func, SoA0, SoA1, SoA2
     );
@@ -573,12 +557,11 @@ void gpu_apply_symmetry_bd_fused_launch(
     double* betax, double* betay, double* betaz,
     double* dtSfx, double* dtSfy, double* dtSfz
 ) {
-    dim3 threads(32, 8, 1);
-    dim3 grid((pextc0 + threads.x - 1) / threads.x,
-              (pextc1 + threads.y - 1) / threads.y,
-              (pextc2 + threads.z - 1) / threads.z);
+    int total = pextc0 * pextc1 * pextc2;
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
-    apply_symmetry_bd_fused_kernel<<<grid, threads, 0, stream>>>(
+    apply_symmetry_bd_fused_kernel<<<grid, block, 0, stream>>>(
         extc0, extc1, extc2, pextc0, pextc1, pextc2,
         chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz,
@@ -680,10 +663,10 @@ void gpu_fused_unpack_launch(
 __global__ void gpu_fused_time_interp_3_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1, FusedTimeVars3 vars, int tindex
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + pex0 * (j + pex1 * k);
     for (int v = 0; v < vars.num_vars; ++v) {
         double f1 = vars.ptrs1[v][idx];
@@ -701,10 +684,10 @@ __global__ void gpu_fused_time_interp_3_kernel(
 __global__ void gpu_fused_time_interp_4_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1, FusedTimeVars4 vars, int tindex
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + pex0 * (j + pex1 * k);
     for (int v = 0; v < vars.num_vars; ++v) {
         double f1 = vars.ptrs1[v][idx];
@@ -722,12 +705,9 @@ __global__ void gpu_fused_time_interp_4_kernel(
 
 void gpu_fused_time_interp_3_launch(cudaStream_t stream, const int ext[3], const int pext[3], FusedTimeVars3 vars, int tindex) {
     if (vars.num_vars == 0) return;
-    dim3 block(32, 8, 1);
-    dim3 grid(
-        (ext[0] + block.x - 1) / block.x,
-        (ext[1] + block.y - 1) / block.y,
-        (ext[2] + block.z - 1) / block.z
-    );
+    int total = ext[0] * ext[1] * ext[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
     gpu_fused_time_interp_3_kernel<<<grid, block, 0, stream>>>(
         ext[0], ext[1], ext[2], pext[0], pext[1], vars, tindex
     );
@@ -735,12 +715,9 @@ void gpu_fused_time_interp_3_launch(cudaStream_t stream, const int ext[3], const
 
 void gpu_fused_time_interp_4_launch(cudaStream_t stream, const int ext[3], const int pext[3], FusedTimeVars4 vars, int tindex) {
     if (vars.num_vars == 0) return;
-    dim3 block(32, 8, 1);
-    dim3 grid(
-        (ext[0] + block.x - 1) / block.x,
-        (ext[1] + block.y - 1) / block.y,
-        (ext[2] + block.z - 1) / block.z
-    );
+    int total = ext[0] * ext[1] * ext[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
     gpu_fused_time_interp_4_kernel<<<grid, block, 0, stream>>>(
         ext[0], ext[1], ext[2], pext[0], pext[1], vars, tindex
     );
@@ -906,11 +883,10 @@ __global__ void apply_symmetry_bd_fused_vars_kernel(
     int pextc0, int pextc1, int pextc2,
     FusedVars vars
 ) {
-    int i_pad = blockIdx.x * blockDim.x + threadIdx.x;
-    int j_pad = blockIdx.y * blockDim.y + threadIdx.y;
-    int k_pad = blockIdx.z * blockDim.z + threadIdx.z;
-
-    if (i_pad >= pextc0 || j_pad >= pextc1 || k_pad >= pextc2) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= pextc0 * pextc1 * pextc2) return;
+    int i_pad, j_pad, k_pad;
+    linear_to_ijk(tid, pextc0, pextc1, i_pad, j_pad, k_pad);
 
     int i = i_pad - ghost_width;
     int j = j_pad - ghost_width;
@@ -945,12 +921,11 @@ void gpu_apply_symmetry_bd_vars_launch(
     FusedVars vars
 ) {
     if (vars.num_vars == 0) return;
-    dim3 threads(32, 8, 1);
-    dim3 grid((pextc0 + threads.x - 1) / threads.x,
-              (pextc1 + threads.y - 1) / threads.y,
-              (pextc2 + threads.z - 1) / threads.z);
+    int total = pextc0 * pextc1 * pextc2;
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
-    apply_symmetry_bd_fused_vars_kernel<<<grid, threads, 0, stream>>>(
+    apply_symmetry_bd_fused_vars_kernel<<<grid, block, 0, stream>>>(
         extc0, extc1, extc2, pextc0, pextc1, pextc2, vars
     );
 }

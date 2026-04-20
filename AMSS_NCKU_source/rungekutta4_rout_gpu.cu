@@ -1,4 +1,5 @@
 #include "rungekutta4_rout.h"
+#include "gpu_common.cuh"
 #include <cuda_runtime.h>
 
 // 使用模板将 RK4 步骤在编译期固化
@@ -11,12 +12,10 @@ __global__ void rungekutta4_rout_kernel(
     double* __restrict__ f_rhs,
     double dT
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
-
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + pex0 * (j + pex1 * k);
 
     if constexpr (RK4_STEP == 0) {
@@ -42,10 +41,9 @@ void gpu_rungekutta4_rout_launch(
     int ex[3], int pex[3], double dT,
     const double* d_f0, double* d_f1, double* d_f_rhs, int RK4
 ) {
-    dim3 block(32, 8, 1);
-    dim3 grid((ex[0] + block.x - 1) / block.x,
-              (ex[1] + block.y - 1) / block.y,
-              (ex[2] + block.z - 1) / block.z);
+    int total = ex[0] * ex[1] * ex[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
     switch (RK4) {
         case 0:
@@ -77,10 +75,10 @@ __global__ void fused_rungekutta4_rout_kernel(
     FusedRK4Vars vars,
     double dT
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= ex0 * ex1 * ex2) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + pex0 * (j + pex1 * k);
 
     for (int v = 0; v < vars.num_vars; ++v) {
@@ -109,12 +107,9 @@ void gpu_fused_rungekutta4_rout_launch(
     FusedRK4Vars vars, int RK4
 ) {
     if (vars.num_vars == 0) return;
-    dim3 block(32, 8, 1);
-    dim3 grid(
-        (ex[0] + block.x - 1) / block.x,
-        (ex[1] + block.y - 1) / block.y,
-        (ex[2] + block.z - 1) / block.z
-    );
+    int total = ex[0] * ex[1] * ex[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
     switch (RK4) {
         case 0: fused_rungekutta4_rout_kernel<0><<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], vars, dT); break;

@@ -1,4 +1,5 @@
 #include "gpu_manager.h"
+#include "gpu_common.cuh"
 #include <vector>
 #include <unordered_map>
 #include <mutex>
@@ -111,26 +112,24 @@ __global__ void unpack_padding_kernel(
     const double* __restrict__ src_unpadded, double* __restrict__ dst_shifted,
     int nx, int ny, int nz, int px, int py
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= nx * ny * nz) return;
+    int i, j, k;
+    linear_to_ijk(tid, nx, ny, i, j, k);
 
-    if (i < nx && j < ny && k < nz) {
-        dst_shifted[(k * py + j) * px + i] = src_unpadded[(k * ny + j) * nx + i];
-    }
+    dst_shifted[(k * py + j) * px + i] = src_unpadded[(k * ny + j) * nx + i];
 }
 
 __global__ void pack_padding_kernel(
     const double* __restrict__ src_shifted, double* __restrict__ dst_unpadded,
     int nx, int ny, int nz, int px, int py
 ) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= nx * ny * nz) return;
+    int i, j, k;
+    linear_to_ijk(tid, nx, ny, i, j, k);
 
-    if (i < nx && j < ny && k < nz) {
-        dst_unpadded[(k * ny + j) * nx + i] = src_shifted[(k * py + j) * px + i];
-    }
+    dst_unpadded[(k * ny + j) * nx + i] = src_shifted[(k * py + j) * px + i];
 }
 
 void GPUManager::unpack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream) {
@@ -138,12 +137,9 @@ void GPUManager::unpack_to_pad(const double* src, double* dst, int shape[3], int
         stream = pimpl->memory_stream;
     }
 
-    dim3 block(32, 8, 1);
-    dim3 grid(
-        (shape[0] + block.x - 1) / block.x,
-        (shape[1] + block.y - 1) / block.y,
-        (shape[2] + block.z - 1) / block.z
-    );
+    int total = shape[0] * shape[1] * shape[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
     unpack_padding_kernel<<<grid, block, 0, stream>>>(
         src, dst,
@@ -157,12 +153,9 @@ void GPUManager::pack_to_pad(const double* src, double* dst, int shape[3], int s
         stream = pimpl->memory_stream;
     }
 
-    dim3 block(32, 8, 1);
-    dim3 grid(
-        (shape[0] + block.x - 1) / block.x,
-        (shape[1] + block.y - 1) / block.y,
-        (shape[2] + block.z - 1) / block.z
-    );
+    int total = shape[0] * shape[1] * shape[2];
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
 
     pack_padding_kernel<<<grid, block, 0, stream>>>(
         src, dst,
