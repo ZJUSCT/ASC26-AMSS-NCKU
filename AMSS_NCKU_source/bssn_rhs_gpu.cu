@@ -555,7 +555,7 @@ __global__ void bssn_rhs_eval_kernel(
     Gamx_rhs[idx] = val_Gamx_rhs; Gamy_rhs[idx] = val_Gamy_rhs; Gamz_rhs[idx] = val_Gamz_rhs;
 }
 
-// 将 24 个变量完全平铺的指针分配宏
+// 将 24 个变量完全平铺的指针分配宏 (保持不变)
 #define GET_SINGLE_STEP_POINTERS(step_idx) \
     f = nullptr; f_rhs = nullptr; \
     switch (step_idx) { \
@@ -585,6 +585,7 @@ __global__ void bssn_rhs_eval_kernel(
         case 23: f = dtSfz; f_rhs = dtSfz_rhs; break; \
     }
 
+// 纯 L1 Cache + 寄存器无界流版本
 __launch_bounds__(256, 2)
 __global__ void bssn_advection_dissipation_kernel(
     const int ex0, const int ex1, const int ex2,
@@ -610,174 +611,134 @@ __global__ void bssn_advection_dissipation_kernel(
     double* __restrict__ betax_rhs, double* __restrict__ betay_rhs, double* __restrict__ betaz_rhs,
     double* __restrict__ dtSfx_rhs, double* __restrict__ dtSfy_rhs, double* __restrict__ dtSfz_rhs
 ) {
-    __shared__ __align__(16) double smem[2][TILE_Z_3][TILE_Y_3][TILE_X_3_SMEM];
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    const int j = blockIdx.y * blockDim.y + threadIdx.y;
+    const int k = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-
-    int block_i = blockIdx.x * blockDim.x;
-    int block_j = blockIdx.y * blockDim.y;
-    int block_k = blockIdx.z * blockDim.z;
-
-    double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
-    double d12dx = 1.0 / 12.0 / dX; double d12dy = 1.0 / 12.0 / dY; double d12dz = 1.0 / 12.0 / dZ;
-
-    int imax = ex0 - 1; int jmax = ex1 - 1; int kmax = ex2 - 1;
-    int imin = 0, jmin = 0, kmin = 0;
+    const int imax = ex0 - 1; const int jmax = ex1 - 1; const int kmax = ex2 - 1;
     
+    // 如果超出物理计算域，直接退出，不参与任何计算
+    if (i > imax || j > jmax || k > kmax) return;
+
+    const int idx = i + pex0 * (j + pex1 * k);
+    
+    const double dX = X[1] - X[0]; const double dY = Y[1] - Y[0]; const double dZ = Z[1] - Z[0];
+    const double d12dx = 1.0 / (12.0 * dX); 
+    const double d12dy = 1.0 / (12.0 * dY); 
+    const double d12dz = 1.0 / (12.0 * dZ);
+
+    int imin = 0, jmin = 0, kmin = 0;
     if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -3;
     if (symmetry > 1 && fabs(X[0]) < dX) imin = -3;
     if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -3;
 
-    double vx = 0.0, vy = 0.0, vz = 0.0;
-    bool is_valid_point = (i <= imax && j <= jmax && k <= kmax);
-    int idx = 0;
+    // 直接通过 L1 Cache (__ldg) 获取位移矢量
+    const double vx = __ldg(&betax[idx]);
+    const double vy = __ldg(&betay[idx]);
+    const double vz = __ldg(&betaz[idx]);
 
-    if (is_valid_point) {
-        idx = i + pex0 * (j + pex1 * k);
-        vx = __ldg(&betax[idx]);
-        vy = __ldg(&betay[idx]);
-        vz = __ldg(&betaz[idx]);
-    }
-
-    double v_dx = vx * d12dx; double v_dy = vy * d12dy; double v_dz = vz * d12dz;
+    const double v_dx = vx * d12dx; 
+    const double v_dy = vy * d12dy; 
+    const double v_dz = vz * d12dz;
     int sx = 0, sy = 0, sz = 0;
 
     if (vx > 0.0) { if (i + 3 <= imax) sx = 3; else if (i + 2 <= imax) sx = 2; else if (i + 1 <= imax) sx = 1; } 
     else if (vx < 0.0) { if (i - 3 >= imin) sx = -3; else if (i - 2 >= imin) sx = -2; else if (i - 1 >= imin) sx = -1; }
+    
     if (vy > 0.0) { if (j + 3 <= jmax) sy = 3; else if (j + 2 <= jmax) sy = 2; else if (j + 1 <= jmax) sy = 1; } 
     else if (vy < 0.0) { if (j - 3 >= jmin) sy = -3; else if (j - 2 >= jmin) sy = -2; else if (j - 1 >= jmin) sy = -1; }
+    
     if (vz > 0.0) { if (k + 3 <= kmax) sz = 3; else if (k + 2 <= kmax) sz = 2; else if (k + 1 <= kmax) sz = 1; } 
     else if (vz < 0.0) { if (k - 3 >= kmin) sz = -3; else if (k - 2 >= kmin) sz = -2; else if (k - 1 >= kmin) sz = -1; }
 
-    bool do_dissipation = (eps > 0.0 && i - 3 >= imin && i + 3 <= imax && j - 3 >= jmin && j + 3 <= jmax && k - 3 >= kmin && k + 3 <= kmax);
+    const bool do_dissipation = (eps > 0.0 && i - 3 >= imin && i + 3 <= imax && j - 3 >= jmin && j + 3 <= jmax && k - 3 >= kmin && k + 3 <= kmax);
     double edx = 0.0, edy = 0.0, edz = 0.0;
-    if (do_dissipation) { edx = eps / 64.0 / dX; edy = eps / 64.0 / dY; edz = eps / 64.0 / dZ; }
+    if (do_dissipation) { 
+        edx = eps / (64.0 * dX); 
+        edy = eps / (64.0 * dY); 
+        edz = eps / (64.0 * dZ); 
+    }
 
     // =========================================================================
-    // 权重预计算与融合 (Weight Fusion)
-    // 利用位移矢量全局不变性，在循环外将平流和耗散完全降维成 7 个静态系数
+    // 权重计算完全移入寄存器
     // =========================================================================
     double Wx[7] = {0}, Wy[7] = {0}, Wz[7] = {0};
 
-    if (is_valid_point) {
-        // --- X 方向权重组装 ---
-        if (sx == 3 || sx == -1) {
-            Wx[2] += v_dx * -3.0; Wx[3] += v_dx * -10.0; Wx[4] += v_dx * 18.0; Wx[5] += v_dx * -6.0; Wx[6] += v_dx * 1.0;
-        } else if (sx == 2 || sx == -2) {
-            Wx[1] += v_dx * 1.0;  Wx[2] += v_dx * -8.0;  Wx[4] += v_dx * 8.0;  Wx[5] += v_dx * -1.0;
-        } else if (sx == 1 || sx == -3) {
-            Wx[0] += v_dx * -1.0; Wx[1] += v_dx * 6.0;   Wx[2] += v_dx * -18.0; Wx[3] += v_dx * 10.0; Wx[4] += v_dx * 3.0;
-        }
+    // --- X 方向权重组装 ---
+    if (sx == 3 || sx == -1) {
+        Wx[2] += v_dx * -3.0; Wx[3] += v_dx * -10.0; Wx[4] += v_dx * 18.0; Wx[5] += v_dx * -6.0; Wx[6] += v_dx * 1.0;
+    } else if (sx == 2 || sx == -2) {
+        Wx[1] += v_dx * 1.0;  Wx[2] += v_dx * -8.0;  Wx[4] += v_dx * 8.0;  Wx[5] += v_dx * -1.0;
+    } else if (sx == 1 || sx == -3) {
+        Wx[0] += v_dx * -1.0; Wx[1] += v_dx * 6.0;   Wx[2] += v_dx * -18.0; Wx[3] += v_dx * 10.0; Wx[4] += v_dx * 3.0;
+    }
 
-        // --- Y 方向权重组装 ---
-        if (sy == 3 || sy == -1) {
-            Wy[2] += v_dy * -3.0; Wy[3] += v_dy * -10.0; Wy[4] += v_dy * 18.0; Wy[5] += v_dy * -6.0; Wy[6] += v_dy * 1.0;
-        } else if (sy == 2 || sy == -2) {
-            Wy[1] += v_dy * 1.0;  Wy[2] += v_dy * -8.0;  Wy[4] += v_dy * 8.0;  Wy[5] += v_dy * -1.0;
-        } else if (sy == 1 || sy == -3) {
-            Wy[0] += v_dy * -1.0; Wy[1] += v_dy * 6.0;   Wy[2] += v_dy * -18.0; Wy[3] += v_dy * 10.0; Wy[4] += v_dy * 3.0;
-        }
+    // --- Y 方向权重组装 ---
+    if (sy == 3 || sy == -1) {
+        Wy[2] += v_dy * -3.0; Wy[3] += v_dy * -10.0; Wy[4] += v_dy * 18.0; Wy[5] += v_dy * -6.0; Wy[6] += v_dy * 1.0;
+    } else if (sy == 2 || sy == -2) {
+        Wy[1] += v_dy * 1.0;  Wy[2] += v_dy * -8.0;  Wy[4] += v_dy * 8.0;  Wy[5] += v_dy * -1.0;
+    } else if (sy == 1 || sy == -3) {
+        Wy[0] += v_dy * -1.0; Wy[1] += v_dy * 6.0;   Wy[2] += v_dy * -18.0; Wy[3] += v_dy * 10.0; Wy[4] += v_dy * 3.0;
+    }
 
-        // --- Z 方向权重组装 ---
-        if (sz == 3 || sz == -1) {
-            Wz[2] += v_dz * -3.0; Wz[3] += v_dz * -10.0; Wz[4] += v_dz * 18.0; Wz[5] += v_dz * -6.0; Wz[6] += v_dz * 1.0;
-        } else if (sz == 2 || sz == -2) {
-            Wz[1] += v_dz * 1.0;  Wz[2] += v_dz * -8.0;  Wz[4] += v_dz * 8.0;  Wz[5] += v_dz * -1.0;
-        } else if (sz == 1 || sz == -3) {
-            Wz[0] += v_dz * -1.0; Wz[1] += v_dz * 6.0;   Wz[2] += v_dz * -18.0; Wz[3] += v_dz * 10.0; Wz[4] += v_dz * 3.0;
-        }
+    // --- Z 方向权重组装 ---
+    if (sz == 3 || sz == -1) {
+        Wz[2] += v_dz * -3.0; Wz[3] += v_dz * -10.0; Wz[4] += v_dz * 18.0; Wz[5] += v_dz * -6.0; Wz[6] += v_dz * 1.0;
+    } else if (sz == 2 || sz == -2) {
+        Wz[1] += v_dz * 1.0;  Wz[2] += v_dz * -8.0;  Wz[4] += v_dz * 8.0;  Wz[5] += v_dz * -1.0;
+    } else if (sz == 1 || sz == -3) {
+        Wz[0] += v_dz * -1.0; Wz[1] += v_dz * 6.0;   Wz[2] += v_dz * -18.0; Wz[3] += v_dz * 10.0; Wz[4] += v_dz * 3.0;
+    }
 
-        // --- 物理融合：将耗散项（Kreiss-Oliger）直接叠加到同一组系数中 ---
-        if (do_dissipation) {
-            double c_diss[7] = {1.0, -6.0, 15.0, -20.0, 15.0, -6.0, 1.0};
-            #pragma unroll
-            for(int d = 0; d < 7; ++d) {
-                Wx[d] += edx * c_diss[d];
-                Wy[d] += edy * c_diss[d];
-                Wz[d] += edz * c_diss[d];
-            }
+    // --- 物理融合：将耗散项（Kreiss-Oliger）直接叠加到同一组系数中 ---
+    if (do_dissipation) {
+        const double c_diss[7] = {1.0, -6.0, 15.0, -20.0, 15.0, -6.0, 1.0};
+        #pragma unroll
+        for(int d = 0; d < 7; ++d) {
+            Wx[d] += edx * c_diss[d];
+            Wy[d] += edy * c_diss[d];
+            Wz[d] += edz * c_diss[d];
         }
     }
 
-    // --- 内存取址预计算与异步加载准备 ---
-    int tid = threadIdx.z * blockDim.y * blockDim.x + threadIdx.y * blockDim.x + threadIdx.x;
-    int async_tasks = (LOAD_X_3 / 2) * TILE_Y_3 * TILE_Z_3; 
-    
-    int smem_offsets[5];
-    int gm_offsets[5];
-    int load_count = 0;
+    // =========================================================================
+    // 内存步长预计算
+    // =========================================================================
+    const int dx = 1;
+    const int dy = pex0;
+    const int dz = pex0 * pex1;
 
-    for(int load_idx = tid; load_idx < async_tasks; load_idx += BLOCK_SIZE) {
-        int loc_k = load_idx / (TILE_Y_3 * 8);
-        int rem   = load_idx % (TILE_Y_3 * 8);
-        int loc_j = rem / 8;
-        int loc_i = (rem % 8) * 2;
+    // 提取中心点公共权重，减少 2 次乘法
+    const double center_weight = Wx[3] + Wy[3] + Wz[3];
 
-        smem_offsets[load_count] = (loc_k * TILE_Y_3 + loc_j) * TILE_X_3_SMEM + loc_i;
-        int glob_i = block_i + loc_i - 4; 
-        int glob_j = block_j + loc_j - 3;
-        int glob_k = block_k + loc_k - 3;
-        gm_offsets[load_count] = (glob_k * pex1 + glob_j) * pex0 + glob_i;
-        
-        load_count++;
-    }
-
-    auto pipeline = cuda::make_pipeline();
+    // =========================================================================
+    // 完全独立的 24 场软件流水线计算
+    // =========================================================================
     const double *f; 
     double *f_rhs;
 
-    // =========================================================================
-    // Pipeline 主循环
-    // =========================================================================
-    for (int step = 0; step < 25; ++step) {
-        int load_stage = step % 2;
-        int compute_stage = (step - 1) % 2;
+    #pragma unroll 1 
+    for (int step = 0; step < 24; ++step) {
+        GET_SINGLE_STEP_POINTERS(step);
 
-        // --- 1. 异步加载 ---
-        if (step < 24) {
-            GET_SINGLE_STEP_POINTERS(step);
-            double* smem_base = &smem[load_stage][0][0][0];
+        // 利用中心点复用
+        double center_val = __ldg(&f[idx]);
+        double res = center_weight * center_val;
 
-            #pragma unroll
-            for(int c = 0; c < 5; ++c) {
-                if (c < load_count) {
-                    cuda::memcpy_async(smem_base + smem_offsets[c], f + gm_offsets[c], sizeof(double2), pipeline);
-                }
-            }
-            pipeline.producer_commit();
-        }
+        // X 方向连续读取 (通过 blockDim.x=32 完美 Coalesced)
+        res += Wx[0] * __ldg(&f[idx - 3 * dx]) + Wx[1] * __ldg(&f[idx - 2 * dx]) + Wx[2] * __ldg(&f[idx - dx]);
+        res += Wx[4] * __ldg(&f[idx + 1 * dx]) + Wx[5] * __ldg(&f[idx + 2 * dx]) + Wx[6] * __ldg(&f[idx + 3 * dx]);
 
-        // --- 2. 消费阶段：零分支的纯粹点积 ---
-        if (step > 0) {
-            pipeline.consumer_wait();
-            __syncthreads();
+        // Y 方向 (命中 L2)
+        res += Wy[0] * __ldg(&f[idx - 3 * dy]) + Wy[1] * __ldg(&f[idx - 2 * dy]) + Wy[2] * __ldg(&f[idx - dy]);
+        res += Wy[4] * __ldg(&f[idx + 1 * dy]) + Wy[5] * __ldg(&f[idx + 2 * dy]) + Wy[6] * __ldg(&f[idx + 3 * dy]);
 
-            int comp_step = step - 1;
-            GET_SINGLE_STEP_POINTERS(comp_step);
+        // Z 方向 (命中 L2)
+        res += Wz[0] * __ldg(&f[idx - 3 * dz]) + Wz[1] * __ldg(&f[idx - 2 * dz]) + Wz[2] * __ldg(&f[idx - dz]);
+        res += Wz[4] * __ldg(&f[idx + 1 * dz]) + Wz[5] * __ldg(&f[idx + 2 * dz]) + Wz[6] * __ldg(&f[idx + 3 * dz]);
 
-            auto& s_cur = smem[compute_stage]; 
-
-            if (is_valid_point) {
-                int tx = threadIdx.x + 4; 
-                int ty = threadIdx.y + 3;
-                int tz = threadIdx.z + 3;
-                double rhs_val = 0.0;
-
-                // 编译器会将这段循环强制展开，转化为高度并行的 FMA 流
-                #pragma unroll
-                for(int d = 0; d < 7; ++d) {
-                    rhs_val += Wx[d] * s_cur[tz][ty][tx + d - 3];
-                    rhs_val += Wy[d] * s_cur[tz][ty + d - 3][tx];
-                    rhs_val += Wz[d] * s_cur[tz + d - 3][ty][tx];
-                }
-
-                f_rhs[idx] += rhs_val;
-            }
-            pipeline.consumer_release();
-            __syncthreads(); 
-        }
+        f_rhs[idx] += res;
     }
 }
 
@@ -986,15 +947,16 @@ void gpu_compute_rhs_bssn_launch(
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int co
 ) {
-    dim3 block(DIMX, DIMY, DIMZ);
-    dim3 grid(
-        (ex[0] + block.x - 1) / block.x,
-        (ex[1] + block.y - 1) / block.y,
-        (ex[2] + block.z - 1) / block.z
+    // Legacy Block: 给需要用到 SMEM 的 Ricci 和 Eval (依然是 8, 8, 4)
+    dim3 block_legacy(DIMX, DIMY, DIMZ);
+    dim3 grid_legacy(
+        (ex[0] + block_legacy.x - 1) / block_legacy.x,
+        (ex[1] + block_legacy.y - 1) / block_legacy.y,
+        (ex[2] + block_legacy.z - 1) / block_legacy.z
     );
 
     // 1. 生成共形几何
-    bssn_ricci_kernel<<<grid, block, 0, stream>>>(
+    bssn_ricci_kernel<<<grid_legacy, block_legacy, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
         dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz,
         Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
@@ -1004,7 +966,7 @@ void gpu_compute_rhs_bssn_launch(
     );
 
     // 2. 物理演化引擎
-    bssn_rhs_eval_kernel<<<grid, block, 0, stream>>>(
+    bssn_rhs_eval_kernel<<<grid_legacy, block_legacy, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
         chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz,
@@ -1020,8 +982,16 @@ void gpu_compute_rhs_bssn_launch(
         dtSfx_rhs, dtSfy_rhs, dtSfz_rhs
     );
 
-    // 3. 耗散与平流 (双缓冲 Pipeline 版本)
-    bssn_advection_dissipation_kernel<<<grid, block, 0, stream>>>(
+    // 3. 耗散与平流 (纯 L1 Cache 版本)
+    // 强制 Warp 沿 X 轴对齐，彻底解决 75% 的 GM Uncoalesced
+    dim3 block_adv(32, 8, 1); 
+    dim3 grid_adv(
+        (ex[0] + block_adv.x - 1) / block_adv.x,
+        (ex[1] + block_adv.y - 1) / block_adv.y,
+        (ex[2] + block_adv.z - 1) / block_adv.z
+    );
+
+    bssn_advection_dissipation_kernel<<<grid_adv, block_adv, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, eps, X, Y, Z,
         betax, betay, betaz, dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz, chi, trK, Gamx, Gamy, Gamz, Lap, dtSfx, dtSfy, dtSfz,
@@ -1033,7 +1003,7 @@ void gpu_compute_rhs_bssn_launch(
 
     // 4. 诊断系统
     if (co == 0) {
-        bssn_constraints_kernel<<<grid, block, 0, stream>>>(
+        bssn_constraints_kernel<<<grid_legacy, block_legacy, 0, stream>>>(
             ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
             chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
             Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, rho, Sx, Sy, Sz,
