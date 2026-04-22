@@ -26,6 +26,12 @@ struct GPUManager::Impl {
     // In-use tracking: ptr -> capacity in bytes
     std::unordered_map<void*, size_t> in_use;
 
+    // Total bytes cached in free lists
+    size_t total_pooled_bytes = 0;
+
+    // Pool memory cap (default 4GB)
+    size_t pool_cap_bytes = 4ULL * 1024 * 1024 * 1024;
+
     static size_t size_class(size_t bytes) {
         if (bytes == 0) return 128;
         if (bytes <= 4096) {
@@ -49,7 +55,7 @@ struct GPUManager::Impl {
             }
 
             in_use[ptr] = sc;
-            // DEBUG: always memset to diagnose NaN
+            total_pooled_bytes -= sc;
             CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
             return ptr;
         }
@@ -76,9 +82,41 @@ struct GPUManager::Impl {
         auto& head = free_lists[sc];
         entry->next = head;
         head = entry;
+        total_pooled_bytes += sc;
+
+        // Evict largest entries to get back under cap
+        if (total_pooled_bytes > pool_cap_bytes) {
+            pool_drain();
+        }
     }
 
     void pool_drain() {
+        // Evict only enough to get back under 50% of cap, using async free.
+        // This avoids the synchronous cudaFree stall that kills performance.
+        size_t target = pool_cap_bytes / 2;
+        while (total_pooled_bytes > target && !free_lists.empty()) {
+            // Find and free the largest entry
+            size_t max_sc = 0;
+            for (auto& kv : free_lists) {
+                if (kv.second && kv.first > max_sc) max_sc = kv.first;
+            }
+            auto it = free_lists.find(max_sc);
+            if (it == free_lists.end() || it->second == nullptr) break;
+
+            PoolEntry* e = it->second;
+            it->second = e->next;
+            total_pooled_bytes -= e->capacity;
+            CUDA_CHECK(cudaFreeAsync(e->ptr, memory_stream));
+            delete e;
+
+            if (it->second == nullptr) {
+                free_lists.erase(it);
+            }
+        }
+    }
+
+    void pool_drain_all() {
+        // Full synchronous cleanup for destructor
         for (auto& kv : free_lists) {
             PoolEntry* e = kv.second;
             while (e) {
@@ -89,11 +127,7 @@ struct GPUManager::Impl {
             }
         }
         free_lists.clear();
-
-        for (auto& kv : in_use) {
-            cudaFree(kv.first);
-        }
-        in_use.clear();
+        total_pooled_bytes = 0;
     }
 };
 
@@ -112,7 +146,13 @@ GPUManager::GPUManager() : pimpl(new Impl()) {
 }
 
 GPUManager::~GPUManager() {
-    pimpl->pool_drain();
+    pimpl->pool_drain_all();
+    // Free any buffers still in use (all GPU work should be done at this point)
+    cudaDeviceSynchronize();
+    for (auto& kv : pimpl->in_use) {
+        cudaFree(kv.first);
+    }
+    pimpl->in_use.clear();
     for (int i = 0; i < Impl::NUM_STREAMS; ++i) {
         cudaStreamDestroy(pimpl->stream_pool[i]);
     }
@@ -121,18 +161,28 @@ GPUManager::~GPUManager() {
 }
 
 template<typename T>
-T* GPUManager::allocate_device_memory(size_t num_elements, cudaStream_t stream) {
+T* GPUManager::allocate_device_memory(size_t num_elements, cudaStream_t stream, bool pooled) {
     if (stream == 0) {
         stream = pimpl->memory_stream;
     }
     size_t bytes = num_elements * sizeof(T);
+    if (!pooled) {
+        void* raw = nullptr;
+        CUDA_CHECK(cudaMallocAsync(&raw, bytes, stream));
+        CUDA_CHECK(cudaMemsetAsync(raw, 0, bytes, stream));
+        return static_cast<T*>(raw);
+    }
     void* raw = pimpl->pool_acquire(bytes, stream);
     return static_cast<T*>(raw);
 }
 
 template<typename T>
-void GPUManager::free_device_memory(T* d_ptr, size_t num_elements, cudaStream_t stream) {
+void GPUManager::free_device_memory(T* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled) {
     if (d_ptr == nullptr) return;
+    if (!pooled) {
+        CUDA_CHECK(cudaFreeAsync(static_cast<void*>(d_ptr), stream));
+        return;
+    }
     pimpl->pool_release(static_cast<void*>(d_ptr));
 }
 
@@ -185,13 +235,17 @@ void GPUManager::synchronize_stream(cudaStream_t stream) {
 }
 
 void GPUManager::drain_buffer_pool() {
-    pimpl->pool_drain();
+    pimpl->pool_drain_all();
 }
 
-template double* GPUManager::allocate_device_memory<double>(size_t num_elements, cudaStream_t stream);
-template int* GPUManager::allocate_device_memory<int>(size_t num_elements, cudaStream_t stream);
-template void GPUManager::free_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
-template void GPUManager::free_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
+void GPUManager::set_buffer_pool_cap(size_t bytes) {
+    pimpl->pool_cap_bytes = bytes;
+}
+
+template double* GPUManager::allocate_device_memory<double>(size_t num_elements, cudaStream_t stream, bool pooled);
+template int* GPUManager::allocate_device_memory<int>(size_t num_elements, cudaStream_t stream, bool pooled);
+template void GPUManager::free_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
+template void GPUManager::free_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
 template void GPUManager::memset_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
 template void GPUManager::memset_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
 template void GPUManager::sync_to_gpu<double>(const double* h_ptr, double* d_ptr, size_t num_elements, cudaStream_t stream);

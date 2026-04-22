@@ -62,7 +62,7 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 			double h = (bbox[dim + i] - bbox[i]) / shape[i];
 			for (int j = 0; j < shape[i]; j++)
 				X[i][j] = bbox[i] + (j + 0.5) * h;
-            d_X[i] = GPUManager::getInstance().allocate_device_memory<double>(shape[i]);
+            d_X[i] = GPUManager::getInstance().allocate_device_memory<double>(shape[i], 0, false);
             GPUManager::getInstance().sync_to_gpu(X[i], d_X[i], shape[i]);
 		}
 
@@ -77,7 +77,7 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 		gpu_valid = new bool[fngfs];
 
 		int offset = (ghost_width * shape_pad[1] + ghost_width) * shape_pad[0] + pad_x_left;
-		d_fgfs_transfer_buffer = GPUManager::getInstance().allocate_device_memory<double>(nn);
+		d_fgfs_transfer_buffer = GPUManager::getInstance().allocate_device_memory<double>(nn, 0, false);
 
 		for (int i = 0; i < fngfs; i++) {
 			fgfs[i] = (double *)malloc(sizeof(double) * nn);
@@ -88,7 +88,7 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 			}
 			memset(fgfs[i], 0, sizeof(double) * nn);
             
-            d_fgfs_base[i] = GPUManager::getInstance().allocate_device_memory<double>(nn_pad);
+            d_fgfs_base[i] = GPUManager::getInstance().allocate_device_memory<double>(nn_pad, 0, false);
 			d_fgfs[i] = d_fgfs_base[i] + offset; // point to the start of the actual data region, skipping ghost zones
 			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs[i]) % 32 == 0);
 			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs_base[i]) % 128 == 0);
@@ -120,7 +120,7 @@ Block::~Block()
         int nn = shape[0] * shape[1] * shape[2];
 		int nn_pad = shape_pad[0] * shape_pad[1] * shape_pad[2];
 		for (int i = 0; i < dim; i ++) {
-            GPUManager::getInstance().free_device_memory(d_X[i], shape[i]);
+            GPUManager::getInstance().free_device_memory(d_X[i], shape[i], 0, false);
             delete[] X[i];
         }
 		for (int i = 0; i < ingfs; i++)
@@ -128,9 +128,9 @@ Block::~Block()
 		delete[] igfs;
 		for (int i = 0; i < fngfs; i ++) {
             free(fgfs[i]);
-			GPUManager::getInstance().free_device_memory(d_fgfs_base[i], nn_pad);
+			GPUManager::getInstance().free_device_memory(d_fgfs_base[i], nn_pad, 0, false);
         }
-		GPUManager::getInstance().free_device_memory(d_fgfs_transfer_buffer, nn);
+		GPUManager::getInstance().free_device_memory(d_fgfs_transfer_buffer, nn, 0, false);
 		delete[] fgfs;
         delete[] d_fgfs;
 		delete[] d_fgfs_base;

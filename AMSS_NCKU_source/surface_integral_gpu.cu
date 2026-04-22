@@ -465,6 +465,8 @@ void surface_integral::gpu_surf_Wave(
 
     double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
     double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
     double R_SoA[3] = {Rpsi4->SoA[0], Rpsi4->SoA[1], Rpsi4->SoA[2]};
     double I_SoA[3] = {Ipsi4->SoA[0], Ipsi4->SoA[1], Ipsi4->SoA[2]};
