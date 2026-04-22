@@ -658,6 +658,8 @@ bool Parallel::PatList_Interp_Points_GPU(
 
     double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var, stream);
     int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+    GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var, stream);
+    GPUManager::getInstance().memset_device_memory(d_local_weight, NN, stream);
 
     int ordn = 2 * ghost_width;
 
@@ -724,6 +726,7 @@ bool Parallel::PatList_Interp_Points_GPU(
     }
 
     int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+    GPUManager::getInstance().memset_device_memory(d_global_weight, NN, stream);
 
 #if MPI_CUDA_AWARE
     // CUDA MPI 分支：全在显存上操作
@@ -748,6 +751,7 @@ bool Parallel::PatList_Interp_Points_GPU(
 #endif
 
     int *d_err_flag = GPUManager::getInstance().allocate_device_memory<int>(1, stream);
+    GPUManager::getInstance().memset_device_memory(d_err_flag, 1, stream);
 
     gpu_normalize_shellf_launch(stream, NN, num_var, d_Shellf, d_global_weight, d_err_flag);
 
@@ -928,6 +932,7 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
 
     // 1. 在显存上分配当前进程的本地求和标量，并清零
     double* d_local_sum = GPUManager::getInstance().allocate_device_memory<double>(1);
+    GPUManager::getInstance().memset_device_memory(d_local_sum, 1);
     GPUManager::getInstance().synchronize_memory();
 
     // 2. 异步发射所有 Block 的 Kernel，它们会自动并发地归约到 d_local_sum

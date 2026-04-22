@@ -65,9 +65,11 @@ void Patch::Interp_Points_GPU(
 
     double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
     int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
-    
+    GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var);
+    GPUManager::getInstance().memset_device_memory(d_local_weight, NN);
+
     int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
-    
+    GPUManager::getInstance().memset_device_memory(d_global_weight, NN, stream);
     GPUManager::getInstance().synchronize_memory();
     
     MyList<Block> *Bp = blb;
@@ -143,6 +145,7 @@ void Patch::Interp_Points_GPU(
 #endif
 
     int *d_err_flag = GPUManager::getInstance().allocate_device_memory<int>(1, stream);
+    GPUManager::getInstance().memset_device_memory(d_err_flag, 1, stream);
     gpu_normalize_shellf_launch(stream, NN, num_var, d_Shellf, d_global_weight, d_err_flag);
 
     int h_err_flag = 0;

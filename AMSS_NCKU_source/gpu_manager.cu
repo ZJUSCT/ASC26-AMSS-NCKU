@@ -12,6 +12,89 @@ struct GPUManager::Impl {
     cudaStream_t stream_pool[NUM_STREAMS];
     std::atomic<unsigned int> stream_idx{0};
     cudaStream_t memory_stream;
+
+    // --- Buffer Pool ---
+    struct PoolEntry {
+        void* ptr;
+        size_t capacity;    // bytes (size-class aligned)
+        PoolEntry* next;
+    };
+
+    // Free lists keyed by rounded size class
+    std::unordered_map<size_t, PoolEntry*> free_lists;
+
+    // In-use tracking: ptr -> capacity in bytes
+    std::unordered_map<void*, size_t> in_use;
+
+    static size_t size_class(size_t bytes) {
+        if (bytes == 0) return 128;
+        if (bytes <= 4096) {
+            return ((bytes + 127) / 128) * 128;
+        }
+        return ((bytes + 4095) / 4096) * 4096;
+    }
+
+    void* pool_acquire(size_t bytes, cudaStream_t stream) {
+        size_t sc = size_class(bytes);
+        auto it = free_lists.find(sc);
+        if (it != free_lists.end() && it->second != nullptr) {
+            // Pool hit: pop from free list
+            PoolEntry* entry = it->second;
+            void* ptr = entry->ptr;
+            it->second = entry->next;
+            delete entry;
+
+            if (it->second == nullptr) {
+                free_lists.erase(it);
+            }
+
+            in_use[ptr] = sc;
+            // DEBUG: always memset to diagnose NaN
+            CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
+            return ptr;
+        }
+
+        // Pool miss: allocate fresh from CUDA
+        void* ptr = nullptr;
+        CUDA_CHECK(cudaMallocAsync(&ptr, sc, stream));
+        CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
+        in_use[ptr] = sc;
+        return ptr;
+    }
+
+    void pool_release(void* ptr) {
+        if (ptr == nullptr) return;
+
+        auto it = in_use.find(ptr);
+        if (it == in_use.end()) return;
+
+        size_t sc = it->second;
+        in_use.erase(it);
+
+        // Return to free list instead of cudaFreeAsync
+        PoolEntry* entry = new PoolEntry{ptr, sc, nullptr};
+        auto& head = free_lists[sc];
+        entry->next = head;
+        head = entry;
+    }
+
+    void pool_drain() {
+        for (auto& kv : free_lists) {
+            PoolEntry* e = kv.second;
+            while (e) {
+                PoolEntry* next = e->next;
+                cudaFree(e->ptr);
+                delete e;
+                e = next;
+            }
+        }
+        free_lists.clear();
+
+        for (auto& kv : in_use) {
+            cudaFree(kv.first);
+        }
+        in_use.clear();
+    }
 };
 
 // 单例获取
@@ -29,33 +112,37 @@ GPUManager::GPUManager() : pimpl(new Impl()) {
 }
 
 GPUManager::~GPUManager() {
+    pimpl->pool_drain();
     for (int i = 0; i < Impl::NUM_STREAMS; ++i) {
         cudaStreamDestroy(pimpl->stream_pool[i]);
     }
     cudaStreamDestroy(pimpl->memory_stream);
     delete pimpl;
 }
-// GPUManager::getInstance().synchronize_all();
+
 template<typename T>
 T* GPUManager::allocate_device_memory(size_t num_elements, cudaStream_t stream) {
-    T* d_ptr = nullptr;
     if (stream == 0) {
         stream = pimpl->memory_stream;
     }
-    CUDA_CHECK(cudaMallocAsync((void**)&d_ptr, num_elements * sizeof(T), stream));
-    CUDA_CHECK(cudaMemsetAsync(d_ptr, 0, num_elements * sizeof(T), stream));
-    // CUDA_CHECK(cudaStreamSynchronize(pimpl->memory_stream));
-    return d_ptr;
+    size_t bytes = num_elements * sizeof(T);
+    void* raw = pimpl->pool_acquire(bytes, stream);
+    return static_cast<T*>(raw);
 }
 
 template<typename T>
 void GPUManager::free_device_memory(T* d_ptr, size_t num_elements, cudaStream_t stream) {
     if (d_ptr == nullptr) return;
+    pimpl->pool_release(static_cast<void*>(d_ptr));
+}
+
+template<typename T>
+void GPUManager::memset_device_memory(T* d_ptr, size_t num_elements, cudaStream_t stream) {
+    if (d_ptr == nullptr) return;
     if (stream == 0) {
         stream = pimpl->memory_stream;
     }
-    CUDA_CHECK(cudaFreeAsync(d_ptr, stream));
-    // CUDA_CHECK(cudaStreamSynchronize(stream));
+    CUDA_CHECK(cudaMemsetAsync(d_ptr, 0, num_elements * sizeof(T), stream));
 }
 
 cudaStream_t GPUManager::get_stream() {
@@ -69,7 +156,6 @@ void GPUManager::sync_to_gpu(const T* h_ptr, T* d_ptr, size_t num_elements, cuda
         stream = getInstance().pimpl->memory_stream;
     }
     CUDA_CHECK(cudaMemcpyAsync(d_ptr, h_ptr, num_elements * sizeof(T), cudaMemcpyHostToDevice, stream));
-    // CUDA_CHECK(cudaStreamSynchronize(stream));
 }
 
 template<typename T>
@@ -78,7 +164,6 @@ void GPUManager::sync_to_cpu(T* h_ptr, const T* d_ptr, size_t num_elements, cuda
         stream = getInstance().pimpl->memory_stream;
     }
     CUDA_CHECK(cudaMemcpyAsync(h_ptr, d_ptr, num_elements * sizeof(T), cudaMemcpyDeviceToHost, stream));
-    // CUDA_CHECK(cudaStreamSynchronize(stream));
 }
 
 void GPUManager::synchronize_memory() {
@@ -99,14 +184,20 @@ void GPUManager::synchronize_stream(cudaStream_t stream) {
     CUDA_CHECK(cudaStreamSynchronize(stream));
 }
 
-template double* GPUManager::allocate_device_memory<double>(size_t num_elements, cudaStream_t stream = 0);
-template int* GPUManager::allocate_device_memory<int>(size_t num_elements, cudaStream_t stream = 0);
-template void GPUManager::free_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream = 0);
-template void GPUManager::free_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream = 0);
-template void GPUManager::sync_to_gpu<double>(const double* h_ptr, double* d_ptr, size_t num_elements, cudaStream_t stream = 0);
-template void GPUManager::sync_to_gpu<int>(const int* h_ptr, int* d_ptr, size_t num_elements, cudaStream_t stream = 0);
-template void GPUManager::sync_to_cpu<double>(double* h_ptr, const double* d_ptr, size_t num_elements, cudaStream_t stream = 0);
-template void GPUManager::sync_to_cpu<int>(int* h_ptr, const int* d_ptr, size_t num_elements, cudaStream_t stream = 0);
+void GPUManager::drain_buffer_pool() {
+    pimpl->pool_drain();
+}
+
+template double* GPUManager::allocate_device_memory<double>(size_t num_elements, cudaStream_t stream);
+template int* GPUManager::allocate_device_memory<int>(size_t num_elements, cudaStream_t stream);
+template void GPUManager::free_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::free_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::memset_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::memset_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::sync_to_gpu<double>(const double* h_ptr, double* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::sync_to_gpu<int>(const int* h_ptr, int* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::sync_to_cpu<double>(double* h_ptr, const double* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::sync_to_cpu<int>(int* h_ptr, const int* d_ptr, size_t num_elements, cudaStream_t stream);
 
 __global__ void unpack_padding_kernel(
     const double* __restrict__ src_unpadded, double* __restrict__ dst_shifted,

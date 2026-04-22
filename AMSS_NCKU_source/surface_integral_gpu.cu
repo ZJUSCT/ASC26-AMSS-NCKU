@@ -249,6 +249,7 @@ void surface_integral::gpu_surf_MassPAng(
     }
 
     double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
         Nmin, Nmax, N_phi, InList, Symmetry,
