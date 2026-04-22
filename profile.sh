@@ -6,7 +6,7 @@
 #  Usage: ./profile.sh [BACKEND] [MODE] [HOST_SPEC]
 #
 #  BACKEND   : cuda | intel | auto   (default: auto)
-#  MODE      : single | multi        (default: single)
+#  MODE      : single | multi | mps   (default: single)
 #  HOST_SPEC : host1:slots,host2:slots  (multi mode; optional)
 #              slots can be a number or 'auto' for GPU detection
 #
@@ -128,6 +128,12 @@ fi
 cleanup() {
     trap '' EXIT INT TERM
     echo "Cleaning up..."
+
+    # Stop MPS daemon if running
+    if pgrep -f nvidia-cuda-mps-control >/dev/null 2>&1; then
+        echo "Stopping MPS daemon..."
+        echo quit | nvidia-cuda-mps-control 2>/dev/null
+    fi
 
     if [ "${AMSS_NO_NVME:-0}" == "1" ]; then
         echo "Job exit at $(date)"
@@ -251,6 +257,34 @@ if [ "$MODE" == "multi" ]; then
         echo "Intel MPI hosts: $IMPI_HOSTS"
         mpirun -hosts "$IMPI_HOSTS" -np "$TOTAL_PROCS" ./ABEGPU
     fi
+
+elif [ "$MODE" == "mps" ]; then
+    echo -e "\n>>> [\033[36mSingle GPU (GPU1) — 2 procs via MPS\033[0m]"
+
+    # MPS server binds to GPU1; clients must NOT set CUDA_VISIBLE_DEVICES
+    export CUDA_VISIBLE_DEVICES=1
+    export CUDA_MPS_PIPE_DIRECTORY=/tmp/nvidia-mps
+    export CUDA_MPS_LOG_DIRECTORY=/tmp/nvidia-mps-log
+    mkdir -p "$CUDA_MPS_LOG_DIRECTORY" 2>/dev/null
+
+    echo "Starting MPS daemon on GPU1..."
+    nvidia-cuda-mps-control -d
+    sleep 1
+    echo "start_server -uid $(id -u)" | nvidia-cuda-mps-control 2>&1
+    sleep 1
+
+    unset CUDA_VISIBLE_DEVICES
+
+    if [ "$USE_CUDA_MPI" == "1" ]; then
+        echo -e "  MPI: [\033[32mHPC-X (OpenMPI)\033[0m]"
+        mpirun -np 2 -x CUDA_MPS_PIPE_DIRECTORY ./ABEGPU
+    else
+        echo -e "  MPI: [\033[34mIntel MPI\033[0m]"
+        mpirun -bootstrap fork -np 2 ./ABEGPU
+    fi
+
+    echo "Stopping MPS daemon..."
+    echo quit | nvidia-cuda-mps-control
 
 elif [ "$USE_CUDA_MPI" == "1" ]; then
     echo -e "\n>>> [\033[32mCUDA-Aware MPI (HPC-X)\033[0m] Single Node"
