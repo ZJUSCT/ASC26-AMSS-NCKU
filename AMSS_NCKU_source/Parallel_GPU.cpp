@@ -206,6 +206,9 @@ void Parallel::gpu_transfer(
         }
     }
 
+    // Phase 1.5: Ensure all async allocations complete on memory_stream before PACK kernels start
+    GPUManager::getInstance().synchronize_memory();
+
     // Phase 2: All PACK (no sync between individual packs)
     for (int node = 0; node < cpusize; node++) {
         if (node == myrank) {
@@ -301,6 +304,9 @@ void Parallel::gpu_transfer(
             }
         }
     }
+
+    // Phase 1.5: Ensure all async allocations complete on memory_stream before PACK kernels start
+    GPUManager::getInstance().synchronize_memory();
 
     // Phase 2: All PACK kernels (no sync between individual packs)
     for (int node = 0; node < cpusize; node++) {
