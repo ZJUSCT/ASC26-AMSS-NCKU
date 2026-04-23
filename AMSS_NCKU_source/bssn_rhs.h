@@ -244,10 +244,6 @@ void gpu_compute_rhs_bssn_launch(
     double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
     double* rho, double* Sx, double* Sy, double* Sz,
     double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
     double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int co
@@ -269,10 +265,6 @@ void gpu_compute_constraints_only_launch(
     double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
     double* rho, double* Sx, double* Sy, double* Sz,
     double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
     double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int co

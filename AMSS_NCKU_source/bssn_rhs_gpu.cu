@@ -923,6 +923,574 @@ __global__ void bssn_constraints_kernel(
     movz_Res[idx] = div_A_z - Gam_A_z - A_Gam_z - chi_A_z - F2o3 * Kz - EIGHT * PI * Sz[idx];
 }
 
+// =========================================================================
+// Fused Ricci + Eval + Constraints Kernel (template 化三实例)
+// mode=0: ricci+eval, mode=1: ricci+eval+constraint, mode=2: ricci+constraint
+// Gamxxx/Rxx 全部变成寄存器局部变量，不再写入/读取全局显存
+// =========================================================================
+template <int mode>
+__launch_bounds__(256, 1)
+__global__ void bssn_fused_kernel(
+    const int ex0, const int ex1, const int ex2,
+    const int pex0, const int pex1, const int pex2,
+    const int symmetry, const int lev,
+    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
+    const double* __restrict__ chi, const double* __restrict__ trK,
+    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
+    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
+    const double* __restrict__ Axx, const double* __restrict__ Axy, const double* __restrict__ Axz,
+    const double* __restrict__ Ayy, const double* __restrict__ Ayz, const double* __restrict__ Azz,
+    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
+    const double* __restrict__ Lap,
+    const double* __restrict__ betax, const double* __restrict__ betay, const double* __restrict__ betaz,
+    const double* __restrict__ dtSfx, const double* __restrict__ dtSfy, const double* __restrict__ dtSfz,
+    const double* __restrict__ rho, const double* __restrict__ Sx, const double* __restrict__ Sy, const double* __restrict__ Sz,
+    const double* __restrict__ Sxx, const double* __restrict__ Sxy, const double* __restrict__ Sxz,
+    const double* __restrict__ Syy, const double* __restrict__ Syz, const double* __restrict__ Szz,
+    double* __restrict__ chi_rhs, double* __restrict__ trK_rhs,
+    double* __restrict__ gxx_rhs, double* __restrict__ gxy_rhs, double* __restrict__ gxz_rhs,
+    double* __restrict__ gyy_rhs, double* __restrict__ gyz_rhs, double* __restrict__ gzz_rhs,
+    double* __restrict__ Axx_rhs, double* __restrict__ Axy_rhs, double* __restrict__ Axz_rhs,
+    double* __restrict__ Ayy_rhs, double* __restrict__ Ayz_rhs, double* __restrict__ Azz_rhs,
+    double* __restrict__ Gamx_rhs, double* __restrict__ Gamy_rhs, double* __restrict__ Gamz_rhs,
+    double* __restrict__ Lap_rhs,
+    double* __restrict__ betax_rhs, double* __restrict__ betay_rhs, double* __restrict__ betaz_rhs,
+    double* __restrict__ dtSfx_rhs, double* __restrict__ dtSfy_rhs, double* __restrict__ dtSfz_rhs,
+    double* __restrict__ ham_Res,
+    double* __restrict__ movx_Res, double* __restrict__ movy_Res, double* __restrict__ movz_Res,
+    double* __restrict__ Gmx_Res, double* __restrict__ Gmy_Res, double* __restrict__ Gmz_Res
+) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    int pdims[3] = {pex0, pex1, pex2};
+    double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
+
+    int imax = ex0 - 1; int jmax = ex1 - 1; int kmax = ex2 - 1;
+    int imin = 0, jmin = 0, kmin = 0;
+    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -2;
+    if (symmetry > 1 && fabs(X[0]) < dX) imin = -2;
+    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -2;
+
+    int block_i = blockIdx.x * blockDim.x;
+    int block_j = blockIdx.y * blockDim.y;
+    int block_k = blockIdx.z * blockDim.z;
+
+    bool is_valid = (i < ex0 && j < ex1 && k < ex2);
+    int idx = is_valid ? IDX3D_PAD(i, j, k, pex0, pex1) : 0;
+
+    const double HALF = 0.5; const double TWO = 2.0; const double ONE = 1.0;
+
+    // =========================================================================
+    // 0. 前置计算逆度规 (所有 mode 共享)
+    // =========================================================================
+    double l_gxx = 0, l_gxy = 0, l_gxz = 0, l_gyy = 0, l_gyz = 0, l_gzz = 0;
+    double gupxx = 0, gupxy = 0, gupxz = 0, gupyy = 0, gupyz = 0, gupzz = 0;
+
+    if (is_valid) {
+        l_gxx = dxx[idx] + ONE; l_gxy = gxy[idx];       l_gxz = gxz[idx];
+        l_gyy = dyy[idx] + ONE; l_gyz = gyz[idx];       l_gzz = dzz[idx] + ONE;
+
+        double det = l_gxx * l_gyy * l_gzz + TWO * l_gxy * l_gyz * l_gxz - l_gxz * l_gyy * l_gxz - l_gxx * l_gyz * l_gyz - l_gzz * l_gxy * l_gxy;
+        double inv_det = 1.0 / det;
+
+        gupxx = (l_gyy * l_gzz - l_gyz * l_gyz) * inv_det;
+        gupxy = (l_gyz * l_gxz - l_gxy * l_gzz) * inv_det;
+        gupxz = (l_gxy * l_gyz - l_gyy * l_gxz) * inv_det;
+        gupyy = (l_gxx * l_gzz - l_gxz * l_gxz) * inv_det;
+        gupyz = (l_gxy * l_gxz - l_gxx * l_gyz) * inv_det;
+        gupzz = (l_gxx * l_gyy - l_gxy * l_gxy) * inv_det;
+    }
+
+    __shared__ double smem3[3][TILE_Z_2][TILE_Y_2][TILE_X_2];
+
+    // =========================================================================
+    // RICCI 部分 (所有 mode 都执行)
+    // =========================================================================
+
+    // --- Batch 1: dxx, gxy, gxz ---
+    load_3_fields_to_smem(smem3, dxx, gxy, gxz, pdims, block_i, block_j, block_k);
+    __syncthreads();
+
+    double dgxx_x, dgxx_y, dgxx_z, contract_xx = 0;
+    {
+        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        compute_all_derivs_smem(smem3[0], &dgxx_x, &dgxx_y, &dgxx_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        if (is_valid) contract_xx = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
+    }
+
+    double dgxy_x, dgxy_y, dgxy_z, contract_xy = 0;
+    {
+        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        compute_all_derivs_smem(smem3[1], &dgxy_x, &dgxy_y, &dgxy_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        if (is_valid) contract_xy = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
+    }
+
+    double dgxz_x, dgxz_y, dgxz_z, contract_xz = 0;
+    {
+        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        compute_all_derivs_smem(smem3[2], &dgxz_x, &dgxz_y, &dgxz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        if (is_valid) contract_xz = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
+    }
+    __syncthreads();
+
+    // --- Batch 2: dyy, gyz, dzz ---
+    load_3_fields_to_smem(smem3, dyy, gyz, dzz, pdims, block_i, block_j, block_k);
+    __syncthreads();
+
+    double dgyy_x, dgyy_y, dgyy_z, contract_yy = 0;
+    {
+        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        compute_all_derivs_smem(smem3[0], &dgyy_x, &dgyy_y, &dgyy_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        if (is_valid) contract_yy = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
+    }
+
+    double dgyz_x, dgyz_y, dgyz_z, contract_yz = 0;
+    {
+        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        compute_all_derivs_smem(smem3[1], &dgyz_x, &dgyz_y, &dgyz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        if (is_valid) contract_yz = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
+    }
+
+    double dgzz_x, dgzz_y, dgzz_z, contract_zz = 0;
+    {
+        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        compute_all_derivs_smem(smem3[2], &dgzz_x, &dgzz_y, &dgzz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+        if (is_valid) contract_zz = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
+    }
+    __syncthreads();
+
+    // --- Batch 3: Gamx, Gamy, Gamz ---
+    load_3_fields_to_smem(smem3, Gamx, Gamy, Gamz, pdims, block_i, block_j, block_k);
+    __syncthreads();
+
+    double dGamxx, dGamxy, dGamxz;
+    compute_first_derivs_smem(smem3[0], &dGamxx, &dGamxy, &dGamxz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+    double dGamyx, dGamyy, dGamyz;
+    compute_first_derivs_smem(smem3[1], &dGamyx, &dGamyy, &dGamyz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+    double dGamzx, dGamzy, dGamzz;
+    compute_first_derivs_smem(smem3[2], &dGamzx, &dGamzy, &dGamzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+    // Christoffel 组装
+    double G1_xxx = HALF * dgxx_x;
+    double G1_xxy = HALF * dgxx_y;
+    double G1_xxz = HALF * dgxx_z;
+    double G1_xyy = HALF * (TWO * dgxy_y - dgyy_x);
+    double G1_xyz = HALF * (dgxy_z + dgxz_y - dgyz_x);
+    double G1_xzz = HALF * (TWO * dgxz_z - dgzz_x);
+
+    double G1_yxx = HALF * (TWO * dgxy_x - dgxx_y);
+    double G1_yxy = HALF * dgyy_x;
+    double G1_yxz = HALF * (dgxy_z + dgyz_x - dgxz_y);
+    double G1_yyy = HALF * dgyy_y;
+    double G1_yyz = HALF * dgyy_z;
+    double G1_yzz = HALF * (TWO * dgyz_z - dgzz_y);
+
+    double G1_zxx = HALF * (TWO * dgxz_x - dgxx_z);
+    double G1_zxy = HALF * (dgxz_y + dgyz_x - dgxy_z);
+    double G1_zxz = HALF * dgzz_x;
+    double G1_zyy = HALF * (TWO * dgyz_y - dgyy_z);
+    double G1_zyz = HALF * dgzz_y;
+    double G1_zzz = HALF * dgzz_z;
+
+    double G2_xxx = gupxx * G1_xxx + gupxy * G1_yxx + gupxz * G1_zxx;
+    double G2_xxy = gupxx * G1_xxy + gupxy * G1_yxy + gupxz * G1_zxy;
+    double G2_xxz = gupxx * G1_xxz + gupxy * G1_yxz + gupxz * G1_zxz;
+    double G2_xyy = gupxx * G1_xyy + gupxy * G1_yyy + gupxz * G1_zyy;
+    double G2_xyz = gupxx * G1_xyz + gupxy * G1_yyz + gupxz * G1_zyz;
+    double G2_xzz = gupxx * G1_xzz + gupxy * G1_yzz + gupxz * G1_zzz;
+
+    double G2_yxx = gupxy * G1_xxx + gupyy * G1_yxx + gupyz * G1_zxx;
+    double G2_yxy = gupxy * G1_xxy + gupyy * G1_yxy + gupyz * G1_zxy;
+    double G2_yxz = gupxy * G1_xxz + gupyy * G1_yxz + gupyz * G1_zxz;
+    double G2_yyy = gupxy * G1_xyy + gupyy * G1_yyy + gupyz * G1_zyy;
+    double G2_yyz = gupxy * G1_xyz + gupyy * G1_yyz + gupyz * G1_zyz;
+    double G2_yzz = gupxy * G1_xzz + gupyy * G1_yzz + gupyz * G1_zzz;
+
+    double G2_zxx = gupxz * G1_xxx + gupyz * G1_yxx + gupzz * G1_zxx;
+    double G2_zxy = gupxz * G1_xxy + gupyz * G1_yxy + gupzz * G1_zxy;
+    double G2_zxz = gupxz * G1_xxz + gupyz * G1_yxz + gupzz * G1_zxz;
+    double G2_zyy = gupxz * G1_xyy + gupyz * G1_yyy + gupzz * G1_zyy;
+    double G2_zyz = gupxz * G1_xyz + gupyz * G1_yyz + gupzz * G1_zyz;
+    double G2_zzz = gupxz * G1_xzz + gupyz * G1_yzz + gupzz * G1_zzz;
+
+    double Gamxa = gupxx * G2_xxx + gupyy * G2_xyy + gupzz * G2_xzz + TWO * (gupxy * G2_xxy + gupxz * G2_xxz + gupyz * G2_xyz);
+    double Gamya = gupxx * G2_yxx + gupyy * G2_yyy + gupzz * G2_yzz + TWO * (gupxy * G2_yxy + gupxz * G2_yxz + gupyz * G2_yyz);
+    double Gamza = gupxx * G2_zxx + gupyy * G2_zyy + gupzz * G2_zzz + TWO * (gupxy * G2_zxy + gupxz * G2_zxz + gupyz * G2_zyz);
+
+    // Ricci 张量 — 寄存器局部变量，不写全局显存
+    double l_Rxx = 0, l_Ryy = 0, l_Rzz = 0, l_Rxy = 0, l_Rxz = 0, l_Ryz = 0;
+
+    if (is_valid) {
+        l_Rxx = -HALF * contract_xx + l_gxx * dGamxx + l_gxy * dGamyx + l_gxz * dGamzx + Gamxa * G1_xxx + Gamya * G1_xxy + Gamza * G1_xxz +
+              gupxx * (TWO*(G2_xxx*G1_xxx + G2_yxx*G1_xxy + G2_zxx*G1_xxz) + G2_xxx*G1_xxx + G2_yxx*G1_yxx + G2_zxx*G1_zxx) +
+              gupxy * (TWO*(G2_xxx*G1_xxy + G2_yxx*G1_xyy + G2_zxx*G1_xyz + G2_xxy*G1_xxx + G2_yxy*G1_xxy + G2_zxy*G1_xxz) + G2_xxy*G1_xxx + G2_yxy*G1_yxx + G2_zxy*G1_zxx + G2_xxx*G1_xxy + G2_yxx*G1_yxy + G2_zxx*G1_zxy) +
+              gupxz * (TWO*(G2_xxx*G1_xxz + G2_yxx*G1_xyz + G2_zxx*G1_xzz + G2_xxz*G1_xxx + G2_yxz*G1_xxy + G2_zxz*G1_xxz) + G2_xxz*G1_xxx + G2_yxz*G1_yxx + G2_zxz*G1_zxx + G2_xxx*G1_xxz + G2_yxx*G1_yxz + G2_zxx*G1_zxz) +
+              gupyy * (TWO*(G2_xxy*G1_xxy + G2_yxy*G1_xyy + G2_zxy*G1_xyz) + G2_xxy*G1_xxy + G2_yxy*G1_yxy + G2_zxy*G1_zxy) +
+              gupyz * (TWO*(G2_xxy*G1_xxz + G2_yxy*G1_xyz + G2_zxy*G1_xzz + G2_xxz*G1_xxy + G2_yxz*G1_xyy + G2_zxz*G1_xyz) + G2_xxz*G1_xxy + G2_yxz*G1_yxy + G2_zxz*G1_zxy + G2_xxy*G1_xxz + G2_yxy*G1_yxz + G2_zxy*G1_zxz) +
+              gupzz * (TWO*(G2_xxz*G1_xxz + G2_yxz*G1_xyz + G2_zxz*G1_xzz) + G2_xxz*G1_xxz + G2_yxz*G1_yxz + G2_zxz*G1_zxz);
+
+        l_Ryy = -HALF * contract_yy + l_gxy * dGamxy + l_gyy * dGamyy + l_gyz * dGamzy + Gamxa * G1_yxy + Gamya * G1_yyy + Gamza * G1_yyz +
+              gupxx * (TWO*(G2_xxy*G1_yxx + G2_yxy*G1_yxy + G2_zxy*G1_yxz) + G2_xxy*G1_xxy + G2_yxy*G1_yxy + G2_zxy*G1_zxy) +
+              gupxy * (TWO*(G2_xxy*G1_yxy + G2_yxy*G1_yyy + G2_zxy*G1_yyz + G2_xyy*G1_yxx + G2_yyy*G1_yxy + G2_zyy*G1_yxz) + G2_xyy*G1_xxy + G2_yyy*G1_yxy + G2_zyy*G1_zxy + G2_xxy*G1_xyy + G2_yxy*G1_yyy + G2_zxy*G1_zyy) +
+              gupxz * (TWO*(G2_xxy*G1_yxz + G2_yxy*G1_yyz + G2_zxy*G1_yzz + G2_xyz*G1_yxx + G2_yyz*G1_yxy + G2_zyz*G1_yxz) + G2_xyz*G1_xxy + G2_yyz*G1_yxy + G2_zyz*G1_zxy + G2_xxy*G1_xyz + G2_yxy*G1_yyz + G2_zxy*G1_zyz) +
+              gupyy * (TWO*(G2_xyy*G1_yxy + G2_yyy*G1_yyy + G2_zyy*G1_yyz) + G2_xyy*G1_xyy + G2_yyy*G1_yyy + G2_zyy*G1_zyy) +
+              gupyz * (TWO*(G2_xyy*G1_yxz + G2_yyy*G1_yyz + G2_zyy*G1_yzz + G2_xyz*G1_yxy + G2_yyz*G1_yyy + G2_zyz*G1_yyz) + G2_xyz*G1_xyy + G2_yyz*G1_yyy + G2_zyz*G1_zyy + G2_xyy*G1_xyz + G2_yyy*G1_yyz + G2_zyy*G1_zyz) +
+              gupzz * (TWO*(G2_xyz*G1_yxz + G2_yyz*G1_yyz + G2_zyz*G1_yzz) + G2_xyz*G1_xyz + G2_yyz*G1_yyz + G2_zyz*G1_zyz);
+
+        l_Rzz = -HALF * contract_zz + l_gxz * dGamxz + l_gyz * dGamyz + l_gzz * dGamzz + Gamxa * G1_zxz + Gamya * G1_zyz + Gamza * G1_zzz +
+              gupxx * (TWO*(G2_xxz*G1_zxx + G2_yxz*G1_zxy + G2_zxz*G1_zxz) + G2_xxz*G1_xxz + G2_yxz*G1_yxz + G2_zxz*G1_zxz) +
+              gupxy * (TWO*(G2_xxz*G1_zxy + G2_yxz*G1_zyy + G2_zxz*G1_zyz + G2_xyz*G1_zxx + G2_yyz*G1_zxy + G2_zyz*G1_zxz) + G2_xyz*G1_xxz + G2_yyz*G1_yxz + G2_zyz*G1_zxz + G2_xxz*G1_xyz + G2_yxz*G1_yyz + G2_zxz*G1_zyz) +
+              gupxz * (TWO*(G2_xxz*G1_zxz + G2_yxz*G1_zyz + G2_zxz*G1_zzz + G2_xzz*G1_zxx + G2_yzz*G1_zxy + G2_zzz*G1_zxz) + G2_xzz*G1_xxz + G2_yzz*G1_yxz + G2_zzz*G1_zxz + G2_xxz*G1_xzz + G2_yxz*G1_yzz + G2_zxz*G1_zzz) +
+              gupyy * (TWO*(G2_xyz*G1_zxy + G2_yyz*G1_zyy + G2_zyz*G1_zyz) + G2_xyz*G1_xyz + G2_yyz*G1_yyz + G2_zyz*G1_zyz) +
+              gupyz * (TWO*(G2_xyz*G1_zxz + G2_yyz*G1_zyz + G2_zyz*G1_zzz + G2_xzz*G1_zxy + G2_yzz*G1_zyy + G2_zzz*G1_zyz) + G2_xzz*G1_xyz + G2_yzz*G1_yyz + G2_zzz*G1_zyz + G2_xyz*G1_xzz + G2_yyz*G1_yzz + G2_zyz*G1_zzz) +
+              gupzz * (TWO*(G2_xzz*G1_zxz + G2_yzz*G1_zyz + G2_zzz*G1_zzz) + G2_xzz*G1_xzz + G2_yzz*G1_yzz + G2_zzz*G1_zzz);
+
+        l_Rxy = HALF * ( - contract_xy + l_gxx * dGamxy + l_gxy * dGamyy + l_gxz * dGamzy + l_gxy * dGamxx + l_gyy * dGamyx + l_gyz * dGamzx + Gamxa * G1_xxy + Gamya * G1_xyy + Gamza * G1_xyz + Gamxa * G1_yxx + Gamya * G1_yxy + Gamza * G1_yxz) +
+              gupxx * (G2_xxx*G1_yxx + G2_yxx*G1_yxy + G2_zxx*G1_yxz + G2_xxy*G1_xxx + G2_yxy*G1_xxy + G2_zxy*G1_xxz + G2_xxx*G1_xxy + G2_yxx*G1_yxy + G2_zxx*G1_zxy) +
+              gupxy * (G2_xxx*G1_yxy + G2_yxx*G1_yyy + G2_zxx*G1_yyz + G2_xxy*G1_xxy + G2_yxy*G1_xyy + G2_zxy*G1_xyz + G2_xxy*G1_xxy + G2_yxy*G1_yxy + G2_zxy*G1_zxy + G2_xxy*G1_yxx + G2_yxy*G1_yxy + G2_zxy*G1_yxz + G2_xyy*G1_xxx + G2_yyy*G1_xxy + G2_zyy*G1_xxz + G2_xxx*G1_xyy + G2_yxx*G1_yyy + G2_zxx*G1_zyy) +
+              gupxz * (G2_xxx*G1_yxz + G2_yxx*G1_yyz + G2_zxx*G1_yzz + G2_xxy*G1_xxz + G2_yxy*G1_xyz + G2_zxy*G1_xzz + G2_xxz*G1_xxy + G2_yxz*G1_yxy + G2_zxz*G1_zxy + G2_xxz*G1_yxx + G2_yxz*G1_yxy + G2_zxz*G1_yxz + G2_xyz*G1_xxx + G2_yyz*G1_xxy + G2_zyz*G1_xxz + G2_xxx*G1_xyz + G2_yxx*G1_yyz + G2_zxx*G1_zyz) +
+              gupyy * (G2_xxy*G1_yxy + G2_yxy*G1_yyy + G2_zxy*G1_yyz + G2_xyy*G1_xxy + G2_yyy*G1_xyy + G2_zyy*G1_xyz + G2_xxy*G1_xyy + G2_yxy*G1_yyy + G2_zxy*G1_zyy) +
+              gupyz * (G2_xxy*G1_yxz + G2_yxy*G1_yyz + G2_zxy*G1_yzz + G2_xyy*G1_xxz + G2_yyy*G1_xyz + G2_zyy*G1_xzz + G2_xxz*G1_xyy + G2_yxz*G1_yyy + G2_zxz*G1_zyy + G2_xxz*G1_yxy + G2_yxz*G1_yyy + G2_zxz*G1_yyz + G2_xyz*G1_xxy + G2_yyz*G1_xyy + G2_zyz*G1_xyz + G2_xxy*G1_xyz + G2_yxy*G1_yyz + G2_zxy*G1_zyz) +
+              gupzz * (G2_xxz*G1_yxz + G2_yxz*G1_yyz + G2_zxz*G1_yzz + G2_xyz*G1_xxz + G2_yyz*G1_xyz + G2_zyz*G1_xzz + G2_xxz*G1_xyz + G2_yxz*G1_yyz + G2_zxz*G1_zyz);
+
+        l_Rxz = HALF * ( - contract_xz + l_gxx * dGamxz + l_gxy * dGamyz + l_gxz * dGamzz + l_gxz * dGamxx + l_gyz * dGamyx + l_gzz * dGamzx + Gamxa * G1_xxz + Gamya * G1_xyz + Gamza * G1_xzz + Gamxa * G1_zxx + Gamya * G1_zxy + Gamza * G1_zxz) +
+              gupxx * (G2_xxx*G1_zxx + G2_yxx*G1_zxy + G2_zxx*G1_zxz + G2_xxz*G1_xxx + G2_yxz*G1_xxy + G2_zxz*G1_xxz + G2_xxx*G1_xxz + G2_yxx*G1_yxz + G2_zxx*G1_zxz) +
+              gupxy * (G2_xxx*G1_zxy + G2_yxx*G1_zyy + G2_zxx*G1_zyz + G2_xxz*G1_xxy + G2_yxz*G1_xyy + G2_zxz*G1_xyz + G2_xxy*G1_xxz + G2_yxy*G1_yxz + G2_zxy*G1_zxz + G2_xxy*G1_zxx + G2_yxy*G1_zxy + G2_zxy*G1_zxz + G2_xyz*G1_xxx + G2_yyz*G1_xxy + G2_zyz*G1_xxz + G2_xxx*G1_xyz + G2_yxx*G1_yyz + G2_zxx*G1_zyz) +
+              gupxz * (G2_xxx*G1_zxz + G2_yxx*G1_zyz + G2_zxx*G1_zzz + G2_xxz*G1_xxz + G2_yxz*G1_xyz + G2_zxz*G1_xzz + G2_xxz*G1_xxz + G2_yxz*G1_yxz + G2_zxz*G1_zxz + G2_xxz*G1_zxx + G2_yxz*G1_zxy + G2_zxz*G1_zxz + G2_xzz*G1_xxx + G2_yzz*G1_xxy + G2_zzz*G1_xxz + G2_xxx*G1_xzz + G2_yxx*G1_yzz + G2_zxx*G1_zzz) +
+              gupyy * (G2_xxy*G1_zxy + G2_yxy*G1_zyy + G2_zxy*G1_zyz + G2_xyz*G1_xxy + G2_yyz*G1_xyy + G2_zyz*G1_xyz + G2_xxy*G1_xyz + G2_yxy*G1_yyz + G2_zxy*G1_zyz) +
+              gupyz * (G2_xxy*G1_zxz + G2_yxy*G1_zyz + G2_zxy*G1_zzz + G2_xyz*G1_xxz + G2_yyz*G1_xyz + G2_zyz*G1_xzz + G2_xxz*G1_xyz + G2_yxz*G1_yyz + G2_zxz*G1_zyz + G2_xxz*G1_zxy + G2_yxz*G1_zyy + G2_zxz*G1_zyz + G2_xzz*G1_xxy + G2_yzz*G1_xyy + G2_zzz*G1_xyz + G2_xxy*G1_xzz + G2_yxy*G1_yzz + G2_zxy*G1_zzz) +
+              gupzz * (G2_xxz*G1_zxz + G2_yxz*G1_zyz + G2_zxz*G1_zzz + G2_xzz*G1_xxz + G2_yzz*G1_xyz + G2_zzz*G1_xzz + G2_xxz*G1_xzz + G2_yxz*G1_yzz + G2_zxz*G1_zzz);
+
+        l_Ryz = HALF * ( - contract_yz + l_gxy * dGamxz + l_gyy * dGamyz + l_gyz * dGamzz + l_gxz * dGamxy + l_gyz * dGamyy + l_gzz * dGamzy + Gamxa * G1_yxz + Gamya * G1_yyz + Gamza * G1_yzz + Gamxa * G1_zxy + Gamya * G1_zyy + Gamza * G1_zyz) +
+              gupxx * (G2_xxy*G1_zxx + G2_yxy*G1_zxy + G2_zxy*G1_zxz + G2_xxz*G1_yxx + G2_yxz*G1_yxy + G2_zxz*G1_yxz + G2_xxy*G1_xxz + G2_yxy*G1_yxz + G2_zxy*G1_zxz) +
+              gupxy * (G2_xxy*G1_zxy + G2_yxy*G1_zyy + G2_zxy*G1_zyz + G2_xxz*G1_yxy + G2_yxz*G1_yyy + G2_zxz*G1_yyz + G2_xyy*G1_xxz + G2_yyy*G1_yxz + G2_zyy*G1_zxz + G2_xyy*G1_zxx + G2_yyy*G1_zxy + G2_zyy*G1_zxz + G2_xyz*G1_yxx + G2_yyz*G1_yxy + G2_zyz*G1_yxz + G2_xxy*G1_xyz + G2_yxy*G1_yyz + G2_zxy*G1_zyz) +
+              gupxz * (G2_xxy*G1_zxz + G2_yxy*G1_zyz + G2_zxy*G1_zzz + G2_xxz*G1_yxz + G2_yxz*G1_yyz + G2_zxz*G1_yzz + G2_xyz*G1_xxz + G2_yyz*G1_yxz + G2_zyz*G1_zxz + G2_xyz*G1_zxx + G2_yyz*G1_zxy + G2_zyz*G1_zxz + G2_xzz*G1_yxx + G2_yzz*G1_yxy + G2_zzz*G1_yxz + G2_xxy*G1_xzz + G2_yxy*G1_yzz + G2_zxy*G1_zzz) +
+              gupyy * (G2_xyy*G1_zxy + G2_yyy*G1_zyy + G2_zyy*G1_zyz + G2_xyz*G1_yxy + G2_yyz*G1_yyy + G2_zyz*G1_yyz + G2_xyy*G1_xyz + G2_yyy*G1_yyz + G2_zyy*G1_zyz) +
+              gupyz * (G2_xyy*G1_zxz + G2_yyy*G1_zyz + G2_zyy*G1_zzz + G2_xyz*G1_yxz + G2_yyz*G1_yyz + G2_zyz*G1_yzz + G2_xyz*G1_xyz + G2_yyz*G1_yyz + G2_zyz*G1_zyz + G2_xyz*G1_zxy + G2_yyz*G1_zyy + G2_zyz*G1_zyz + G2_xzz*G1_yxy + G2_yzz*G1_yyy + G2_zzz*G1_yyz + G2_xyy*G1_xzz + G2_yyy*G1_yzz + G2_zyy*G1_zzz) +
+              gupzz * (G2_xyz*G1_zxz + G2_yyz*G1_zyz + G2_zyz*G1_zzz + G2_xzz*G1_yxz + G2_yzz*G1_yyz + G2_zzz*G1_yzz + G2_xyz*G1_xzz + G2_yyz*G1_yzz + G2_zyz*G1_zzz);
+    }
+
+    // 不再写 Gamxxx_out[idx] 和 Rxx_out[idx]！
+
+    // 保存原始 Ricci（eval 会修改 l_Rxx，constraint 需要原始值）
+    double orig_Rxx = l_Rxx, orig_Rxy = l_Rxy, orig_Rxz = l_Rxz;
+    double orig_Ryy = l_Ryy, orig_Ryz = l_Ryz, orig_Rzz = l_Rzz;
+
+    // =========================================================================
+    // EVAL 部分 (mode != 2)
+    // =========================================================================
+    if constexpr (mode != 2) {
+        __syncthreads(); // 确保 ricci 阶段所有线程读完 smem3，再覆写
+        // --- Batch: betax, betay, betaz ---
+        load_3_fields_to_smem(smem3, betax, betay, betaz, pdims, block_i, block_j, block_k);
+        __syncthreads();
+
+        double betaxx, betaxy, betaxz, bx_gxxx, bx_gxyx, bx_gxzx, bx_gyyx, bx_gyzx, bx_gzzx;
+        compute_all_derivs_smem(smem3[0], &betaxx, &betaxy, &betaxz, &bx_gxxx, &bx_gxyx, &bx_gxzx, &bx_gyyx, &bx_gyzx, &bx_gzzx, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        double betayx, betayy, betayz, by_gxxy, by_gxyy, by_gxzy, by_gyyy, by_gyzy, by_gzzy;
+        compute_all_derivs_smem(smem3[1], &betayx, &betayy, &betayz, &by_gxxy, &by_gxyy, &by_gxzy, &by_gyyy, &by_gyzy, &by_gzzy, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        double betazx, betazy, betazz, bz_gxxz, bz_gxyz, bz_gxzz, bz_gyyz, bz_gyzz, bz_gzzz;
+        compute_all_derivs_smem(smem3[2], &betazx, &betazy, &betazz, &bz_gxxz, &bz_gxyz, &bz_gxzz, &bz_gyyz, &bz_gyzz, &bz_gzzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        __syncthreads();
+
+        // --- Batch: Lap, chi, trK ---
+        load_3_fields_to_smem(smem3, Lap, chi, trK, pdims, block_i, block_j, block_k);
+        __syncthreads();
+
+        double Lapx, Lapy, Lapz, fxx_Lap, fxy_Lap, fxz_Lap, fyy_Lap, fyz_Lap, fzz_Lap;
+        compute_all_derivs_smem(smem3[0], &Lapx, &Lapy, &Lapz, &fxx_Lap, &fxy_Lap, &fxz_Lap, &fyy_Lap, &fyz_Lap, &fzz_Lap, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        double chix, chiy, chiz, chixx, chixy, chixz, chiyy, chiyz, chizz;
+        compute_all_derivs_smem(smem3[1], &chix, &chiy, &chiz, &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        double Kx, Ky, Kz;
+        compute_first_derivs_smem(smem3[2], &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        // --- eval 物理组装 ---
+        if (is_valid) {
+        const double F1o3 = 1.0 / 3.0; const double F2o3 = 2.0 / 3.0;
+        const double F3o2 = 1.5; const double EIGHT = 8.0; const double FOUR = 4.0; const double F16 = 16.0; const double PI = M_PI;
+
+        double val_Lap = Lap[idx]; double val_chi = chi[idx]; double val_trK = trK[idx];
+        double alpn1 = val_Lap + ONE; double chin1 = val_chi + ONE;
+        double inv_chin1 = 1.0 / chin1;
+
+        double l_Axx = Axx[idx]; double l_Axy = Axy[idx]; double l_Axz = Axz[idx];
+        double l_Ayy = Ayy[idx]; double l_Ayz = Ayz[idx]; double l_Azz = Azz[idx];
+
+        double div_beta = betaxx + betayy + betazz;
+
+        chi_rhs[idx] = F2o3 * chin1 * (alpn1 * val_trK - div_beta);
+
+        gxx_rhs[idx] = -TWO * alpn1 * l_Axx - F2o3 * l_gxx * div_beta + TWO * (l_gxx * betaxx + l_gxy * betayx + l_gxz * betazx);
+        gyy_rhs[idx] = -TWO * alpn1 * l_Ayy - F2o3 * l_gyy * div_beta + TWO * (l_gxy * betaxy + l_gyy * betayy + l_gyz * betazy);
+        gzz_rhs[idx] = -TWO * alpn1 * l_Azz - F2o3 * l_gzz * div_beta + TWO * (l_gxz * betaxz + l_gyz * betayz + l_gzz * betazz);
+        gxy_rhs[idx] = -TWO * alpn1 * l_Axy + F1o3 * l_gxy * div_beta + l_gxx * betaxy + l_gxz * betazy + l_gyy * betayx + l_gyz * betazx - l_gxy * betazz;
+        gyz_rhs[idx] = -TWO * alpn1 * l_Ayz + F1o3 * l_gyz * div_beta + l_gxy * betaxz + l_gyy * betayz + l_gxz * betaxy + l_gzz * betazy - l_gyz * betaxx;
+        gxz_rhs[idx] = -TWO * alpn1 * l_Axz + F1o3 * l_gxz * div_beta + l_gxx * betaxz + l_gxy * betayz + l_gyz * betayx + l_gzz * betazx - l_gxz * betayy;
+
+        // 提前消费 β 二阶导
+        double fxx_beta = bx_gxxx + by_gxyy + bz_gxzz;
+        double fxy_beta = bx_gxyx + by_gyyy + bz_gyzz;
+        double fxz_beta = bx_gxzx + by_gyzy + bz_gzzz;
+        double partial_Gamx = F1o3 * (gupxx * fxx_beta + gupxy * fxy_beta + gupxz * fxz_beta)
+            + gupxx * bx_gxxx + gupyy * bx_gyyx + gupzz * bx_gzzx
+            + TWO * (gupxy * bx_gxyx + gupxz * bx_gxzx + gupyz * bx_gyzx);
+        double partial_Gamy = F1o3 * (gupxy * fxx_beta + gupyy * fxy_beta + gupyz * fxz_beta)
+            + gupxx * by_gxxy + gupyy * by_gyyy + gupzz * by_gzzy
+            + TWO * (gupxy * by_gxyy + gupxz * by_gxzy + gupyz * by_gyzy);
+        double partial_Gamz = F1o3 * (gupxz * fxx_beta + gupyz * fxy_beta + gupzz * fxz_beta)
+            + gupxx * bz_gxxz + gupyy * bz_gyyz + gupzz * bz_gzzz
+            + TWO * (gupxy * bz_gxyz + gupxz * bz_gxzz + gupyz * bz_gyzz);
+
+        double Au_d_xx = gupxx * l_Axx + gupxy * l_Axy + gupxz * l_Axz;
+        double Au_d_xy = gupxx * l_Axy + gupxy * l_Ayy + gupxz * l_Ayz;
+        double Au_d_xz = gupxx * l_Axz + gupxy * l_Ayz + gupxz * l_Azz;
+        double Au_d_yx = gupxy * l_Axx + gupyy * l_Axy + gupyz * l_Axz;
+        double Au_d_yy = gupxy * l_Axy + gupyy * l_Ayy + gupyz * l_Ayz;
+        double Au_d_yz = gupxy * l_Axz + gupyy * l_Ayz + gupyz * l_Azz;
+        double Au_d_zx = gupxz * l_Axx + gupyz * l_Axy + gupzz * l_Axz;
+        double Au_d_zy = gupxz * l_Axy + gupyz * l_Ayy + gupzz * l_Ayz;
+        double Au_d_zz = gupxz * l_Axz + gupyz * l_Ayz + gupzz * l_Azz;
+
+        double Aup_xx = Au_d_xx * gupxx + Au_d_xy * gupxy + Au_d_xz * gupxz;
+        double Aup_xy = Au_d_xx * gupxy + Au_d_xy * gupyy + Au_d_xz * gupyz;
+        double Aup_xz = Au_d_xx * gupxz + Au_d_xy * gupyz + Au_d_xz * gupzz;
+        double Aup_yy = Au_d_yx * gupxy + Au_d_yy * gupyy + Au_d_yz * gupyz;
+        double Aup_yz = Au_d_yx * gupxz + Au_d_yy * gupyz + Au_d_yz * gupzz;
+        double Aup_zz = Au_d_zx * gupxz + Au_d_zy * gupyz + Au_d_zz * gupzz;
+
+        double term_xx = l_Axx * Au_d_xx + l_Axy * Au_d_yx + l_Axz * Au_d_zx;
+        double term_xy = l_Axx * Au_d_xy + l_Axy * Au_d_yy + l_Axz * Au_d_zy;
+        double term_xz = l_Axx * Au_d_xz + l_Axy * Au_d_yz + l_Axz * Au_d_zz;
+        double term_yy = l_Axy * Au_d_xy + l_Ayy * Au_d_yy + l_Ayz * Au_d_zy;
+        double term_yz = l_Axy * Au_d_xz + l_Ayy * Au_d_yz + l_Ayz * Au_d_zz;
+        double term_zz = l_Axz * Au_d_xz + l_Ayz * Au_d_yz + l_Azz * Au_d_zz;
+
+        // 注意：这里 G2_xxx 直接替代了原来的 Gamxxx_in[idx]
+        double val_Sx = Sx[idx]; double val_Sy = Sy[idx]; double val_Sz = Sz[idx];
+
+        double val_Gamx_rhs = - TWO * (Lapx * Aup_xx + Lapy * Aup_xy + Lapz * Aup_xz) +
+            TWO * alpn1 * (-F3o2 * inv_chin1 * (chix * Aup_xx + chiy * Aup_xy + chiz * Aup_xz) - gupxx * (F2o3 * Kx + EIGHT * PI * val_Sx) - gupxy * (F2o3 * Ky + EIGHT * PI * val_Sy) - gupxz * (F2o3 * Kz + EIGHT * PI * val_Sz) +
+            G2_xxx * Aup_xx + G2_xyy * Aup_yy + G2_xzz * Aup_zz + TWO * (G2_xxy * Aup_xy + G2_xxz * Aup_xz + G2_xyz * Aup_yz));
+
+        double val_Gamy_rhs = - TWO * (Lapx * Aup_xy + Lapy * Aup_yy + Lapz * Aup_yz) +
+            TWO * alpn1 * (-F3o2 * inv_chin1 * (chix * Aup_xy + chiy * Aup_yy + chiz * Aup_yz) - gupxy * (F2o3 * Kx + EIGHT * PI * val_Sx) - gupyy * (F2o3 * Ky + EIGHT * PI * val_Sy) - gupyz * (F2o3 * Kz + EIGHT * PI * val_Sz) +
+            G2_yxx * Aup_xx + G2_yyy * Aup_yy + G2_yzz * Aup_zz + TWO * (G2_yxy * Aup_xy + G2_yxz * Aup_xz + G2_yyz * Aup_yz));
+
+        double val_Gamz_rhs = - TWO * (Lapx * Aup_xz + Lapy * Aup_yz + Lapz * Aup_zz) +
+            TWO * alpn1 * (-F3o2 * inv_chin1 * (chix * Aup_xz + chiy * Aup_yz + chiz * Aup_zz) - gupxz * (F2o3 * Kx + EIGHT * PI * val_Sx) - gupyz * (F2o3 * Ky + EIGHT * PI * val_Sy) - gupzz * (F2o3 * Kz + EIGHT * PI * val_Sz) +
+            G2_zxx * Aup_xx + G2_zyy * Aup_yy + G2_zzz * Aup_zz + TWO * (G2_zxy * Aup_xy + G2_zxz * Aup_xz + G2_zyz * Aup_yz));
+
+        // 注意：Gamxa/Gamya/Gamza 已在 ricci 部分计算
+        val_Gamx_rhs += partial_Gamx + F2o3 * Gamxa * div_beta - (Gamxa * betaxx + Gamya * betaxy + Gamza * betaxz);
+        val_Gamy_rhs += partial_Gamy + F2o3 * Gamya * div_beta - (Gamxa * betayx + Gamya * betayy + Gamza * betayz);
+        val_Gamz_rhs += partial_Gamz + F2o3 * Gamza * div_beta - (Gamxa * betazx + Gamya * betazy + Gamza * betazz);
+
+        // chi Hessian — G2_xxx 直接替代 Gamxxx_in[idx]
+        double fxx_e = chixx - G2_xxx * chix - G2_yxx * chiy - G2_zxx * chiz;
+        double fxy_e = chixy - G2_xxy * chix - G2_yxy * chiy - G2_zxy * chiz;
+        double fxz_e = chixz - G2_xxz * chix - G2_yxz * chiy - G2_zxz * chiz;
+        double fyy_e = chiyy - G2_xyy * chix - G2_yyy * chiy - G2_zyy * chiz;
+        double fyz_e = chiyz - G2_xyz * chix - G2_yyz * chiy - G2_zyz * chiz;
+        double fzz_e = chizz - G2_xzz * chix - G2_yzz * chiy - G2_zzz * chiz;
+
+        double f_scalar = gupxx * (fxx_e - F3o2*inv_chin1 * chix * chix) + gupyy * (fyy_e - F3o2*inv_chin1 * chiy * chiy) + gupzz * (fzz_e - F3o2*inv_chin1 * chiz * chiz) +
+                          TWO * (gupxy * (fxy_e - F3o2*inv_chin1 * chix * chiy) + gupxz * (fxz_e - F3o2*inv_chin1 * chix * chiz) + gupyz * (fyz_e - F3o2*inv_chin1 * chiy * chiz));
+
+        // 这里 l_Rxx 是 ricci 部分计算的原始 Ricci，加上 conformal correction
+        l_Rxx += (fxx_e - chix*chix*inv_chin1*HALF + l_gxx * f_scalar)*inv_chin1*HALF;
+        l_Ryy += (fyy_e - chiy*chiy*inv_chin1*HALF + l_gyy * f_scalar)*inv_chin1*HALF;
+        l_Rzz += (fzz_e - chiz*chiz*inv_chin1*HALF + l_gzz * f_scalar)*inv_chin1*HALF;
+        l_Rxy += (fxy_e - chix*chiy*inv_chin1*HALF + l_gxy * f_scalar)*inv_chin1*HALF;
+        l_Rxz += (fxz_e - chix*chiz*inv_chin1*HALF + l_gxz * f_scalar)*inv_chin1*HALF;
+        l_Ryz += (fyz_e - chiy*chiz*inv_chin1*HALF + l_gyz * f_scalar)*inv_chin1*HALF;
+
+        double gx_phy = (gupxx * chix + gupxy * chiy + gupxz * chiz) * inv_chin1;
+        double gy_phy = (gupxy * chix + gupyy * chiy + gupyz * chiz) * inv_chin1;
+        double gz_phy = (gupxz * chix + gupyz * chiy + gupzz * chiz) * inv_chin1;
+        double chi_dot_Lap = gx_phy * Lapx + gy_phy * Lapy + gz_phy * Lapz;
+
+        double D2_Lap_xx = fxx_Lap - G2_xxx*Lapx - G2_yxx*Lapy - G2_zxx*Lapz;
+        double D2_Lap_yy = fyy_Lap - G2_xyy*Lapx - G2_yyy*Lapy - G2_zyy*Lapz;
+        double D2_Lap_zz = fzz_Lap - G2_xzz*Lapx - G2_yzz*Lapy - G2_zzz*Lapz;
+        double D2_Lap_xy = fxy_Lap - G2_xxy*Lapx - G2_yxy*Lapy - G2_zxy*Lapz;
+        double D2_Lap_xz = fxz_Lap - G2_xxz*Lapx - G2_yxz*Lapy - G2_zxz*Lapz;
+        double D2_Lap_yz = fyz_Lap - G2_xyz*Lapx - G2_yyz*Lapy - G2_zyz*Lapz;
+
+        double fxx_Lap_phy = D2_Lap_xx + (chix * Lapx) * inv_chin1 - HALF * l_gxx * chi_dot_Lap;
+        double fyy_Lap_phy = D2_Lap_yy + (chiy * Lapy) * inv_chin1 - HALF * l_gyy * chi_dot_Lap;
+        double fzz_Lap_phy = D2_Lap_zz + (chiz * Lapz) * inv_chin1 - HALF * l_gzz * chi_dot_Lap;
+        double fxy_Lap_phy = D2_Lap_xy + HALF * (chix * Lapy + chiy * Lapx) * inv_chin1 - HALF * l_gxy * chi_dot_Lap;
+        double fxz_Lap_phy = D2_Lap_xz + HALF * (chix * Lapz + chiz * Lapx) * inv_chin1 - HALF * l_gxz * chi_dot_Lap;
+        double fyz_Lap_phy = D2_Lap_yz + HALF * (chiy * Lapz + chiz * Lapy) * inv_chin1 - HALF * l_gyz * chi_dot_Lap;
+
+        double conf_trK_rhs = gupxx * D2_Lap_xx + gupyy * D2_Lap_yy + gupzz * D2_Lap_zz + TWO * (gupxy * D2_Lap_xy + gupxz * D2_Lap_xz + gupyz * D2_Lap_yz);
+        double trK_rhs_val = conf_trK_rhs - HALF * chi_dot_Lap;
+
+        double l_Sxx = Sxx[idx], l_Sxy = Sxy[idx], l_Sxz = Sxz[idx], l_Syy = Syy[idx], l_Syz = Syz[idx], l_Szz = Szz[idx];
+        double S_val = chin1 * (gupxx * l_Sxx + gupyy * l_Syy + gupzz * l_Szz + TWO * (gupxy * l_Sxy + gupxz * l_Sxz + gupyz * l_Syz));
+
+        double trA2 = l_Axx * Aup_xx + l_Ayy * Aup_yy + l_Azz * Aup_zz + TWO * (l_Axy * Aup_xy + l_Axz * Aup_xz + l_Ayz * Aup_yz);
+
+        double f = F2o3 * val_trK * val_trK - trA2 - F16*PI*rho[idx] + EIGHT*PI*S_val;
+        double f_trace = -F1o3 * (trK_rhs_val + alpn1*inv_chin1 * f);
+
+        double src_xx = alpn1 * (l_Rxx - EIGHT*PI*l_Sxx) - fxx_Lap_phy;
+        double src_yy = alpn1 * (l_Ryy - EIGHT*PI*l_Syy) - fyy_Lap_phy;
+        double src_zz = alpn1 * (l_Rzz - EIGHT*PI*l_Szz) - fzz_Lap_phy;
+        double src_xy = alpn1 * (l_Rxy - EIGHT*PI*l_Sxy) - fxy_Lap_phy;
+        double src_xz = alpn1 * (l_Rxz - EIGHT*PI*l_Sxz) - fxz_Lap_phy;
+        double src_yz = alpn1 * (l_Ryz - EIGHT*PI*l_Syz) - fyz_Lap_phy;
+
+        Axx_rhs[idx] = chin1 * (src_xx - l_gxx * f_trace) + alpn1 * (val_trK * l_Axx - TWO * term_xx) + TWO * (l_Axx * betaxx + l_Axy * betayx + l_Axz * betazx) - F2o3 * l_Axx * div_beta;
+        Ayy_rhs[idx] = chin1 * (src_yy - l_gyy * f_trace) + alpn1 * (val_trK * l_Ayy - TWO * term_yy) + TWO * (l_Axy * betaxy + l_Ayy * betayy + l_Ayz * betazy) - F2o3 * l_Ayy * div_beta;
+        Azz_rhs[idx] = chin1 * (src_zz - l_gzz * f_trace) + alpn1 * (val_trK * l_Azz - TWO * term_zz) + TWO * (l_Axz * betaxz + l_Ayz * betayz + l_Azz * betazz) - F2o3 * l_Azz * div_beta;
+
+        Axy_rhs[idx] = chin1 * (src_xy - l_gxy * f_trace) + alpn1 * (val_trK * l_Axy - TWO * term_xy) + l_Axx * betaxy + l_Axz * betazy + l_Ayy * betayx + l_Ayz * betazx - l_Axy * betazz + F1o3 * l_Axy * div_beta;
+        Ayz_rhs[idx] = chin1 * (src_yz - l_gyz * f_trace) + alpn1 * (val_trK * l_Ayz - TWO * term_yz) + l_Axy * betaxz + l_Ayy * betayz + l_Axz * betaxy + l_Azz * betazy - l_Ayz * betaxx + F1o3 * l_Ayz * div_beta;
+        Axz_rhs[idx] = chin1 * (src_xz - l_gxz * f_trace) + alpn1 * (val_trK * l_Axz - TWO * term_xz) + l_Axx * betaxz + l_Axy * betayz + l_Ayz * betayx + l_Azz * betazx - l_Axz * betayy + F1o3 * l_Axz * div_beta;
+
+        trK_rhs[idx] = -chin1 * trK_rhs_val + alpn1 * (F1o3 * val_trK * val_trK + trA2 + FOUR_PI * (rho[idx] + S_val));
+
+        const double FF = 0.75; const double eta = 2.0;
+        double l_dtSfx = dtSfx[idx], l_dtSfy = dtSfy[idx], l_dtSfz = dtSfz[idx];
+        Lap_rhs[idx] = -TWO * alpn1 * val_trK;
+        betax_rhs[idx] = FF * l_dtSfx; betay_rhs[idx] = FF * l_dtSfy; betaz_rhs[idx] = FF * l_dtSfz;
+        dtSfx_rhs[idx] = val_Gamx_rhs - eta * l_dtSfx;
+        dtSfy_rhs[idx] = val_Gamy_rhs - eta * l_dtSfy;
+        dtSfz_rhs[idx] = val_Gamz_rhs - eta * l_dtSfz;
+
+        Gamx_rhs[idx] = val_Gamx_rhs; Gamy_rhs[idx] = val_Gamy_rhs; Gamz_rhs[idx] = val_Gamz_rhs;
+        } // end if (is_valid)
+    } // end if constexpr (mode != 2)
+
+    // =========================================================================
+    // CONSTRAINT 部分 (mode != 0)
+    // =========================================================================
+    if constexpr (mode != 0) {
+        __syncthreads(); // 确保 eval 阶段所有线程读完 smem3，再覆写
+        // --- Batch: Axx, Axy, Axz ---
+        load_3_fields_to_smem(smem3, Axx, Axy, Axz, pdims, block_i, block_j, block_k);
+        __syncthreads();
+
+        double d_Axx_x, d_Axx_y, d_Axx_z;
+        compute_first_derivs_smem(smem3[0], &d_Axx_x, &d_Axx_y, &d_Axx_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        double d_Axy_x, d_Axy_y, d_Axy_z;
+        compute_first_derivs_smem(smem3[1], &d_Axy_x, &d_Axy_y, &d_Axy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        double d_Axz_x, d_Axz_y, d_Axz_z;
+        compute_first_derivs_smem(smem3[2], &d_Axz_x, &d_Axz_y, &d_Axz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        __syncthreads();
+
+        // --- Batch: Ayy, Ayz, Azz ---
+        load_3_fields_to_smem(smem3, Ayy, Ayz, Azz, pdims, block_i, block_j, block_k);
+        __syncthreads();
+
+        double d_Ayy_x, d_Ayy_y, d_Ayy_z;
+        compute_first_derivs_smem(smem3[0], &d_Ayy_x, &d_Ayy_y, &d_Ayy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        double d_Ayz_x, d_Ayz_y, d_Ayz_z;
+        compute_first_derivs_smem(smem3[1], &d_Ayz_x, &d_Ayz_y, &d_Ayz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        double d_Azz_x, d_Azz_y, d_Azz_z;
+        compute_first_derivs_smem(smem3[2], &d_Azz_x, &d_Azz_y, &d_Azz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        __syncthreads();
+
+        // --- Batch: chi, trK (trK 占位) ---
+        load_3_fields_to_smem(smem3, chi, trK, trK, pdims, block_i, block_j, block_k);
+        __syncthreads();
+
+        double c_chix, c_chiy, c_chiz, c_chixx, c_chixy, c_chixz, c_chiyy, c_chiyz, c_chizz;
+        compute_all_derivs_smem(smem3[0], &c_chix, &c_chiy, &c_chiz, &c_chixx, &c_chixy, &c_chixz, &c_chiyy, &c_chiyz, &c_chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        double c_Kx, c_Ky, c_Kz;
+        compute_first_derivs_smem(smem3[1], &c_Kx, &c_Ky, &c_Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+        // --- constraint 物理组装 ---
+        if (is_valid) {
+        const double F2o3_c = 2.0 / 3.0;
+        const double EIGHT_c = 8.0; const double F16_c = 16.0; const double PI_c = M_PI;
+
+        double c_chin1 = chi[idx] + 1.0; double c_trK = trK[idx];
+        double c_inv_chin1 = 1.0 / c_chin1;
+
+        double c_Axx = Axx[idx]; double c_Axy = Axy[idx]; double c_Axz = Axz[idx];
+        double c_Ayy = Ayy[idx]; double c_Ayz = Ayz[idx]; double c_Azz = Azz[idx];
+
+        // 使用原始（未修正的）Ricci 张量
+        // mode==1 时，orig_Rxx 保存了原始值；mode==2 时，l_Rxx 本身就是原始值
+        double c_Rxx, c_Rxy, c_Rxz, c_Ryy, c_Ryz, c_Rzz;
+        if constexpr (mode == 1) {
+            c_Rxx = orig_Rxx; c_Rxy = orig_Rxy; c_Rxz = orig_Rxz;
+            c_Ryy = orig_Ryy; c_Ryz = orig_Ryz; c_Rzz = orig_Rzz;
+        } else {
+            c_Rxx = l_Rxx; c_Rxy = l_Rxy; c_Rxz = l_Rxz;
+            c_Ryy = l_Ryy; c_Ryz = l_Ryz; c_Rzz = l_Rzz;
+        }
+
+        Gmx_Res[idx] = Gamx[idx] - Gamxa; Gmy_Res[idx] = Gamy[idx] - Gamya; Gmz_Res[idx] = Gamz[idx] - Gamza;
+
+        double c_Au_d_xx = gupxx * c_Axx + gupxy * c_Axy + gupxz * c_Axz;
+        double c_Au_d_xy = gupxx * c_Axy + gupxy * c_Ayy + gupxz * c_Ayz;
+        double c_Au_d_xz = gupxx * c_Axz + gupxy * c_Ayz + gupxz * c_Azz;
+        double c_Au_d_yx = gupxy * c_Axx + gupyy * c_Axy + gupyz * c_Axz;
+        double c_Au_d_yy = gupxy * c_Axy + gupyy * c_Ayy + gupyz * c_Ayz;
+        double c_Au_d_yz = gupxy * c_Axz + gupyy * c_Ayz + gupyz * c_Azz;
+        double c_Au_d_zx = gupxz * c_Axx + gupyz * c_Axy + gupzz * c_Axz;
+        double c_Au_d_zy = gupxz * c_Axy + gupyz * c_Ayy + gupzz * c_Ayz;
+        double c_Au_d_zz = gupxz * c_Axz + gupyz * c_Ayz + gupzz * c_Azz;
+
+        double c_trA2 = c_Au_d_xx*c_Au_d_xx + c_Au_d_yy*c_Au_d_yy + c_Au_d_zz*c_Au_d_zz + TWO*(c_Au_d_xy*c_Au_d_yx + c_Au_d_xz*c_Au_d_zx + c_Au_d_yz*c_Au_d_zy);
+
+        double conf_R = gupxx * c_Rxx + gupyy * c_Ryy + gupzz * c_Rzz + TWO * (gupxy * c_Rxy + gupxz * c_Rxz + gupyz * c_Ryz);
+
+        double c_fxx = c_chixx - G2_xxx * c_chix - G2_yxx * c_chiy - G2_zxx * c_chiz;
+        double c_fyy = c_chiyy - G2_xyy * c_chix - G2_yyy * c_chiy - G2_zyy * c_chiz;
+        double c_fzz = c_chizz - G2_xzz * c_chix - G2_yzz * c_chiy - G2_zzz * c_chiz;
+        double c_fxy = c_chixy - G2_xxy * c_chix - G2_yxy * c_chiy - G2_zxy * c_chiz;
+        double c_fxz = c_chixz - G2_xxz * c_chix - G2_yxz * c_chiy - G2_zxz * c_chiz;
+        double c_fyz = c_chiyz - G2_xyz * c_chix - G2_yyz * c_chiy - G2_zyz * c_chiz;
+
+        double D2_chi = gupxx * c_fxx + gupyy * c_fyy + gupzz * c_fzz + TWO * (gupxy * c_fxy + gupxz * c_fxz + gupyz * c_fyz);
+        double grad_chi_sq = gupxx * c_chix*c_chix + gupyy * c_chiy*c_chiy + gupzz * c_chiz*c_chiz + TWO * (gupxy * c_chix*c_chiy + gupxz * c_chix*c_chiz + gupyz * c_chiy*c_chiz);
+
+        double phys_R = c_chin1 * conf_R + TWO * D2_chi - 2.5 * c_inv_chin1 * grad_chi_sq;
+        ham_Res[idx] = phys_R + F2o3_c * c_trK * c_trK - c_trA2 - F16_c * PI_c * rho[idx];
+
+        double div_A_x = gupxx * d_Axx_x + gupyy * d_Axy_y + gupzz * d_Axz_z + gupxy * (d_Axx_y + d_Axy_x) + gupxz * (d_Axx_z + d_Axz_x) + gupyz * (d_Axy_z + d_Axz_y);
+        double div_A_y = gupxx * d_Axy_x + gupyy * d_Ayy_y + gupzz * d_Ayz_z + gupxy * (d_Axy_y + d_Ayy_x) + gupxz * (d_Axy_z + d_Ayz_x) + gupyz * (d_Ayy_z + d_Ayz_y);
+        double div_A_z = gupxx * d_Axz_x + gupyy * d_Ayz_y + gupzz * d_Azz_z + gupxy * (d_Axz_y + d_Ayz_x) + gupxz * (d_Axz_z + d_Azz_x) + gupyz * (d_Ayz_z + d_Azz_y);
+
+        double Gam_A_x = Gamxa * c_Axx + Gamya * c_Axy + Gamza * c_Axz;
+        double Gam_A_y = Gamxa * c_Axy + Gamya * c_Ayy + Gamza * c_Ayz;
+        double Gam_A_z = Gamxa * c_Axz + Gamya * c_Ayz + Gamza * c_Azz;
+
+        double A_Gam_x = c_Au_d_xx * G2_xxx + c_Au_d_yx * G2_xxy + c_Au_d_zx * G2_xxz + c_Au_d_xy * G2_yxx + c_Au_d_yy * G2_yxy + c_Au_d_zy * G2_yxz + c_Au_d_xz * G2_zxx + c_Au_d_yz * G2_zxy + c_Au_d_zz * G2_zxz;
+        double A_Gam_y = c_Au_d_xx * G2_xxy + c_Au_d_yx * G2_xyy + c_Au_d_zx * G2_xyz + c_Au_d_xy * G2_yxy + c_Au_d_yy * G2_yyy + c_Au_d_zy * G2_yyz + c_Au_d_xz * G2_zxy + c_Au_d_yz * G2_zyy + c_Au_d_zz * G2_zyz;
+        double A_Gam_z = c_Au_d_xx * G2_xxz + c_Au_d_yx * G2_xyz + c_Au_d_zx * G2_xzz + c_Au_d_xy * G2_yxz + c_Au_d_yy * G2_yyz + c_Au_d_zy * G2_yzz + c_Au_d_xz * G2_zxz + c_Au_d_yz * G2_zyz + c_Au_d_zz * G2_zzz;
+
+        double chi_A_x = 1.5 * c_inv_chin1 * (c_Au_d_xx * c_chix + c_Au_d_yx * c_chiy + c_Au_d_zx * c_chiz);
+        double chi_A_y = 1.5 * c_inv_chin1 * (c_Au_d_xy * c_chix + c_Au_d_yy * c_chiy + c_Au_d_zy * c_chiz);
+        double chi_A_z = 1.5 * c_inv_chin1 * (c_Au_d_xz * c_chix + c_Au_d_yz * c_chiy + c_Au_d_zz * c_chiz);
+
+        movx_Res[idx] = div_A_x - Gam_A_x - A_Gam_x - chi_A_x - F2o3_c * c_Kx - EIGHT_c * PI_c * Sx[idx];
+        movy_Res[idx] = div_A_y - Gam_A_y - A_Gam_y - chi_A_y - F2o3_c * c_Ky - EIGHT_c * PI_c * Sy[idx];
+        movz_Res[idx] = div_A_z - Gam_A_z - A_Gam_z - chi_A_z - F2o3_c * c_Kz - EIGHT_c * PI_c * Sz[idx];
+        } // end if (is_valid)
+    } // end if constexpr (mode != 0)
+}
+
 void gpu_compute_rhs_bssn_launch(
     cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
     double* chi, double* trK,
@@ -939,15 +1507,10 @@ void gpu_compute_rhs_bssn_launch(
     double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
     double* rho, double* Sx, double* Sy, double* Sz,
     double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
     double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int co
 ) {
-    // Legacy Block: 给需要用到 SMEM 的 Ricci 和 Eval (依然是 8, 8, 4)
     dim3 block_legacy(DIMX, DIMY, DIMZ);
     dim3 grid_legacy(
         (ex[0] + block_legacy.x - 1) / block_legacy.x,
@@ -955,36 +1518,33 @@ void gpu_compute_rhs_bssn_launch(
         (ex[2] + block_legacy.z - 1) / block_legacy.z
     );
 
-    // 1. 生成共形几何
-    bssn_ricci_kernel<<<grid_legacy, block_legacy, 0, stream>>>(
-        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
-        dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz,
-        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
-    );
+    // Fused ricci + eval (+ constraint if co==0)
+    if (co == 0) {
+        bssn_fused_kernel<1><<<grid_legacy, block_legacy, 0, stream>>>(
+            ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
+            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
+            Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz,
+            rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
+            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
+            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
+            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs, dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
+            ham_Res, movx_Res, movy_Res, movz_Res, Gmx_Res, Gmy_Res, Gmz_Res
+        );
+    } else {
+        bssn_fused_kernel<0><<<grid_legacy, block_legacy, 0, stream>>>(
+            ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
+            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
+            Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz,
+            rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
+            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
+            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
+            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs, dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
+            ham_Res, movx_Res, movy_Res, movz_Res, Gmx_Res, Gmy_Res, Gmz_Res
+        );
+    }
 
-    // 2. 物理演化引擎
-    bssn_rhs_eval_kernel<<<grid_legacy, block_legacy, 0, stream>>>(
-        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
-        chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-        Axx, Axy, Axz, Ayy, Ayz, Azz,
-        Gamx, Gamy, Gamz, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz,
-        rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
-        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-        chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-        Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-        Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
-        dtSfx_rhs, dtSfy_rhs, dtSfz_rhs
-    );
-
-    // 3. 耗散与平流 (纯 L1 Cache 版本)
-    // 强制 Warp 沿 X 轴对齐，彻底解决 75% 的 GM Uncoalesced
-    dim3 block_adv(32, 8, 1); 
+    // 耗散与平流 (不变)
+    dim3 block_adv(32, 8, 1);
     dim3 grid_adv(
         (ex[0] + block_adv.x - 1) / block_adv.x,
         (ex[1] + block_adv.y - 1) / block_adv.y,
@@ -1000,24 +1560,9 @@ void gpu_compute_rhs_bssn_launch(
         chi_rhs, trK_rhs, Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs,
         betax_rhs, betay_rhs, betaz_rhs, dtSfx_rhs, dtSfy_rhs, dtSfz_rhs
     );
-
-    // 4. 诊断系统
-    if (co == 0) {
-        bssn_constraints_kernel<<<grid_legacy, block_legacy, 0, stream>>>(
-            ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
-            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-            Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, rho, Sx, Sy, Sz,
-            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-            ham_Res, movx_Res, movy_Res, movz_Res,
-            Gmx_Res, Gmy_Res, Gmz_Res
-        );
-    }
 }
 
-// Constraint-only: 只跑 K1 (ricci) + K4 (constraints)，跳过 K2+K3
+// Constraint-only: 只跑 fused<2> (ricci+constraint)
 void gpu_compute_constraints_only_launch(
     cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
     double* chi, double* trK,
@@ -1034,10 +1579,6 @@ void gpu_compute_constraints_only_launch(
     double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
     double* rho, double* Sx, double* Sy, double* Sz,
     double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
     double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int co
@@ -1049,26 +1590,14 @@ void gpu_compute_constraints_only_launch(
         (ex[2] + block.z - 1) / block.z
     );
 
-    // 1. 生成共形几何
-    bssn_ricci_kernel<<<grid, block, 0, stream>>>(
-        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
-        dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz,
-        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
-    );
-
-    // 4. 诊断系统 (跳过 K2 rhs_eval 和 K3 advection_dissipation)
-    bssn_constraints_kernel<<<grid, block, 0, stream>>>(
+    bssn_fused_kernel<2><<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
         chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-        Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, rho, Sx, Sy, Sz,
-        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-        ham_Res, movx_Res, movy_Res, movz_Res,
-        Gmx_Res, Gmy_Res, Gmz_Res
+        Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz,
+        rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
+        chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
+        Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
+        Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs, dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
+        ham_Res, movx_Res, movy_Res, movz_Res, Gmx_Res, Gmy_Res, Gmz_Res
     );
 }
