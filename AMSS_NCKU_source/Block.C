@@ -16,6 +16,8 @@ using namespace std;
 #include "gpu_info.h"
 #include "fmisc.h"
 
+std::unordered_set<int> g_no_alloc_indices;
+
 constexpr int pad_x_left = (ghost_width + GPU_ALIGNMENT_DOUBLE - 1) / GPU_ALIGNMENT_DOUBLE * GPU_ALIGNMENT_DOUBLE;
 
 Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fngfsi, int levi, const int cgpui) : rank(ranki), ingfs(ingfsi), fngfs(fngfsi), lev(levi), cgpu(cgpui)
@@ -80,6 +82,14 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 		d_fgfs_transfer_buffer = GPUManager::getInstance().allocate_device_memory<double>(nn, 0, false);
 
 		for (int i = 0; i < fngfs; i++) {
+			if (g_no_alloc_indices.count(i)) {
+				fgfs[i] = nullptr;
+				d_fgfs_base[i] = nullptr;
+				d_fgfs[i] = nullptr;
+				cpu_valid[i] = false;
+				gpu_valid[i] = false;
+				continue;
+			}
 			fgfs[i] = (double *)malloc(sizeof(double) * nn);
 			if (!(fgfs[i]))
 			{
@@ -87,13 +97,11 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 				MPI_Abort(MPI_COMM_WORLD, 1);
 			}
 			memset(fgfs[i], 0, sizeof(double) * nn);
-            
-            d_fgfs_base[i] = GPUManager::getInstance().allocate_device_memory<double>(nn_pad, 0, false);
+
+			d_fgfs_base[i] = GPUManager::getInstance().allocate_device_memory<double>(nn_pad, 0, false);
 			d_fgfs[i] = d_fgfs_base[i] + offset; // point to the start of the actual data region, skipping ghost zones
-			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs[i]) % 32 == 0);
-			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs_base[i]) % 128 == 0);
-            cpu_valid[i] = true;
-            gpu_valid[i] = false;
+			cpu_valid[i] = true;
+			gpu_valid[i] = false;
 		}
 
 		igfs = new int *[ingfs];
@@ -127,8 +135,8 @@ Block::~Block()
 			free(igfs[i]);
 		delete[] igfs;
 		for (int i = 0; i < fngfs; i ++) {
-            free(fgfs[i]);
-			GPUManager::getInstance().free_device_memory(d_fgfs_base[i], nn_pad, 0, false);
+            if (fgfs[i]) free(fgfs[i]);
+			if (d_fgfs_base[i]) GPUManager::getInstance().free_device_memory(d_fgfs_base[i], nn_pad, 0, false);
         }
 		GPUManager::getInstance().free_device_memory(d_fgfs_transfer_buffer, nn, 0, false);
 		delete[] fgfs;

@@ -3,11 +3,14 @@
 #define BLOCK_H
 
 #include <mpi.h>
+#include <unordered_set>
 #include "macrodef.h" //need dim here; Vertex or Cell
 #include "var.h"
 #include "MyList.h"
 
 #include "gpu_manager.h"
+
+extern std::unordered_set<int> g_no_alloc_indices;
 
 class Block
 {

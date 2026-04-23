@@ -279,6 +279,44 @@ __global__ void bssn_ricci_kernel(
     }
 }
 
+void gpu_ricci_kernel_launch(
+    cudaStream_t &stream, int* ex, int* pex,
+    int symmetry, int lev,
+    double* X, double* Y, double* Z,
+    double* dxx, double* gxy, double* gxz,
+    double* dyy, double* gyz, double* dzz,
+    double* Gamx, double* Gamy, double* Gamz,
+    double* Gamxxx_out, double* Gamxxy_out, double* Gamxxz_out,
+    double* Gamxyy_out, double* Gamxyz_out, double* Gamxzz_out,
+    double* Gamyxx_out, double* Gamyxy_out, double* Gamyxz_out,
+    double* Gamyyy_out, double* Gamyyz_out, double* Gamyzz_out,
+    double* Gamzxx_out, double* Gamzxy_out, double* Gamzxz_out,
+    double* Gamzyy_out, double* Gamzyz_out, double* Gamzzz_out,
+    double* Rxx_out, double* Rxy_out, double* Rxz_out,
+    double* Ryy_out, double* Ryz_out, double* Rzz_out
+) {
+    dim3 block_ricci(DIMX, DIMY, DIMZ);
+    dim3 grid_ricci(
+        (ex[0] + block_ricci.x - 1) / block_ricci.x,
+        (ex[1] + block_ricci.y - 1) / block_ricci.y,
+        (ex[2] + block_ricci.z - 1) / block_ricci.z
+    );
+    bssn_ricci_kernel<<<grid_ricci, block_ricci, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+        symmetry, lev, X, Y, Z,
+        dxx, gxy, gxz, dyy, gyz, dzz,
+        Gamx, Gamy, Gamz,
+        Gamxxx_out, Gamxxy_out, Gamxxz_out,
+        Gamxyy_out, Gamxyz_out, Gamxzz_out,
+        Gamyxx_out, Gamyxy_out, Gamyxz_out,
+        Gamyyy_out, Gamyyz_out, Gamyzz_out,
+        Gamzxx_out, Gamzxy_out, Gamzxz_out,
+        Gamzyy_out, Gamzyz_out, Gamzzz_out,
+        Rxx_out, Rxy_out, Rxz_out,
+        Ryy_out, Ryz_out, Rzz_out
+    );
+}
+
 __launch_bounds__(256, 1)
 __global__ void bssn_rhs_eval_kernel(
     const int ex0, const int ex1, const int ex2, 

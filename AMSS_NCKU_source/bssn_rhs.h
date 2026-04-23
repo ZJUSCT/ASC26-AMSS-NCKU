@@ -270,4 +270,21 @@ void gpu_compute_constraints_only_launch(
     int symmetry, int lev, double eps, int co
 );
 
+void gpu_ricci_kernel_launch(
+    cudaStream_t &stream, int* ex, int* pex,
+    int symmetry, int lev,
+    double* X, double* Y, double* Z,
+    double* dxx, double* gxy, double* gxz,
+    double* dyy, double* gyz, double* dzz,
+    double* Gamx, double* Gamy, double* Gamz,
+    double* Gamxxx_out, double* Gamxxy_out, double* Gamxxz_out,
+    double* Gamxyy_out, double* Gamxyz_out, double* Gamxzz_out,
+    double* Gamyxx_out, double* Gamyxy_out, double* Gamyxz_out,
+    double* Gamyyy_out, double* Gamyyz_out, double* Gamyzz_out,
+    double* Gamzxx_out, double* Gamzxy_out, double* Gamzxz_out,
+    double* Gamzyy_out, double* Gamzyz_out, double* Gamzzz_out,
+    double* Rxx_out, double* Rxy_out, double* Rxz_out,
+    double* Ryy_out, double* Ryz_out, double* Rzz_out
+);
+
 #endif /* BSSN_H */

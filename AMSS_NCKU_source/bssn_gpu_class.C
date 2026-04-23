@@ -350,6 +350,18 @@ bssn_class::bssn_class(double Couranti, double StartTimei, double TotalTimei,
         Lap_rhs->setpropspeed(vl);
     }
 
+    // Skip GPU/CPU memory allocation for fields computed in registers by fused kernel
+    g_no_alloc_indices = {
+        Gamxxx->sgfn, Gamxxy->sgfn, Gamxxz->sgfn,
+        Gamxyy->sgfn, Gamxyz->sgfn, Gamxzz->sgfn,
+        Gamyxx->sgfn, Gamyxy->sgfn, Gamyxz->sgfn,
+        Gamyyy->sgfn, Gamyyz->sgfn, Gamyzz->sgfn,
+        Gamzxx->sgfn, Gamzxy->sgfn, Gamzxz->sgfn,
+        Gamzyy->sgfn, Gamzyz->sgfn, Gamzzz->sgfn,
+        Rxx->sgfn, Rxy->sgfn, Rxz->sgfn,
+        Ryy->sgfn, Ryz->sgfn, Rzz->sgfn
+    };
+
     OldStateList = new MyList<var>(phio);
     OldStateList->insert(trKo);
     OldStateList->insert(gxxo);
@@ -2359,26 +2371,73 @@ void bssn_class::Compute_Psi4(int lev)
         while (BP) {
             Block *cg = BP->data;
             if (myrank == cg->rank) {
-                // the input arguments Gamma^i_jk and R_ij do not need synch, because we do not need to derivate them
+                // Gamxxx/Rxx are no longer permanently allocated.
+                // Compute them on-the-fly via ricci kernel into temporary buffers.
+                size_t nn_pad = cg->shape_pad[0] * cg->shape_pad[1] * cg->shape_pad[2] + 8 - 1; // GPU_DIM_X = 8
+                double *d_tmp = GPUManager::getInstance().allocate_device_memory<double>(24 * nn_pad, cg->stream);
+                double *d_Gamxxx = d_tmp;
+                double *d_Gamxxy = d_tmp + 1 * nn_pad;
+                double *d_Gamxxz = d_tmp + 2 * nn_pad;
+                double *d_Gamxyy = d_tmp + 3 * nn_pad;
+                double *d_Gamxyz = d_tmp + 4 * nn_pad;
+                double *d_Gamxzz = d_tmp + 5 * nn_pad;
+                double *d_Gamyxx = d_tmp + 6 * nn_pad;
+                double *d_Gamyxy = d_tmp + 7 * nn_pad;
+                double *d_Gamyxz = d_tmp + 8 * nn_pad;
+                double *d_Gamyyy = d_tmp + 9 * nn_pad;
+                double *d_Gamyyz = d_tmp + 10 * nn_pad;
+                double *d_Gamyzz = d_tmp + 11 * nn_pad;
+                double *d_Gamzxx = d_tmp + 12 * nn_pad;
+                double *d_Gamzxy = d_tmp + 13 * nn_pad;
+                double *d_Gamzxz = d_tmp + 14 * nn_pad;
+                double *d_Gamzyy = d_tmp + 15 * nn_pad;
+                double *d_Gamzyz = d_tmp + 16 * nn_pad;
+                double *d_Gamzzz = d_tmp + 17 * nn_pad;
+                double *d_Rxx   = d_tmp + 18 * nn_pad;
+                double *d_Rxy   = d_tmp + 19 * nn_pad;
+                double *d_Rxz   = d_tmp + 20 * nn_pad;
+                double *d_Ryy   = d_tmp + 21 * nn_pad;
+                double *d_Ryz   = d_tmp + 22 * nn_pad;
+                double *d_Rzz   = d_tmp + 23 * nn_pad;
+
+                gpu_ricci_kernel_launch(
+                    cg->stream, cg->shape, cg->shape_pad,
+                    Symmetry, lev,
+                    cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                    cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+                    cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+                    cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
+                    d_Gamxxx, d_Gamxxy, d_Gamxxz,
+                    d_Gamxyy, d_Gamxyz, d_Gamxzz,
+                    d_Gamyxx, d_Gamyxy, d_Gamyxz,
+                    d_Gamyyy, d_Gamyyz, d_Gamyzz,
+                    d_Gamzxx, d_Gamzxy, d_Gamzxz,
+                    d_Gamzyy, d_Gamzyz, d_Gamzzz,
+                    d_Rxx, d_Rxy, d_Rxz,
+                    d_Ryy, d_Ryz, d_Rzz
+                );
+
                 gpu_getnp4_launch(
                     cg->stream,
                     cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
                     cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
-                    cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], 
+                    cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
                     cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
-                    cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn], 
+                    cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
                     cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
-                    cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
-                    cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
-                    cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
-                    cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
-                    cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
-                    cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
-                    cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn], 
-                    cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
+                    d_Gamxxx, d_Gamxxy, d_Gamxxz,
+                    d_Gamxyy, d_Gamxyz, d_Gamxzz,
+                    d_Gamyxx, d_Gamyxy, d_Gamyxz,
+                    d_Gamyyy, d_Gamyyz, d_Gamyzz,
+                    d_Gamzxx, d_Gamzxy, d_Gamzxz,
+                    d_Gamzyy, d_Gamzyz, d_Gamzzz,
+                    d_Rxx, d_Rxy, d_Rxz,
+                    d_Ryy, d_Ryz, d_Rzz,
                     cg->d_fgfs[Rpsi4->sgfn], cg->d_fgfs[Ipsi4->sgfn],
                     Symmetry
                 );
+
+                GPUManager::getInstance().free_device_memory(d_tmp, 24 * nn_pad, cg->stream);
             }
             if (BP == Pp->data->ble)
                 break;
