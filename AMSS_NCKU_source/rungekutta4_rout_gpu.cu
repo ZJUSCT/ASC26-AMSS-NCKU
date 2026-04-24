@@ -2,104 +2,90 @@
 #include "gpu_common.cuh"
 #include <cuda_runtime.h>
 
-// 假设最大演化变量数为 24，根据你的实际情况调整
-template <int NUM_VARS>
-__global__ void vectorized_fused_rk4_kernel(
-    int ex0_half, int ex1, int ex2, 
-    int pex0_half, int pex1, // 注意：传入的 X 维度必须除以 2
+// =============================================================================
+// 核心 Kernel：合并了四个步骤，并优化了索引计算
+// =============================================================================
+__global__ void fused_rungekutta4_rout_kernel(
+    int ex0, int ex1, int ex2, 
+    int pex0, int pex1,
     FusedRK4Vars vars, 
     double dT, 
-    int step
+    int step  // 0, 1, 2, 3
 ) {
-    // 3D 线程映射，注意 x 维度现在代表 double2 (两个点)
+    // 优化 1：使用 3D 索引消除 linear_to_ijk 中的整数除法/取余
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
-    if (i >= ex0_half || j >= ex1 || k >= ex2) return;
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
     
-    // 向量化的全局一维索引
-    int idx2 = i + pex0_half * (j + pex1 * k);
+    // 内存布局索引计算（仅包含乘加）
+    int idx = i + pex0 * (j + pex1 * k);
 
-    // 预乘常数，消除循环内的浮点运算
-    const double half_dT = 0.5 * dT;
-    const double one_sixth_dT = (1.0 / 6.0) * dT;
-
+    // 优化 2：根据 step 执行不同的逻辑
+    // 由于同一个 Warp 内的线程执行的 step 相同（Uniform Branch），不会导致分化
     if (step == 0) {
-        #pragma unroll
-        for (int v = 0; v < NUM_VARS; ++v) {
-            const double2* __restrict__ p_f0 = reinterpret_cast<const double2*>(vars.f0[v]);
-            const double2* __restrict__ p_frhs = reinterpret_cast<const double2*>(vars.f_rhs[v]);
-            double2* __restrict__ p_f1 = reinterpret_cast<double2*>(vars.f1[v]);
-
-            double2 f0_val = __ldg(&p_f0[idx2]);
-            double2 frhs_val = p_frhs[idx2];
-            
-            double2 f1_val;
-            f1_val.x = f0_val.x + half_dT * frhs_val.x;
-            f1_val.y = f0_val.y + half_dT * frhs_val.y;
-            p_f1[idx2] = f1_val;
+        for (int v = 0; v < vars.num_vars; ++v) {
+            vars.f1[v][idx] = vars.f0[v][idx] + 0.5 * dT * vars.f_rhs[v][idx];
         }
     } 
     else if (step == 1) {
-        #pragma unroll
-        for (int v = 0; v < NUM_VARS; ++v) {
-            const double2* __restrict__ p_f0 = reinterpret_cast<const double2*>(vars.f0[v]);
-            double2* __restrict__ p_frhs = reinterpret_cast<double2*>(vars.f_rhs[v]);
-            double2* __restrict__ p_f1 = reinterpret_cast<double2*>(vars.f1[v]);
-
-            double2 f1_val = p_f1[idx2];
-            double2 frhs_val = p_frhs[idx2];
-            double2 f0_val = __ldg(&p_f0[idx2]);
-
-            frhs_val.x = frhs_val.x + 2.0 * f1_val.x;
-            frhs_val.y = frhs_val.y + 2.0 * f1_val.y;
-            p_frhs[idx2] = frhs_val;
-
-            f1_val.x = f0_val.x + half_dT * f1_val.x;
-            f1_val.y = f0_val.y + half_dT * f1_val.y;
-            p_f1[idx2] = f1_val;
+        for (int v = 0; v < vars.num_vars; ++v) {
+            double f1_val = vars.f1[v][idx];
+            vars.f_rhs[v][idx] = vars.f_rhs[v][idx] + 2.0 * f1_val;
+            vars.f1[v][idx]    = vars.f0[v][idx] + 0.5 * dT * f1_val;
         }
     } 
     else if (step == 2) {
-        #pragma unroll
-        for (int v = 0; v < NUM_VARS; ++v) {
-            const double2* __restrict__ p_f0 = reinterpret_cast<const double2*>(vars.f0[v]);
-            double2* __restrict__ p_frhs = reinterpret_cast<double2*>(vars.f_rhs[v]);
-            double2* __restrict__ p_f1 = reinterpret_cast<double2*>(vars.f1[v]);
-
-            double2 f1_val = p_f1[idx2];
-            double2 frhs_val = p_frhs[idx2];
-            double2 f0_val = __ldg(&p_f0[idx2]);
-
-            frhs_val.x = frhs_val.x + 2.0 * f1_val.x;
-            frhs_val.y = frhs_val.y + 2.0 * f1_val.y;
-            p_frhs[idx2] = frhs_val;
-
-            f1_val.x = f0_val.x + dT * f1_val.x;
-            f1_val.y = f0_val.y + dT * f1_val.y;
-            p_f1[idx2] = f1_val;
+        for (int v = 0; v < vars.num_vars; ++v) {
+            double f1_val = vars.f1[v][idx];
+            vars.f_rhs[v][idx] = vars.f_rhs[v][idx] + 2.0 * f1_val;
+            vars.f1[v][idx]    = vars.f0[v][idx] + dT * f1_val;
         }
     } 
     else if (step == 3) {
-        #pragma unroll
-        for (int v = 0; v < NUM_VARS; ++v) {
-            const double2* __restrict__ p_f0 = reinterpret_cast<const double2*>(vars.f0[v]);
-            const double2* __restrict__ p_frhs = reinterpret_cast<const double2*>(vars.f_rhs[v]);
-            double2* __restrict__ p_f1 = reinterpret_cast<double2*>(vars.f1[v]);
-
-            double2 f0_val = __ldg(&p_f0[idx2]);
-            double2 f1_val = p_f1[idx2];
-            double2 frhs_val = p_frhs[idx2];
-
-            f1_val.x = f0_val.x + one_sixth_dT * (f1_val.x + frhs_val.x);
-            f1_val.y = f0_val.y + one_sixth_dT * (f1_val.y + frhs_val.y);
-            p_f1[idx2] = f1_val;
+        for (int v = 0; v < vars.num_vars; ++v) {
+            vars.f1[v][idx] = vars.f0[v][idx] + (1.0 / 6.0) * dT * (vars.f1[v][idx] + vars.f_rhs[v][idx]);
         }
     }
 }
 
-// Launch 函数适配
+// 单变量版本的 Kernel（同样进行了 3D 优化）
+__global__ void rungekutta4_rout_kernel(
+    int ex0, int ex1, int ex2, 
+    int pex0, int pex1,
+    const double* __restrict__ f0,
+    double* __restrict__ f1,
+    double* __restrict__ f_rhs,
+    double dT,
+    int step
+) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+    int idx = i + pex0 * (j + pex1 * k);
+
+    if (step == 0) {
+        f1[idx] = f0[idx] + 0.5 * dT * f_rhs[idx];
+    } else if (step == 1) {
+        double f1_val = f1[idx];
+        f_rhs[idx] = f_rhs[idx] + 2.0 * f1_val;
+        f1[idx]    = f0[idx] + 0.5 * dT * f1_val;
+    } else if (step == 2) {
+        double f1_val = f1[idx];
+        f_rhs[idx] = f_rhs[idx] + 2.0 * f1_val;
+        f1[idx]    = f0[idx] + dT * f1_val;
+    } else if (step == 3) {
+        f1[idx] = f0[idx] + (1.0 / 6.0) * dT * (f1[idx] + f_rhs[idx]);
+    }
+}
+
+// =============================================================================
+// Launch 函数：配置 3D Grid
+// =============================================================================
+
 void gpu_fused_rungekutta4_rout_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3], double dT,
@@ -107,30 +93,33 @@ void gpu_fused_rungekutta4_rout_launch(
 ) {
     if (vars.num_vars == 0) return;
 
-    // 前提：确保 X 维度是偶数，否则最后一点会被遗漏
-    // 如果存在奇数的情况，你需要一个 fallback 的单 double 处理逻辑，但在你们这种网格通常都是偶数
-    int ex0_half = ex[0] / 2;
-    int pex0_half = pex[0] / 2;
-
-    // 因为每个线程处理两个点，Block 的 X 维度可以减小
+    // 优化 3：配置 3D Block 和 Grid。
+    // 在 x 维度保持 32 的倍数（Warp 对齐）以实现合并访存。
     dim3 block(32, 4, 2); 
     dim3 grid(
-        (ex0_half + block.x - 1) / block.x,
+        (ex[0] + block.x - 1) / block.x,
         (ex[1] + block.y - 1) / block.y,
         (ex[2] + block.z - 1) / block.z
     );
 
-    // 这里使用 switch 匹配动态的 vars.num_vars 映射到静态模板
-    // 假设 BSSN 系统演化变量是固定的 24 个，你可以根据实际情况增删 case
-    switch (vars.num_vars) {
-        case 24:
-            vectorized_fused_rk4_kernel<24><<<grid, block, 0, stream>>>(
-                ex0_half, ex[1], ex[2], pex0_half, pex[1], vars, dT, RK4_step
-            );
-            break;
-        // 如果有其他变量数量的情况，添加对应的 case
-        default:
-            // 如果不匹配，回退到一个不展开的普通内核，或者直接 assert 报错
-            break; 
-    }
+    fused_rungekutta4_rout_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], vars, dT, RK4_step
+    );
+}
+
+void gpu_rungekutta4_rout_launch(
+    cudaStream_t &stream,
+    int ex[3], int pex[3], double dT,
+    const double* d_f0, double* d_f1, double* d_f_rhs, int RK4_step
+) {
+    dim3 block(32, 4, 2);
+    dim3 grid(
+        (ex[0] + block.x - 1) / block.x,
+        (ex[1] + block.y - 1) / block.y,
+        (ex[2] + block.z - 1) / block.z
+    );
+
+    rungekutta4_rout_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT, RK4_step
+    );
 }
