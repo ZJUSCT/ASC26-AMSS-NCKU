@@ -18,10 +18,39 @@ Output_directory = "binary_output"               ## binary data file directory
                                                  ## The file directory name should not be too long
 MPI_processes    = 8                             ## number of mpi processes used in the simulation
 
-GPU_Calculation  = "no"                          ## Use GPU or not 
+GPU_Calculation  = "no"                          ## Use GPU or not
                                                  ## (prefer "no" in the current version, because the GPU part may have bugs when integrated in this Python interface)
 CPU_Part         = 1.0
 GPU_Part         = 0.0
+
+BSSN_Version     = "fortran"                     ## BSSN RHS computation version: choose "fortran" or "c"
+                                                 ## "fortran": use Fortran implementation (default, well-tested)
+                                                 ## "c": use C implementation (experimental)
+
+Verify_BSSN_C    = "no"                         ## Enable runtime verification of C version against Fortran
+                                                 ## Set to "yes" to compare C and Fortran BSSN RHS outputs during execution
+                                                 ## Only affects first 5 RHS calls; minimal performance impact
+
+Debug_Output     = "no"                          ## Enable debug output messages
+                                                 ## Set to "yes" to show detailed interpolation, MPI, and analysis messages
+                                                 ## Set to "no" to suppress verbose debug output (recommended for production runs)
+
+Bcast_Debug      = "no"                         ## Enable detailed broadcast/interpolation debug output
+                                                 ## Set to "yes" to show step-by-step debugging info for Phase 2 implementation
+                                                 ## Helps diagnose segmentation faults and block matching issues
+                                                 ## Set to "no" for production runs (reduces output verbosity)
+
+Interp_Mode      = "phase2"                      ## Choose interpolation optimization strategy (compile-time)
+                                                 ## Options: "original", "phase1", "phase2"
+                                                 ## "original": point-to-point communication (default, no optimization)
+                                                 ## "phase1": broadcast all 17 arrays each time (load balancing)
+                                                 ## "phase2": cache 14 fixed + broadcast 3 temp arrays (reduced communication)
+
+Verify_Interp    = "no"                          ## Enable verification mode for Interp_Points optimization (compile-time)
+                                                 ## Set to "yes" to compare optimized vs original implementations
+                                                 ## Works for both phase1 and phase2 modes
+                                                 ## Reports timing and accuracy metrics
+                                                 ## Note: Requires recompilation when changed
 
 #################################################
 
