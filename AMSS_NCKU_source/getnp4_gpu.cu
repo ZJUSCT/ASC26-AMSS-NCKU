@@ -480,10 +480,8 @@ void gpu_getnp4_launch_impl(
     );
 }
 
-// Explicit instantiations for common GW × tetradtype configurations
-template void gpu_getnp4_launch_impl<3, 2>(cudaStream_t, int[3], int[3], const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, double*, double*, int);
-template void gpu_getnp4_launch_impl<3, 0>(cudaStream_t, int[3], int[3], const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, double*, double*, int);
-template void gpu_getnp4_launch_impl<3, 1>(cudaStream_t, int[3], int[3], const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, double*, double*, int);
+// Explicit instantiation: default configuration from macrodef.fh
+template void gpu_getnp4_launch_impl<ghost_width, tetradtype>(cudaStream_t, int[3], int[3], const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, double*, double*, int);
 
 // Backward-compatible wrapper: default to GW=3, tetradtype=2
 void gpu_getnp4_launch(
@@ -506,7 +504,7 @@ void gpu_getnp4_launch(
     double* d_Rpsi4, double* d_Ipsi4,
     int symmetry
 ) {
-    gpu_getnp4_launch_impl<3, 2>(
+    gpu_getnp4_launch_impl<ghost_width, tetradtype>(
         stream, ex, pex,
         d_X, d_Y, d_Z,
         d_chi, d_trK,
