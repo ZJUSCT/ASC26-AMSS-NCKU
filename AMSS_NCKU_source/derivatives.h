@@ -73,4 +73,60 @@ extern "C"
 					double &, double &, double &, int &, int &);
 }
 
+// GPU launch functions for shell coordinate derivatives and KO dissipation
+void gpu_fderivs_sh_launch(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* f,
+    double* fx, double* fy, double* fz,
+    const double* X, const double* Y, const double* Z,
+    double SYM1, double SYM2, double SYM3,
+    int symmetry, int onoff, int sst);
+
+void gpu_fdderivs_sh_launch(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* f,
+    double* fxx, double* fxy, double* fxz,
+    double* fyy, double* fyz, double* fzz,
+    const double* X, const double* Y, const double* Z,
+    double SYM1, double SYM2, double SYM3,
+    int symmetry, int onoff, int sst);
+
+void gpu_kodis_sh_launch(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* f,
+    double* f_rhs,
+    const double* X, const double* Y, const double* Z,
+    double SYM1, double SYM2, double SYM3,
+    int symmetry, double eps, int sst);
+
+void gpu_kodis_shor_launch(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* f,
+    double* f_rhs,
+    const double* X, const double* Y, const double* Z,
+    double SYM1, double SYM2, double SYM3,
+    int symmetry, double eps, int sst);
+
+void gpu_kodis_shcr_launch(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* f,
+    double* f_rhs,
+    const double* X, const double* Y, const double* Z,
+    double SYM1, double SYM2, double SYM3,
+    int symmetry, double eps, int sst);
+
+void gpu_kodis_sh_new_launch(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* f,
+    double* f_rhs,
+    const double* X, const double* Y, const double* Z,
+    double SYM1, double SYM2, double SYM3,
+    int symmetry, double eps, int sst);
+
 #endif /* DERIVATIVES */
