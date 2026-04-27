@@ -1,64 +1,161 @@
-// #ifndef KODISS_GPU_CUH
-// #define KODISS_GPU_CUH
+#ifndef KODISS_GPU_CUH
+#define KODISS_GPU_CUH
 
-// #include "kodiss.h"
+#ifndef FMISC_GPU_CUH
+#include "fmisc_gpu.cuh"
+#endif
 
-// #include "fmisc.h"
-// #include "fmisc_gpu.cuh"
+#ifndef MACRODEF_FH_INCLUDED
+#define MACRODEF_FH_INCLUDED
+#include "macrodef.fh"
+#endif
+#include <cmath>
 
-// #include "macrodef.fh"
-// #include <cmath>
+template<int GW>
+__device__ __forceinline__ double d_kodis_point(
+    const int ex[3], const int pex[3], const double* f,
+    const double* X, const double* Y, const double* Z,
+    double SYM1, double SYM2, double SYM3,
+    int symmetry, double eps,
+    int i, int j, int k
+) {
+    constexpr int NO_SYMM = 0, EQ_SYMM = 1;
+    constexpr int ORD = GW - 1;
+    // cof = 2^(2*GW), sign = (-1)^(GW-1)
+    // GW=2: cof=16, sign=-1 | GW=3: cof=64, sign=+1
+    // GW=4: cof=256, sign=-1 | GW=5: cof=1024, sign=+1
+    constexpr double cof = double(1 << (2 * GW));
+    constexpr double sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
 
-// __device__ __forceinline__ double d_kodis_point(
-//     const int ex[3], const double* f,
-//     const double* X, const double* Y, const double* Z,
-//     double SYM1, double SYM2, double SYM3,
-//     int symmetry, double eps,
-//     int i, int j, int k // 0-based
-// ) {
-//     const double ONE = 1.0;
-//     const double SIX = 6.0;
-//     const double FIT = 15.0;
-//     const double TWT = 20.0;
-//     const double cof = 64.0;
-//     const int NO_SYMM = 0, OCTANT = 2;
+    const double dX = X[1] - X[0];
+    const double dY = Y[1] - Y[0];
+    const double dZ = Z[1] - Z[0];
 
-//     const double dX = X[1] - X[0];
-//     const double dY = Y[1] - Y[0];
-//     const double dZ = Z[1] - Z[0];
+    const int imax = ex[0] - 1;
+    const int jmax = ex[1] - 1;
+    const int kmax = ex[2] - 1;
 
-//     const int imax = ex[0] - 1;
-//     const int jmax = ex[1] - 1;
-//     const int kmax = ex[2] - 1;
+    int imin = 0, jmin = 0, kmin = 0;
+    if (symmetry > NO_SYMM && fabs(Z[0]) < dZ) kmin = -ORD;
+    if (symmetry > EQ_SYMM && fabs(X[0]) < dX) imin = -ORD;
+    if (symmetry > EQ_SYMM && fabs(Y[0]) < dY) jmin = -ORD;
 
-//     int imin = 0, jmin = 0, kmin = 0;
-//     if (symmetry > NO_SYMM && fabs(Z[0]) < dZ) kmin = -3;
-//     if (symmetry == OCTANT && fabs(X[0]) < dX) imin = -3;
-//     if (symmetry == OCTANT && fabs(Y[0]) < dY) jmin = -3;
+    const auto fh = [&](int ii, int jj, int kk) -> double {
+        return d_symmetry_bd_0b_pad(
+            ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+            f, ii, jj, kk, SYM1, SYM2, SYM3
+        );
+    };
 
-//     double SoA[3] = {SYM1, SYM2, SYM3};
+    if (i - ORD < imin || i + ORD > imax ||
+        j - ORD < jmin || j + ORD > jmax ||
+        k - ORD < kmin || k + ORD > kmax) {
+        return 0.0;
+    }
 
-//     const auto fh = [&](int ii, int jj, int kk) -> double {
-//         return d_symmetry_bd_0b(3, ex[0], ex[1], ex[2], f, ii, jj, kk, SoA[0], SoA[1], SoA[2]);
-//     };
+    double rhs_add = 0.0;
 
-//     double rhs_add = 0.0;
+    // ================================================================
+    // GW=2: (D+D-)^2, 5-point stencil, coefficients [1,-4,6,-4,1]
+    // ================================================================
+    if constexpr (GW == 2) {
+        const double inv_cof_dx = sign * eps / (cof * dX);
+        const double inv_cof_dy = sign * eps / (cof * dY);
+        const double inv_cof_dz = sign * eps / (cof * dZ);
 
-//     if (i - 3 >= imin && i + 3 <= imax &&
-//         j - 3 >= jmin && j + 3 <= jmax &&
-//         k - 3 >= kmin && k + 3 <= kmax) {
+        double sx = (fh(i-2,j,k) + fh(i+2,j,k))
+                  - 4.0 * (fh(i-1,j,k) + fh(i+1,j,k))
+                  + 6.0 * fh(i,j,k);
+        double sy = (fh(i,j-2,k) + fh(i,j+2,k))
+                  - 4.0 * (fh(i,j-1,k) + fh(i,j+1,k))
+                  + 6.0 * fh(i,j,k);
+        double sz = (fh(i,j,k-2) + fh(i,j,k+2))
+                  - 4.0 * (fh(i,j,k-1) + fh(i,j,k+1))
+                  + 6.0 * fh(i,j,k);
 
-//         rhs_add = eps / cof * (
-//             ((fh(i-3,j,k) + fh(i+3,j,k)) - SIX*(fh(i-2,j,k) + fh(i+2,j,k)) +
-//              FIT*(fh(i-1,j,k) + fh(i+1,j,k)) - TWT*fh(i,j,k)) / dX +
-//             ((fh(i,j-3,k) + fh(i,j+3,k)) - SIX*(fh(i,j-2,k) + fh(i,j+2,k)) +
-//              FIT*(fh(i,j-1,k) + fh(i,j+1,k)) - TWT*fh(i,j,k)) / dY +
-//             ((fh(i,j,k-3) + fh(i,j,k+3)) - SIX*(fh(i,j,k-2) + fh(i,j,k+2)) +
-//              FIT*(fh(i,j,k-1) + fh(i,j,k+1)) - TWT*fh(i,j,k)) / dZ
-//         );
-//     }
+        rhs_add = inv_cof_dx * sx + inv_cof_dy * sy + inv_cof_dz * sz;
 
-//     return rhs_add;
-// }
+    // ================================================================
+    // GW=3: (D+D-)^3, 7-point stencil, coefficients [1,-6,15,-20,15,-6,1]
+    // ================================================================
+    } else if constexpr (GW == 3) {
+        const double inv_cof_dx = sign * eps / (cof * dX);
+        const double inv_cof_dy = sign * eps / (cof * dY);
+        const double inv_cof_dz = sign * eps / (cof * dZ);
 
-// #endif // KODISS_GPU_CUH
+        double sx = (fh(i-3,j,k) + fh(i+3,j,k))
+                  - 6.0 * (fh(i-2,j,k) + fh(i+2,j,k))
+                  + 15.0 * (fh(i-1,j,k) + fh(i+1,j,k))
+                  - 20.0 * fh(i,j,k);
+        double sy = (fh(i,j-3,k) + fh(i,j+3,k))
+                  - 6.0 * (fh(i,j-2,k) + fh(i,j+2,k))
+                  + 15.0 * (fh(i,j-1,k) + fh(i,j+1,k))
+                  - 20.0 * fh(i,j,k);
+        double sz = (fh(i,j,k-3) + fh(i,j,k+3))
+                  - 6.0 * (fh(i,j,k-2) + fh(i,j,k+2))
+                  + 15.0 * (fh(i,j,k-1) + fh(i,j,k+1))
+                  - 20.0 * fh(i,j,k);
+
+        rhs_add = inv_cof_dx * sx + inv_cof_dy * sy + inv_cof_dz * sz;
+
+    // ================================================================
+    // GW=4: (D+D-)^4, 9-point stencil, coefficients [1,-8,28,-56,70,-56,28,-8,1]
+    // ================================================================
+    } else if constexpr (GW == 4) {
+        const double inv_cof_dx = sign * eps / (cof * dX);
+        const double inv_cof_dy = sign * eps / (cof * dY);
+        const double inv_cof_dz = sign * eps / (cof * dZ);
+
+        double sx = (fh(i-4,j,k) + fh(i+4,j,k))
+                  - 8.0 * (fh(i-3,j,k) + fh(i+3,j,k))
+                  + 28.0 * (fh(i-2,j,k) + fh(i+2,j,k))
+                  - 56.0 * (fh(i-1,j,k) + fh(i+1,j,k))
+                  + 70.0 * fh(i,j,k);
+        double sy = (fh(i,j-4,k) + fh(i,j+4,k))
+                  - 8.0 * (fh(i,j-3,k) + fh(i,j+3,k))
+                  + 28.0 * (fh(i,j-2,k) + fh(i,j+2,k))
+                  - 56.0 * (fh(i,j-1,k) + fh(i,j+1,k))
+                  + 70.0 * fh(i,j,k);
+        double sz = (fh(i,j,k-4) + fh(i,j,k+4))
+                  - 8.0 * (fh(i,j,k-3) + fh(i,j,k+3))
+                  + 28.0 * (fh(i,j,k-2) + fh(i,j,k+2))
+                  - 56.0 * (fh(i,j,k-1) + fh(i,j,k+1))
+                  + 70.0 * fh(i,j,k);
+
+        rhs_add = inv_cof_dx * sx + inv_cof_dy * sy + inv_cof_dz * sz;
+
+    // ================================================================
+    // GW=5: (D+D-)^5, 11-point stencil
+    // coefficients [1,-10,45,-120,210,-252,210,-120,45,-10,1]
+    // ================================================================
+    } else if constexpr (GW == 5) {
+        const double inv_cof_dx = sign * eps / (cof * dX);
+        const double inv_cof_dy = sign * eps / (cof * dY);
+        const double inv_cof_dz = sign * eps / (cof * dZ);
+
+        double sx = (fh(i-5,j,k) + fh(i+5,j,k))
+                  - 10.0 * (fh(i-4,j,k) + fh(i+4,j,k))
+                  + 45.0 * (fh(i-3,j,k) + fh(i+3,j,k))
+                  - 120.0 * (fh(i-2,j,k) + fh(i+2,j,k))
+                  + 210.0 * (fh(i-1,j,k) + fh(i+1,j,k))
+                  - 252.0 * fh(i,j,k);
+        double sy = (fh(i,j-5,k) + fh(i,j+5,k))
+                  - 10.0 * (fh(i,j-4,k) + fh(i,j+4,k))
+                  + 45.0 * (fh(i,j-3,k) + fh(i,j+3,k))
+                  - 120.0 * (fh(i,j-2,k) + fh(i,j+2,k))
+                  + 210.0 * (fh(i,j-1,k) + fh(i,j+1,k))
+                  - 252.0 * fh(i,j,k);
+        double sz = (fh(i,j,k-5) + fh(i,j,k+5))
+                  - 10.0 * (fh(i,j,k-4) + fh(i,j,k+4))
+                  + 45.0 * (fh(i,j,k-3) + fh(i,j,k+3))
+                  - 120.0 * (fh(i,j,k-2) + fh(i,j,k+2))
+                  + 210.0 * (fh(i,j,k-1) + fh(i,j,k+1))
+                  - 252.0 * fh(i,j,k);
+
+        rhs_add = inv_cof_dx * sx + inv_cof_dy * sy + inv_cof_dz * sz;
+    }
+
+    return rhs_add;
+}
+
+#endif // KODISS_GPU_CUH
