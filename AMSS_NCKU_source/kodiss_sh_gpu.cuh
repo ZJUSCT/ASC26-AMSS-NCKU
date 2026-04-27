@@ -33,9 +33,9 @@ __device__ __forceinline__ void d_kodis_sh_bounds(
 {
     constexpr int NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2;
 
-    imax = ex[0];
-    jmax = ex[1];
-    kmax = ex[2];
+    imax = ex[0] - 1;
+    jmax = ex[1] - 1;
+    kmax = ex[2] - 1;
 
     imin = 0;
     jmin = 0;
@@ -46,7 +46,7 @@ __device__ __forceinline__ void d_kodis_sh_bounds(
         if (fabs(Y[0]) < dY) jmin = -GW;
     } else if (symmetry == EQ_SYMM) {
         if ((sst == 2 || sst == 4) && fabs(Y[0]) < dY) jmin = -GW;
-        if ((sst == 3 || sst == 5) && fabs(Y[ex[1] - 1]) < dY) jmax = ex[1] + GW;
+        if ((sst == 3 || sst == 5) && fabs(Y[ex[1] - 1]) < dY) jmax = ex[1] - 1 + GW;
     }
 }
 
