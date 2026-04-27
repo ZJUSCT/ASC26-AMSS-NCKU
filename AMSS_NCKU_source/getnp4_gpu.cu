@@ -583,4 +583,4 @@ void gpu_bssn2adm_ricci_launch(
     );
 }
 
-template void gpu_bssn2adm_ricci_launch<3>(cudaStream_t, int[3], int[3], const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, int);
+template void gpu_bssn2adm_ricci_launch<ghost_width>(cudaStream_t, int[3], int[3], const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, int);
