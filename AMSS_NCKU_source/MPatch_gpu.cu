@@ -207,7 +207,7 @@ void Patch::Interp_Points_GPU(
                 llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
                 uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
             }
@@ -361,7 +361,7 @@ bool Patch::Interp_N_Points_GPU(
                 llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
                 uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
             }
@@ -481,7 +481,7 @@ bool Patch::Interp_ONE_Point_GPU(
                 llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
                 uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
             }
