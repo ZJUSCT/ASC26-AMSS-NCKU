@@ -107,10 +107,10 @@ __global__ void adm_ricci_from_adm_kernel(
 // ---------------------------------------------------------
 // Main getnp4 kernel
 // ---------------------------------------------------------
-template<int GW, int tetradtype>
+template<int GW, int TETRAD>
 __global__ void getnp4_kernel(
-    static_assert(tetradtype == 0 || tetradtype == 1 || tetradtype == 2,
-                  "tetradtype must be 0, 1, or 2");
+    static_assert(TETRAD == 0 || TETRAD == 1 || TETRAD == 2,
+                  "TETRAD must be 0, 1, or 2");
     static_assert(GW >= 2 && GW <= 8,
                   "GW must be between 2 and 8");
     int ex0, int ex1, int ex2,
@@ -196,7 +196,7 @@ __global__ void getnp4_kernel(
     }
 
     // Gram-Schmidt orthogonalization (order depends on tetradtype)
-    if constexpr (tetradtype == 2) {
+    if constexpr (TETRAD == 2) {
         double fxt = vx, fyt = vy, fzt = vz;
         vx = l_gupxx * fxt + l_gupxy * fyt + l_gupxz * fzt;
         vy = l_gupxy * fxt + l_gupyy * fyt + l_gupyz * fzt;
@@ -233,7 +233,7 @@ __global__ void getnp4_kernel(
         temp = sqrt(temp*f);
         wx /= temp; wy /= temp; wz /= temp;
 
-    } else if constexpr (tetradtype == 0) {
+    } else if constexpr (TETRAD == 0) {
         double temp;
         temp = l_gxx*vx*vx + l_gyy*vy*vy + l_gzz*vz*vz + (l_gxy*vx*vy + l_gxz*vx*vz + l_gyz*vy*vz)*TWO;
         temp = sqrt(temp*f);
@@ -265,7 +265,7 @@ __global__ void getnp4_kernel(
         temp = sqrt(temp*f);
         wx /= temp; wy /= temp; wz /= temp;
 
-    } else if constexpr (tetradtype == 1) {
+    } else if constexpr (TETRAD == 1) {
         double temp;
 
         temp = l_gxx*wx*wx + l_gyy*wy*wy + l_gzz*wz*wz + (l_gxy*wx*wy + l_gxz*wx*wz + l_gyz*wy*wz)*TWO;
@@ -429,10 +429,10 @@ __global__ void getnp4_kernel(
 // ---------------------------------------------------------
 // Template launch function
 // ---------------------------------------------------------
-template<int GW, int tetradtype>
+template<int GW, int TETRAD>
 void gpu_getnp4_launch_impl(
-    static_assert(tetradtype == 0 || tetradtype == 1 || tetradtype == 2,
-                  "tetradtype must be 0, 1, or 2");
+    static_assert(TETRAD == 0 || TETRAD == 1 || TETRAD == 2,
+                  "TETRAD must be 0, 1, or 2");
     static_assert(GW >= 2 && GW <= 8,
                   "GW must be between 2 and 8");
     cudaStream_t stream,
@@ -461,7 +461,7 @@ void gpu_getnp4_launch_impl(
         (ex[2] + blockDim.z - 1) / blockDim.z
     );
 
-    getnp4_kernel<GW, tetradtype><<<gridDim, blockDim, 0, stream>>>(
+    getnp4_kernel<GW, TETRAD><<<gridDim, blockDim, 0, stream>>>(
         ex[0], ex[1], ex[2],
         pex[0], pex[1], pex[2],
         d_X, d_Y, d_Z,

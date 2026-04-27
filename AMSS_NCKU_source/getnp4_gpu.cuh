@@ -9,7 +9,7 @@
 // Tetradtype: 0 = V directly (no raise), order V->U->W
 //              1 = W first, order W->U->V
 //              2 = V raised to contravariant, order V->U->W
-template<int tetradtype>
+template<int TETRAD>
 __device__ __forceinline__ void d_getnp4_point(
     double X, double Y, double Z,
     double chi, double trK,
@@ -74,14 +74,14 @@ __device__ __forceinline__ void d_getnp4_point(
     double f = ONE / chipn1;
 
     // Gram-Schmidt orthogonalization
-    if constexpr (tetradtype == 2) {
+    if constexpr (TETRAD == 2) {
         double fxt = vx, fyt = vy, fzt = vz;
         vx = gupxx * fxt + gupxy * fyt + gupxz * fzt;
         vy = gupxy * fxt + gupyy * fyt + gupyz * fzt;
         vz = gupxz * fxt + gupyz * fyt + gupzz_ * fzt;
     }
 
-    if constexpr (tetradtype == 1) {
+    if constexpr (TETRAD == 1) {
         // W first
         double temp;
         temp = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz + (gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO;
