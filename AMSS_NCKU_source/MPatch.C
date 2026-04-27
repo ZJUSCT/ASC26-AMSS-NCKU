@@ -43,7 +43,7 @@ Patch::Patch(int DIM, int *shapei, double *bboxi, int levi, bool buflog, int Sym
 #ifdef Cell
 			DH = (bbox[dim + i] - bbox[i]) / shape[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 			uui[i] = hbuffer_width;
@@ -71,7 +71,7 @@ Patch::Patch(int DIM, int *shapei, double *bboxi, int levi, bool buflog, int Sym
 #ifdef Cell
 			DH = (bbox[5] - bbox[2]) / shape[2];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 			tmpb = Mymax(0, bbox[2] - hbuffer_width * DH);
@@ -99,7 +99,7 @@ Patch::Patch(int DIM, int *shapei, double *bboxi, int levi, bool buflog, int Sym
 #ifdef Cell
 				DH = (bbox[3] - bbox[0]) / shape[0];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 				tmpb = Mymax(0, bbox[0] - hbuffer_width * DH);
@@ -125,7 +125,7 @@ Patch::Patch(int DIM, int *shapei, double *bboxi, int levi, bool buflog, int Sym
 #ifdef Cell
 				DH = (bbox[4] - bbox[1]) / shape[1];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 				tmpb = Mymax(0, bbox[1] - hbuffer_width * DH);
@@ -156,7 +156,7 @@ Patch::Patch(int DIM, int *shapei, double *bboxi, int levi, bool buflog, int Sym
 #ifdef Cell
 					DH = (bbox[dim + i] - bbox[i]) / shape[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 					lli[i] = hbuffer_width;
@@ -178,7 +178,7 @@ Patch::Patch(int DIM, int *shapei, double *bboxi, int levi, bool buflog, int Sym
 #ifdef Cell
 				DH = (bbox[dim + i] - bbox[i]) / shape[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 				lli[i] = hbuffer_width;
@@ -380,7 +380,10 @@ void Patch::Interp_Points(MyList<var> *VarList,
         for (int i = 0; i < dim; i++)
         {
             if (isnan(XX[i][j])) {
-                puts("Error: Patch::Interp_Points encounters NaN in input point coordinates.");
+                if (myrank == 0) {
+                    cout << "Error: Patch::Interp_Points encounters NaN in input point coordinates." << endl;
+                }
+                MPI_Abort(MPI_COMM_WORLD, 1);
             }
             if (myrank == 0 && (XX[i][j] < bbox[i] + lli[i] * DH[i] || XX[i][j] > bbox[dim + i] - uui[i] * DH[i]))
             {
@@ -398,7 +401,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
         }
     }
 
-    // ================== GPU 零拷贝重构部分 开始 ==================
+    // ================== GPU 批量传输部分 开始 ==================
 
     // 1. 分配 GPU 内存并将所有插值点坐标一次性拷贝至 GPU
     double *d_XX[3] = {nullptr, nullptr, nullptr};
@@ -434,7 +437,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
                 llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
                 uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
             }
@@ -550,7 +553,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
                         llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
                         uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 }
@@ -874,7 +877,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
 				llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
 				uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 		if (XX[i][j] - llb[i] < -DH[i] / 2 || XX[i][j] - uub[i] > DH[i] / 2)
@@ -974,7 +977,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
 					llb[i] = (feq(BP->bbox[i]    ,bbox[i]    ,DH[i]/2)) ? BP->bbox[i]+lli[i]*DH[i]     : BP->bbox[i]    +ghost_width*DH[i];
 					uub[i] = (feq(BP->bbox[dim+i],bbox[dim+i],DH[i]/2)) ? BP->bbox[dim+i]-uui[i]*DH[i] : BP->bbox[dim+i]-ghost_width*DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 	}
@@ -1040,7 +1043,7 @@ double Patch::getdX(int dir)
 #ifdef Cell
 	h = (bbox[dim + dir] - bbox[dir]) / shape[dir];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 	return h;
@@ -1118,7 +1121,7 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 			llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
 			uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 	if (XX[i] - llb[i] < -DH[i] / 2 || XX[i] - uub[i] > DH[i] / 2)
@@ -1201,7 +1204,7 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 					llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
 					uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 }
@@ -1304,7 +1307,7 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 			llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
 			uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 			if (XX[i] - llb[i] < -DH[i] / 2 || XX[i] - uub[i] > DH[i] / 2)
@@ -1390,7 +1393,7 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 					llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
 					uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
 #else
-#error Not define Vertex nor Cell
+#error Neither Vertex nor Cell is defined
 #endif
 #endif
 				}
