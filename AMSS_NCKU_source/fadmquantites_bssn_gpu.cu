@@ -139,7 +139,9 @@ __global__ void admmomentum_bssn_kernel(
     double gyzv = gyz[idx];
 
     // chim4 = 1/(chi+1)^4, used to reconstruct Kij from Aij
-    double chim4 = 1.0 / pow(chi[idx] + ONE, 4);
+    double inv_chi_plus_one = 1.0 / (chi[idx] + ONE);
+    double chim4 = inv_chi_plus_one * inv_chi_plus_one;
+    chim4 *= chim4;
     double trK_val = trK[idx];
 
     // Reconstruct extrinsic curvature: Kij = chim4 * (Aij + 1/3 * gij * trK)
