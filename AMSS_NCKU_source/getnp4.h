@@ -200,7 +200,7 @@ void gpu_getnp4_launch(
 );
 
 // Template GPU launch function: configurable GW and tetradtype
-template<int GW, int tetradtype>
+template<int GW, int TETRAD>
 void gpu_getnp4_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
