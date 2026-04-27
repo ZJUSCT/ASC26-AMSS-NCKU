@@ -68,7 +68,7 @@ __device__ __forceinline__ void d_sh_get_SoA(
     double SYM1, double SYM2, double SYM3,
     double& SoA0, double& SoA1)
 {
-    if (sst == 0) {
+    if (sst == 0 || sst == 1) {
         SoA0 = SYM1;
         SoA1 = SYM2;
     } else if (sst == 2 || sst == 3) {
@@ -98,9 +98,9 @@ __device__ __forceinline__ void d_fderivs_sh_point_gw(
     const double dY = Y[1] - Y[0];
     const double dZ = Z[1] - Z[0];
 
-    const int imax = ex[0];
-    int jmax = ex[1];
-    const int kmax = ex[2];
+    const int imax = ex[0] - 1;
+    int jmax = ex[1] - 1;
+    const int kmax = ex[2] - 1;
 
     // select SoA pair
     double SoA0, SoA1;
@@ -116,19 +116,19 @@ __device__ __forceinline__ void d_fderivs_sh_point_gw(
         );
     };
 
-    // compute boundary limits (0-based)
+    // compute boundary limits (0-based, inclusive max index)
     const int NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2;
     (void)NO_SYMM;
 
     int imin = 0, jmin = 0;
-    // kmin always 0, kmax always ex[2] (no symmetry in z/radial)
+    // kmin always 0, kmax always ex[2]-1 (no symmetry in z/radial)
 
     if (symmetry == OCTANT) {
         if (fabs(X[0]) < dX) imin = -ORD;
         if (fabs(Y[0]) < dY) jmin = -ORD;
     } else if (symmetry == EQ_SYMM) {
         if ((sst == 2 || sst == 4) && fabs(Y[0]) < dY) jmin = -ORD;
-        if ((sst == 3 || sst == 5) && fabs(Y[ex[1]-1]) < dY) jmax = ex[1] + ORD;
+        if ((sst == 3 || sst == 5) && fabs(Y[ex[1]-1]) < dY) jmax = ex[1] - 1 + ORD;
     }
 
     *fx = 0.0; *fy = 0.0; *fz = 0.0;
@@ -248,9 +248,9 @@ __device__ __forceinline__ void d_fdderivs_sh_point_gw(
     const double dY = Y[1] - Y[0];
     const double dZ = Z[1] - Z[0];
 
-    const int imax = ex[0];
-    int jmax = ex[1];
-    const int kmax = ex[2];
+    const int imax = ex[0] - 1;
+    int jmax = ex[1] - 1;
+    const int kmax = ex[2] - 1;
 
     // select SoA pair
     double SoA0, SoA1;
@@ -266,19 +266,19 @@ __device__ __forceinline__ void d_fdderivs_sh_point_gw(
         );
     };
 
-    // compute boundary limits (0-based)
+    // compute boundary limits (0-based, inclusive max index)
     const int NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2;
     (void)NO_SYMM;
 
     int imin = 0, jmin = 0;
-    // kmin always 0, kmax always ex[2] (no symmetry in z/radial)
+    // kmin always 0, kmax always ex[2]-1 (no symmetry in z/radial)
 
     if (symmetry == OCTANT) {
         if (fabs(X[0]) < dX) imin = -ORD;
         if (fabs(Y[0]) < dY) jmin = -ORD;
     } else if (symmetry == EQ_SYMM) {
         if ((sst == 2 || sst == 4) && fabs(Y[0]) < dY) jmin = -ORD;
-        if ((sst == 3 || sst == 5) && fabs(Y[ex[1]-1]) < dY) jmax = ex[1] + ORD;
+        if ((sst == 3 || sst == 5) && fabs(Y[ex[1]-1]) < dY) jmax = ex[1] - 1 + ORD;
     }
 
     *fxx = 0.0; *fyy = 0.0; *fzz = 0.0;

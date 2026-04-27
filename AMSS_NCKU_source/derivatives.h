@@ -73,6 +73,7 @@ extern "C"
 					double &, double &, double &, int &, int &);
 }
 
+#ifdef __CUDACC__
 // GPU launch functions for shell coordinate derivatives and KO dissipation
 void gpu_fderivs_sh_launch(
     cudaStream_t stream,
@@ -128,5 +129,6 @@ void gpu_kodis_sh_new_launch(
     const double* X, const double* Y, const double* Z,
     double SYM1, double SYM2, double SYM3,
     int symmetry, double eps, int sst);
+#endif /* __CUDACC__ */
 
 #endif /* DERIVATIVES */
