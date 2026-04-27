@@ -109,10 +109,6 @@ __global__ void adm_ricci_from_adm_kernel(
 // ---------------------------------------------------------
 template<int GW, int TETRAD>
 __global__ void getnp4_kernel(
-    static_assert(TETRAD == 0 || TETRAD == 1 || TETRAD == 2,
-                  "TETRAD must be 0, 1, or 2");
-    static_assert(GW >= 2 && GW <= 8,
-                  "GW must be between 2 and 8");
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
     const double* X, const double* Y, const double* Z,
@@ -431,10 +427,6 @@ __global__ void getnp4_kernel(
 // ---------------------------------------------------------
 template<int GW, int TETRAD>
 void gpu_getnp4_launch_impl(
-    static_assert(TETRAD == 0 || TETRAD == 1 || TETRAD == 2,
-                  "TETRAD must be 0, 1, or 2");
-    static_assert(GW >= 2 && GW <= 8,
-                  "GW must be between 2 and 8");
     cudaStream_t stream,
     int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
@@ -479,9 +471,6 @@ void gpu_getnp4_launch_impl(
         symmetry
     );
 }
-
-// Explicit instantiation: default configuration from macrodef.fh
-template void gpu_getnp4_launch_impl<ghost_width, tetradtype>(cudaStream_t, int[3], int[3], const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, double*, double*, int);
 
 // Backward-compatible wrapper: default to GW=3, tetradtype=2
 void gpu_getnp4_launch(
@@ -582,5 +571,3 @@ void gpu_bssn2adm_ricci_launch(
         symmetry
     );
 }
-
-template void gpu_bssn2adm_ricci_launch<ghost_width>(cudaStream_t, int[3], int[3], const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, int);
