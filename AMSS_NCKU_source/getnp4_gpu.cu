@@ -44,7 +44,7 @@ __global__ void bssn2adm_kernel(
 
     double adm_gxx, adm_gxy, adm_gxz, adm_gyy, adm_gyz, adm_gzz;
     double Kxx, Kxy, Kxz, Kyy, Kyz, Kzz;
-    d_bssn2adm(chi[idx], trK[idx],
+    d_bssn2adm(chi[idx] + 1.0, trK[idx],
         l_gxx, l_gxy, l_gxz, l_gyy, l_gyz, l_gzz,
         Axx[idx], Axy[idx], Axz[idx], Ayy[idx], Ayz[idx], Azz[idx],
         adm_gxx, adm_gxy, adm_gxz, adm_gyy, adm_gyz, adm_gzz,
@@ -109,6 +109,10 @@ __global__ void adm_ricci_from_adm_kernel(
 // ---------------------------------------------------------
 template<int GW, int tetradtype>
 __global__ void getnp4_kernel(
+    static_assert(tetradtype == 0 || tetradtype == 1 || tetradtype == 2,
+                  "tetradtype must be 0, 1, or 2");
+    static_assert(GW >= 2 && GW <= 8,
+                  "GW must be between 2 and 8");
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
     const double* X, const double* Y, const double* Z,
@@ -427,6 +431,10 @@ __global__ void getnp4_kernel(
 // ---------------------------------------------------------
 template<int GW, int tetradtype>
 void gpu_getnp4_launch_impl(
+    static_assert(tetradtype == 0 || tetradtype == 1 || tetradtype == 2,
+                  "tetradtype must be 0, 1, or 2");
+    static_assert(GW >= 2 && GW <= 8,
+                  "GW must be between 2 and 8");
     cudaStream_t stream,
     int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
