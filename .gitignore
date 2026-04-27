@@ -9,5 +9,5 @@ build/
 report*
 *.tar*
 golden/
-test/
+*test*/
 CLAUDE.md
