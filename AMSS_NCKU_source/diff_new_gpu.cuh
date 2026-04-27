@@ -15,13 +15,6 @@
 // ============================================================
 namespace diff_new_detail {
 
-struct FD1Coeffs {
-    int n;
-    const double* coeff;
-    const int* offset;
-    double denom;
-};
-
 // We use __device__ inline functions instead of static constexpr arrays
 // to ensure broad CUDA compatibility
 
@@ -246,8 +239,7 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
             // Cross derivatives via outer product of 8th-order first-derivative stencil
             double c[8]; int o[8]; double fd1_denom_;
             diff_new_detail::get_fd1_8(c, o, fd1_denom_);
-            (void)fd1_denom_;
-            constexpr double d2 = 840.0 * 840.0;
+            const double d2 = fd1_denom_ * fd1_denom_;
             *fxy = diff_new_detail::cross_deriv<8, 0, 1>(fh, i, j, k, c, o, d2, 1.0/(dX*dY));
             *fxz = diff_new_detail::cross_deriv<8, 0, 2>(fh, i, j, k, c, o, d2, 1.0/(dX*dZ));
             *fyz = diff_new_detail::cross_deriv<8, 1, 2>(fh, i, j, k, c, o, d2, 1.0/(dY*dZ));
@@ -272,8 +264,7 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
 
             double c[6]; int o[6]; double fd1_denom_;
             diff_new_detail::get_fd1_6(c, o, fd1_denom_);
-            (void)fd1_denom_;
-            constexpr double d2 = 60.0 * 60.0;
+            const double d2 = fd1_denom_ * fd1_denom_;
             *fxy = diff_new_detail::cross_deriv<6, 0, 1>(fh, i, j, k, c, o, d2, 1.0/(dX*dY));
             *fxz = diff_new_detail::cross_deriv<6, 0, 2>(fh, i, j, k, c, o, d2, 1.0/(dX*dZ));
             *fyz = diff_new_detail::cross_deriv<6, 1, 2>(fh, i, j, k, c, o, d2, 1.0/(dY*dZ));
@@ -348,7 +339,7 @@ __device__ __forceinline__ void d_fderivs_point(
     int symmetry, int onoff,
     int i, int j, int k
 ) {
-    d_fderivs_point_gw<3>(
+    d_fderivs_point_gw<ghost_width>(
         ex, pex, f, fx, fy, fz,
         X, Y, Z, SYM1, SYM2, SYM3,
         symmetry, onoff, i, j, k
@@ -364,7 +355,7 @@ __device__ __forceinline__ void d_fdderivs_point(
     int symmetry, int onoff,
     int i, int j, int k
 ) {
-    d_fdderivs_point_gw<3>(
+    d_fdderivs_point_gw<ghost_width>(
         ex, pex, f, fxx, fxy, fxz, fyy, fyz, fzz,
         X, Y, Z, SYM1, SYM2, SYM3,
         symmetry, onoff, i, j, k
