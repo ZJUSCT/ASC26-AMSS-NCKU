@@ -97,21 +97,28 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
     if (myrank == 0)
     {
         cout << "-----------------------------------------------------------------------" << endl;
+#ifdef GaussInt
         cout << " spherical integration for wave form extraction with Gauss method      " << endl;
+#else
+        cout << " spherical integration for wave form extraction with mid point method  " << endl;
+#endif
         cout << " N_phi   = " << N_phi   << endl;
         cout << " N_theta = " << N_theta << endl;
         cout << "-----------------------------------------------------------------------" << endl;
     }
 
+#ifdef GaussInt
     //  weight function cover all of [0,pi]
     arcostheta = new double[N_theta];
     wtcostheta = new double[N_theta];
+#endif
 
     stream = GPUManager::getInstance().get_stream();
 
     d_arcostheta = GPUManager::getInstance().allocate_device_memory<double>(N_theta);
     d_wtcostheta = GPUManager::getInstance().allocate_device_memory<double>(N_theta);
 
+#ifdef GaussInt
     // note: theta in [0,pi/2], upper half sphere, corresponds to 1 < costheta < 0
     misc::gaulegf(-1.0, 1.0, arcostheta, wtcostheta, N_theta);
     // due to symmetry, I need first half array corresponds to upper sphere, note these two arrays must match each other
@@ -119,6 +126,7 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
     misc::inversearray(wtcostheta, N_theta);
     GPUManager::getInstance().sync_to_gpu(arcostheta, d_arcostheta, N_theta);
     GPUManager::getInstance().sync_to_gpu(wtcostheta, d_wtcostheta, N_theta);
+#endif
 
     if (Symmetry == 2)
     {
@@ -147,6 +155,10 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
         MPI_Abort(MPI_COMM_WORLD, 1);
     }
 
+#ifndef GaussInt
+    //  weight function cover all of [0,pi]
+    arcostheta = new double[N_theta];
+#endif
     n_tot = N_theta * N_phi;
     nx_g = new double[n_tot];
     ny_g = new double[n_tot];
@@ -159,6 +171,9 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
     double costheta, sintheta, ph;
 
     for (int i = 0; i < N_theta; ++i) {
+#ifndef GaussInt
+        arcostheta[i] = 1.0 - (i + 0.5) * dcostheta;
+#endif
         costheta = arcostheta[i];
         sintheta = sqrt(1.0 - costheta * costheta);
 
@@ -185,7 +200,9 @@ surface_integral::~surface_integral() {
     delete[] ny_g;
     delete[] nz_g;
     delete[] arcostheta;
+#ifdef GaussInt
     delete[] wtcostheta;
+#endif
     GPUManager::getInstance().free_device_memory(d_arcostheta, N_theta);
     GPUManager::getInstance().free_device_memory(d_wtcostheta, N_theta);
     GPUManager::getInstance().free_device_memory(d_nx_g, n_tot);
@@ -200,11 +217,12 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
                                                                  int spinw, int maxl, int NN, double *RP, double *IP,
                                                                  monitor *Monitor) // NN is the length of RP and IP
 {
-    if (myrank == 0 && GH->grids[lev] != 1)
+    if (myrank == 0 && GH->grids[lev] != 1) {
         if (Monitor->outfile)
             Monitor->outfile << "WARNING: surface integral on multipatches" << endl;
         else
             cout << "WARNING: surface integral on multipatches" << endl;
+    }
 
     const int InList = 2;
 
@@ -377,11 +395,12 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
 
     int lmyrank;
     MPI_Comm_rank(Comm_here, &lmyrank);
-    if (lmyrank == 0 && GH->grids[lev] != 1)
+    if (lmyrank == 0 && GH->grids[lev] != 1) {
         if (Monitor->outfile)
             Monitor->outfile << "WARNING: surface integral on multipatches" << endl;
         else
             cout << "WARNING: surface integral on multipatches" << endl;
+    }
 
     const int InList = 2;
 
@@ -2063,11 +2082,12 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
                                      var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs, // temparay memory for mass^i
                                      double *Rout, monitor *Monitor)
 {
-  if (myrank == 0 && GH->grids[lev] != 1)
+  if (myrank == 0 && GH->grids[lev] != 1) {
     if (Monitor && Monitor->outfile)
       Monitor->outfile << "WARNING: surface integral on multipatches" << endl;
     else
       cout << "WARNING: surface integral on multipatches" << endl;
+  }
 
   double mass, px, py, pz, sx, sy, sz;
 
@@ -2192,8 +2212,12 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
 
 // Chi^2 corresponds to metric determinant
 // but this factor has been considered in f_admmass_bssn
+#ifdef GaussInt
     // wtcostheta is even function respect costheta
     Mass_out = Mass_out + (shellf[InList * n] * nx_g[n] + shellf[InList * n + 1] * ny_g[n] + shellf[InList * n + 2] * nz_g[n]) * wtcostheta[i];
+#else
+    Mass_out = Mass_out + (shellf[InList * n] * nx_g[n] + shellf[InList * n + 1] * ny_g[n] + shellf[InList * n + 2] * nz_g[n]);
+#endif
 
     gupzz = Gxx * Gyy * Gzz + Gxy * Gyz * Gxz + Gxz * Gxy * Gyz -
             Gxz * Gyy * Gxz - Gxy * Gxy * Gzz - Gxx * Gyz * Gyz;
@@ -2215,6 +2239,7 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
     aupzz = gupxz * axz + gupyz * ayz + gupzz * azz;
     if (Symmetry == 0)
     {
+#ifdef GaussInt
       // wtcostheta is even function respect costheta
       //  1/8\pi \int \psi^6 (y A^m_z - zA^m_y) dS_m
       ang_outx = ang_outx + f1o8 * Psi * (nx_g[n] * (pox[1][n] * aupxz - pox[2][n] * aupxy) + ny_g[n] * (pox[1][n] * aupyz - pox[2][n] * aupyy) + nz_g[n] * (pox[1][n] * aupzz - pox[2][n] * aupzy)) * wtcostheta[i];
@@ -2222,10 +2247,22 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
       ang_outy = ang_outy + f1o8 * Psi * (nx_g[n] * (pox[2][n] * aupxx - pox[0][n] * aupxz) + ny_g[n] * (pox[2][n] * aupyx - pox[0][n] * aupyz) + nz_g[n] * (pox[2][n] * aupzx - pox[0][n] * aupzz)) * wtcostheta[i];
       // 1/8\pi \int \psi^6 (x A^m_y - yA^m_x) dS_m
       ang_outz = ang_outz + f1o8 * Psi * (nx_g[n] * (pox[0][n] * aupxy - pox[1][n] * aupxx) + ny_g[n] * (pox[0][n] * aupyy - pox[1][n] * aupyx) + nz_g[n] * (pox[0][n] * aupzy - pox[1][n] * aupzx)) * wtcostheta[i];
+#else
+      //  1/8\pi \int \psi^6 (y A^m_z - zA^m_y) dS_m
+      ang_outx = ang_outx + f1o8 * Psi * (nx_g[n] * (pox[1][n] * aupxz - pox[2][n] * aupxy) + ny_g[n] * (pox[1][n] * aupyz - pox[2][n] * aupyy) + nz_g[n] * (pox[1][n] * aupzz - pox[2][n] * aupzy));
+      //  1/8\pi \int \psi^6 (z A^m_x - xA^m_z) dS_m
+      ang_outy = ang_outy + f1o8 * Psi * (nx_g[n] * (pox[2][n] * aupxx - pox[0][n] * aupxz) + ny_g[n] * (pox[2][n] * aupyx - pox[0][n] * aupyz) + nz_g[n] * (pox[2][n] * aupzx - pox[0][n] * aupzz));
+      // 1/8\pi \int \psi^6 (x A^m_y - yA^m_x) dS_m
+      ang_outz = ang_outz + f1o8 * Psi * (nx_g[n] * (pox[0][n] * aupxy - pox[1][n] * aupxx) + ny_g[n] * (pox[0][n] * aupyy - pox[1][n] * aupyx) + nz_g[n] * (pox[0][n] * aupzy - pox[1][n] * aupzx));
+#endif
     }
     else if (Symmetry == 1)
     {
+#ifdef GaussInt
       ang_outz = ang_outz + f1o8 * Psi * (nx_g[n] * (pox[0][n] * aupxy - pox[1][n] * aupxx) + ny_g[n] * (pox[0][n] * aupyy - pox[1][n] * aupyx) + nz_g[n] * (pox[0][n] * aupzy - pox[1][n] * aupzx)) * wtcostheta[i];
+#else
+      ang_outz = ang_outz + f1o8 * Psi * (nx_g[n] * (pox[0][n] * aupxy - pox[1][n] * aupxx) + ny_g[n] * (pox[0][n] * aupyy - pox[1][n] * aupyx) + nz_g[n] * (pox[0][n] * aupzy - pox[1][n] * aupzx));
+#endif
     }
 
     axx = Chi * (axx + Gxx * TRK / 3.0);
@@ -2242,14 +2279,25 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
     // 1/8\pi \int \psi^6 (K_mi - \delta_mi trK) dS^m: lower index linear momentum
     if (Symmetry == 0)
     {
+#ifdef GaussInt
       p_outx = p_outx + f1o8 * Psi * (nx_g[n] * axx + ny_g[n] * axy + nz_g[n] * axz) * wtcostheta[i];
       p_outy = p_outy + f1o8 * Psi * (nx_g[n] * axy + ny_g[n] * ayy + nz_g[n] * ayz) * wtcostheta[i];
       p_outz = p_outz + f1o8 * Psi * (nx_g[n] * axz + ny_g[n] * ayz + nz_g[n] * azz) * wtcostheta[i];
+#else
+      p_outx = p_outx + f1o8 * Psi * (nx_g[n] * axx + ny_g[n] * axy + nz_g[n] * axz);
+      p_outy = p_outy + f1o8 * Psi * (nx_g[n] * axy + ny_g[n] * ayy + nz_g[n] * ayz);
+      p_outz = p_outz + f1o8 * Psi * (nx_g[n] * axz + ny_g[n] * ayz + nz_g[n] * azz);
+#endif
     }
     else if (Symmetry == 1)
     {
+#ifdef GaussInt
       p_outx = p_outx + f1o8 * Psi * (nx_g[n] * axx + ny_g[n] * axy + nz_g[n] * axz) * wtcostheta[i];
       p_outy = p_outy + f1o8 * Psi * (nx_g[n] * axy + ny_g[n] * ayy + nz_g[n] * ayz) * wtcostheta[i];
+#else
+      p_outx = p_outx + f1o8 * Psi * (nx_g[n] * axx + ny_g[n] * axy + nz_g[n] * axz);
+      p_outy = p_outy + f1o8 * Psi * (nx_g[n] * axy + ny_g[n] * ayy + nz_g[n] * ayz);
+#endif
     }
   }
 
@@ -2262,6 +2310,7 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
   MPI_Allreduce(&p_outx, &px, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
   MPI_Allreduce(&p_outy, &py, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
   MPI_Allreduce(&p_outz, &pz, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+#ifdef GaussInt
   mass = mass * rex * rex * dphi * factor;
 
   sx = sx * rex * rex * dphi * (1.0 / PI) * factor;
@@ -2271,6 +2320,17 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
   px = px * rex * rex * dphi * (1.0 / PI) * factor;
   py = py * rex * rex * dphi * (1.0 / PI) * factor;
   pz = pz * rex * rex * dphi * (1.0 / PI) * factor;
+#else
+  mass = mass * rex * rex * dphi * dcostheta * factor;
+
+  sx = sx * rex * rex * dphi * dcostheta * (1.0 / PI) * factor;
+  sy = sy * rex * rex * dphi * dcostheta * (1.0 / PI) * factor;
+  sz = sz * rex * rex * dphi * dcostheta * (1.0 / PI) * factor;
+
+  px = px * rex * rex * dphi * dcostheta * (1.0 / PI) * factor;
+  py = py * rex * rex * dphi * dcostheta * (1.0 / PI) * factor;
+  pz = pz * rex * rex * dphi * dcostheta * (1.0 / PI) * factor;
+#endif
 
   Rout[0] = mass;
   Rout[1] = px;
@@ -2296,11 +2356,12 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
 {
     int lmyrank;
     MPI_Comm_rank(Comm_here, &lmyrank);
-    if (lmyrank == 0 && GH->grids[lev] != 1)
+    if (lmyrank == 0 && GH->grids[lev] != 1) {
         if (Monitor && Monitor->outfile)
             Monitor->outfile << "WARNING: surface integral on multipatches" << endl;
         else
             cout << "WARNING: surface integral on multipatches" << endl;
+    }
 
     double mass, px, py, pz, sx, sy, sz;
 

@@ -77,7 +77,11 @@ __global__ void surf_MassPAng_kernel(
         double nz = d_nz[n];
         
         // 1. 计算 Mass
+#ifdef GaussInt
         mass = (d_shellf[InList * n] * nx + d_shellf[InList * n + 1] * ny + d_shellf[InList * n + 2] * nz) * wt;
+#else
+        mass = (d_shellf[InList * n] * nx + d_shellf[InList * n + 1] * ny + d_shellf[InList * n + 2] * nz);
+#endif
 
         // 2. 逆度规运算
         double gupzz_denom = Gxx * Gyy * Gzz + Gxy * Gyz * Gxz + Gxz * Gxy * Gyz -
@@ -106,11 +110,21 @@ __global__ void surf_MassPAng_kernel(
 
         // 3. 计算 Angular Momentum
         if (Symmetry == 0) {
+#ifdef GaussInt
             sx = f1o8 * Psi * (nx * (py_coord * aupxz - pz_coord * aupxy) + ny * (py_coord * aupyz - pz_coord * aupyy) + nz * (py_coord * aupzz - pz_coord * aupzy)) * wt;
             sy = f1o8 * Psi * (nx * (pz_coord * aupxx - px_coord * aupxz) + ny * (pz_coord * aupyx - px_coord * aupyz) + nz * (pz_coord * aupzx - px_coord * aupzz)) * wt;
             sz = f1o8 * Psi * (nx * (px_coord * aupxy - py_coord * aupxx) + ny * (px_coord * aupyy - py_coord * aupyx) + nz * (px_coord * aupzy - py_coord * aupzx)) * wt;
+#else
+            sx = f1o8 * Psi * (nx * (py_coord * aupxz - pz_coord * aupxy) + ny * (py_coord * aupyz - pz_coord * aupyy) + nz * (py_coord * aupzz - pz_coord * aupzy));
+            sy = f1o8 * Psi * (nx * (pz_coord * aupxx - px_coord * aupxz) + ny * (pz_coord * aupyx - px_coord * aupyz) + nz * (pz_coord * aupzx - px_coord * aupzz));
+            sz = f1o8 * Psi * (nx * (px_coord * aupxy - py_coord * aupxx) + ny * (px_coord * aupyy - py_coord * aupyx) + nz * (px_coord * aupzy - py_coord * aupzx));
+#endif
         } else if (Symmetry == 1) {
+#ifdef GaussInt
             sz = f1o8 * Psi * (nx * (px_coord * aupxy - py_coord * aupxx) + ny * (px_coord * aupyy - py_coord * aupyx) + nz * (px_coord * aupzy - py_coord * aupzx)) * wt;
+#else
+            sz = f1o8 * Psi * (nx * (px_coord * aupxy - py_coord * aupxx) + ny * (px_coord * aupyy - py_coord * aupyx) + nz * (px_coord * aupzy - py_coord * aupzx));
+#endif
         }
 
         // 4. 计算 Linear Momentum
@@ -122,12 +136,23 @@ __global__ void surf_MassPAng_kernel(
         azz = Chi * (azz + Gzz * TRK / 3.0) - TRK;
 
         if (Symmetry == 0) {
+#ifdef GaussInt
             px = f1o8 * Psi * (nx * axx + ny * axy + nz * axz) * wt;
             py = f1o8 * Psi * (nx * axy + ny * ayy + nz * ayz) * wt;
             pz = f1o8 * Psi * (nx * axz + ny * ayz + nz * azz) * wt;
+#else
+            px = f1o8 * Psi * (nx * axx + ny * axy + nz * axz);
+            py = f1o8 * Psi * (nx * axy + ny * ayy + nz * ayz);
+            pz = f1o8 * Psi * (nx * axz + ny * ayz + nz * azz);
+#endif
         } else if (Symmetry == 1) {
+#ifdef GaussInt
             px = f1o8 * Psi * (nx * axx + ny * axy + nz * axz) * wt;
             py = f1o8 * Psi * (nx * axy + ny * ayy + nz * ayz) * wt;
+#else
+            px = f1o8 * Psi * (nx * axx + ny * axy + nz * axz);
+            py = f1o8 * Psi * (nx * axy + ny * ayy + nz * ayz);
+#endif
         }
     }
 
@@ -274,8 +299,13 @@ void surface_integral::gpu_surf_MassPAng(
 #endif
 
     // 最后乘上积分面元权重及常数系数
+#ifdef GaussInt
     double scale_mass = rex * rex * dphi * factor;
     double scale_ang  = scale_mass * (1.0 / PI);
+#else
+    double scale_mass = rex * rex * dphi * dcostheta * factor;
+    double scale_ang  = scale_mass * (1.0 / PI);
+#endif
 
     Rout[0] = h_reductions[0] * scale_mass; // mass
     Rout[1] = h_reductions[1] * scale_ang;  // px
@@ -384,8 +414,13 @@ __global__ void surf_Wave_kernel(
 
                 double thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
 
+#ifdef GaussInt
                 local_RP += thetap * (psi4RR * cosmphi + psi4II * sinmphi) * wt;
                 local_IP += thetap * (psi4II * cosmphi - psi4RR * sinmphi) * wt;
+#else
+                local_RP += thetap * (psi4RR * cosmphi + psi4II * sinmphi);
+                local_IP += thetap * (psi4II * cosmphi - psi4RR * sinmphi);
+#endif
             }
 
             atomicAdd(&d_RP_out[countlm], local_RP);
@@ -507,7 +542,11 @@ void surface_integral::gpu_surf_Wave(
 #endif
 
     // 根据分配律，最后在目标 CPU 数组上统一乘上常数项即可，避免在规约前浪费 N 次运算开销
+#ifdef GaussInt
     double scale = rex * dphi;
+#else
+    double scale = rex * dphi * dcostheta;
+#endif
     for (int ii = 0; ii < NN; ii++) {
         RP[ii] *= scale;
         IP[ii] *= scale;
