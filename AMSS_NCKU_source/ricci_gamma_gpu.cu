@@ -45,7 +45,7 @@ __device__ __forceinline__ void d_ricci_gamma_point(
     double gxz_v = gxz[idx];
     double gyz_v = gyz[idx];
     double chi_v = chi[idx];
-    double chin1 = chi_v + ONE;
+    double chin1 = fmax(chi_v + ONE, 1e-10);
 
     // 1st derivatives of chi
     double chix, chiy, chiz;
@@ -598,7 +598,7 @@ __device__ __forceinline__ void d_ricci_gamma_ss_point(
     double gxz_v = gxz[idx];
     double gyz_v = gyz[idx];
     double chi_v = chi[idx];
-    double chin1 = chi_v + ONE;
+    double chin1 = fmax(chi_v + ONE, 1e-10);
 
     // 1st derivatives (shell)
     double chix, chiy, chiz;
