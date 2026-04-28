@@ -20,8 +20,11 @@ fi
 NFS_WORKDIR=$PWD
 NVME_WORKDIR="/local/nvme-0/$USER/amss_job_$$"
 
+EVENT_NAME=$(grep -P '^\s*File_directory\s*=' AMSS_NCKU_Input.py | sed "s/.*['\"]\\([^'\"]*\\)['\"].*/\\1/")
+echo "Event: $EVENT_NAME (from AMSS_NCKU_Input.py)"
+
 echo "Cleaning old output in NFS..."
-rm -rf $NFS_WORKDIR/GW150914
+rm -rf $NFS_WORKDIR/$EVENT_NAME
 
 echo "Creating RAM disk workspace at: $NVME_WORKDIR"
 mkdir -p $NVME_WORKDIR
@@ -34,11 +37,11 @@ cleanup() {
     echo "Caught exit signal or job finished. Performing final data sync..."
     trap '' EXIT INT TERM
     
-    if [ -d "$NVME_WORKDIR/GW150914" ]; then
-        rsync -a --update $NVME_WORKDIR/GW150914/ $NFS_WORKDIR/GW150914/
-        echo "Successfully synced GW150914 to NFS."
+    if [ -d "$NVME_WORKDIR/$EVENT_NAME" ]; then
+        rsync -a --update $NVME_WORKDIR/$EVENT_NAME/ $NFS_WORKDIR/$EVENT_NAME/
+        echo "Successfully synced $EVENT_NAME to NFS."
     else
-        echo -e "[\033[31mWarning: GW150914 directory not found in RAM disk. Did the program fail early?\033[0m]"
+        echo -e "[\033[31mWarning: $EVENT_NAME directory not found in RAM disk. Did the program fail early?\033[0m]"
     fi
     
     rm -rf $NVME_WORKDIR

@@ -2,6 +2,460 @@
 
 #include "macrodef.fh"
 
+#ifdef Vertex
+#ifdef Cell
+#error Both Cell and Vertex are defined
+#endif    
+!---------------------------------------------------------------------------------------------------
+! copy a point of data into data target for vertext center code
+!---------------------------------------------------------------------------------------------------
+  subroutine pointcopy(wei,llbout,uubout,ext_out,data_out,xx,yy,zz,dv)
+  implicit none
+  integer,intent(in) :: wei
+  integer,dimension(3),intent(in) ::ext_out
+  real*8,dimension(3) :: llbout,uubout
+  real*8,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
+  real*8,intent(in) :: xx,yy,zz,dv
+
+  real*8,dimension(3) :: ho
+  integer :: i,j,k
+
+!sanity check
+  if(wei.ne.3)then
+     write(*,*)"fmisc.f90::pointcopy: this routine only surport 3 dimension"
+     write(*,*)"dim = ",wei
+     stop
+  endif
+
+!!!   
+  if(any(ext_out == 1))then
+       write(*,*)"fmisc.f90::pointcopy: meets iolated points for out data"
+       write(*,*) llbout,uubout
+       stop
+  else
+    ho = (uubout-llbout)/(ext_out-1)
+  endif    
+  i = idint((xx-llbout(1))/ho(1)+0.4)+1
+  j = idint((yy-llbout(2))/ho(2)+0.4)+1
+  k = idint((zz-llbout(3))/ho(3)+0.4)+1
+
+  if(i<1 .or. i>ext_out(1) .or. &
+     j<1 .or. j>ext_out(2) .or. &
+     k<1 .or. k>ext_out(3) )then
+     write(*,*)"i,j,k = ",i,j,k
+     write(*,*)"ext = ",ext_out
+     stop
+  endif
+  if(dabs(llbout(1)+(i-1)*ho(1)-xx)>ho(1)/2 .or. &
+     dabs(llbout(2)+(j-1)*ho(2)-yy)>ho(2)/2 .or. &
+     dabs(llbout(3)+(k-1)*ho(3)-zz)>ho(3)/2 )then    
+     write(*,*)"fmisc.f90::pointcopy: llbout = ",llbout
+     write(*,*)"fmisc.f90::pointcopy: ho = ",ho
+     write(*,*)"fmisc.f90::pointcopy: x,y,z = ",llbout(1)+(i-1)*ho(1),llbout(2)+(j-1)*ho(2),llbout(3)+(k-1)*ho(3)
+     write(*,*)"fmisc.f90::pointcopy: point = ",xx,yy,zz
+     stop
+   endif
+
+  data_out(i,j,k)=dv
+
+  return
+
+  end subroutine pointcopy
+!---------------------------------------------------------------------------------------------------
+! copy a part of data from data source, for vertex center code
+!---------------------------------------------------------------------------------------------------
+  subroutine copy(wei,llbout,uubout,ext_out,data_out,llbin,uubin,ext_in,data_in,lcopy,ucopy)
+  implicit none
+  integer,intent(in) :: wei
+  integer,dimension(3),intent(in) ::ext_out,ext_in
+  real*8,dimension(3),intent(in) :: lcopy,ucopy
+  real*8,dimension(3) :: llbout,uubout,llbin,uubin
+  real*8,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
+  real*8,dimension(ext_in(1),ext_in(2),ext_in(3)),intent(in)::data_in
+
+  real*8,dimension(3) :: ho,hi
+  integer,dimension(3) :: illo,iuuo,illi,iuui
+
+!sanity check
+  if(wei.ne.3)then
+     write(*,*)"fmisc.f90::copy: this routine only surport 3 dimension"
+     write(*,*)"dim = ",wei
+     stop
+  endif
+
+!!!   
+  if(any(ext_out == 1))then
+    if(any(ext_in == 1))then
+       write(*,*)"fmisc.f90::copy: meets iolated points for both in and out data"
+       write(*,*) llbin,uubin
+       write(*,*) llbout,uubout
+       stop
+     else
+       hi = (uubin-llbin)/(ext_in-1)
+       ho = hi
+    endif
+  else
+    ho = (uubout-llbout)/(ext_out-1)
+    if(any(ext_in == 1))then
+      hi = ho
+    else
+      hi = (uubin-llbin)/(ext_in-1)
+      if(any(abs(hi-ho) > min(hi,ho)/2))then
+         write(*,*)"fmisc.f90::copy: meets copy reqest for different numerical grid"
+         write(*,*)hi,ho
+         stop
+      endif
+    endif
+  endif    
+  illo = idint((lcopy-llbout)/ho+0.4)+1
+  iuuo = ext_out - idint((uubout-ucopy)/ho+0.4)
+  illi = idint((lcopy-llbin)/hi+0.4)+1
+  iuui = ext_in - idint((uubin-ucopy)/hi+0.4)
+
+  if(any(llbout-lcopy>ho/2) .or. any(ucopy-uubout>ho/2))then
+     write(*,*)"fmisc.f90::copy: llbout = ",llbout
+     write(*,*)"fmisc.f90::copy: uubout = ",uubout
+     write(*,*)"fmisc.f90::copy: llbcopy = ",lcopy
+     write(*,*)"fmisc.f90::copy: uubcopy = ",ucopy
+     write(*,*)"fmisc.f90::copy: ho = ",ho
+     write(*,*)llbout-lcopy,ucopy-uubout
+     stop
+  elseif(any(llbin -lcopy>hi/2) .or. any(ucopy-uubin >hi/2))then
+     write(*,*)"fmisc.f90::copy: llbin = ",llbin
+     write(*,*)"fmisc.f90::copy: uubin = ",uubin
+     write(*,*)"fmisc.f90::copy: llbcopy = ",lcopy
+     write(*,*)"fmisc.f90::copy: uubcopy = ",ucopy
+     stop
+  elseif(any(illo<1) .or. any(illi<1) .or. any(illo-iuuo>0) .or. any(illi-iuui>0) .or. &
+         any(iuui-ext_in>0) .or. any(iuuo-ext_out>0))then
+     write(*,*)"fmisc.f90::copy: illi = ",illi
+     write(*,*)"fmisc.f90::copy: iuui = ",iuui
+     write(*,*)"fmisc.f90::copy: illo = ",illo
+     write(*,*)"fmisc.f90::copy: iuuo = ",iuuo     
+     write(*,*)"fmisc.f90::copy: llbout = ",llbout
+     write(*,*)"fmisc.f90::copy: uubout = ",uubout
+     write(*,*)"fmisc.f90::copy: llbin = ",llbin
+     write(*,*)"fmisc.f90::copy: uubin = ",uubin
+     write(*,*)"fmisc.f90::copy: llbcopy = ",lcopy
+     write(*,*)"fmisc.f90::copy: uubcopy = ",ucopy
+     stop
+   endif
+
+  data_out(illo(1):iuuo(1),illo(2):iuuo(2),illo(3):iuuo(3))=data_in(illi(1):iuui(1),illi(2):iuui(2),illi(3):iuui(3))
+
+  return
+
+  end subroutine copy
+!-----------------------------------------------------------------------------------------------------------------
+! three dimensional interpolation for vertex center grid structure  
+  subroutine global_interp(ex,X,Y,Z,f,f_int,x1,y1,z1,ORDN,SoA,symmetry)
+  implicit none
+
+!~~~~~~> Input parameters:
+
+  integer,                             intent(in) :: ex(1:3), symmetry,ORDN
+  real*8,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real*8,                              intent(out):: f_int
+  real*8,                              intent(in) :: x1,y1,z1
+  real*8, dimension(3),                intent(in) :: SoA
+
+!~~~~~~> Other parameters:
+
+  integer :: j,m,imin,jmin,kmin
+  integer,dimension(3) :: cxB,cxT,cxI,cmin,cmax
+  real*8,dimension(3) :: cx
+  real*8, dimension(1:ORDN) :: x1a
+  real*8, dimension(1:ORDN,1:ORDN,1:ORDN) :: ya
+  integer, parameter :: NO_SYMM = 0, EQUATORIAL = 1, OCTANT = 2
+  real*8 :: dX,dY,dZ,ddy
+  real*8, parameter :: ONE=1.d0
+  logical::decide3d
+
+  imin = lbound(f,1)
+  jmin = lbound(f,2)
+  kmin = lbound(f,3)
+
+  dX = X(imin+1)-X(imin)
+  dY = Y(jmin+1)-Y(jmin)
+  dZ = Z(kmin+1)-Z(kmin)
+
+  forall( j = 1:ordn ) x1a(j) = ( j - 1 )* ONE
+
+  cxI(1) = idint((x1-X(1))/dX+0.4)+1
+  cxI(2) = idint((y1-Y(1))/dY+0.4)+1
+  cxI(3) = idint((z1-Z(1))/dZ+0.4)+1
+
+  cxB = cxI - ORDN/2+1
+  cxT = cxB + ORDN - 1
+       
+  cmin = 1
+  cmax = ex
+  if(Symmetry == OCTANT  .and.dabs(X(1))<dX) cmin(1) = -ORDN/2+2
+  if(Symmetry == OCTANT  .and.dabs(Y(1))<dY) cmin(2) = -ORDN/2+2
+  if(Symmetry /= NO_SYMM .and.dabs(Z(1))<dZ) cmin(3) = -ORDN/2+2
+  do m =1,3
+   if(cxB(m) < cmin(m))then
+      cxB(m) = cmin(m)
+      cxT(m) = cxB(m) + ORDN - 1
+   endif
+   if(cxT(m) > cmax(m))then
+      cxT(m) = cmax(m)
+      cxB(m) = cxT(m) + 1 - ORDN
+   endif
+ enddo
+ if(cxB(1)>0)then
+  cx(1) = (x1 - X(cxB(1)))/dX
+ else
+  cx(1) = (x1 + X(2-cxB(1)))/dX
+ endif
+ if(cxB(2)>0)then
+  cx(2) = (y1 - Y(cxB(2)))/dY
+ else
+  cx(2) = (y1 + Y(2-cxB(2)))/dY
+ endif
+ if(cxB(3)>0)then
+  cx(3) = (z1 - Z(cxB(3)))/dZ
+ else
+  cx(3) = (z1 + Z(2-cxB(3)))/dZ
+ endif
+
+  if(decide3d(ex,f,f,cxB,cxT,SoA,ya,ORDN,Symmetry))then
+     write(*,*)"global_interp position: ",x1,y1,z1
+     write(*,*)"data range: ",X(1),X(ex(1)),Y(1),Y(ex(2)),Z(1),Z(ex(3))
+     stop
+  endif
+  call polin3(x1a,x1a,x1a,ya,cx(1),cx(2),cx(3),f_int,ddy,ORDN)
+
+  return
+
+  end subroutine global_interp
+!----------------------------------------------------------------
+! decide which 3d data to be used does not surport PI-Symmetry yet 
+!----------------------------------------------------------------
+  function decide3d(ex,f,fpi,cxB,cxT,SoA,ya,ORDN,Symmetry)  result(gont)
+  implicit none
+
+  integer,                                 intent(in) :: ORDN,Symmetry
+  integer,dimension(1:3)                 , intent(in) :: ex,cxB,cxT
+  real*8, dimension(1:3)                 , intent(in) :: SoA
+  real*8, dimension(ex(1),ex(2),ex(3))   , intent(in) :: f,fpi
+  real*8, dimension(cxB(1):cxT(1),cxB(2):cxT(2),cxB(3):cxT(3)), intent(out):: ya
+  logical::gont
+
+  integer,dimension(1:3) :: fmin1,fmin2,fmax1,fmax2
+  integer::i,j,k,m
+
+  gont=.false.
+  do m=1,3
+! check cxB and cxT are NaN or not  
+    if(.not.(iabs(cxB(m)).ge.0)) gont=.true.
+    if(.not.(iabs(cxT(m)).ge.0)) gont=.true.
+    fmin1(m) = max(1,cxB(m))
+    fmax1(m) = cxT(m)
+    fmin2(m) = cxB(m)
+    fmax2(m) = min(0,cxT(m))
+    if((fmin1(m).le.fmax1(m)).and.(  fmin1(m)<1.or.  fmax1(m)>ex(m)))gont=.true.
+    if((fmin2(m).le.fmax2(m)).and.(2-fmax2(m)<1.or.2-fmin2(m)>ex(m)))gont=.true.
+  enddo
+!sanity check
+  if(gont)then
+          write(*,*)"error in decide3d"
+          write(*,*)((fmin1.le.fmax1).and.(  fmin1<1.or.  fmax1>ex))
+          write(*,*)((fmin2.le.fmax2).and.(2-fmax2<1.or.2-fmin2>ex))
+          write(*,*)"cxB, cxT and data shape:"
+          write(*,*)cxB,cxT,ex
+          write(*,*)"resulted fmin1, fmax1 and fmin2, fmax2:"
+          write(*,*)fmin1,fmax1,fmin2,fmax2
+  else
+
+  do k=fmin1(3),fmax1(3)
+     do j=fmin1(2),fmax1(2)
+        do i=fmin1(1),fmax1(1)
+           ya(i,j,k) = f(i,j,k)
+        enddo
+        do i=fmin2(1),fmax2(1)
+           ya(i,j,k) = f(2-i,j,k)*SoA(1)
+        enddo
+     enddo
+     do j=fmin2(2),fmax2(2)
+        do i=fmin1(1),fmax1(1)
+           ya(i,j,k) = f(i,2-j,k)*SoA(2)
+        enddo
+        do i=fmin2(1),fmax2(1)
+           ya(i,j,k) = f(2-i,2-j,k)*SoA(1)*SoA(2)
+        enddo
+     enddo
+  enddo
+           
+  do k=fmin2(3),fmax2(3)
+     do j=fmin1(2),fmax1(2)
+        do i=fmin1(1),fmax1(1)
+           ya(i,j,k) = f(i,j,2-k)*SoA(3)
+        enddo
+        do i=fmin2(1),fmax2(1)
+           ya(i,j,k) = f(2-i,j,2-k)*SoA(1)*SoA(3)
+        enddo
+     enddo
+     do j=fmin2(2),fmax2(2)
+        do i=fmin1(1),fmax1(1)
+           ya(i,j,k) = f(i,2-j,2-k)*SoA(2)*SoA(3)
+        enddo
+        do i=fmin2(1),fmax2(1)
+           ya(i,j,k) = f(2-i,2-j,2-k)*SoA(1)*SoA(2)*SoA(3)
+        enddo
+     enddo
+  enddo
+
+  endif
+
+  end function decide3d
+
+!---------------------------------------------------------------------------------------
+subroutine symmetry_bd(ord,extc,func,funcc,SoA)
+  implicit none
+
+!~~~~~~> input arguments
+  integer,intent(in) :: ord
+  integer,dimension(3),   intent(in) :: extc
+  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real*8, dimension(-ord+1:extc(1),-ord+1:extc(2),-ord+1:extc(3)),intent(out):: funcc
+  real*8, dimension(1:3), intent(in) :: SoA
+
+  integer::i
+
+  funcc = 0.d0
+  funcc(1:extc(1),1:extc(2),1:extc(3)) = func
+   do i=0,ord-1
+      funcc(-i,1:extc(2),1:extc(3)) = funcc(i+2,1:extc(2),1:extc(3))*SoA(1)
+   enddo
+   do i=0,ord-1
+      funcc(:,-i,1:extc(3)) = funcc(:,i+2,1:extc(3))*SoA(2)
+   enddo
+   do i=0,ord-1
+      funcc(:,:,-i) = funcc(:,:,i+2)*SoA(3)
+   enddo
+
+end subroutine symmetry_bd
+
+subroutine symmetry_tbd(ord,extc,func,funcc,SoA)
+  implicit none
+
+!~~~~~~> input arguments
+  integer,intent(in) :: ord
+  integer,dimension(3),   intent(in) :: extc
+  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real*8, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,-ord+1:extc(3)+ord),intent(out):: funcc
+  real*8, dimension(1:3), intent(in) :: SoA
+
+  integer::i
+
+  funcc = 0.d0
+  funcc(1:extc(1),1:extc(2),1:extc(3)) = func
+   do i=0,ord-1
+      funcc(-i,1:extc(2),1:extc(3)) = funcc(i+2,1:extc(2),1:extc(3))*SoA(1)
+      funcc(extc(1)+1+i,1:extc(2),1:extc(3)) = funcc(extc(1)-1-i,1:extc(2),1:extc(3))*SoA(1)
+   enddo
+   do i=0,ord-1
+      funcc(:,-i,1:extc(3)) = funcc(:,i+2,1:extc(3))*SoA(2)
+      funcc(:,extc(2)+1+i,1:extc(3)) = funcc(:,extc(2)-1-i,1:extc(3))*SoA(2)
+   enddo
+   do i=0,ord-1
+      funcc(:,:,-i) = funcc(:,:,i+2)*SoA(3)
+      funcc(:,:,extc(3)+1+i) = funcc(:,:,extc(3)-1-i)*SoA(3)
+   enddo
+
+end subroutine symmetry_tbd
+
+subroutine symmetry_stbd(ord,extc,func,funcc,SoA)
+  implicit none
+
+!~~~~~~> input arguments
+  integer,intent(in) :: ord
+  integer,dimension(3),   intent(in) :: extc
+  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real*8, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
+  real*8, dimension(2), intent(in) :: SoA
+
+  integer::i
+
+  funcc = 0.d0
+  funcc(1:extc(1),1:extc(2),1:extc(3)) = func
+   do i=0,ord-1
+      funcc(-i,1:extc(2),1:extc(3)) = funcc(i+2,1:extc(2),1:extc(3))*SoA(1)
+      funcc(extc(1)+1+i,1:extc(2),1:extc(3)) = funcc(extc(1)-1-i,1:extc(2),1:extc(3))*SoA(1)
+   enddo
+   do i=0,ord-1
+      funcc(:,-i,1:extc(3)) = funcc(:,i+2,1:extc(3))*SoA(2)
+      funcc(:,extc(2)+1+i,1:extc(3)) = funcc(:,extc(2)-1-i,1:extc(3))*SoA(2)
+   enddo
+
+end subroutine symmetry_stbd
+
+subroutine symmetry_sntbd(ord,extc,func,funcc,SoA,actd)
+  implicit none
+
+!~~~~~~> input arguments
+  integer,intent(in) :: ord,actd
+  integer,dimension(3),   intent(in) :: extc
+  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real*8, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
+  real*8, intent(in) :: SoA
+
+  integer::i
+
+  funcc = 0.d0
+  funcc(1:extc(1),1:extc(2),1:extc(3)) = func
+  if(actd==0)then
+   do i=0,ord-1
+      funcc(-i,1:extc(2),1:extc(3)) = funcc(i+2,1:extc(2),1:extc(3))*SoA
+      funcc(extc(1)+1+i,1:extc(2),1:extc(3)) = funcc(extc(1)-1-i,1:extc(2),1:extc(3))*SoA
+   enddo
+  elseif(actd==1)then
+   do i=0,ord-1
+      funcc(1:extc(1),-i,1:extc(3)) = funcc(1:extc(1),i+2,1:extc(3))*SoA
+      funcc(1:extc(1),extc(2)+1+i,1:extc(3)) = funcc(1:extc(1),extc(2)-1-i,1:extc(3))*SoA
+   enddo
+  else
+    write(*,*)"symmetry_sntbd: not recognized actd = ",actd
+  endif
+
+end subroutine symmetry_sntbd
+
+
+subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
+  implicit none
+  integer,             intent(in) :: wei,gord
+  integer,dimension(3),intent(in) :: ext
+  real*8, dimension(3),intent(in) :: SoA
+  real*8, dimension(3) :: llb,uub
+  real*8, dimension(ext(1),ext(2),ext(3)),intent(in)   ::data_in
+  real*8, dimension(ext(1),ext(2)),       intent(inout)::data_out
+
+  real*8  :: dZ
+  integer :: i,j,k
+
+!sanity check
+  if(wei.ne.3)then
+     write(*,*)"fmisc.f90::copy: this routine only surport 3 dimension"
+     write(*,*)"dim = ",wei
+     stop
+  endif
+
+  dZ = (uub(3)-llb(3))/(ext(3)-1)
+  k = idint((0-llb(3))/dZ+0.4)+1
+     
+  if(k < 1)then
+      write(*,*) "d2dump: something must be wrong"
+      return
+  endif
+
+  data_out(i,j) = data_in(i,j,k)
+
+end subroutine d2dump
+
+#else
+#ifdef Cell
 !subroutine interp_2 support cell center only
 !-----------------------------------------------------------------------------
 !
@@ -646,6 +1100,10 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
 
 end subroutine d2dump
 
+#else
+#error Not define Vertex nor Cell
+#endif  
+#endif
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1060,10 +1518,7 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 
  
 !  Open( 12 , File = filename,form='BINARY', access="SEQUENTIAL",status="replace",action='Write')
-!  Open( 12 , File = filename,form='UNFORMATTED', access="DIRECT",status="replace",action='Write')
-  integer :: recl_val
-  INQUIRE(IOLENGTH=recl_val) time,nx,ny,nz,xmin,xmax,ymin,ymax,zmin,zmax,data_out
-  Open( 12 , File = filename,form='UNFORMATTED', access="DIRECT",status="replace",action='Write',RECL=recl_val)
+  Open( 12 , File = filename,form='UNFORMATTED', access="DIRECT",status="replace",action='Write')
   Write( 12 ) time,nx,ny,nz,xmin,xmax,ymin,ymax,zmin,zmax,data_out
 
   Close( 12 )

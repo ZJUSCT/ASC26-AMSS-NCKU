@@ -68,4 +68,16 @@ void gpu_fused_rungekutta4_rout_launch(
     FusedRK4Vars vars, int RK4
 );
 
+void gpu_icn_rout_launch(
+    cudaStream_t &stream,
+    int ex[3], int pex[3], double dT,
+    const double* d_f0, double* d_f1, double* d_f_rhs, int step
+);
+
+void gpu_euler_rout_launch(
+    cudaStream_t &stream,
+    int ex[3], int pex[3], double dT,
+    const double* d_f0, double* d_f1, const double* d_f_rhs
+);
+
 #endif /* RUNGEKUTTA4_H */
