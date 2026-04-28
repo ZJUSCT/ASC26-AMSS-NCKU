@@ -779,48 +779,47 @@ __global__ void bssn_advection_dissipation_kernel(
         const double v_dy = vy * d2dy;
         const double v_dz = vz * d2dz;
 
-        // X direction - vx > 0, forward upwind
+        // X direction
         if (vx > 0.0 && i + 2 <= imax) {
             Wx[WCTR] += v_dx * (-3.0);
             Wx[WCTR+1] += v_dx * 4.0;
             Wx[WCTR+2] += v_dx * (-1.0);
         } else if (vx > 0.0 && i + 1 <= imax) {
-            Wx[WCTR-1] += v_dx * (-1.0);
+            Wx[WCTR] += v_dx * (-1.0);
             Wx[WCTR+1] += v_dx * 1.0;
         }
-        // vx < 0, backward upwind
         if (vx < 0.0 && i - 2 >= imin) {
             double nv_dx = -v_dx;
             Wx[WCTR] += nv_dx * (-3.0);
             Wx[WCTR-1] += nv_dx * 4.0;
             Wx[WCTR-2] += nv_dx * (-1.0);
         } else if (vx < 0.0 && i - 1 >= imin) {
-            Wx[WCTR-1] += (-v_dx) * (-1.0);
-            Wx[WCTR+1] += (-v_dx) * 1.0;
+            Wx[WCTR] += (-v_dx) * (-1.0);
+            Wx[WCTR-1] += (-v_dx) * 1.0;
         }
         // Y direction
         if (vy > 0.0 && j + 2 <= jmax) {
             Wy[WCTR] += v_dy * (-3.0); Wy[WCTR+1] += v_dy * 4.0; Wy[WCTR+2] += v_dy * (-1.0);
         } else if (vy > 0.0 && j + 1 <= jmax) {
-            Wy[WCTR-1] += v_dy * (-1.0); Wy[WCTR+1] += v_dy * 1.0;
+            Wy[WCTR] += v_dy * (-1.0); Wy[WCTR+1] += v_dy * 1.0;
         }
         if (vy < 0.0 && j - 2 >= jmin) {
             double nv_dy = -v_dy;
             Wy[WCTR] += nv_dy * (-3.0); Wy[WCTR-1] += nv_dy * 4.0; Wy[WCTR-2] += nv_dy * (-1.0);
         } else if (vy < 0.0 && j - 1 >= jmin) {
-            Wy[WCTR-1] += (-v_dy) * (-1.0); Wy[WCTR+1] += (-v_dy) * 1.0;
+            Wy[WCTR] += (-v_dy) * (-1.0); Wy[WCTR-1] += (-v_dy) * 1.0;
         }
         // Z direction
         if (vz > 0.0 && k + 2 <= kmax) {
             Wz[WCTR] += v_dz * (-3.0); Wz[WCTR+1] += v_dz * 4.0; Wz[WCTR+2] += v_dz * (-1.0);
         } else if (vz > 0.0 && k + 1 <= kmax) {
-            Wz[WCTR-1] += v_dz * (-1.0); Wz[WCTR+1] += v_dz * 1.0;
+            Wz[WCTR] += v_dz * (-1.0); Wz[WCTR+1] += v_dz * 1.0;
         }
         if (vz < 0.0 && k - 2 >= kmin) {
             double nv_dz = -v_dz;
             Wz[WCTR] += nv_dz * (-3.0); Wz[WCTR-1] += nv_dz * 4.0; Wz[WCTR-2] += nv_dz * (-1.0);
         } else if (vz < 0.0 && k - 1 >= kmin) {
-            Wz[WCTR-1] += (-v_dz) * (-1.0); Wz[WCTR+1] += (-v_dz) * 1.0;
+            Wz[WCTR] += (-v_dz) * (-1.0); Wz[WCTR-1] += (-v_dz) * 1.0;
         }
 
     } else if constexpr (GW == 4) {
@@ -840,10 +839,18 @@ __global__ void bssn_advection_dissipation_kernel(
             double c = vx * d60dx;
             Wx[WCTR-2] += c * 2.0; Wx[WCTR-1] += c * -24.0; Wx[WCTR] += c * -35.0;
             Wx[WCTR+1] += c * 80.0; Wx[WCTR+2] += c * -30.0; Wx[WCTR+3] += c * 8.0; Wx[WCTR+4] += c * -1.0;
+        } else if (vx >= 0.0 && i + 5 <= imax && i - 1 >= imin) {
+            double c = vx * d60dx;
+            Wx[WCTR-1] += c * -10.0; Wx[WCTR] += c * -77.0; Wx[WCTR+1] += c * 150.0;
+            Wx[WCTR+2] += c * -100.0; Wx[WCTR+3] += c * 50.0; Wx[WCTR+4] += c * -15.0; Wx[WCTR+5] += c * 2.0;
         } else if (vx <= 0.0 && i - 4 >= imin && i + 2 <= imax) {
             double c = -vx * d60dx;
             Wx[WCTR+2] += c * 2.0; Wx[WCTR+1] += c * -24.0; Wx[WCTR] += c * -35.0;
             Wx[WCTR-1] += c * 80.0; Wx[WCTR-2] += c * -30.0; Wx[WCTR-3] += c * 8.0; Wx[WCTR-4] += c * -1.0;
+        } else if (vx <= 0.0 && i - 5 >= imin && i + 1 <= imax) {
+            double c = -vx * d60dx;
+            Wx[WCTR+1] += c * -10.0; Wx[WCTR] += c * -77.0; Wx[WCTR-1] += c * 150.0;
+            Wx[WCTR-2] += c * -100.0; Wx[WCTR-3] += c * 50.0; Wx[WCTR-4] += c * -15.0; Wx[WCTR-5] += c * 2.0;
         } else if (i + 3 <= imax && i - 3 >= imin) {
             double c = vx * d60dx;
             Wx[WCTR-3] += c * -1.0; Wx[WCTR-2] += c * 9.0; Wx[WCTR-1] += c * -45.0;
@@ -862,10 +869,18 @@ __global__ void bssn_advection_dissipation_kernel(
             double c = vy * d60dy;
             Wy[WCTR-2] += c * 2.0; Wy[WCTR-1] += c * -24.0; Wy[WCTR] += c * -35.0;
             Wy[WCTR+1] += c * 80.0; Wy[WCTR+2] += c * -30.0; Wy[WCTR+3] += c * 8.0; Wy[WCTR+4] += c * -1.0;
+        } else if (vy >= 0.0 && j + 5 <= jmax && j - 1 >= jmin) {
+            double c = vy * d60dy;
+            Wy[WCTR-1] += c * -10.0; Wy[WCTR] += c * -77.0; Wy[WCTR+1] += c * 150.0;
+            Wy[WCTR+2] += c * -100.0; Wy[WCTR+3] += c * 50.0; Wy[WCTR+4] += c * -15.0; Wy[WCTR+5] += c * 2.0;
         } else if (vy <= 0.0 && j - 4 >= jmin && j + 2 <= jmax) {
             double c = -vy * d60dy;
             Wy[WCTR+2] += c * 2.0; Wy[WCTR+1] += c * -24.0; Wy[WCTR] += c * -35.0;
             Wy[WCTR-1] += c * 80.0; Wy[WCTR-2] += c * -30.0; Wy[WCTR-3] += c * 8.0; Wy[WCTR-4] += c * -1.0;
+        } else if (vy <= 0.0 && j - 5 >= jmin && j + 1 <= jmax) {
+            double c = -vy * d60dy;
+            Wy[WCTR+1] += c * -10.0; Wy[WCTR] += c * -77.0; Wy[WCTR-1] += c * 150.0;
+            Wy[WCTR-2] += c * -100.0; Wy[WCTR-3] += c * 50.0; Wy[WCTR-4] += c * -15.0; Wy[WCTR-5] += c * 2.0;
         } else if (j + 3 <= jmax && j - 3 >= jmin) {
             double c = vy * d60dy;
             Wy[WCTR-3] += c * -1.0; Wy[WCTR-2] += c * 9.0; Wy[WCTR-1] += c * -45.0;
@@ -884,10 +899,18 @@ __global__ void bssn_advection_dissipation_kernel(
             double c = vz * d60dz;
             Wz[WCTR-2] += c * 2.0; Wz[WCTR-1] += c * -24.0; Wz[WCTR] += c * -35.0;
             Wz[WCTR+1] += c * 80.0; Wz[WCTR+2] += c * -30.0; Wz[WCTR+3] += c * 8.0; Wz[WCTR+4] += c * -1.0;
+        } else if (vz >= 0.0 && k + 5 <= kmax && k - 1 >= kmin) {
+            double c = vz * d60dz;
+            Wz[WCTR-1] += c * -10.0; Wz[WCTR] += c * -77.0; Wz[WCTR+1] += c * 150.0;
+            Wz[WCTR+2] += c * -100.0; Wz[WCTR+3] += c * 50.0; Wz[WCTR+4] += c * -15.0; Wz[WCTR+5] += c * 2.0;
         } else if (vz <= 0.0 && k - 4 >= kmin && k + 2 <= kmax) {
             double c = -vz * d60dz;
             Wz[WCTR+2] += c * 2.0; Wz[WCTR+1] += c * -24.0; Wz[WCTR] += c * -35.0;
             Wz[WCTR-1] += c * 80.0; Wz[WCTR-2] += c * -30.0; Wz[WCTR-3] += c * 8.0; Wz[WCTR-4] += c * -1.0;
+        } else if (vz <= 0.0 && k - 5 >= kmin && k + 1 <= kmax) {
+            double c = -vz * d60dz;
+            Wz[WCTR+1] += c * -10.0; Wz[WCTR] += c * -77.0; Wz[WCTR-1] += c * 150.0;
+            Wz[WCTR-2] += c * -100.0; Wz[WCTR-3] += c * 50.0; Wz[WCTR-4] += c * -15.0; Wz[WCTR-5] += c * 2.0;
         } else if (k + 3 <= kmax && k - 3 >= kmin) {
             double c = vz * d60dz;
             Wz[WCTR-3] += c * -1.0; Wz[WCTR-2] += c * 9.0; Wz[WCTR-1] += c * -45.0;
