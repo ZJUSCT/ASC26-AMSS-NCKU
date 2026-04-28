@@ -566,9 +566,9 @@ bool Patch::Interp_ONE_Point_GPU(
     if (h_err_flag > 0 || h_global_weight_val == 0) {
         if (lmyrank == 0) {
             double h_XX[3];
-            GPUManager::getInstance().sync_to_cpu(&h_XX[0], d_XX_0, 1);
-            GPUManager::getInstance().sync_to_cpu(&h_XX[1], d_XX_1, 1);
-            GPUManager::getInstance().sync_to_cpu(&h_XX[2], d_XX_2, 1);
+            GPUManager::getInstance().sync_to_cpu(&h_XX[0], d_XX_0, 1, stream);
+            GPUManager::getInstance().sync_to_cpu(&h_XX[1], d_XX_1, 1, stream);
+            GPUManager::getInstance().sync_to_cpu(&h_XX[2], d_XX_2, 1, stream);
             GPUManager::synchronize_stream(stream);
 
             cout << "ERROR: Patch::Interp_ONE_Point_GPU fails to find point (";
@@ -690,10 +690,10 @@ void Patch::Find_Maximum_GPU(
 
                 double h_max_val = 0.0;
                 double h_max_pos[3] = {0.0, 0.0, 0.0};
-                GPUManager::getInstance().sync_to_cpu(&h_max_val, d_max_val, 1);
-                GPUManager::getInstance().sync_to_cpu(&h_max_pos[0], d_max_pos_x, 1);
-                GPUManager::getInstance().sync_to_cpu(&h_max_pos[1], d_max_pos_y, 1);
-                GPUManager::getInstance().sync_to_cpu(&h_max_pos[2], d_max_pos_z, 1);
+                GPUManager::getInstance().sync_to_cpu(&h_max_val, d_max_val, 1, BP->stream);
+                GPUManager::getInstance().sync_to_cpu(&h_max_pos[0], d_max_pos_x, 1, BP->stream);
+                GPUManager::getInstance().sync_to_cpu(&h_max_pos[1], d_max_pos_y, 1, BP->stream);
+                GPUManager::getInstance().sync_to_cpu(&h_max_pos[2], d_max_pos_z, 1, BP->stream);
                 GPUManager::synchronize_stream(BP->stream);
 
                 if (h_max_val > shellf[k]) {

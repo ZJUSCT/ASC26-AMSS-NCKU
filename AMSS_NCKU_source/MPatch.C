@@ -481,6 +481,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
     GPUManager::getInstance().synchronize_all();
     GPUManager::getInstance().sync_to_cpu(shellf, d_shellf, NN * num_var);
     GPUManager::getInstance().sync_to_cpu(weight, d_weight, NN);
+    GPUManager::getInstance().synchronize_memory();
 
     // 4. 清理 GPU 临时内存
     for (int i = 0; i < dim; i++) {
@@ -488,7 +489,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
     }
     GPUManager::getInstance().free_device_memory(d_shellf, NN * num_var);
     GPUManager::getInstance().free_device_memory(d_weight, NN);
-    // ================== GPU 零拷贝重构部分 结束 ==================
+    // ================== GPU 批量传输部分 结束 ==================
 
     MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
     int *Weight;
