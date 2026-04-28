@@ -29,8 +29,6 @@ __device__ __forceinline__ void d_ricci_gamma_point(
     int symmetry,
     int i, int j, int k
 ) {
-    (void)Y; (void)Z;
-
     const double ONE = 1.0, TWO = 2.0, HALF = 0.5, F3o2 = 1.5;
     const double SYM = 1.0, ANTI = -1.0;
 
@@ -589,8 +587,6 @@ __device__ __forceinline__ void d_ricci_gamma_ss_point(
     int symmetry, int sst,
     int i, int j, int k
 ) {
-    (void)Y; (void)Z;
-
     const double ONE = 1.0, TWO = 2.0, HALF = 0.5, F3o2 = 1.5;
     const double SYM = 1.0, ANTI = -1.0;
 
