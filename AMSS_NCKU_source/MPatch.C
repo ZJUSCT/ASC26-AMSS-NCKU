@@ -412,6 +412,8 @@ void Patch::Interp_Points(MyList<var> *VarList,
 
     double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
     int *d_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
+    GPUManager::getInstance().memset_device_memory(d_shellf, NN * num_var);
+    GPUManager::getInstance().memset_device_memory(d_weight, NN);
 
     GPUManager::getInstance().synchronize_memory();
 
