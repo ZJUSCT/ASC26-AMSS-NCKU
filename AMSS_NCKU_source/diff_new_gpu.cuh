@@ -114,23 +114,19 @@ __device__ __forceinline__ void d_fderivs_point_gw(
         );
     };
 
-    if constexpr (GW <= 3) {
-        // GW <= 3: isotropic fallback (matches Fortran diff_new.f90 behavior)
-        // ---------- 4th order (GW >= 3) ----------
-        if constexpr (GW >= 3) {
-            if (i+2 <= imax && i-2 >= imin &&
-                j+2 <= jmax && j-2 >= jmin &&
-                k+2 <= kmax && k-2 >= kmin) {
-                const double d12dx = 1.0/12.0/dX;
-                const double d12dy = 1.0/12.0/dY;
-                const double d12dz = 1.0/12.0/dZ;
-                *fx = d12dx*(fh(i-2,j,k) - 8*fh(i-1,j,k) + 8*fh(i+1,j,k) - fh(i+2,j,k));
-                *fy = d12dy*(fh(i,j-2,k) - 8*fh(i,j-1,k) + 8*fh(i,j+1,k) - fh(i,j+2,k));
-                *fz = d12dz*(fh(i,j,k-2) - 8*fh(i,j,k-1) + 8*fh(i,j,k+1) - fh(i,j,k+2));
-                return;
-            }
+    if constexpr (GW == 3) {
+        // GW=3: isotropic fallback (matches Fortran diff_new.f90 #else "for bam comparison")
+        if (i+2 <= imax && i-2 >= imin &&
+            j+2 <= jmax && j-2 >= jmin &&
+            k+2 <= kmax && k-2 >= kmin) {
+            const double d12dx = 1.0/12.0/dX;
+            const double d12dy = 1.0/12.0/dY;
+            const double d12dz = 1.0/12.0/dZ;
+            *fx = d12dx*(fh(i-2,j,k) - 8*fh(i-1,j,k) + 8*fh(i+1,j,k) - fh(i+2,j,k));
+            *fy = d12dy*(fh(i,j-2,k) - 8*fh(i,j-1,k) + 8*fh(i,j+1,k) - fh(i,j+2,k));
+            *fz = d12dz*(fh(i,j,k-2) - 8*fh(i,j,k-1) + 8*fh(i,j,k+1) - fh(i,j,k+2));
+            return;
         }
-        // ---------- 2nd order (always) ----------
         if (i+1 <= imax && i-1 >= imin &&
             j+1 <= jmax && j-1 >= jmin &&
             k+1 <= kmax && k-1 >= kmin) {
