@@ -74,6 +74,7 @@ extern "C"
 }
 
 #ifdef __CUDACC__
+#include <cuda_runtime.h>
 // GPU launch functions for shell coordinate derivatives and KO dissipation
 void gpu_fderivs_sh_launch(
     cudaStream_t stream,
