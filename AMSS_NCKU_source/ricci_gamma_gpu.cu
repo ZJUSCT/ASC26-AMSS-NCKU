@@ -1,8 +1,7 @@
-#include "ricci_gamma.h"
-
 #include <cuda_runtime.h>
 #include <math.h>
 
+#include "ricci_gamma.h"
 #include "gpu_manager.h"
 #include "gpu_common.cuh"
 #include "diff_new_gpu.cuh"

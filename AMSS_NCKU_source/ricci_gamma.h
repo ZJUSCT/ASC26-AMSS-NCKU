@@ -45,7 +45,8 @@ extern "C"
                               double *, double *, double *, double *, double *, double *,
                               int &, int &, int &);
 }
-#ifdef GPU
+#include "macrodef.h"
+#ifdef USE_GPU
 void gpu_ricci_gamma_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
@@ -83,6 +84,6 @@ void gpu_ricci_gamma_ss_launch(
     double* d_Ryy, double* d_Ryz, double* d_Rzz,
     int symmetry, int sst
 );
-#endif
+#endif /* USE_GPU */
 
 #endif /* RICCI_GAMMA_H */
