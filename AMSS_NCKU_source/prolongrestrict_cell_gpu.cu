@@ -151,7 +151,8 @@ __global__ void prolong_kernel(
     constexpr int SMEM_X = 4 + 2 * GW;  // BX/2 + 2*GW
     constexpr int SMEM_TOTAL = SMEM_Z * SMEM_Y * SMEM_X;
 
-    __shared__ double smem[SMEM_Z][SMEM_Y][SMEM_X];
+    extern __shared__ double smem_raw[];
+    double (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<double (*)[SMEM_Y][SMEM_X]>(smem_raw);
 
     int tid = threadIdx.z * blockDim.y * blockDim.x
             + threadIdx.y * blockDim.x
@@ -269,7 +270,8 @@ __global__ void restrict_kernel(
     constexpr int SMEM_X = 16 + 2 * (GW - 1);  // 2*BX + 2*(GW-1)
     constexpr int SMEM_TOTAL = SMEM_Z * SMEM_Y * SMEM_X;
 
-    __shared__ double smem[SMEM_Z][SMEM_Y][SMEM_X];
+    extern __shared__ double smem_raw[];
+    double (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<double (*)[SMEM_Y][SMEM_X]>(smem_raw);
 
     int tid = threadIdx.z * blockDim.y * blockDim.x
             + threadIdx.y * blockDim.x
@@ -372,7 +374,8 @@ __global__ void fused_prolong_kernel(
     constexpr int SMEM_X = 4 + 2 * GW;
     constexpr int SMEM_TOTAL = SMEM_Z * SMEM_Y * SMEM_X;
 
-    __shared__ double smem[SMEM_Z][SMEM_Y][SMEM_X];
+    extern __shared__ double smem_raw[];
+    double (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<double (*)[SMEM_Y][SMEM_X]>(smem_raw);
 
     int tid = threadIdx.z * blockDim.y * blockDim.x
             + threadIdx.y * blockDim.x
@@ -497,7 +500,8 @@ __global__ void fused_restrict_kernel(
     constexpr int SMEM_X = 16 + 2 * (GW - 1);
     constexpr int SMEM_TOTAL = SMEM_Z * SMEM_Y * SMEM_X;
 
-    __shared__ double smem[SMEM_Z][SMEM_Y][SMEM_X];
+    extern __shared__ double smem_raw[];
+    double (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<double (*)[SMEM_Y][SMEM_X]>(smem_raw);
 
     int tid = threadIdx.z * blockDim.y * blockDim.x
             + threadIdx.y * blockDim.x
@@ -634,7 +638,8 @@ void gpu_prolong_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    prolong_kernel<GW><<<grid, block, 0, stream>>>(
+    constexpr size_t shmem_bytes = (2 + 2*GW) * (4 + 2*GW) * (4 + 2*GW) * sizeof(double);
+    prolong_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
         ni, nj, nk,
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
@@ -696,7 +701,14 @@ void gpu_restrict_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
+    constexpr size_t shmem_bytes = (8 + 2*(GW-1)) * (16 + 2*(GW-1)) * (16 + 2*(GW-1)) * sizeof(double);
+
     if constexpr (GW >= 4) {
+        cudaFuncSetAttribute(
+            restrict_kernel<GW>,
+            cudaFuncAttributeMaxDynamicSharedMemorySize,
+            shmem_bytes
+        );
         cudaFuncSetAttribute(
             restrict_kernel<GW>,
             cudaFuncAttributePreferredSharedMemoryCarveout,
@@ -704,7 +716,7 @@ void gpu_restrict_launch_impl(
         );
     }
 
-    restrict_kernel<GW><<<grid, block, 0, stream>>>(
+    restrict_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
         ni, nj, nk, i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
         lbf[0], lbf[1], lbf[2],
@@ -767,7 +779,8 @@ void gpu_fused_prolong_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    fused_prolong_kernel<GW><<<grid, block, 0, stream>>>(
+    constexpr size_t shmem_bytes = (2 + 2*GW) * (4 + 2*GW) * (4 + 2*GW) * sizeof(double);
+    fused_prolong_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
         ni, nj, nk,
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
@@ -828,7 +841,14 @@ void gpu_fused_restrict_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
+    constexpr size_t shmem_bytes = (8 + 2*(GW-1)) * (16 + 2*(GW-1)) * (16 + 2*(GW-1)) * sizeof(double);
+
     if constexpr (GW >= 4) {
+        cudaFuncSetAttribute(
+            fused_restrict_kernel<GW>,
+            cudaFuncAttributeMaxDynamicSharedMemorySize,
+            shmem_bytes
+        );
         cudaFuncSetAttribute(
             fused_restrict_kernel<GW>,
             cudaFuncAttributePreferredSharedMemoryCarveout,
@@ -836,7 +856,7 @@ void gpu_fused_restrict_launch_impl(
         );
     }
 
-    fused_restrict_kernel<GW><<<grid, block, 0, stream>>>(
+    fused_restrict_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
         ni, nj, nk, i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
         lbf[0], lbf[1], lbf[2],
