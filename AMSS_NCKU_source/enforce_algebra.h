@@ -37,4 +37,13 @@ void gpu_enforce_ga_launch(
     double* d_Ayy, double* d_Ayz, double* d_Azz
 );
 
+void gpu_enforce_ag_launch(
+    cudaStream_t &stream,
+    int ex[3], int pex[3],
+    double* d_dxx, double* d_gxy, double* d_gxz,
+    double* d_dyy, double* d_gyz, double* d_dzz,
+    double* d_Axx, double* d_Axy, double* d_Axz,
+    double* d_Ayy, double* d_Ayz, double* d_Azz
+);
+
 #endif /* ENFORCE_ALGEBRA_H */

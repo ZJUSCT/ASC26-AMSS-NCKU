@@ -3,56 +3,11 @@
 #include <cuda_runtime.h>
 
 // =============================================================================
-// 核心 Kernel：合并了四个步骤，并优化了索引计算
+// RK4 array kernel (single variable)
+// Reference: rungekutta4_rout.f90 subroutine rungekutta4_rout (lines 94-139)
 // =============================================================================
-__global__ void fused_rungekutta4_rout_kernel(
-    int ex0, int ex1, int ex2, 
-    int pex0, int pex1,
-    FusedRK4Vars vars, 
-    double dT, 
-    int step  // 0, 1, 2, 3
-) {
-    // 优化 1：使用 3D 索引消除 linear_to_ijk 中的整数除法/取余
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    int j = blockIdx.y * blockDim.y + threadIdx.y;
-    int k = blockIdx.z * blockDim.z + threadIdx.z;
-
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
-    
-    // 内存布局索引计算（仅包含乘加）
-    int idx = i + pex0 * (j + pex1 * k);
-
-    // 优化 2：根据 step 执行不同的逻辑
-    // 由于同一个 Warp 内的线程执行的 step 相同（Uniform Branch），不会导致分化
-    if (step == 0) {
-        for (int v = 0; v < vars.num_vars; ++v) {
-            vars.f1[v][idx] = vars.f0[v][idx] + 0.5 * dT * vars.f_rhs[v][idx];
-        }
-    } 
-    else if (step == 1) {
-        for (int v = 0; v < vars.num_vars; ++v) {
-            double f1_val = vars.f1[v][idx];
-            vars.f_rhs[v][idx] = vars.f_rhs[v][idx] + 2.0 * f1_val;
-            vars.f1[v][idx]    = vars.f0[v][idx] + 0.5 * dT * f1_val;
-        }
-    } 
-    else if (step == 2) {
-        for (int v = 0; v < vars.num_vars; ++v) {
-            double f1_val = vars.f1[v][idx];
-            vars.f_rhs[v][idx] = vars.f_rhs[v][idx] + 2.0 * f1_val;
-            vars.f1[v][idx]    = vars.f0[v][idx] + dT * f1_val;
-        }
-    } 
-    else if (step == 3) {
-        for (int v = 0; v < vars.num_vars; ++v) {
-            vars.f1[v][idx] = vars.f0[v][idx] + (1.0 / 6.0) * dT * (vars.f1[v][idx] + vars.f_rhs[v][idx]);
-        }
-    }
-}
-
-// 单变量版本的 Kernel（同样进行了 3D 优化）
 __global__ void rungekutta4_rout_kernel(
-    int ex0, int ex1, int ex2, 
+    int ex0, int ex1, int ex2,
     int pex0, int pex1,
     const double* __restrict__ f0,
     double* __restrict__ f1,
@@ -83,8 +38,49 @@ __global__ void rungekutta4_rout_kernel(
 }
 
 // =============================================================================
-// Launch 函数：配置 3D Grid
+// RK4 fused kernel (multiple variables in one launch)
+// Reference: rungekutta4_rout.f90 subroutine rungekutta4_rout (lines 94-139)
 // =============================================================================
+__global__ void fused_rungekutta4_rout_kernel(
+    int ex0, int ex1, int ex2,
+    int pex0, int pex1,
+    FusedRK4Vars vars,
+    double dT,
+    int step
+) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+
+    int idx = i + pex0 * (j + pex1 * k);
+
+    if (step == 0) {
+        for (int v = 0; v < vars.num_vars; ++v) {
+            vars.f1[v][idx] = vars.f0[v][idx] + 0.5 * dT * vars.f_rhs[v][idx];
+        }
+    }
+    else if (step == 1) {
+        for (int v = 0; v < vars.num_vars; ++v) {
+            double f1_val = vars.f1[v][idx];
+            vars.f_rhs[v][idx] = vars.f_rhs[v][idx] + 2.0 * f1_val;
+            vars.f1[v][idx]    = vars.f0[v][idx] + 0.5 * dT * f1_val;
+        }
+    }
+    else if (step == 2) {
+        for (int v = 0; v < vars.num_vars; ++v) {
+            double f1_val = vars.f1[v][idx];
+            vars.f_rhs[v][idx] = vars.f_rhs[v][idx] + 2.0 * f1_val;
+            vars.f1[v][idx]    = vars.f0[v][idx] + dT * f1_val;
+        }
+    }
+    else if (step == 3) {
+        for (int v = 0; v < vars.num_vars; ++v) {
+            vars.f1[v][idx] = vars.f0[v][idx] + (1.0 / 6.0) * dT * (vars.f1[v][idx] + vars.f_rhs[v][idx]);
+        }
+    }
+}
 
 void gpu_fused_rungekutta4_rout_launch(
     cudaStream_t &stream,
@@ -93,9 +89,7 @@ void gpu_fused_rungekutta4_rout_launch(
 ) {
     if (vars.num_vars == 0) return;
 
-    // 优化 3：配置 3D Block 和 Grid。
-    // 在 x 维度保持 32 的倍数（Warp 对齐）以实现合并访存。
-    dim3 block(32, 4, 2); 
+    dim3 block(32, 4, 2);
     dim3 grid(
         (ex[0] + block.x - 1) / block.x,
         (ex[1] + block.y - 1) / block.y,
@@ -121,5 +115,88 @@ void gpu_rungekutta4_rout_launch(
 
     rungekutta4_rout_kernel<<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT, RK4_step
+    );
+}
+
+// =============================================================================
+// ICN (Implicit Crank-Nicolson) array kernel
+// Reference: rungekutta4_rout.f90 subroutine icn_rout (lines 200-228)
+// =============================================================================
+__global__ void icn_rout_kernel(
+    int ex0, int ex1, int ex2,
+    int pex0, int pex1,
+    const double* __restrict__ f0,
+    double* __restrict__ f1,
+    double* __restrict__ f_rhs,
+    double dT,
+    int step
+) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+    int idx = i + pex0 * (j + pex1 * k);
+
+    if (step == 0) {
+        f1[idx] = f0[idx] + dT * f_rhs[idx];
+    } else {
+        f1[idx] = f0[idx] + 0.5 * dT * (f1[idx] + f_rhs[idx]);
+    }
+}
+
+void gpu_icn_rout_launch(
+    cudaStream_t &stream,
+    int ex[3], int pex[3], double dT,
+    const double* d_f0, double* d_f1, double* d_f_rhs, int step
+) {
+    dim3 block(32, 4, 2);
+    dim3 grid(
+        (ex[0] + block.x - 1) / block.x,
+        (ex[1] + block.y - 1) / block.y,
+        (ex[2] + block.z - 1) / block.z
+    );
+
+    icn_rout_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f1, d_f_rhs, dT, step
+    );
+}
+
+// =============================================================================
+// Euler array kernel
+// Reference: rungekutta4_rout.f90 subroutine euler_rout (lines 230-246)
+// =============================================================================
+__global__ void euler_rout_kernel(
+    int ex0, int ex1, int ex2,
+    int pex0, int pex1,
+    const double* __restrict__ f0,
+    const double* __restrict__ f_rhs,
+    double dT,
+    double* __restrict__ f1
+) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+    int idx = i + pex0 * (j + pex1 * k);
+
+    f1[idx] = f0[idx] + dT * f_rhs[idx];
+}
+
+void gpu_euler_rout_launch(
+    cudaStream_t &stream,
+    int ex[3], int pex[3], double dT,
+    const double* d_f0, double* d_f1, const double* d_f_rhs
+) {
+    dim3 block(32, 4, 2);
+    dim3 grid(
+        (ex[0] + block.x - 1) / block.x,
+        (ex[1] + block.y - 1) / block.y,
+        (ex[2] + block.z - 1) / block.z
+    );
+
+    euler_rout_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], d_f0, d_f_rhs, dT, d_f1
     );
 }
