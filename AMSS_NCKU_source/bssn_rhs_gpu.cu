@@ -690,8 +690,8 @@ __global__ void bssn_advection_dissipation_kernel(
     double* __restrict__ dtSfx_rhs, double* __restrict__ dtSfy_rhs, double* __restrict__ dtSfz_rhs
 ) {
     constexpr int ORD = GW - 1;
-    constexpr int WSIZE = 2 * GW + 1;
-    constexpr int WCTR = GW;
+    constexpr int WSIZE = 2 * GW + 3;
+    constexpr int WCTR = GW + 1;
 
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
     const int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -710,9 +710,9 @@ __global__ void bssn_advection_dissipation_kernel(
     const double dZ = Z[1] - Z[0];
 
     int imin = 0, jmin = 0, kmin = 0;
-    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -ORD;
-    if (symmetry > 1 && fabs(X[0]) < dX) imin = -ORD;
-    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -ORD;
+    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -GW;
+    if (symmetry > 1 && fabs(X[0]) < dX) imin = -GW;
+    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -GW;
 
     const double vx = __ldg(&betax[idx]);
     const double vy = __ldg(&betay[idx]);
@@ -748,25 +748,25 @@ __global__ void bssn_advection_dissipation_kernel(
         else if (vz < 0.0) { if (k - 3 >= kmin) sz = -3; else if (k - 2 >= kmin) sz = -2; else if (k - 1 >= kmin) sz = -1; }
 
         if (sx == 3 || sx == -1) {
-            Wx[2] += v_dx * -3.0; Wx[3] += v_dx * -10.0; Wx[4] += v_dx * 18.0; Wx[5] += v_dx * -6.0; Wx[6] += v_dx * 1.0;
+            Wx[WCTR-1] += v_dx * -3.0; Wx[WCTR] += v_dx * -10.0; Wx[WCTR+1] += v_dx * 18.0; Wx[WCTR+2] += v_dx * -6.0; Wx[WCTR+3] += v_dx * 1.0;
         } else if (sx == 2 || sx == -2) {
-            Wx[1] += v_dx * 1.0;  Wx[2] += v_dx * -8.0;  Wx[4] += v_dx * 8.0;  Wx[5] += v_dx * -1.0;
+            Wx[WCTR-2] += v_dx * 1.0;  Wx[WCTR-1] += v_dx * -8.0;  Wx[WCTR+1] += v_dx * 8.0;  Wx[WCTR+2] += v_dx * -1.0;
         } else if (sx == 1 || sx == -3) {
-            Wx[0] += v_dx * -1.0; Wx[1] += v_dx * 6.0;   Wx[2] += v_dx * -18.0; Wx[3] += v_dx * 10.0; Wx[4] += v_dx * 3.0;
+            Wx[WCTR-3] += v_dx * -1.0; Wx[WCTR-2] += v_dx * 6.0;   Wx[WCTR-1] += v_dx * -18.0; Wx[WCTR] += v_dx * 10.0; Wx[WCTR+1] += v_dx * 3.0;
         }
         if (sy == 3 || sy == -1) {
-            Wy[2] += v_dy * -3.0; Wy[3] += v_dy * -10.0; Wy[4] += v_dy * 18.0; Wy[5] += v_dy * -6.0; Wy[6] += v_dy * 1.0;
+            Wy[WCTR-1] += v_dy * -3.0; Wy[WCTR] += v_dy * -10.0; Wy[WCTR+1] += v_dy * 18.0; Wy[WCTR+2] += v_dy * -6.0; Wy[WCTR+3] += v_dy * 1.0;
         } else if (sy == 2 || sy == -2) {
-            Wy[1] += v_dy * 1.0;  Wy[2] += v_dy * -8.0;  Wy[4] += v_dy * 8.0;  Wy[5] += v_dy * -1.0;
+            Wy[WCTR-2] += v_dy * 1.0;  Wy[WCTR-1] += v_dy * -8.0;  Wy[WCTR+1] += v_dy * 8.0;  Wy[WCTR+2] += v_dy * -1.0;
         } else if (sy == 1 || sy == -3) {
-            Wy[0] += v_dy * -1.0; Wy[1] += v_dy * 6.0;   Wy[2] += v_dy * -18.0; Wy[3] += v_dy * 10.0; Wy[4] += v_dy * 3.0;
+            Wy[WCTR-3] += v_dy * -1.0; Wy[WCTR-2] += v_dy * 6.0;   Wy[WCTR-1] += v_dy * -18.0; Wy[WCTR] += v_dy * 10.0; Wy[WCTR+1] += v_dy * 3.0;
         }
         if (sz == 3 || sz == -1) {
-            Wz[2] += v_dz * -3.0; Wz[3] += v_dz * -10.0; Wz[4] += v_dz * 18.0; Wz[5] += v_dz * -6.0; Wz[6] += v_dz * 1.0;
+            Wz[WCTR-1] += v_dz * -3.0; Wz[WCTR] += v_dz * -10.0; Wz[WCTR+1] += v_dz * 18.0; Wz[WCTR+2] += v_dz * -6.0; Wz[WCTR+3] += v_dz * 1.0;
         } else if (sz == 2 || sz == -2) {
-            Wz[1] += v_dz * 1.0;  Wz[2] += v_dz * -8.0;  Wz[4] += v_dz * 8.0;  Wz[5] += v_dz * -1.0;
+            Wz[WCTR-2] += v_dz * 1.0;  Wz[WCTR-1] += v_dz * -8.0;  Wz[WCTR+1] += v_dz * 8.0;  Wz[WCTR+2] += v_dz * -1.0;
         } else if (sz == 1 || sz == -3) {
-            Wz[0] += v_dz * -1.0; Wz[1] += v_dz * 6.0;   Wz[2] += v_dz * -18.0; Wz[3] += v_dz * 10.0; Wz[4] += v_dz * 3.0;
+            Wz[WCTR-3] += v_dz * -1.0; Wz[WCTR-2] += v_dz * 6.0;   Wz[WCTR-1] += v_dz * -18.0; Wz[WCTR] += v_dz * 10.0; Wz[WCTR+1] += v_dz * 3.0;
         }
 
     } else if constexpr (GW == 2) {
@@ -1081,7 +1081,7 @@ __global__ void bssn_advection_dissipation_kernel(
         double res = center_weight * center_val;
 
         #pragma unroll
-        for (int d = 1; d <= GW; ++d) {
+        for (int d = 1; d <= GW + 1; ++d) {
             res += Wx[WCTR-d] * __ldg(&f[idx - d * dx]) + Wx[WCTR+d] * __ldg(&f[idx + d * dx]);
             res += Wy[WCTR-d] * __ldg(&f[idx - d * dy]) + Wy[WCTR+d] * __ldg(&f[idx + d * dy]);
             res += Wz[WCTR-d] * __ldg(&f[idx - d * dz]) + Wz[WCTR+d] * __ldg(&f[idx + d * dz]);
@@ -1370,6 +1370,143 @@ void gpu_compute_rhs_bssn_launch(
     // 4. 诊断系统
     if (co == 0) {
         bssn_constraints_kernel<ghost_width><<<grid_legacy, block_legacy, smem_size, stream>>>(
+            ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
+            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
+            Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, rho, Sx, Sy, Sz,
+            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
+            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
+            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
+            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
+            ham_Res, movx_Res, movy_Res, movz_Res,
+            Gmx_Res, Gmy_Res, Gmz_Res
+        );
+    }
+}
+
+// K1-only: launch bssn_ricci_kernel, synchronize, then return.
+// Used by tests that need to fill intermediate halos between K1 and K2.
+void gpu_ricci_only_launch(
+    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
+    double* chi, double* trK,
+    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
+    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
+    double* Gamx, double* Gamy, double* Gamz, double* Lap,
+    double* betax, double* betay, double* betaz,
+    double* dtSfx, double* dtSfy, double* dtSfz,
+    double* chi_rhs, double* trK_rhs,
+    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
+    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
+    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
+    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
+    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
+    double* rho, double* Sx, double* Sy, double* Sz,
+    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
+    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
+    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
+    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
+    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
+    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
+    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
+    int symmetry, int lev, double eps, int co
+) {
+    dim3 block(DIMX, DIMY, DIMZ);
+    dim3 grid(
+        (ex[0] + block.x - 1) / block.x,
+        (ex[1] + block.y - 1) / block.y,
+        (ex[2] + block.z - 1) / block.z
+    );
+    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
+    cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,
+                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+
+    bssn_ricci_kernel<ghost_width><<<grid, block, smem_size, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
+        dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz,
+        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
+        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
+        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
+        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
+    );
+    cudaStreamSynchronize(stream);
+}
+
+// K2+K3+K4: launch the rest of the pipeline after K1.
+// Used by tests that fill intermediate halos between K1 and K2.
+void gpu_rhs_rest_launch(
+    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
+    double* chi, double* trK,
+    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
+    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
+    double* Gamx, double* Gamy, double* Gamz, double* Lap,
+    double* betax, double* betay, double* betaz,
+    double* dtSfx, double* dtSfy, double* dtSfz,
+    double* chi_rhs, double* trK_rhs,
+    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
+    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
+    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
+    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
+    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
+    double* rho, double* Sx, double* Sy, double* Sz,
+    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
+    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
+    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
+    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
+    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
+    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
+    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
+    int symmetry, int lev, double eps, int co
+) {
+    dim3 block(DIMX, DIMY, DIMZ);
+    dim3 grid(
+        (ex[0] + block.x - 1) / block.x,
+        (ex[1] + block.y - 1) / block.y,
+        (ex[2] + block.z - 1) / block.z
+    );
+    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
+    cudaFuncSetAttribute(bssn_rhs_eval_kernel<ghost_width, GAUGE>,
+                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+    cudaFuncSetAttribute(bssn_constraints_kernel<ghost_width>,
+                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+
+    // K2: RHS eval
+    bssn_rhs_eval_kernel<ghost_width, GAUGE><<<grid, block, smem_size, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev,
+        BHN, PBH[0], PBH[1], PBH[2], PBH[3], PBH[4], PBH[5], Mass[0], Mass[1],
+        X, Y, Z,
+        chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
+        Axx, Axy, Axz, Ayy, Ayz, Azz,
+        Gamx, Gamy, Gamz, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz,
+        rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
+        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
+        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
+        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
+        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
+        chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
+        Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
+        Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
+        dtSfx_rhs, dtSfy_rhs, dtSfz_rhs
+    );
+
+    // K3: advection + dissipation
+    dim3 block_adv(32, 8, 1);
+    dim3 grid_adv(
+        (ex[0] + block_adv.x - 1) / block_adv.x,
+        (ex[1] + block_adv.y - 1) / block_adv.y,
+        (ex[2] + block_adv.z - 1) / block_adv.z
+    );
+    bssn_advection_dissipation_kernel<ghost_width><<<grid_adv, block_adv, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, eps, X, Y, Z,
+        betax, betay, betaz, dxx, gxy, gxz, dyy, gyz, dzz,
+        Axx, Axy, Axz, Ayy, Ayz, Azz, chi, trK, Gamx, Gamy, Gamz, Lap, dtSfx, dtSfy, dtSfz,
+        gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
+        Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
+        chi_rhs, trK_rhs, Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs,
+        betax_rhs, betay_rhs, betaz_rhs, dtSfx_rhs, dtSfy_rhs, dtSfz_rhs
+    );
+
+    // K4: constraints (if requested)
+    if (co == 0) {
+        bssn_constraints_kernel<ghost_width><<<grid, block, smem_size, stream>>>(
             ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
             chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
             Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, rho, Sx, Sy, Sz,
