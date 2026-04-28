@@ -166,6 +166,7 @@ __device__ __forceinline__ double fetch_f_sym_pad(
 // 计算标准均匀网格 [0, 1, ..., ordn-1] 上的拉格朗日插值权重
 // ---------------------------------------------------------
 __device__ __forceinline__ void compute_lagrange_weights(double x, int ordn, double* w) {
+    if (ordn <= 0 || ordn > MAX_ORDN) return;
     for (int i = 0; i < ordn; ++i) {
         double num = 1.0;
         double den = 1.0;
@@ -179,6 +180,292 @@ __device__ __forceinline__ void compute_lagrange_weights(double x, int ordn, dou
     }
 }
 
+__device__ __forceinline__ double polint_device(
+    const double* __restrict__ xa,
+    const double* __restrict__ ya,
+    double x,
+    double* dy,
+    int ordn
+) {
+    double c[MAX_ORDN], d[MAX_ORDN], ho[MAX_ORDN];
+    int ns = 0;
+    if (ordn <= 0 || ordn > MAX_ORDN) {
+        *dy = NAN;
+        gpu_stop();
+        return NAN;
+    }
+    double dif = fabs(x - xa[0]);
+
+    for (int m = 0; m < ordn; ++m) {
+        double dift = fabs(x - xa[m]);
+        if (dift < dif) {
+            ns = m;
+            dif = dift;
+        }
+        c[m] = ya[m];
+        d[m] = ya[m];
+        ho[m] = xa[m] - x;
+    }
+
+    double y = ya[ns--];
+    *dy = 0.0;
+    for (int m = 1; m < ordn; ++m) {
+        for (int i = 0; i < ordn - m; ++i) {
+            double den = ho[i] - ho[i + m];
+            if (den == 0.0) {
+                *dy = NAN;
+                return NAN;
+            }
+            den = (c[i + 1] - d[i]) / den;
+            d[i] = ho[i + m] * den;
+            c[i] = ho[i] * den;
+        }
+        if (2 * (ns + 1) < ordn - m) {
+            *dy = c[ns + 1];
+        } else {
+            *dy = d[ns];
+            --ns;
+        }
+        y += *dy;
+    }
+    return y;
+}
+
+__device__ __forceinline__ double polin2_device(
+    const double* __restrict__ x1a,
+    const double* __restrict__ x2a,
+    const double* __restrict__ ya,
+    double x1, double x2,
+    double* dy,
+    int ordn
+) {
+    double ymtmp[MAX_ORDN], yntmp[MAX_ORDN];
+    if (ordn <= 0 || ordn > MAX_ORDN) {
+        *dy = NAN;
+        gpu_stop();
+        return NAN;
+    }
+    for (int i = 0; i < ordn; ++i) {
+        for (int j = 0; j < ordn; ++j) yntmp[j] = ya[i * ordn + j];
+        ymtmp[i] = polint_device(x2a, yntmp, x2, dy, ordn);
+    }
+    return polint_device(x1a, ymtmp, x1, dy, ordn);
+}
+
+__device__ __forceinline__ double polin3_device(
+    const double* __restrict__ x1a,
+    const double* __restrict__ x2a,
+    const double* __restrict__ x3a,
+    const double* __restrict__ ya,
+    double x1, double x2, double x3,
+    double* dy,
+    int ordn
+) {
+    double yatmp[MAX_ORDN * MAX_ORDN], ymtmp[MAX_ORDN], yntmp[MAX_ORDN], yqtmp[MAX_ORDN];
+    if (ordn <= 0 || ordn > MAX_ORDN) {
+        *dy = NAN;
+        gpu_stop();
+        return NAN;
+    }
+    for (int i = 0; i < ordn; ++i) {
+        for (int j = 0; j < ordn; ++j) {
+            for (int k = 0; k < ordn; ++k) yqtmp[k] = ya[(i * ordn + j) * ordn + k];
+            yatmp[i * ordn + j] = polint_device(x3a, yqtmp, x3, dy, ordn);
+        }
+        for (int j = 0; j < ordn; ++j) yntmp[j] = yatmp[i * ordn + j];
+        ymtmp[i] = polint_device(x2a, yntmp, x2, dy, ordn);
+    }
+    return polint_device(x1a, ymtmp, x1, dy, ordn);
+}
+
+__device__ __forceinline__ double ffact_device(int n) {
+    if (n < 0) return NAN;
+    double out = 1.0;
+    for (int i = 1; i <= n; ++i) out *= (double)i;
+    return out;
+}
+
+__device__ __forceinline__ double wigner_d_device(int l, int m, int s, double costheta) {
+    int c1 = max(0, m - s);
+    int c2 = min(l + m, l - s);
+    double vv = 0.0;
+    double sinht = sqrt((1.0 - costheta) * 0.5);
+    double cosht = sqrt((1.0 + costheta) * 0.5);
+    int sign0 = ((c1 / 2) * 2 == c1) ? 1 : -1;
+
+    for (int t = c1; t <= c2; ++t) {
+        int sign = ((t - c1) & 1) ? -sign0 : sign0;
+        double denom = ffact_device(l + m - t) * ffact_device(l - s - t) *
+                       ffact_device(t) * ffact_device(t + s - m);
+        vv += sign * pow(cosht, 2 * l + m - s - 2 * t) *
+              pow(sinht, 2 * t + s - m) / denom;
+    }
+
+    return vv * sqrt(ffact_device(l + m) * ffact_device(l - m) *
+                     ffact_device(l + s) * ffact_device(l - s));
+}
+
+__device__ __forceinline__ void yslm_device(
+    int s, int l, int m, double theta, double phi,
+    double* real_out, double* imag_out
+) {
+    double pi = acos(-1.0);
+    double rp = wigner_d_device(l, m, s, cos(theta)) * sqrt((2.0 * l + 1.0) / (4.0 * pi));
+    if ((s / 2) * 2 != s) rp = -rp;
+    *real_out = rp * cos(m * phi);
+    *imag_out = rp * sin(m * phi);
+}
+
+__device__ __forceinline__ double f_at_0b_pad(
+    const double* f, const int pex[3], int i, int j, int k
+) {
+    return f[(k * pex[1] + j) * pex[0] + i];
+}
+
+__device__ __forceinline__ int reflect_cell_index(int idx, int n, double* factor, double soa) {
+    if (idx < 0) {
+        *factor *= soa;
+        return -idx - 1;
+    }
+    if (idx >= n) {
+        *factor *= soa;
+        return 2 * n - idx - 1;
+    }
+    return idx;
+}
+
+__device__ __forceinline__ double fetch_f_tbd_0b_pad(
+    const double* __restrict__ f, const int ex[3], const int pex[3],
+    int gx, int gy, int gz, const double SoA[3]
+) {
+    if (gx < -MAX_ORDN + 1 || gx > ex[0] + MAX_ORDN - 1) return 0.0;
+    if (gy < -MAX_ORDN + 1 || gy > ex[1] + MAX_ORDN - 1) return 0.0;
+    if (gz < -MAX_ORDN + 1 || gz > ex[2] + MAX_ORDN - 1) return 0.0;
+
+    double factor = 1.0;
+    int ix = reflect_cell_index(gx, ex[0], &factor, SoA[0]);
+    int iy = reflect_cell_index(gy, ex[1], &factor, SoA[1]);
+    int iz = reflect_cell_index(gz, ex[2], &factor, SoA[2]);
+
+    if (ix < 0 || ix >= ex[0] || iy < 0 || iy >= ex[1] || iz < 0 || iz >= ex[2]) {
+        return 0.0;
+    }
+    return factor * f_at_0b_pad(f, pex, ix, iy, iz);
+}
+
+__device__ __forceinline__ void shell_soa3(int sst, const double SoA[3], double SoAh[3]) {
+    if (sst == 2 || sst == 3) {
+        SoAh[0] = SoA[1];
+        SoAh[1] = SoA[2];
+        SoAh[2] = 0.0;
+    } else if (sst == 4 || sst == 5) {
+        SoAh[0] = SoA[0];
+        SoAh[1] = SoA[2];
+        SoAh[2] = 0.0;
+    } else {
+        SoAh[0] = SoA[0];
+        SoAh[1] = SoA[1];
+        SoAh[2] = (sst == -1) ? SoA[2] : 0.0;
+    }
+}
+
+__device__ __forceinline__ double shell_soa1(int sst, int dumyd, const double SoA[3]) {
+    if (dumyd == 1) {
+        if (sst == 2 || sst == 3) return SoA[1];
+        return SoA[0];
+    }
+    if (sst == 0 || sst == 1) return SoA[1];
+    return SoA[2];
+}
+
+__device__ __forceinline__ double interp3_indexed_device(
+    const int ex[3], const int pex[3],
+    const double* __restrict__ f,
+    const int inds[3], const double* __restrict__ coef,
+    int ordn, const double SoA[3], int sst
+) {
+    if (ordn <= 0 || ordn > MAX_ORDN) {
+        gpu_stop();
+        return NAN;
+    }
+    double SoAh[3];
+    shell_soa3(sst, SoA, SoAh);
+
+    double val = 0.0;
+    for (int k = 0; k < ordn; ++k) {
+        int gz = inds[2] + k;
+        double wz = coef[2 * ordn + k];
+        for (int j = 0; j < ordn; ++j) {
+            int gy = inds[1] + j;
+            double wy = coef[ordn + j];
+            for (int i = 0; i < ordn; ++i) {
+                int gx = inds[0] + i;
+                val += coef[i] * wy * wz * fetch_f_tbd_0b_pad(f, ex, pex, gx, gy, gz, SoAh);
+            }
+        }
+    }
+    return val;
+}
+
+__device__ __forceinline__ double interp2_indexed_device(
+    const int ex[3], const int pex[3],
+    const double* __restrict__ f,
+    const int inds[3], const double* __restrict__ coef,
+    int ordn, const double SoA[3], int sst
+) {
+    if (ordn <= 0 || ordn > MAX_ORDN) {
+        gpu_stop();
+        return NAN;
+    }
+    double SoAh[3];
+    shell_soa3(sst, SoA, SoAh);
+
+    double val = 0.0;
+    int gz = inds[2];
+    for (int j = 0; j < ordn; ++j) {
+        int gy = inds[1] + j;
+        double wy = coef[ordn + j];
+        for (int i = 0; i < ordn; ++i) {
+            int gx = inds[0] + i;
+            val += coef[i] * wy * fetch_f_tbd_0b_pad(f, ex, pex, gx, gy, gz, SoAh);
+        }
+    }
+    return val;
+}
+
+__device__ __forceinline__ double interp1_indexed_device(
+    const int ex[3], const int pex[3],
+    const double* __restrict__ f,
+    const int inds[3], const double* __restrict__ coef,
+    int ordn, const double SoA[3], int sst, int dumyd
+) {
+    if (ordn <= 0 || ordn > MAX_ORDN) {
+        gpu_stop();
+        return NAN;
+    }
+    double axis_soa = shell_soa1(sst, dumyd, SoA);
+    double val = 0.0;
+
+    for (int m = 0; m < ordn; ++m) {
+        int gx = inds[0];
+        int gy = inds[1];
+        int gz = inds[2];
+        double factor = 1.0;
+
+        if (dumyd == 1) {
+            gx = reflect_cell_index(inds[0] + m, ex[0], &factor, axis_soa);
+        } else {
+            gy = reflect_cell_index(inds[0] + m, ex[1], &factor, axis_soa);
+            gx = inds[1];
+        }
+
+        if (gx >= 0 && gx < ex[0] && gy >= 0 && gy < ex[1] && gz >= 0 && gz < ex[2]) {
+            val += coef[m] * factor * f_at_0b_pad(f, pex, gx, gy, gz);
+        }
+    }
+    return val;
+}
+
 // ---------------------------------------------------------
 // 优化后的核心设备端插值函数
 // ---------------------------------------------------------
@@ -189,7 +476,7 @@ __device__ __forceinline__ void global_interp_device(
     double x1, double y1, double z1,
     int ORDN, const double* SoA, int symmetry
 ) {
-    if (ORDN > MAX_ORDN) { f_int[0] = NAN; gpu_stop(); return; }
+    if (ORDN <= 0 || ORDN > MAX_ORDN) { f_int[0] = NAN; gpu_stop(); return; }
 
     const int NO_SYMM = 0, EQUATORIAL = 1, OCTANT = 2;
     (void)EQUATORIAL;
@@ -316,6 +603,13 @@ __device__ __forceinline__ double d_symmetry_bd_1b_pad(
 }
 
 __device__ __forceinline__ double warpReduceSum(double val) {
+    for (int offset = warpSize / 2; offset > 0; offset /= 2) {
+        val += __shfl_down_sync(0xffffffff, val, offset);
+    }
+    return val;
+}
+
+__device__ __forceinline__ int warpReduceSumInt(int val) {
     for (int offset = warpSize / 2; offset > 0; offset /= 2) {
         val += __shfl_down_sync(0xffffffff, val, offset);
     }
