@@ -309,7 +309,7 @@ void Patch::Interp_Points_GPU(
             delete[] h_temp_weight;
             for (int i = 0; i < dim; i++) delete[] h_XX[i];
         }
-        MPI_Abort(Comm_here, 1);
+        MPI_Abort(MPI_COMM_WORLD, 1);
     }
 
     delete[] DH; delete[] llb; delete[] uub;
@@ -590,7 +590,7 @@ bool Patch::Interp_ONE_Point_GPU(
                 else cout << ")" << endl;
             }
         }
-        MPI_Abort(Comm_here, 1);
+        MPI_Abort(MPI_COMM_WORLD, 1);
     }
 
     delete[] DH; delete[] llb; delete[] uub;
