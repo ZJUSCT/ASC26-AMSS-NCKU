@@ -997,11 +997,10 @@ void gpu_cell_prolongcopy_launch_impl(
     int kmini = lbpc[2] - lbc[2] + 1 - ghost_width;
     int kmaxi = ubpc[2] - lbc[2] + 1 + ghost_width;
 
-    // Clamp source range to valid coarse grid indices [1, extc[d]] (1-based)
-    // In 0-based padded indexing: [0, extc[d]-1] offset by lbc
-    int si_start = imini;
-    int sj_start = jmini;
-    int sk_start = kmini;
+    // Convert from 1-based Fortran to 0-based C indices
+    int si_start = imini - 1;
+    int sj_start = jmini - 1;
+    int sk_start = kmini - 1;
     int di_start = 0, dj_start = 0, dk_start = 0;
 
     // Compute output dimensions: exto + 2*ghost_width
@@ -1105,9 +1104,10 @@ __global__ void cell_prolongmix_kernel(
     int cxI[3] = {i, j, k};
 
     // Cell center coordinate (before coarse conversion)
+    // i,j,k are 0-based; Fortran uses (cxI_f - 0.5) with 1-based cxI_f = cxI_0 + 1
     double ccp[3];
     for (int d = 0; d < 3; d++)
-        ccp[d] = llbf_arr[d] + (cxI[d] - 0.5) * FD_arr[d];
+        ccp[d] = llbf_arr[d] + (cxI[d] + 0.5) * FD_arr[d];
 
     // fg: which dims have fine data
     int fg[3] = {0, 0, 0};
@@ -1125,7 +1125,7 @@ __global__ void cell_prolongmix_kernel(
 
     int cxI_coarse[3];
     for (int d = 0; d < 3; d++)
-        cxI_coarse[d] = (cxI[d] + lbf[d] - 1) / 2 - lbpc[d] + 1;
+        cxI_coarse[d] = (cxI[d] + lbf[d]) / 2 - lbpc[d] + 1;
 
     // Load stencil ya[STENCIL][STENCIL][STENCIL] from funi
     double ya[10][10][10]; // max STENCIL=10
@@ -1141,9 +1141,9 @@ __global__ void cell_prolongmix_kernel(
         }
     }
 
-    int ii = i + lbf0 - 1;
-    int jj = j + lbf1 - 1;
-    int kk = k + lbf2 - 1;
+    int ii = i + lbf0;
+    int jj = j + lbf1;
+    int kk = k + lbf2;
 
     bool i_even = ((ii / 2) * 2 == ii);
     bool j_even = ((jj / 2) * 2 == jj);
@@ -1222,7 +1222,7 @@ __global__ void cell_prolongmix_kernel(
         // Replace with fine data
         if (cxI_fine[0] > iub_arr[0]) {
             for (int n = cxB[0]; n <= cxT[0]; n++) {
-                int idx = GW - cxI_fine[0] + n + 1;
+                int idx = GW - cxI_fine[0] + n;
                 if (idx >= 0 && idx < STENCIL) {
                     X[idx] = (double)(n - cxI_fine[0]);
                     tmp1[idx] = d_src_f[(k * pextf1 + j) * pextf0 + n];
@@ -1265,7 +1265,7 @@ __global__ void cell_prolongmix_kernel(
 
         if (cxI_fine[1] > iub_arr[1]) {
             for (int n = cxB[1]; n <= cxT[1]; n++) {
-                int idx = GW - cxI_fine[1] + n + 1;
+                int idx = GW - cxI_fine[1] + n;
                 if (idx >= 0 && idx < STENCIL) {
                     Y[idx] = (double)(n - cxI_fine[1]);
                     tmp1[idx] = d_src_f[(k * pextf1 + n) * pextf0 + i];
@@ -1308,7 +1308,7 @@ __global__ void cell_prolongmix_kernel(
 
         if (cxI_fine[2] > iub_arr[2]) {
             for (int n = cxB[2]; n <= cxT[2]; n++) {
-                int idx = GW - cxI_fine[2] + n + 1;
+                int idx = GW - cxI_fine[2] + n;
                 if (idx >= 0 && idx < STENCIL) {
                     Z[idx] = (double)(n - cxI_fine[2]);
                     tmp1[idx] = d_src_f[(n * pextf1 + j) * pextf0 + i];
@@ -1397,6 +1397,11 @@ void gpu_cell_prolongmix_launch_impl(
 
     if (ni <= 0 || nj <= 0 || nk <= 0) return;
 
+    // Convert from 1-based Fortran to 0-based C indexing
+    int i_start = imino - 1;
+    int j_start = jmino - 1;
+    int k_start = kmino - 1;
+
     dim3 block(8, 8, 4);
     dim3 grid((ni + block.x - 1) / block.x,
               (nj + block.y - 1) / block.y,
@@ -1404,12 +1409,12 @@ void gpu_cell_prolongmix_launch_impl(
 
     cell_prolongmix_kernel<GW><<<grid, block, 0, stream>>>(
         ni, nj, nk,
-        imino, jmino, kmino,
+        i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
         lbf[0], lbf[1], lbf[2],
         lbpc[0], lbpc[1], lbpc[2],
-        ilb_rel[0], ilb_rel[1], ilb_rel[2],
-        iub_rel[0], iub_rel[1], iub_rel[2],
+        ilb_rel[0] - 1, ilb_rel[1] - 1, ilb_rel[2] - 1,
+        iub_rel[0] - 1, iub_rel[1] - 1, iub_rel[2] - 1,
         pextf[0], pextf[1],
         exti[0] + 2 * ghost_width, exti[1] + 2 * ghost_width,
         d_src_f, d_src_i, d_dst_f,
