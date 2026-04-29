@@ -1078,12 +1078,19 @@ __global__ void cell_prolongmix_kernel(
     const double* __restrict__ d_src_f,
     const double* __restrict__ d_src_i,
     double* __restrict__ d_dst_f,
-    const double* illb_ptr, const double* iuub_ptr,
-    const double* llbf_ptr, const double* FD_ptr,
+    double illb_v0, double illb_v1, double illb_v2,
+    double iuub_v0, double iuub_v1, double iuub_v2,
+    double llbf_v0, double llbf_v1, double llbf_v2,
+    double FD_v0, double FD_v1, double FD_v2,
     int Symmetry
 ) {
     constexpr int STENCIL = 2 * GW;
     constexpr int NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2;
+
+    double illb_arr[3] = {illb_v0, illb_v1, illb_v2};
+    double iuub_arr[3] = {iuub_v0, iuub_v1, iuub_v2};
+    double llbf_arr[3] = {llbf_v0, llbf_v1, llbf_v2};
+    double FD_arr[3] = {FD_v0, FD_v1, FD_v2};
 
     int i_local = blockIdx.x * blockDim.x + threadIdx.x;
     int j_local = blockIdx.y * blockDim.y + threadIdx.y;
@@ -1100,12 +1107,12 @@ __global__ void cell_prolongmix_kernel(
     // Cell center coordinate (before coarse conversion)
     double ccp[3];
     for (int d = 0; d < 3; d++)
-        ccp[d] = llbf_ptr[d] + (cxI[d] - 0.5) * FD_ptr[d];
+        ccp[d] = llbf_arr[d] + (cxI[d] - 0.5) * FD_arr[d];
 
     // fg: which dims have fine data
     int fg[3] = {0, 0, 0};
     for (int d = 0; d < 3; d++)
-        if (illb_ptr[d] < ccp[d] && iuub_ptr[d] > ccp[d]) fg[d] = 1;
+        if (illb_arr[d] < ccp[d] && iuub_arr[d] > ccp[d]) fg[d] = 1;
 
     int sum_fg = fg[0] + fg[1] + fg[2];
     if (sum_fg != 2) return;
@@ -1395,14 +1402,6 @@ void gpu_cell_prolongmix_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    double FD_host[3], llbf_host[3], illb_host[3], iuub_host[3];
-    for (int d = 0; d < 3; d++) {
-        FD_host[d] = FD[d];
-        llbf_host[d] = llbf[d];
-        illb_host[d] = illb[d];
-        iuub_host[d] = iuub[d];
-    }
-
     cell_prolongmix_kernel<GW><<<grid, block, 0, stream>>>(
         ni, nj, nk,
         imino, jmino, kmino,
@@ -1414,7 +1413,10 @@ void gpu_cell_prolongmix_launch_impl(
         pextf[0], pextf[1],
         exti[0] + 2 * ghost_width, exti[1] + 2 * ghost_width,
         d_src_f, d_src_i, d_dst_f,
-        illb_host, iuub_host, llbf_host, FD_host,
+        illb[0], illb[1], illb[2],
+        iuub[0], iuub[1], iuub[2],
+        llbf[0], llbf[1], llbf[2],
+        FD[0], FD[1], FD[2],
         Symmetry
     );
 }
