@@ -1,5 +1,9 @@
 #include "Z4c_rhs.h"
+#include "bssn_constraint.h"
+#include "bssn_constraint_gpu.cuh"
 #include "bssn_rhs_gpu.cuh"
+#include "kodiss_gpu.cuh"
+#include "lopsidediff_gpu.cuh"
 #include "Z4c_rhs_gpu.cuh"
 #include "gpu_info.h"
 #include "gpu_manager.h"
@@ -11,6 +15,25 @@
 #include <math.h>
 
 #define IDX3D_PAD(i, j, k, pnx, pny) ((i) + (pnx) * ((j) + (pny) * (k)))
+
+void gpu_ricci_gamma_launch(
+    cudaStream_t &stream,
+    int ex[3], int pex[3],
+    const double* d_X, const double* d_Y, const double* d_Z,
+    const double* d_chi,
+    const double* d_dxx, const double* d_gxy, const double* d_gxz,
+    const double* d_dyy, const double* d_gyz, const double* d_dzz,
+    const double* d_Gamx, const double* d_Gamy, const double* d_Gamz,
+    double* d_Gamxxx, double* d_Gamxxy, double* d_Gamxxz,
+    double* d_Gamxyy, double* d_Gamxyz, double* d_Gamxzz,
+    double* d_Gamyxx, double* d_Gamyxy, double* d_Gamyxz,
+    double* d_Gamyyy, double* d_Gamyyz, double* d_Gamyzz,
+    double* d_Gamzxx, double* d_Gamzxy, double* d_Gamzxz,
+    double* d_Gamzyy, double* d_Gamzyz, double* d_Gamzzz,
+    double* d_Rxx, double* d_Rxy, double* d_Rxz,
+    double* d_Ryy, double* d_Ryz, double* d_Rzz,
+    int symmetry
+);
 
 // BH data globals (defined in transpbh.C)
 extern int BHN;
@@ -24,8 +47,6 @@ constexpr double TWO = 2.0;
 constexpr double HALF = 0.5;
 constexpr double F1o3 = 1.0 / 3.0;
 constexpr double FOUR_PI = 4.0 * M_PI;
-constexpr double F2o3 = 2.0 / 3.0;
-constexpr double F3o2 = 1.5;
 constexpr double FF = 0.75;
 constexpr double eta = 2.0;
 
@@ -344,7 +365,6 @@ __global__ void z4c_base_rhs_eval_kernel(
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int dims[3]  = {ex0, ex1, ex2};
     int pdims[3] = {pex0, pex1, pex2};
     double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
 
@@ -405,7 +425,7 @@ __global__ void z4c_base_rhs_eval_kernel(
     int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
     const double ONE = 1.0; const double TWO = 2.0; const double F1o3 = 1.0 / 3.0; const double F2o3 = 2.0 / 3.0;
-    const double F3o2 = 1.5; const double HALF = 0.5; const double EIGHT = 8.0; const double FOUR = 4.0; const double F16 = 16.0; const double PI = M_PI;
+    const double F3o2 = 1.5; const double HALF = 0.5; const double EIGHT = 8.0; const double F16 = 16.0; const double PI = M_PI;
 
     double val_Lap = Lap[idx]; double val_chi = chi[idx]; double val_trK = trK[idx];
     double alpn1 = val_Lap + ONE; double chin1 = val_chi + ONE;
@@ -589,59 +609,13 @@ __global__ void z4c_base_rhs_eval_kernel(
         dtSfx_rhs[idx] = 0.0;
         dtSfy_rhs[idx] = 0.0;
         dtSfz_rhs[idx] = 0.0;
-    } else if constexpr (GAUGE_PARAM == 2 || GAUGE_PARAM == 3) {
-        betax_rhs[idx] = FF * dtSfx[idx];
-        betay_rhs[idx] = FF * dtSfy[idx];
-        betaz_rhs[idx] = FF * dtSfz[idx];
-        double reta = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz
-                     + TWO * (gupxy * chix*chiy + gupxz * chix*chiz + gupyz * chiy*chiz);
-        if constexpr (GAUGE_PARAM == 2) {
-            double sq = sqrt(chin1);
-            reta = 1.31 / 2.0 * sqrt(reta / chin1) / ((1.0 - sq) * (1.0 - sq));
-        } else {
-            reta = 1.31 / 2.0 * sqrt(reta / chin1) / ((1.0 - chin1) * (1.0 - chin1));
-        }
-        dtSfx_rhs[idx] = val_Gamx_rhs - reta * dtSfx[idx];
-        dtSfy_rhs[idx] = val_Gamy_rhs - reta * dtSfy[idx];
-        dtSfz_rhs[idx] = val_Gamz_rhs - reta * dtSfz[idx];
-    } else if constexpr (GAUGE_PARAM == 4 || GAUGE_PARAM == 5) {
-        double reta = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz
-                     + TWO * (gupxy * chix*chiy + gupxz * chix*chiz + gupyz * chiy*chiz);
-        if constexpr (GAUGE_PARAM == 4) {
-            double sq = sqrt(chin1);
-            reta = 1.31 / 2.0 * sqrt(reta / chin1) / ((1.0 - sq) * (1.0 - sq));
-        } else {
-            reta = 1.31 / 2.0 * sqrt(reta / chin1) / ((1.0 - chin1) * (1.0 - chin1));
-        }
-        betax_rhs[idx] = FF * Gamx[idx] - reta * betax[idx];
-        betay_rhs[idx] = FF * Gamy[idx] - reta * betay[idx];
-        betaz_rhs[idx] = FF * Gamz[idx] - reta * betaz[idx];
+    } else {
+        betax_rhs[idx] = 0.0;
+        betay_rhs[idx] = 0.0;
+        betaz_rhs[idx] = 0.0;
         dtSfx_rhs[idx] = 0.0;
         dtSfy_rhs[idx] = 0.0;
         dtSfz_rhs[idx] = 0.0;
-    } else if constexpr (GAUGE_PARAM == 6 || GAUGE_PARAM == 7) {
-        betax_rhs[idx] = FF * dtSfx[idx];
-        betay_rhs[idx] = FF * dtSfy[idx];
-        betaz_rhs[idx] = FF * dtSfz[idx];
-        double reta = eta;
-        if (BHN == 2) {
-            double M = Mass1 + Mass2;
-            double A = 2.0 / M;
-            double w1 = 12.0, w2 = 12.0;
-            double C1 = 1.0 / Mass1 - A;
-            double C2 = 1.0 / Mass2 - A;
-            double sep2 = (Porg1-Porg4)*(Porg1-Porg4) + (Porg2-Porg5)*(Porg2-Porg5) + (Porg3-Porg6)*(Porg3-Porg6);
-            double r1 = ((Porg1-X[i])*(Porg1-X[i]) + (Porg2-Y[j])*(Porg2-Y[j]) + (Porg3-Z[k])*(Porg3-Z[k])) / sep2;
-            double r2 = ((Porg4-X[i])*(Porg4-X[i]) + (Porg5-Y[j])*(Porg5-Y[j]) + (Porg6-Z[k])*(Porg6-Z[k])) / sep2;
-            if constexpr (GAUGE_PARAM == 6) {
-                reta = A + C1 / (1.0 + w1 * r1) + C2 / (1.0 + w2 * r2);
-            } else {
-                reta = A + C1 * exp(-w1 * r1) + C2 * exp(-w2 * r2);
-            }
-        }
-        dtSfx_rhs[idx] = val_Gamx_rhs - reta * dtSfx[idx];
-        dtSfy_rhs[idx] = val_Gamy_rhs - reta * dtSfy[idx];
-        dtSfz_rhs[idx] = val_Gamz_rhs - reta * dtSfz[idx];
     }
 
     Gamx_rhs[idx] = val_Gamx_rhs; Gamy_rhs[idx] = val_Gamy_rhs; Gamz_rhs[idx] = val_Gamz_rhs;
@@ -675,7 +649,66 @@ __global__ void z4c_base_rhs_eval_kernel(
         case 21: f = dtSfx; f_rhs = dtSfx_rhs; break; \
         case 22: f = dtSfy; f_rhs = dtSfy_rhs; break; \
         case 23: f = dtSfz; f_rhs = dtSfz_rhs; break; \
+	    }
+
+template<int GW>
+__device__ __forceinline__ double z4c_kodis_point(
+    const int ex[3], const int pex[3], const double* f,
+    const double* X, const double* Y, const double* Z,
+    double sym1, double sym2, double sym3,
+    int symmetry, double eps, int i, int j, int k)
+{
+    constexpr int NO_SYMM = 0;
+    constexpr int EQ_SYMM = 1;
+    constexpr int OCTANT = 2;
+    constexpr double cof = double(1 << (2 * GW));
+    constexpr double sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
+    const double dX = X[1] - X[0];
+    const double dY = Y[1] - Y[0];
+    const double dZ = Z[1] - Z[0];
+    const int imax = ex[0] - 1;
+    const int jmax = ex[1] - 1;
+    const int kmax = ex[2] - 1;
+    int imin = 0;
+    int jmin = 0;
+    int kmin = 0;
+    if (symmetry > NO_SYMM && fabs(Z[0]) < dZ) kmin = -GW;
+    if (symmetry > EQ_SYMM && fabs(X[0]) < dX) imin = -GW;
+    if (symmetry > EQ_SYMM && fabs(Y[0]) < dY) jmin = -GW;
+    if constexpr (GW == 3) {
+        if (symmetry == OCTANT && fabs(X[0]) < dX) imin = -GW;
+        if (symmetry == OCTANT && fabs(Y[0]) < dY) jmin = -GW;
     }
+    if (i - GW < imin || i + GW > imax ||
+        j - GW < jmin || j + GW > jmax ||
+        k - GW < kmin || k + GW > kmax) {
+        return 0.0;
+    }
+    const auto fh = [&](int ii, int jj, int kk) {
+        return d_symmetry_bd_0b_pad(
+            GW, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+            f, ii, jj, kk, sym1, sym2, sym3);
+    };
+    double sx = 0.0, sy = 0.0, sz = 0.0;
+    if constexpr (GW == 2) {
+        sx = (fh(i-2,j,k) + fh(i+2,j,k)) - 4.0 * (fh(i-1,j,k) + fh(i+1,j,k)) + 6.0 * fh(i,j,k);
+        sy = (fh(i,j-2,k) + fh(i,j+2,k)) - 4.0 * (fh(i,j-1,k) + fh(i,j+1,k)) + 6.0 * fh(i,j,k);
+        sz = (fh(i,j,k-2) + fh(i,j,k+2)) - 4.0 * (fh(i,j,k-1) + fh(i,j,k+1)) + 6.0 * fh(i,j,k);
+    } else if constexpr (GW == 3) {
+        sx = (fh(i-3,j,k) + fh(i+3,j,k)) - 6.0 * (fh(i-2,j,k) + fh(i+2,j,k)) + 15.0 * (fh(i-1,j,k) + fh(i+1,j,k)) - 20.0 * fh(i,j,k);
+        sy = (fh(i,j-3,k) + fh(i,j+3,k)) - 6.0 * (fh(i,j-2,k) + fh(i,j+2,k)) + 15.0 * (fh(i,j-1,k) + fh(i,j+1,k)) - 20.0 * fh(i,j,k);
+        sz = (fh(i,j,k-3) + fh(i,j,k+3)) - 6.0 * (fh(i,j,k-2) + fh(i,j,k+2)) + 15.0 * (fh(i,j,k-1) + fh(i,j,k+1)) - 20.0 * fh(i,j,k);
+    } else if constexpr (GW == 4) {
+        sx = (fh(i-4,j,k) + fh(i+4,j,k)) - 8.0 * (fh(i-3,j,k) + fh(i+3,j,k)) + 28.0 * (fh(i-2,j,k) + fh(i+2,j,k)) - 56.0 * (fh(i-1,j,k) + fh(i+1,j,k)) + 70.0 * fh(i,j,k);
+        sy = (fh(i,j-4,k) + fh(i,j+4,k)) - 8.0 * (fh(i,j-3,k) + fh(i,j+3,k)) + 28.0 * (fh(i,j-2,k) + fh(i,j+2,k)) - 56.0 * (fh(i,j-1,k) + fh(i,j+1,k)) + 70.0 * fh(i,j,k);
+        sz = (fh(i,j,k-4) + fh(i,j,k+4)) - 8.0 * (fh(i,j,k-3) + fh(i,j,k+3)) + 28.0 * (fh(i,j,k-2) + fh(i,j,k+2)) - 56.0 * (fh(i,j,k-1) + fh(i,j,k+1)) + 70.0 * fh(i,j,k);
+    } else if constexpr (GW == 5) {
+        sx = (fh(i-5,j,k) + fh(i+5,j,k)) - 10.0 * (fh(i-4,j,k) + fh(i+4,j,k)) + 45.0 * (fh(i-3,j,k) + fh(i+3,j,k)) - 120.0 * (fh(i-2,j,k) + fh(i+2,j,k)) + 210.0 * (fh(i-1,j,k) + fh(i+1,j,k)) - 252.0 * fh(i,j,k);
+        sy = (fh(i,j-5,k) + fh(i,j+5,k)) - 10.0 * (fh(i,j-4,k) + fh(i,j+4,k)) + 45.0 * (fh(i,j-3,k) + fh(i,j+3,k)) - 120.0 * (fh(i,j-2,k) + fh(i,j+2,k)) + 210.0 * (fh(i,j-1,k) + fh(i,j+1,k)) - 252.0 * fh(i,j,k);
+        sz = (fh(i,j,k-5) + fh(i,j,k+5)) - 10.0 * (fh(i,j,k-4) + fh(i,j,k+4)) + 45.0 * (fh(i,j,k-3) + fh(i,j,k+3)) - 120.0 * (fh(i,j,k-2) + fh(i,j,k+2)) + 210.0 * (fh(i,j,k-1) + fh(i,j,k+1)) - 252.0 * fh(i,j,k);
+    }
+    return sign * eps / cof * (sx / dX + sy / dY + sz / dZ);
+}
 
 // K3: Advection + KO Dissipation unified fused path for all GW
 template<int GW>
@@ -719,6 +752,63 @@ __global__ void z4c_base_advection_dissipation_kernel(
     if (i > imax || j > jmax || k > kmax) return;
 
     const int idx = i + pex0 * (j + pex1 * k);
+
+    const int ex[3] = {ex0, ex1, ex2};
+    const int pex[3] = {pex0, pex1, pex2};
+    const double *f;
+    double *f_rhs;
+
+    #pragma unroll 1
+    for (int step = 0; step < 24; ++step) {
+        GET_SINGLE_STEP_POINTERS(step);
+        double sym1 = ONE;
+        double sym2 = ONE;
+        double sym3 = ONE;
+        switch (step) {
+            case 1:
+            case 7:
+                sym1 = -ONE;
+                sym2 = -ONE;
+                break;
+            case 2:
+            case 8:
+                sym1 = -ONE;
+                sym3 = -ONE;
+                break;
+            case 4:
+            case 10:
+                sym2 = -ONE;
+                sym3 = -ONE;
+                break;
+            case 14:
+            case 18:
+            case 21:
+                sym1 = -ONE;
+                break;
+            case 15:
+            case 19:
+            case 22:
+                sym2 = -ONE;
+                break;
+            case 16:
+            case 20:
+            case 23:
+                sym3 = -ONE;
+                break;
+            default:
+                break;
+        }
+        double res = d_lopsided_point<GW>(
+            ex, pex, f, betax, betay, betaz, X, Y, Z,
+            symmetry, sym1, sym2, sym3, i, j, k);
+        if (eps > 0.0) {
+            res += z4c_kodis_point<GW>(
+                ex, pex, f, X, Y, Z, sym1, sym2, sym3,
+                symmetry, eps, i, j, k);
+        }
+        f_rhs[idx] += res;
+    }
+    return;
 
     const double dX = X[1] - X[0];
     const double dY = Y[1] - Y[0];
@@ -1081,15 +1171,8 @@ __global__ void z4c_base_advection_dissipation_kernel(
 
     const double center_weight = Wx[WCTR] + Wy[WCTR] + Wz[WCTR];
 
-    const double *f;
-    double *f_rhs;
-
     #pragma unroll 1
     for (int step = 0; step < 24; ++step) {
-        // GAUGE 1/4/5: dtSf does not participate in advection/dissipation (steps 21-23)
-#if (GAUGE == 1 || GAUGE == 4 || GAUGE == 5)
-        if (step >= 21) continue;
-#endif
         GET_SINGLE_STEP_POINTERS(step);
 
         double center_val = __ldg(&f[idx]);
@@ -1205,7 +1288,28 @@ __global__ void z4c_base_constraints_kernel(
 
     double Kx, Ky, Kz;
     compute_first_derivs_smem<GW>(smem3[1], &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
-    // 此处无需 __syncthreads()，数据提取完毕
+
+    __syncthreads();
+
+    double gxxx, gxxy, gxxz;
+    double gxyx, gxyy, gxyz;
+    double gxzx, gxzy, gxzz;
+    load_3_fields_to_smem<GW>(smem3, dxx, gxy, gxz, pdims, block_i, block_j, block_k);
+    __syncthreads();
+    compute_first_derivs_smem<GW>(smem3[0], &gxxx, &gxxy, &gxxz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    compute_first_derivs_smem<GW>(smem3[1], &gxyx, &gxyy, &gxyz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    compute_first_derivs_smem<GW>(smem3[2], &gxzx, &gxzy, &gxzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+
+    __syncthreads();
+
+    double gyyx, gyyy, gyyz;
+    double gyzx, gyzy, gyzz;
+    double gzzx, gzzy, gzzz;
+    load_3_fields_to_smem<GW>(smem3, dyy, gyz, dzz, pdims, block_i, block_j, block_k);
+    __syncthreads();
+    compute_first_derivs_smem<GW>(smem3[0], &gyyx, &gyyy, &gyyz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    compute_first_derivs_smem<GW>(smem3[1], &gyzx, &gyzy, &gyzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    compute_first_derivs_smem<GW>(smem3[2], &gzzx, &gzzy, &gzzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     // =========================================================================
     // 4. 数学降维与物理组装 (完全保留原有数学逻辑)
@@ -1213,7 +1317,7 @@ __global__ void z4c_base_constraints_kernel(
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
     int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
-    const double HALF = 0.5; const double TWO = 2.0; const double F2o3 = 2.0 / 3.0; 
+    const double TWO = 2.0; const double F2o3 = 2.0 / 3.0;
     const double EIGHT = 8.0; const double F16 = 16.0; const double PI = M_PI;
 
     double chin1 = chi[idx] + 1.0; double val_trK = trK_hamiltonian[idx];
@@ -1241,11 +1345,12 @@ __global__ void z4c_base_constraints_kernel(
     const double l_Gamzxx = Gamzxx_in[idx]; const double l_Gamzxy = Gamzxy_in[idx]; const double l_Gamzxz = Gamzxz_in[idx];
     const double l_Gamzyy = Gamzyy_in[idx]; const double l_Gamzyz = Gamzyz_in[idx]; const double l_Gamzzz = Gamzzz_in[idx];
 
-    double Gamxa = gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz + TWO * (gupxy * l_Gamxxy + gupxz * l_Gamxxz + gupyz * l_Gamxyz);
-    double Gamya = gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz + TWO * (gupxy * l_Gamyxy + gupxz * l_Gamyxz + gupyz * l_Gamyyz);
-    double Gamza = gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz + TWO * (gupxy * l_Gamzxy + gupxz * l_Gamzxz + gupyz * l_Gamzyz);
-
-    Gmx_Res[idx] = Gamx[idx] - Gamxa; Gmy_Res[idx] = Gamy[idx] - Gamya; Gmz_Res[idx] = Gamz[idx] - Gamza;
+    bssn_constraint_gpu::gamma_constraint_residual(
+        gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
+        gxxx, gxyx, gxzx, gyyx, gyzx, gzzx,
+        gxxy, gxyy, gxzy, gyyy, gyzy, gzzy,
+        gxxz, gxyz, gxzz, gyyz, gyzz, gzzz,
+        Gamx[idx], Gamy[idx], Gamz[idx], Gmx_Res[idx], Gmy_Res[idx], Gmz_Res[idx]);
 
     double Au_d_xx = gupxx * l_Axx + gupxy * l_Axy + gupxz * l_Axz;
     double Au_d_xy = gupxx * l_Axy + gupxy * l_Ayy + gupxz * l_Ayz;
@@ -1260,39 +1365,21 @@ __global__ void z4c_base_constraints_kernel(
     double trA2 = Au_d_xx*Au_d_xx + Au_d_yy*Au_d_yy + Au_d_zz*Au_d_zz + TWO*(Au_d_xy*Au_d_yx + Au_d_xz*Au_d_zx + Au_d_yz*Au_d_zy);
 
     double conf_R = gupxx * Rxx_in[idx] + gupyy * Ryy_in[idx] + gupzz * Rzz_in[idx] + TWO * (gupxy * Rxy_in[idx] + gupxz * Rxz_in[idx] + gupyz * Ryz_in[idx]);
-    
-    double fxx = chixx - l_Gamxxx * chix - l_Gamyxx * chiy - l_Gamzxx * chiz;
-    double fyy = chiyy - l_Gamxyy * chix - l_Gamyyy * chiy - l_Gamzyy * chiz;
-    double fzz = chizz - l_Gamxzz * chix - l_Gamyzz * chiy - l_Gamzzz * chiz;
-    double fxy = chixy - l_Gamxxy * chix - l_Gamyxy * chiy - l_Gamzxy * chiz;
-    double fxz = chixz - l_Gamxxz * chix - l_Gamyxz * chiy - l_Gamzxz * chiz;
-    double fyz = chiyz - l_Gamxyz * chix - l_Gamyyz * chiy - l_Gamzyz * chiz;
+    ham_Res[idx] = chin1 * conf_R + F2o3 * val_trK * val_trK - trA2 - F16 * PI * rho[idx];
 
-    double D2_chi = gupxx * fxx + gupyy * fyy + gupzz * fzz + TWO * (gupxy * fxy + gupxz * fxz + gupyz * fyz);
-    double grad_chi_sq = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz + TWO * (gupxy * chix*chiy + gupxz * chix*chiz + gupyz * chiy*chiz);
-    
-    double phys_R = chin1 * conf_R + TWO * D2_chi - 2.5 * inv_chin1 * grad_chi_sq;
-    ham_Res[idx] = phys_R + F2o3 * val_trK * val_trK - trA2 - F16 * PI * rho[idx];
-
-    double div_A_x = gupxx * d_Axx_x + gupyy * d_Axy_y + gupzz * d_Axz_z + gupxy * (d_Axx_y + d_Axy_x) + gupxz * (d_Axx_z + d_Axz_x) + gupyz * (d_Axy_z + d_Axz_y);
-    double div_A_y = gupxx * d_Axy_x + gupyy * d_Ayy_y + gupzz * d_Ayz_z + gupxy * (d_Axy_y + d_Ayy_x) + gupxz * (d_Axy_z + d_Ayz_x) + gupyz * (d_Ayy_z + d_Ayz_y);
-    double div_A_z = gupxx * d_Axz_x + gupyy * d_Ayz_y + gupzz * d_Azz_z + gupxy * (d_Axz_y + d_Ayz_x) + gupxz * (d_Axz_z + d_Azz_x) + gupyz * (d_Ayz_z + d_Azz_y);
-
-    double Gam_A_x = Gamxa * l_Axx + Gamya * l_Axy + Gamza * l_Axz;
-    double Gam_A_y = Gamxa * l_Axy + Gamya * l_Ayy + Gamza * l_Ayz;
-    double Gam_A_z = Gamxa * l_Axz + Gamya * l_Ayz + Gamza * l_Azz;
-
-    double A_Gam_x = Au_d_xx * l_Gamxxx + Au_d_yx * l_Gamxxy + Au_d_zx * l_Gamxxz + Au_d_xy * l_Gamyxx + Au_d_yy * l_Gamyxy + Au_d_zy * l_Gamyxz + Au_d_xz * l_Gamzxx + Au_d_yz * l_Gamzxy + Au_d_zz * l_Gamzxz;
-    double A_Gam_y = Au_d_xx * l_Gamxxy + Au_d_yx * l_Gamxyy + Au_d_zx * l_Gamxyz + Au_d_xy * l_Gamyxy + Au_d_yy * l_Gamyyy + Au_d_zy * l_Gamyyz + Au_d_xz * l_Gamzxy + Au_d_yz * l_Gamzyy + Au_d_zz * l_Gamzyz;
-    double A_Gam_z = Au_d_xx * l_Gamxxz + Au_d_yx * l_Gamxyz + Au_d_zx * l_Gamxzz + Au_d_xy * l_Gamyxz + Au_d_yy * l_Gamyyz + Au_d_zy * l_Gamyzz + Au_d_xz * l_Gamzxz + Au_d_yz * l_Gamzyz + Au_d_zz * l_Gamzzz;
-
-    double chi_A_x = 1.5 * inv_chin1 * (Au_d_xx * chix + Au_d_yx * chiy + Au_d_zx * chiz);
-    double chi_A_y = 1.5 * inv_chin1 * (Au_d_xy * chix + Au_d_yy * chiy + Au_d_zy * chiz);
-    double chi_A_z = 1.5 * inv_chin1 * (Au_d_xz * chix + Au_d_yz * chiy + Au_d_zz * chiz);
-
-    movx_Res[idx] = div_A_x - Gam_A_x - A_Gam_x - chi_A_x - F2o3 * Kx - EIGHT * PI * Sx[idx];
-    movy_Res[idx] = div_A_y - Gam_A_y - A_Gam_y - chi_A_y - F2o3 * Ky - EIGHT * PI * Sy[idx];
-    movz_Res[idx] = div_A_z - Gam_A_z - A_Gam_z - chi_A_z - F2o3 * Kz - EIGHT * PI * Sz[idx];
+    bssn_constraint_gpu::covariant_momentum(
+        gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
+        l_Axx, l_Axy, l_Axz, l_Ayy, l_Ayz, l_Azz,
+        d_Axx_x, d_Axy_x, d_Axz_x, d_Ayy_x, d_Ayz_x, d_Azz_x,
+        d_Axx_y, d_Axy_y, d_Axz_y, d_Ayy_y, d_Ayz_y, d_Azz_y,
+        d_Axx_z, d_Axy_z, d_Axz_z, d_Ayy_z, d_Ayz_z, d_Azz_z,
+        l_Gamxxx, l_Gamxxy, l_Gamxxz, l_Gamxyy, l_Gamxyz, l_Gamxzz,
+        l_Gamyxx, l_Gamyxy, l_Gamyxz, l_Gamyyy, l_Gamyyz, l_Gamyzz,
+        l_Gamzxx, l_Gamzxy, l_Gamzxz, l_Gamzyy, l_Gamzyz, l_Gamzzz,
+        chix, chiy, chiz, inv_chin1, movx_Res[idx], movy_Res[idx], movz_Res[idx]);
+    movx_Res[idx] -= F2o3 * Kx + EIGHT * PI * Sx[idx];
+    movy_Res[idx] -= F2o3 * Ky + EIGHT * PI * Sy[idx];
+    movz_Res[idx] -= F2o3 * Kz + EIGHT * PI * Sz[idx];
 }
 
 #ifndef Z4C_KAPPA1
@@ -1333,15 +1420,60 @@ __global__ void z4c_lowerbound_chi_kernel(
     if (chi[tid] < chitiny) chi[tid] = chitiny;
 }
 
+__global__ void z4c_gamma_d_residual_kernel(
+    int ex0, int ex1, int ex2, int pex0, int pex1,
+    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
+    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
+    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
+    const double* __restrict__ Gamxxx, const double* __restrict__ Gamxxy, const double* __restrict__ Gamxxz,
+    const double* __restrict__ Gamxyy, const double* __restrict__ Gamxyz, const double* __restrict__ Gamxzz,
+    const double* __restrict__ Gamyxx, const double* __restrict__ Gamyxy, const double* __restrict__ Gamyxz,
+    const double* __restrict__ Gamyyy, const double* __restrict__ Gamyyz, const double* __restrict__ Gamyzz,
+    const double* __restrict__ Gamzxx, const double* __restrict__ Gamzxy, const double* __restrict__ Gamzxz,
+    const double* __restrict__ Gamzyy, const double* __restrict__ Gamzyz, const double* __restrict__ Gamzzz,
+    double* __restrict__ Gmx_res, double* __restrict__ Gmy_res, double* __restrict__ Gmz_res)
+{
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    const int j = blockIdx.y * blockDim.y + threadIdx.y;
+    const int k = blockIdx.z * blockDim.z + threadIdx.z;
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+
+    const int idx = z4c_idx3d(i, j, k, pex0, pex1);
+    const double l_gxx = dxx[idx] + ONE;
+    const double l_gxy = gxy[idx];
+    const double l_gxz = gxz[idx];
+    const double l_gyy = dyy[idx] + ONE;
+    const double l_gyz = gyz[idx];
+    const double l_gzz = dzz[idx] + ONE;
+    const double det = l_gxx * l_gyy * l_gzz + TWO * l_gxy * l_gyz * l_gxz
+                     - l_gxz * l_gyy * l_gxz - l_gxx * l_gyz * l_gyz - l_gzz * l_gxy * l_gxy;
+    const double inv_det = ONE / det;
+    const double gupxx = (l_gyy * l_gzz - l_gyz * l_gyz) * inv_det;
+    const double gupxy = (l_gyz * l_gxz - l_gxy * l_gzz) * inv_det;
+    const double gupxz = (l_gxy * l_gyz - l_gyy * l_gxz) * inv_det;
+    const double gupyy = (l_gxx * l_gzz - l_gxz * l_gxz) * inv_det;
+    const double gupyz = (l_gxy * l_gxz - l_gxx * l_gyz) * inv_det;
+    const double gupzz = (l_gxx * l_gyy - l_gxy * l_gxy) * inv_det;
+    const double Gamxa = gupxx * Gamxxx[idx] + gupyy * Gamxyy[idx] + gupzz * Gamxzz[idx]
+        + TWO * (gupxy * Gamxxy[idx] + gupxz * Gamxxz[idx] + gupyz * Gamxyz[idx]);
+    const double Gamya = gupxx * Gamyxx[idx] + gupyy * Gamyyy[idx] + gupzz * Gamyzz[idx]
+        + TWO * (gupxy * Gamyxy[idx] + gupxz * Gamyxz[idx] + gupyz * Gamyyz[idx]);
+    const double Gamza = gupxx * Gamzxx[idx] + gupyy * Gamzyy[idx] + gupzz * Gamzzz[idx]
+        + TWO * (gupxy * Gamzxy[idx] + gupxz * Gamzxz[idx] + gupyz * Gamzyz[idx]);
+    Gmx_res[idx] = Gamx[idx] - Gamxa;
+    Gmy_res[idx] = Gamy[idx] - Gamya;
+    Gmz_res[idx] = Gamz[idx] - Gamza;
+}
+
 __global__ void z4c_finalize_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
     const double* __restrict__ trK,
     const double* __restrict__ TZ,
     const double* __restrict__ Lap,
     const double* __restrict__ Hcon,
-    const double* __restrict__ Gmxcon,
-    const double* __restrict__ Gmycon,
-    const double* __restrict__ Gmzcon,
+    const double* __restrict__ Gmx_d,
+    const double* __restrict__ Gmy_d,
+    const double* __restrict__ Gmz_d,
     double* __restrict__ trK_rhs,
     double* __restrict__ Gamx_rhs,
     double* __restrict__ Gamy_rhs,
@@ -1372,9 +1504,9 @@ __global__ void z4c_finalize_kernel(
         const double kappa2 = Z4C_KAPPA2;
         TZ_rhs[idx] -= alpha * (TWO + kappa2) * kappa1 * TZ[idx];
         trK_rhs[idx] += alpha * kappa1 * (ONE - kappa2) * TZ[idx];
-        Gamx_rhs[idx] -= TWO * alpha * kappa1 * Gmxcon[idx];
-        Gamy_rhs[idx] -= TWO * alpha * kappa1 * Gmycon[idx];
-        Gamz_rhs[idx] -= TWO * alpha * kappa1 * Gmzcon[idx];
+        Gamx_rhs[idx] -= TWO * alpha * kappa1 * Gmx_d[idx];
+        Gamy_rhs[idx] -= TWO * alpha * kappa1 * Gmy_d[idx];
+        Gamz_rhs[idx] -= TWO * alpha * kappa1 * Gmz_d[idx];
     }
 
 }
@@ -1519,6 +1651,19 @@ __global__ void z4c_tz_advection_dissipation_kernel(
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
 
     const int idx = z4c_idx3d(i, j, k, pex0, pex1);
+    const int ex[3] = {ex0, ex1, ex2};
+    const int pex[3] = {pex0, pex1, pex2};
+    double tz_res = d_lopsided_point<ghost_width>(
+        ex, pex, TZ, betax, betay, betaz, X, Y, Z,
+        symmetry, ONE, ONE, ONE, i, j, k);
+    if (eps > 0.0) {
+        tz_res += z4c_kodis_point<ghost_width>(
+            ex, pex, TZ, X, Y, Z, ONE, ONE, ONE,
+            symmetry, eps, i, j, k);
+    }
+    TZ_rhs[idx] += tz_res;
+    return;
+
     const int imax = ex0 - 1;
     const int jmax = ex1 - 1;
     const int kmax = ex2 - 1;
@@ -1670,8 +1815,14 @@ void gpu_compute_rhs_z4c_common_launch(
     GPUManager& gpu_manager = GPUManager::getInstance();
     double* trKd_storage = gpu_manager.allocate_device_memory<double>(num_elements, stream);
     double* trKm_storage = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* Gmx_d_storage = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* Gmy_d_storage = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* Gmz_d_storage = gpu_manager.allocate_device_memory<double>(num_elements, stream);
     double* trKd = trKd_storage + ghost_offset;
     double* trKm = trKm_storage + ghost_offset;
+    double* Gmx_d = Gmx_d_storage + ghost_offset;
+    double* Gmy_d = Gmy_d_storage + ghost_offset;
+    double* Gmz_d = Gmz_d_storage + ghost_offset;
     z4c_build_trkd_kernel<<<grid_pad, block, 0, stream>>>(
         pex[0], pex[1], pex[2], z4c_pad_x_left, z4c_ghost_width, trK, TZ, trKd, trKm);
 
@@ -1725,6 +1876,22 @@ void gpu_compute_rhs_z4c_common_launch(
         chi_rhs, trK_rhs, Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs,
         betax_rhs, betay_rhs, betaz_rhs, dtSfx_rhs, dtSfy_rhs, dtSfz_rhs);
 
+    z4c_gamma_d_residual_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1],
+        dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz,
+        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
+        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
+        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
+        Gmx_d, Gmy_d, Gmz_d);
+
+    gpu_ricci_gamma_launch(
+        stream, ex, pex, X, Y, Z, chi,
+        dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz,
+        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
+        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
+        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
+        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz, symmetry);
+
     z4c_base_constraints_kernel<ghost_width><<<grid, block, smem_size, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
         chi, trKd, trKm, dxx, gxy, gxz, dyy, gyz, dzz,
@@ -1747,7 +1914,7 @@ void gpu_compute_rhs_z4c_common_launch(
 
     z4c_finalize_kernel<<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], trK, TZ, Lap, Hcon,
-        Gmxcon, Gmycon, Gmzcon,
+        Gmx_d, Gmy_d, Gmz_d,
         trK_rhs, Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, TZ_rhs, enable_damping);
 
     z4c_tz_advection_dissipation_kernel<<<grid_adv, block_adv, 0, stream>>>(
@@ -1756,6 +1923,20 @@ void gpu_compute_rhs_z4c_common_launch(
 
     // Active Z4c_rhs.f90 ignores co and always returns constraints evaluated
     // with the unshifted trK after computing the Z4 RHS.
+#if (ABV == 1)
+    gpu_constraint_bssn_launch(
+        stream, ex, pex, X, Y, Z, chi, trK,
+        dxx, gxy, gxz, dyy, gyz, dzz,
+        Axx, Axy, Axz, Ayy, Ayz, Azz,
+        Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
+        rho, Sx, Sy, Sz,
+        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
+        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
+        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
+        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
+        Hcon, Mxcon, Mycon, Mzcon, Gmxcon, Gmycon, Gmzcon,
+        symmetry);
+#else
     z4c_base_constraints_kernel<ghost_width><<<grid, block, smem_size, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
         chi, trK, trK, dxx, gxy, gxz, dyy, gyz, dzz,
@@ -1765,9 +1946,13 @@ void gpu_compute_rhs_z4c_common_launch(
         Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
         Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
         Hcon, Mxcon, Mycon, Mzcon, Gmxcon, Gmycon, Gmzcon);
+#endif
 
     gpu_manager.free_device_memory(trKd_storage, num_elements, stream);
     gpu_manager.free_device_memory(trKm_storage, num_elements, stream);
+    gpu_manager.free_device_memory(Gmx_d_storage, num_elements, stream);
+    gpu_manager.free_device_memory(Gmy_d_storage, num_elements, stream);
+    gpu_manager.free_device_memory(Gmz_d_storage, num_elements, stream);
 }
 
 } // namespace

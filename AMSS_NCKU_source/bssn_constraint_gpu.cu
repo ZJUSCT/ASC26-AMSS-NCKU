@@ -1,5 +1,6 @@
 #include "bssn_constraint.h"
 #include "bssn_constraint_gpu.cuh"
+#include "gpu_manager.h"
 #include "macrodef.fh"
 
 #include <cuda_runtime.h>
@@ -209,6 +210,7 @@ __global__ void constraint_bssn_kernel(
 #endif
 }
 
+#if (ABV != 1)
 void launch_common(
     cudaStream_t stream, bool shell, int ex[3], int pex[3],
     double* X, double* Y, double* Z,
@@ -259,6 +261,7 @@ void launch_common(
             ham_Res, movx_Res, movy_Res, movz_Res, Gmx_Res, Gmy_Res, Gmz_Res, symmetry, sst);
     }
 }
+#endif
 
 } // namespace
 
@@ -362,6 +365,7 @@ __device__ __forceinline__ double deriv1_comp(
 {
     const int n = ex[Axis];
     const int q = (Axis == 0) ? i : ((Axis == 1) ? j : k);
+    if (i >= ex[0] - 1 || j >= ex[1] - 1 || k >= ex[2] - 1) return 0.0;
     const auto val = [&](int qq) {
         int ii = i, jj = j, kk = k;
         if constexpr (Axis == 0) ii = qq;
@@ -371,14 +375,38 @@ __device__ __forceinline__ double deriv1_comp(
     };
 
     if (n <= 1) return 0.0;
-    if (q >= 2 && q + 2 < n) return (val(q - 2) - 8.0*val(q - 1) + 8.0*val(q + 1) - val(q + 2)) / (12.0*h);
-    if (q > 0 && q + 1 < n) return (val(q + 1) - val(q - 1)) / (2.0*h);
-    if (q == 0) {
-        if (n >= 3) return (-3.0*val(0) + 4.0*val(1) - val(2)) / (2.0*h);
-        return (val(1) - val(0)) / h;
+    if constexpr (ghost_width == 2) {
+        if (q >= 1 && q + 1 < n) return (val(q + 1) - val(q - 1)) / (2.0*h);
+        return 0.0;
+    } else if constexpr (ghost_width == 3) {
+        if (i >= 2 && i + 2 < ex[0] &&
+            j >= 2 && j + 2 < ex[1] &&
+            k >= 2 && k + 2 < ex[2]) {
+            return (val(q - 2) - 8.0*val(q - 1) + 8.0*val(q + 1) - val(q + 2)) / (12.0*h);
+        }
+        if (i >= 1 && i + 1 < ex[0] &&
+            j >= 1 && j + 1 < ex[1] &&
+            k >= 1 && k + 1 < ex[2]) {
+            return (val(q + 1) - val(q - 1)) / (2.0*h);
+        }
+        return 0.0;
     }
-    if (n >= 3) return (3.0*val(n - 1) - 4.0*val(n - 2) + val(n - 3)) / (2.0*h);
-    return (val(n - 1) - val(n - 2)) / h;
+    if (q + 1 >= n) return 0.0;
+    if constexpr (ghost_width >= 5) {
+        if (q >= 4 && q + 4 < n) {
+            return (3.0*val(q - 4) - 32.0*val(q - 3) + 168.0*val(q - 2) - 672.0*val(q - 1)
+                    + 672.0*val(q + 1) - 168.0*val(q + 2) + 32.0*val(q + 3) - 3.0*val(q + 4)) / (840.0*h);
+        }
+    }
+    if constexpr (ghost_width >= 4) {
+        if (q >= 3 && q + 3 < n) {
+            return (-val(q - 3) + 9.0*val(q - 2) - 45.0*val(q - 1)
+                    + 45.0*val(q + 1) - 9.0*val(q + 2) + val(q + 3)) / (60.0*h);
+        }
+    }
+    if (q >= 2 && q + 2 < n) return (val(q - 2) - 8.0*val(q - 1) + 8.0*val(q + 1) - val(q + 2)) / (12.0*h);
+    if (q >= 1 && q + 1 < n) return (val(q + 1) - val(q - 1)) / (2.0*h);
+    return 0.0;
 }
 
 template<int Axis>
@@ -388,6 +416,7 @@ __device__ __forceinline__ double deriv2_comp(
 {
     const int n = ex[Axis];
     const int q = (Axis == 0) ? i : ((Axis == 1) ? j : k);
+    if (i >= ex[0] - 1 || j >= ex[1] - 1 || k >= ex[2] - 1) return 0.0;
     const auto val = [&](int qq) {
         int ii = i, jj = j, kk = k;
         if constexpr (Axis == 0) ii = qq;
@@ -397,9 +426,41 @@ __device__ __forceinline__ double deriv2_comp(
     };
 
     if (n <= 2) return 0.0;
-    if (q > 0 && q + 1 < n) return (val(q - 1) - 2.0*val(q) + val(q + 1)) / (h*h);
-    if (q == 0) return (val(0) - 2.0*val(1) + val(2)) / (h*h);
-    return (val(n - 1) - 2.0*val(n - 2) + val(n - 3)) / (h*h);
+    if constexpr (ghost_width == 2) {
+        if (q >= 1 && q + 1 < n) return (val(q - 1) - 2.0*val(q) + val(q + 1)) / (h*h);
+        return 0.0;
+    } else if constexpr (ghost_width == 3) {
+        if (i >= 2 && i + 2 < ex[0] &&
+            j >= 2 && j + 2 < ex[1] &&
+            k >= 2 && k + 2 < ex[2]) {
+            return (-val(q - 2) + 16.0*val(q - 1) - 30.0*val(q) + 16.0*val(q + 1) - val(q + 2)) / (12.0*h*h);
+        }
+        if (i >= 1 && i + 1 < ex[0] &&
+            j >= 1 && j + 1 < ex[1] &&
+            k >= 1 && k + 1 < ex[2]) {
+            return (val(q - 1) - 2.0*val(q) + val(q + 1)) / (h*h);
+        }
+        return 0.0;
+    }
+    if (q + 1 >= n) return 0.0;
+    if constexpr (ghost_width >= 5) {
+        if (q >= 4 && q + 4 < n) {
+            return (-9.0*val(q - 4) + 128.0*val(q - 3) - 1008.0*val(q - 2) + 8064.0*val(q - 1)
+                    - 14350.0*val(q) + 8064.0*val(q + 1) - 1008.0*val(q + 2) + 128.0*val(q + 3)
+                    - 9.0*val(q + 4)) / (5040.0*h*h);
+        }
+    }
+    if constexpr (ghost_width >= 4) {
+        if (q >= 3 && q + 3 < n) {
+            return (2.0*val(q - 3) - 27.0*val(q - 2) + 270.0*val(q - 1) - 490.0*val(q)
+                    + 270.0*val(q + 1) - 27.0*val(q + 2) + 2.0*val(q + 3)) / (180.0*h*h);
+        }
+    }
+    if (q >= 2 && q + 2 < n) {
+        return (-val(q - 2) + 16.0*val(q - 1) - 30.0*val(q) + 16.0*val(q + 1) - val(q + 2)) / (12.0*h*h);
+    }
+    if (q >= 1 && q + 1 < n) return (val(q - 1) - 2.0*val(q) + val(q + 1)) / (h*h);
+    return 0.0;
 }
 
 template<int AxisA, int AxisB>
@@ -420,7 +481,59 @@ __device__ __forceinline__ double cross2_comp(
     const int qa = (AxisA == 0) ? i : ((AxisA == 1) ? j : k);
     const int qb = (AxisB == 0) ? i : ((AxisB == 1) ? j : k);
     const int na = ex[AxisA], nb = ex[AxisB];
-    if (na <= 2 || nb <= 2 || qa <= 0 || qa + 1 >= na || qb <= 0 || qb + 1 >= nb) return 0.0;
+    if (i >= ex[0] - 1 || j >= ex[1] - 1 || k >= ex[2] - 1) return 0.0;
+    if (na <= 2 || nb <= 2) return 0.0;
+    if constexpr (ghost_width >= 5) {
+        if (qa >= 4 && qa + 4 < na && qb >= 4 && qb + 4 < nb) {
+            double sum = 0.0;
+            const int off[8] = {-4, -3, -2, -1, 1, 2, 3, 4};
+            const double c[8] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
+            #pragma unroll
+            for (int b = 0; b < 8; ++b) {
+                #pragma unroll
+                for (int a = 0; a < 8; ++a) {
+                    sum += c[a] * c[b] * val(qa + off[a], qb + off[b]);
+                }
+            }
+            return sum / (705600.0*ha*hb);
+        }
+    }
+    if constexpr (ghost_width >= 4) {
+        if (qa >= 3 && qa + 3 < na && qb >= 3 && qb + 3 < nb) {
+            double sum = 0.0;
+            const int off[6] = {-3, -2, -1, 1, 2, 3};
+            const double c[6] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
+            #pragma unroll
+            for (int b = 0; b < 6; ++b) {
+                #pragma unroll
+                for (int a = 0; a < 6; ++a) {
+                    sum += c[a] * c[b] * val(qa + off[a], qb + off[b]);
+                }
+            }
+            return sum / (3600.0*ha*hb);
+        }
+    }
+    if constexpr (ghost_width == 3) {
+        if (i >= 2 && i + 2 < ex[0] &&
+            j >= 2 && j + 2 < ex[1] &&
+            k >= 2 && k + 2 < ex[2]) {
+            double sum = 0.0;
+            const int off[4] = {-2, -1, 1, 2};
+            const double c[4] = {1.0, -8.0, 8.0, -1.0};
+            #pragma unroll
+            for (int b = 0; b < 4; ++b) {
+                #pragma unroll
+                for (int a = 0; a < 4; ++a) {
+                    sum += c[a] * c[b] * val(qa + off[a], qb + off[b]);
+                }
+            }
+            return sum / (144.0*ha*hb);
+        }
+        if (!(i >= 1 && i + 1 < ex[0] &&
+              j >= 1 && j + 1 < ex[1] &&
+              k >= 1 && k + 1 < ex[2])) return 0.0;
+    }
+    if (qa <= 0 || qa + 1 >= na || qb <= 0 || qb + 1 >= nb) return 0.0;
     return (val(qa + 1, qb + 1) - val(qa + 1, qb - 1) -
             val(qa - 1, qb + 1) + val(qa - 1, qb - 1)) / (4.0*ha*hb);
 }
@@ -726,6 +839,23 @@ __global__ void constraint_bssn_abv1_kernel(
 
 } // namespace
 
+__global__ void bssn_abv1_adm_arrays_kernel(
+    int ex0, int ex1, int ex2, int pex0, int pex1,
+    BssnInput in,
+    double* adm_dxx, double* adm_gxy, double* adm_gxz,
+    double* adm_dyy, double* adm_gyz, double* adm_dzz,
+    double* Kxx, double* Kxy, double* Kxz,
+    double* Kyy, double* Kyz, double* Kzz);
+
+__global__ void bssn_abv1_hamiltonian_from_adm_kernel(
+    int ex0, int ex1, int ex2, int pex0, int pex1, int pex2,
+    const double* X, const double* Y, const double* Z,
+    const double* adm_dxx, const double* adm_gxy, const double* adm_gxz,
+    const double* adm_dyy, const double* adm_gyz, const double* adm_dzz,
+    const double* Kxx, const double* Kxy, const double* Kxz,
+    const double* Kyy, const double* Kyz, const double* Kzz,
+    const double* rho, double* ham, int symmetry);
+
 extern "C" void gpu_constraint_bssn_abv1_launch(
     cudaStream_t stream, int ex[3], int pex[3],
     double* X, double* Y, double* Z,
@@ -741,6 +871,8 @@ extern "C" void gpu_constraint_bssn_abv1_launch(
     const int n = ex[0] * ex[1] * ex[2];
     const int block = 128;
     const int grid = (n + block - 1) / block;
+    const size_t num_elements = static_cast<size_t>(pex[0]) * pex[1] * pex[2];
+    GPUManager& gpu_manager = GPUManager::getInstance();
     BssnInput in{chi, trK, dxx, gxy, gxz, dyy, gyz, dzz, Axx, Axy, Axz, Ayy, Ayz, Azz};
     constraint_bssn_abv1_kernel<false><<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
@@ -751,6 +883,39 @@ extern "C" void gpu_constraint_bssn_abv1_launch(
         nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
         in, Gmx, Gmy, Gmz, rho, Sx, Sy, Sz,
         ham, mx, my, mz, Gmx_Res, Gmy_Res, Gmz_Res, symmetry, 0);
+
+    double* adm_dxx = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* adm_gxy = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* adm_gxz = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* adm_dyy = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* adm_gyz = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* adm_dzz = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* Kxx_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* Kxy_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* Kxz_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* Kyy_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* Kyz_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* Kzz_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    bssn_abv1_adm_arrays_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], in,
+        adm_dxx, adm_gxy, adm_gxz, adm_dyy, adm_gyz, adm_dzz,
+        Kxx_tmp, Kxy_tmp, Kxz_tmp, Kyy_tmp, Kyz_tmp, Kzz_tmp);
+    bssn_abv1_hamiltonian_from_adm_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+        X, Y, Z, adm_dxx, adm_gxy, adm_gxz, adm_dyy, adm_gyz, adm_dzz,
+        Kxx_tmp, Kxy_tmp, Kxz_tmp, Kyy_tmp, Kyz_tmp, Kzz_tmp, rho, ham, symmetry);
+    gpu_manager.free_device_memory(adm_dxx, num_elements, stream);
+    gpu_manager.free_device_memory(adm_gxy, num_elements, stream);
+    gpu_manager.free_device_memory(adm_gxz, num_elements, stream);
+    gpu_manager.free_device_memory(adm_dyy, num_elements, stream);
+    gpu_manager.free_device_memory(adm_gyz, num_elements, stream);
+    gpu_manager.free_device_memory(adm_dzz, num_elements, stream);
+    gpu_manager.free_device_memory(Kxx_tmp, num_elements, stream);
+    gpu_manager.free_device_memory(Kxy_tmp, num_elements, stream);
+    gpu_manager.free_device_memory(Kxz_tmp, num_elements, stream);
+    gpu_manager.free_device_memory(Kyy_tmp, num_elements, stream);
+    gpu_manager.free_device_memory(Kyz_tmp, num_elements, stream);
+    gpu_manager.free_device_memory(Kzz_tmp, num_elements, stream);
 }
 
 extern "C" void gpu_constraint_bssn_abv1_ss_launch(
@@ -787,6 +952,88 @@ extern "C" void gpu_constraint_bssn_abv1_ss_launch(
         dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
         in, Gmx, Gmy, Gmz, rho, Sx, Sy, Sz,
         ham, mx, my, mz, Gmx_Res, Gmy_Res, Gmz_Res, symmetry, sst);
+}
+
+__global__ void bssn_abv1_adm_arrays_kernel(
+    int ex0, int ex1, int ex2, int pex0, int pex1,
+    BssnInput in,
+    double* adm_dxx, double* adm_gxy, double* adm_gxz,
+    double* adm_dyy, double* adm_gyz, double* adm_dzz,
+    double* Kxx, double* Kxy, double* Kxz,
+    double* Kyy, double* Kyz, double* Kzz)
+{
+    const int n = ex0 * ex1 * ex2;
+    const int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= n) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
+    const int pex[3] = {pex0, pex1, 0};
+    const size_t id = idx3(i, j, k, pex);
+
+    double agxx, agxy, agxz, agyy, agyz, agzz;
+    double kxx, kxy, kxz, kyy, kyz, kzz;
+    d_bssn2adm(in.chi[id] + ONE, in.trK[id],
+               in.dxx[id] + ONE, in.gxy[id], in.gxz[id],
+               in.dyy[id] + ONE, in.gyz[id], in.dzz[id] + ONE,
+               in.Axx[id], in.Axy[id], in.Axz[id],
+               in.Ayy[id], in.Ayz[id], in.Azz[id],
+               agxx, agxy, agxz, agyy, agyz, agzz,
+               kxx, kxy, kxz, kyy, kyz, kzz);
+    adm_dxx[id] = agxx - ONE;
+    adm_gxy[id] = agxy;
+    adm_gxz[id] = agxz;
+    adm_dyy[id] = agyy - ONE;
+    adm_gyz[id] = agyz;
+    adm_dzz[id] = agzz - ONE;
+    Kxx[id] = kxx;
+    Kxy[id] = kxy;
+    Kxz[id] = kxz;
+    Kyy[id] = kyy;
+    Kyz[id] = kyz;
+    Kzz[id] = kzz;
+}
+
+__global__ void bssn_abv1_hamiltonian_from_adm_kernel(
+    int ex0, int ex1, int ex2, int pex0, int pex1, int pex2,
+    const double* X, const double* Y, const double* Z,
+    const double* adm_dxx, const double* adm_gxy, const double* adm_gxz,
+    const double* adm_dyy, const double* adm_gyz, const double* adm_dzz,
+    const double* Kxx, const double* Kxy, const double* Kxz,
+    const double* Kyy, const double* Kyz, const double* Kzz,
+    const double* rho, double* ham, int symmetry)
+{
+    const int n = ex0 * ex1 * ex2;
+    const int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= n) return;
+    int i, j, k;
+    linear_to_ijk(tid, ex0, ex1, i, j, k);
+    const int ex[3] = {ex0, ex1, ex2};
+    const int pex[3] = {pex0, pex1, pex2};
+    const size_t id = idx3(i, j, k, pex);
+
+    double Gxxx, Gxxy, Gxxz, Gxyy, Gxyz, Gxzz;
+    double Gyxx, Gyxy, Gyxz, Gyyy, Gyyz, Gyzz;
+    double Gzxx, Gzxy, Gzxz, Gzyy, Gzyz, Gzzz;
+    double Rxx, Rxy, Rxz, Ryy, Ryz, Rzz;
+    d_adm_ricci_gamma_point<ghost_width>(
+        ex, pex, i, j, k, id, X, Y, Z,
+        adm_dxx, adm_gxy, adm_gxz, adm_dyy, adm_gyz, adm_dzz,
+        Gxxx, Gxxy, Gxxz, Gxyy, Gxyz, Gxzz,
+        Gyxx, Gyxy, Gyxz, Gyyy, Gyyz, Gyzz,
+        Gzxx, Gzxy, Gzxz, Gzyy, Gzyz, Gzzz,
+        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz, symmetry);
+
+    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    invert_metric(adm_dxx[id] + ONE, adm_gxy[id], adm_gxz[id],
+                  adm_dyy[id] + ONE, adm_gyz[id], adm_dzz[id] + ONE,
+                  gupxx, gupxy, gupxz, gupyy, gupyz, gupzz);
+    const double trK = gupxx*Kxx[id] + gupyy*Kyy[id] + gupzz*Kzz[id]
+                     + TWO*(gupxy*Kxy[id] + gupxz*Kxz[id] + gupyz*Kyz[id]);
+    ham[id] = gupxx*Rxx + gupyy*Ryy + gupzz*Rzz + TWO*(gupxy*Rxy + gupxz*Rxz + gupyz*Ryz)
+            + trK*trK
+            - contract_symmetric_square(gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
+                                        Kxx[id], Kxy[id], Kxz[id], Kyy[id], Kyz[id], Kzz[id])
+            - F16*CUDART_PI*rho[id];
 }
 void gpu_constraint_bssn_launch(
     cudaStream_t stream, int ex[3], int pex[3], double* X, double* Y, double* Z,
