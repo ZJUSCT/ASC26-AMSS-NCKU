@@ -50,7 +50,7 @@ void gpu_compute_rhs_z4cnot_launch(
     double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
     double* Hcon, double* Mxcon, double* Mycon, double* Mzcon,
     double* Gmxcon, double* Gmycon, double* Gmzcon,
-    int symmetry, int lev, double eps, int co
+    int symmetry, int lev, double eps, int co, double chitiny = 0.0
 );
 
 #endif /* Z4C_RHS_H */
