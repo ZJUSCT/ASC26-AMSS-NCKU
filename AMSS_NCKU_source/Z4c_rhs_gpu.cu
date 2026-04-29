@@ -2,6 +2,7 @@
 #include "bssn_rhs_gpu.cuh"
 #include "Z4c_rhs_gpu.cuh"
 #include "gpu_info.h"
+#include "gpu_manager.h"
 #include "macrodef.fh"
 
 #include <cuda_runtime.h>
@@ -1658,7 +1659,7 @@ void gpu_compute_rhs_z4c_common_launch(
               (ex[1] + block.y - 1) / block.y,
               (ex[2] + block.z - 1) / block.z);
 
-    size_t bytes = static_cast<size_t>(pex[0]) * pex[1] * pex[2] * sizeof(double);
+    const size_t num_elements = static_cast<size_t>(pex[0]) * pex[1] * pex[2];
     const int z4c_ghost_width = z4c_device_ghost_width(ex, pex);
     const int z4c_pad_x_left = z4c_device_pad_x_left(z4c_ghost_width);
     const int ghost_offset = z4c_device_ghost_offset(ex, pex);
@@ -1666,10 +1667,9 @@ void gpu_compute_rhs_z4c_common_launch(
     dim3 grid_pad((pex[0] + block.x - 1) / block.x,
                   (pex[1] + block.y - 1) / block.y,
                   (pex[2] + block.z - 1) / block.z);
-    double* trKd_storage = nullptr;
-    double* trKm_storage = nullptr;
-    cudaMallocAsync(&trKd_storage, bytes, stream);
-    cudaMallocAsync(&trKm_storage, bytes, stream);
+    GPUManager& gpu_manager = GPUManager::getInstance();
+    double* trKd_storage = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    double* trKm_storage = gpu_manager.allocate_device_memory<double>(num_elements, stream);
     double* trKd = trKd_storage + ghost_offset;
     double* trKm = trKm_storage + ghost_offset;
     z4c_build_trkd_kernel<<<grid_pad, block, 0, stream>>>(
@@ -1766,8 +1766,8 @@ void gpu_compute_rhs_z4c_common_launch(
         Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
         Hcon, Mxcon, Mycon, Mzcon, Gmxcon, Gmycon, Gmzcon);
 
-    cudaFreeAsync(trKd_storage, stream);
-    cudaFreeAsync(trKm_storage, stream);
+    gpu_manager.free_device_memory(trKd_storage, num_elements, stream);
+    gpu_manager.free_device_memory(trKm_storage, num_elements, stream);
 }
 
 } // namespace
@@ -1838,10 +1838,11 @@ void gpu_compute_rhs_z4cnot_launch(
     int symmetry, int lev, double eps, int co, double chitiny)
 {
     (void)co;
-    const size_t bytes = static_cast<size_t>(pex[0]) * pex[1] * pex[2] * sizeof(double);
+    const size_t num_elements = static_cast<size_t>(pex[0]) * pex[1] * pex[2];
+    const size_t bytes = num_elements * sizeof(double);
     const int ghost_offset = z4c_device_ghost_offset(ex, pex);
-    double* chi_storage = nullptr;
-    cudaMallocAsync(&chi_storage, bytes, stream);
+    GPUManager& gpu_manager = GPUManager::getInstance();
+    double* chi_storage = gpu_manager.allocate_device_memory<double>(num_elements, stream);
     cudaMemcpyAsync(chi_storage, chi - ghost_offset, bytes, cudaMemcpyDeviceToDevice, stream);
 
     double* chihere = chi_storage + ghost_offset;
@@ -1865,5 +1866,5 @@ void gpu_compute_rhs_z4cnot_launch(
         Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
         Rxx, Rxy, Rxz, Ryy, Ryz, Rzz, Hcon, Mxcon, Mycon, Mzcon, Gmxcon, Gmycon, Gmzcon,
         symmetry, lev, eps, 1);
-    cudaFreeAsync(chi_storage, stream);
+    gpu_manager.free_device_memory(chi_storage, num_elements, stream);
 }
