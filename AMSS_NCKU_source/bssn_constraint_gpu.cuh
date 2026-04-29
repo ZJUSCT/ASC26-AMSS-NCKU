@@ -113,12 +113,9 @@ __device__ __forceinline__ void first_derivs_cart(
     double sym1, double sym2, double sym3, int symmetry,
     int i, int j, int k)
 {
-    const double dX = X[1] - X[0];
-    const double dY = Y[1] - Y[0];
-    const double dZ = Z[1] - Z[0];
-    fx = deriv_axis_safe<0>(ex, pex, f, i, j, k, dX, lower_symmetry_enabled(0, symmetry, X, Y, Z), false, sym1, sym2, sym3);
-    fy = deriv_axis_safe<1>(ex, pex, f, i, j, k, dY, lower_symmetry_enabled(1, symmetry, X, Y, Z), false, sym1, sym2, sym3);
-    fz = deriv_axis_safe<2>(ex, pex, f, i, j, k, dZ, lower_symmetry_enabled(2, symmetry, X, Y, Z), false, sym1, sym2, sym3);
+    d_fderivs_point_gw<GW>(
+        ex, pex, f, &fx, &fy, &fz,
+        X, Y, Z, sym1, sym2, sym3, symmetry, 0, i, j, k);
 }
 
 __device__ __forceinline__ bool shell_lower_symmetry_enabled(
