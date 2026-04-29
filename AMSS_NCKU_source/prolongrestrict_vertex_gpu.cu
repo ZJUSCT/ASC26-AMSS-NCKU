@@ -135,7 +135,7 @@ static inline VertexProlongIndex compute_vertex_prolong_index(
         idx.lbf[d] = (int)std::trunc((llbf[d] - base[d]) / FD[d] + 0.4) + 1;
         idx.lbc[d] = (int)std::trunc((llbc[d] - base[d]) / CD[d] + 0.4) + 1;
         idx.lbp[d] = (int)std::trunc((llbt[d] - base[d]) / FD[d] + 0.4) + 1;
-        idx.ubp[d] = (int)std::trunc((uubt[d] - base[d]) / FD[d] + 0.4);
+        idx.ubp[d] = (int)std::trunc((uubt[d] - base[d]) / FD[d] + 0.4) + 1;
     }
 
     idx.i_start = idx.lbp[0] - idx.lbf[0];
@@ -167,7 +167,7 @@ static inline VertexProlongIndex compute_vertex_prolong_index(
 //    SMEM_X = 4 + 2*GW
 //
 //  Algorithm per output point (i,j,k):
-//    1. Compute global index ii = i + lbf0 - 1 (Fortran-adjusted parity)
+//    1. Compute global index ii = i + lbf0 (0-based, same as cell kernel)
 //    2. For each dimension d, check parity of ii:
 //       - even -> use symmetric coefficient folding (restriction coeffs)
 //       - odd  -> pick middle value (offset GW-1 in stencil)
@@ -235,10 +235,10 @@ __global__ void vertex_prolong_kernel(
     int j = j_start + j_local;
     int k = k_start + k_local;
 
-    // Fortran-style parity: ii = i + lbf - 1
-    int ii = i + lbf0 - 1;
-    int jj = j + lbf1 - 1;
-    int kk = k + lbf2 - 1;
+    // Parity: ii = i + lbf (0-based, same as cell kernel)
+    int ii = i + lbf0;
+    int jj = j + lbf1;
+    int kk = k + lbf2;
 
     // Coarse index (shared with cell formula)
     int cxI_i_0b = ii / 2 - lbc0;
@@ -319,6 +319,7 @@ __global__ void vertex_restrict_kernel(
     int i_start, int j_start, int k_start,
     int lbc0, int lbc1, int lbc2,
     int lbf0, int lbf1, int lbf2,
+    int pextc0, int pextc1,
     int pextf0, int pextf1,
     const double* __restrict__ d_src_f,
     double* __restrict__ d_dst_c,
@@ -340,7 +341,12 @@ __global__ void vertex_restrict_kernel(
     int fine_k = 2 * (k + lbc2) - lbf2 - 1;
 
     // Read from fine grid, write to coarse grid
-    d_dst_c[i] = d_src_f[(fine_k * pextf1 + fine_j) * pextf0 + fine_i];
+    d_dst_c[(k * pextc1 + j) * pextc0 + i] =
+        d_src_f[(fine_k * pextf1 + fine_j) * pextf0 + fine_i];
+
+    // Read from fine grid, write to coarse grid
+    d_dst_c[(k * pextc1 + j) * pextc0 + i] =
+        d_src_f[(fine_k * pextf1 + fine_j) * pextf0 + fine_i];
 }
 
 // -------------------------------------------------------------------
@@ -425,10 +431,10 @@ __global__ void vertex_prolongmix_kernel(
     int j = j_start + j_local;
     int k = k_start + k_local;
 
-    // Fortran-style parity
-    int ii = i + lbf0 - 1;
-    int jj = j + lbf1 - 1;
-    int kk = k + lbf2 - 1;
+    // Parity (0-based: ii = i + lbf)
+    int ii = i + lbf0;
+    int jj = j + lbf1;
+    int kk = k + lbf2;
 
     // Coarse-level index
     int cxI_i = (i + lbf0) / 2;
@@ -737,9 +743,9 @@ __global__ void fused_vertex_prolong_kernel(
         int j = j_start + j_local;
         int k = k_start + k_local;
 
-        int ii = i + lbf0 - 1;
-        int jj = j + lbf1 - 1;
-        int kk = k + lbf2 - 1;
+        int ii = i + lbf0;
+        int jj = j + lbf1;
+        int kk = k + lbf2;
 
         int cxI_i_0b = ii / 2 - lbc0;
         int cxI_j_0b = jj / 2 - lbc1;
@@ -964,6 +970,7 @@ void gpu_vertex_restrict_launch_impl(
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
         lbf[0], lbf[1], lbf[2],
+        pextc[0], pextc[1],
         pextf[0], pextf[1],
         d_src_f, d_dst_c,
         Symmetry
