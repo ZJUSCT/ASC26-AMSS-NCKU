@@ -2,6 +2,8 @@
 #ifndef BSSN_H
 #define BSSN_H
 
+#include <cuda_runtime_api.h>
+
 #ifdef fortran1
 #define f_compute_rhs_bssn compute_rhs_bssn
 #define f_compute_rhs_bssn_ss compute_rhs_bssn_ss
