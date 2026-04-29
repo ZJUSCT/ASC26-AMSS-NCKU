@@ -365,6 +365,10 @@ __device__ __forceinline__ double deriv1_comp(
 {
     const int n = ex[Axis];
     const int q = (Axis == 0) ? i : ((Axis == 1) ? j : k);
+    // Match the CPU ADM-constraint boundary contract: derivatives on the
+    // outermost high-side diagnostic layer are not evaluated with extrapolated
+    // one-sided stencils.  This keeps ABV=1 boundary constraints finite and
+    // numerically close to the CPU reference path.
     if (i >= ex[0] - 1 || j >= ex[1] - 1 || k >= ex[2] - 1) return 0.0;
     const auto val = [&](int qq) {
         int ii = i, jj = j, kk = k;
@@ -416,6 +420,8 @@ __device__ __forceinline__ double deriv2_comp(
 {
     const int n = ex[Axis];
     const int q = (Axis == 0) ? i : ((Axis == 1) ? j : k);
+    // See deriv1_comp: ABV=1 ADM diagnostic boundaries intentionally mirror
+    // the CPU path instead of extrapolating high-side one-sided stencils.
     if (i >= ex[0] - 1 || j >= ex[1] - 1 || k >= ex[2] - 1) return 0.0;
     const auto val = [&](int qq) {
         int ii = i, jj = j, kk = k;
@@ -884,18 +890,20 @@ extern "C" void gpu_constraint_bssn_abv1_launch(
         in, Gmx, Gmy, Gmz, rho, Sx, Sy, Sz,
         ham, mx, my, mz, Gmx_Res, Gmy_Res, Gmz_Res, symmetry, 0);
 
-    double* adm_dxx = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* adm_gxy = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* adm_gxz = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* adm_dyy = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* adm_gyz = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* adm_dzz = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* Kxx_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* Kxy_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* Kxz_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* Kyy_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* Kyz_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
-    double* Kzz_tmp = gpu_manager.allocate_device_memory<double>(num_elements, stream);
+    constexpr int workspace_fields = 12;
+    double* workspace = gpu_manager.allocate_device_memory<double>(workspace_fields * num_elements, stream);
+    double* adm_dxx = workspace + 0 * num_elements;
+    double* adm_gxy = workspace + 1 * num_elements;
+    double* adm_gxz = workspace + 2 * num_elements;
+    double* adm_dyy = workspace + 3 * num_elements;
+    double* adm_gyz = workspace + 4 * num_elements;
+    double* adm_dzz = workspace + 5 * num_elements;
+    double* Kxx_tmp = workspace + 6 * num_elements;
+    double* Kxy_tmp = workspace + 7 * num_elements;
+    double* Kxz_tmp = workspace + 8 * num_elements;
+    double* Kyy_tmp = workspace + 9 * num_elements;
+    double* Kyz_tmp = workspace + 10 * num_elements;
+    double* Kzz_tmp = workspace + 11 * num_elements;
     bssn_abv1_adm_arrays_kernel<<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], in,
         adm_dxx, adm_gxy, adm_gxz, adm_dyy, adm_gyz, adm_dzz,
@@ -904,18 +912,7 @@ extern "C" void gpu_constraint_bssn_abv1_launch(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
         X, Y, Z, adm_dxx, adm_gxy, adm_gxz, adm_dyy, adm_gyz, adm_dzz,
         Kxx_tmp, Kxy_tmp, Kxz_tmp, Kyy_tmp, Kyz_tmp, Kzz_tmp, rho, ham, symmetry);
-    gpu_manager.free_device_memory(adm_dxx, num_elements, stream);
-    gpu_manager.free_device_memory(adm_gxy, num_elements, stream);
-    gpu_manager.free_device_memory(adm_gxz, num_elements, stream);
-    gpu_manager.free_device_memory(adm_dyy, num_elements, stream);
-    gpu_manager.free_device_memory(adm_gyz, num_elements, stream);
-    gpu_manager.free_device_memory(adm_dzz, num_elements, stream);
-    gpu_manager.free_device_memory(Kxx_tmp, num_elements, stream);
-    gpu_manager.free_device_memory(Kxy_tmp, num_elements, stream);
-    gpu_manager.free_device_memory(Kxz_tmp, num_elements, stream);
-    gpu_manager.free_device_memory(Kyy_tmp, num_elements, stream);
-    gpu_manager.free_device_memory(Kyz_tmp, num_elements, stream);
-    gpu_manager.free_device_memory(Kzz_tmp, num_elements, stream);
+    gpu_manager.free_device_memory(workspace, workspace_fields * num_elements, stream);
 }
 
 extern "C" void gpu_constraint_bssn_abv1_ss_launch(
