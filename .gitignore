@@ -11,3 +11,4 @@ report*
 golden/
 *test*/
 CLAUDE.md
+*.o
