@@ -432,24 +432,24 @@ __global__ void vertex_prolongmix_kernel(
     int jj = j + lbf1;
     int kk = k + lbf2;
 
-    // Coarse-level index
-    int cxI_i = (i + lbf0) / 2;
-    int cxI_j = (j + lbf1) / 2;
-    int cxI_k = (k + lbf2) / 2;
+    // Coarse-level index: emulate Fortran's (i_1based + lbf) / 2
+    int cxI_i = (i + 1 + lbf0) / 2;
+    int cxI_j = (j + 1 + lbf1) / 2;
+    int cxI_k = (k + 1 + lbf2) / 2;
 
     // Convert to funi array index: cxI = cxI - lbpc + 1
     cxI_i = cxI_i - lbpc0 + 1;
     cxI_j = cxI_j - lbpc1 + 1;
     cxI_k = cxI_k - lbpc2 + 1;
 
-    // Load local stencil from funi
+    // Load local stencil from funi (same pattern as cell kernel)
     double ya[STENCIL][STENCIL][STENCIL];
     for (int sz = 0; sz < STENCIL; sz++) {
         for (int sy = 0; sy < STENCIL; sy++) {
             for (int sx = 0; sx < STENCIL; sx++) {
-                int src_i = cxI_i - GW + 1 + sx;
-                int src_j = cxI_j - GW + 1 + sy;
-                int src_k = cxI_k - GW + 1 + sz;
+                int src_i = cxI_i - GW + sx;
+                int src_j = cxI_j - GW + sy;
+                int src_k = cxI_k - GW + sz;
                 ya[sz][sy][sx] =
                     d_src_i[(src_k * pexti1 + src_j) * pexti0 + src_i];
             }
@@ -511,14 +511,15 @@ __global__ void vertex_prolongmix_kernel(
     }
 
     // Replace coordinates for dimensions that have fine data
+    // Fortran: X(n) = n - GW (1-based n); GPU 0-based: X[n] = n - GW + 1
     for (int n = cxB[0] + GW - i; n <= cxT[0] + GW - i; n++) {
-        X[n] = (double)(n - GW);
+        X[n] = (double)(n - GW + 1);
     }
     for (int n = cxB[1] + GW - j; n <= cxT[1] + GW - j; n++) {
-        Y[n] = (double)(n - GW);
+        Y[n] = (double)(n - GW + 1);
     }
     for (int n = cxB[2] + GW - k; n <= cxT[2] + GW - k; n++) {
-        Z[n] = (double)(n - GW);
+        Z[n] = (double)(n - GW + 1);
     }
 
     const double* C_V = VertexCoeffs<GW>::prolong();
@@ -1158,12 +1159,12 @@ void gpu_vertex_prolongmix_launch_impl(
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],       // lbc (1-based Fortran)
         lbf[0], lbf[1], lbf[2],       // lbf (1-based Fortran)
-        lbpc[0] + 1, lbpc[1] + 1, lbpc[2] + 1,  // lbpc adjusted (1-based)
+        lbpc[0], lbpc[1], lbpc[2],             // lbpc (adjusted, same as cell)
         ilb[0] - 1, ilb[1] - 1, ilb[2] - 1,     // ilb (0-based C)
         iub[0] - 1, iub[1] - 1, iub[2] - 1,     // iub (0-based C)
-        exti[0], exti[1],             // pexti (padded coarse dims)
-        extf[0], extf[1],             // pextf (padded fine dims)
-        exti[0], exti[1],             // pexti again for funi strides
+        exti[0] + 2*GW, exti[1] + 2*GW,     // pextc (padded coarse dims)
+        extf[0] + 2*GW, extf[1] + 2*GW,     // pextf (padded fine dims)
+        exti[0] + 2*GW, exti[1] + 2*GW,     // pexti (padded funi strides)
         d_src_f, d_src_i, d_dst_f,
         Symmetry
     );
