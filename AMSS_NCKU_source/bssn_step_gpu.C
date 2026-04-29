@@ -23,12 +23,28 @@
 #include "gpu_manager.h"
 #include "helper.h"
 
+// NOTE on restored guards (vs. origin/master baseline):
+//   The fused-kernel optimization on this branch has flattened many guards.
+//   Below we re-introduce the case dispatchers from master so that the file
+//   is no longer hard-wired to a single configuration:
+//       * PSTR=0 single Step_GPU body (only this implementation is migrated)
+//       * MAPBH=0/1, AGM=0/1, SommerType=0/1, RPS=0, With_AHF, WithShell
+//   Paths that depended on the removed CPU/legacy entry points (gpu_rhs(),
+//   gpu_rhs_ss(), ICN routines, PSTR=1/2/3 alternates) are NOT recovered
+//   here -- a #warning marks each spot so anyone reactivating the case has
+//   a starting point.
+
+#if (PSTR != 0)
+#warning "PSTR != 0 alternate Step_GPU implementations were removed during fused-kernel optimization; only PSTR=0 is provided."
+#endif
+
 void bssn_class::Step_GPU(int lev, int YN) {
 	setpbh(BH_num, Porg0, Mass, BH_num_input);
 
 	double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
 // new code 2013-2-15, zjcao
+#if (MAPBH == 1)
 	// for black hole position
 	if (BH_num > 0 && lev == GH->levels - 1) {
 		compute_Porg_rhs(Porg0, Porg_rhs, Sfx0, Sfy0, Sfz0, lev);
@@ -70,6 +86,11 @@ void bssn_class::Step_GPU(int lev, int YN) {
 	{
 		AnalysisStuff(lev, dT_lev);
 	}
+#endif
+
+#ifdef With_AHF
+	AH_Step_Find(lev, dT_lev);
+#endif
 
 	bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
 	double ndeps = numepss;
@@ -87,11 +108,13 @@ void bssn_class::Step_GPU(int lev, int YN) {
 		while (BP) {
 			Block *cg = BP->data;
 			if (myrank == cg->rank) {
+#if (AGM == 0)
 				gpu_enforce_ga_launch(
 					cg->stream, cg->shape, cg->shape_pad,
 					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
 					cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn], cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn]
 				);
+#endif
 
 				gpu_apply_symmetry_bd_fused_launch(
 					cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
@@ -128,7 +151,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					cg->d_fgfs[Sfx_rhs->sgfn], cg->d_fgfs[Sfy_rhs->sgfn], cg->d_fgfs[Sfz_rhs->sgfn],
 					cg->d_fgfs[dtSfx_rhs->sgfn], cg->d_fgfs[dtSfy_rhs->sgfn], cg->d_fgfs[dtSfz_rhs->sgfn],
 					cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
-					cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn], 
+					cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
 					cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
 					cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
 					cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
@@ -136,7 +159,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
 					cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
 					cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
-					cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn], 
+					cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
 					cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
 					cg->d_fgfs[Cons_Ham->sgfn],
 					cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
@@ -167,6 +190,8 @@ void bssn_class::Step_GPU(int lev, int YN) {
                         varl0 = varl0->next; varl = varl->next; varlrhs = varlrhs->next;
                     }
 
+#if (SommerType == 0)
+#ifndef WithShell
                     if (lev == 0) {
                         gpu_fused_sommerfeld_routbam_launch(
                             cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
@@ -174,19 +199,29 @@ void bssn_class::Step_GPU(int lev, int YN) {
                             somm_vars, Symmetry
                         );
                     }
+#endif
+#endif
 
                     gpu_fused_rungekutta4_rout_launch(cg->stream, cg->shape, cg->shape_pad, dT_lev, rk4_vars, iter_count);
 
+#ifndef WithShell
                     if (lev > 0) {
+#endif
                         gpu_fused_sommerfeld_rout_launch(
                             cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
                             Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
                             dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
                             somm_vars, Symmetry, cor // 记得在 Predictor 阶段这里用 pre，Corrector 用 cor
                         );
+#ifndef WithShell
                     }
+#endif
+
+#if (SommerType == 1)
+#warning "SommerType=1 (Shibata) predictor outer-boundary path not migrated to fused GPU kernels; see master AMSS_NCKU_source/bssn_step_gpu.C lines 137-145"
+#endif
                 }
-				
+
 				gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi->sgfn], chitiny);
 			}
 			if (BP == Pp->data->ble)
@@ -195,7 +230,136 @@ void bssn_class::Step_GPU(int lev, int YN) {
 		}
 		Pp = Pp->next;
 	}
+
+#ifdef WithShell
+#warning "WithShell predictor shell-evolution path uses legacy CPU/old-GPU entry points (f_enforce_ga, gpu_rhs_ss, f_sommerfeld_routbam_ss, f_rungekutta4_rout, f_lowerboundset); these were not migrated to fused kernels and need reimplementation if WithShell is enabled."
+	// evolve Shell Patches -- restored from origin/master for reference;
+	// gpu_rhs_ss() and the f_*_ss CPU helpers no longer link cleanly against
+	// the fused-kernel build. Treat this block as a TODO marker.
+	if (lev == 0)
+	{
+		int ERROR = 0;
+		sPp = SH->PatL;
+		while (sPp)
+		{
+			MyList<Block> *BP = sPp->data->blb;
+			int fngfs = sPp->data->fngfs;
+			while (BP)
+			{
+				Block *cg = BP->data;
+				if (myrank == cg->rank)
+				{
+#if (AGM == 0)
+					f_enforce_ga(cg->shape,
+								 cg->fgfs[gxx0->sgfn], cg->fgfs[gxy0->sgfn], cg->fgfs[gxz0->sgfn], cg->fgfs[gyy0->sgfn], cg->fgfs[gyz0->sgfn], cg->fgfs[gzz0->sgfn],
+								 cg->fgfs[Axx0->sgfn], cg->fgfs[Axy0->sgfn], cg->fgfs[Axz0->sgfn], cg->fgfs[Ayy0->sgfn], cg->fgfs[Ayz0->sgfn], cg->fgfs[Azz0->sgfn]);
+#endif
+
+					if (gpu_rhs_ss(CALLED_BY_STEP, myrank, RHS_SS_PARA_CALLED_FIRST_TIME))
+					{
+						cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
+							 << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
+						ERROR = 1;
+					}
+
+					{
+						MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varlrhs = RHSList;
+						while (varl0)
+						{
+							f_sommerfeld_routbam_ss(cg->shape, cg->X[0], cg->X[1], cg->X[2],
+													sPp->data->bbox[0], sPp->data->bbox[1], sPp->data->bbox[2], sPp->data->bbox[3], sPp->data->bbox[4], sPp->data->bbox[5],
+													cg->fgfs[varlrhs->data->sgfn],
+													cg->fgfs[varl0->data->sgfn], varl0->data->propspeed, varl0->data->SoA,
+													Symmetry);
+
+							f_rungekutta4_rout(cg->shape, dT_lev, cg->fgfs[varl0->data->sgfn], cg->fgfs[varl->data->sgfn], cg->fgfs[varlrhs->data->sgfn],
+											   iter_count);
+
+							varl0 = varl0->next;
+							varl = varl->next;
+							varlrhs = varlrhs->next;
+						}
+					}
+					f_lowerboundset(cg->shape, cg->fgfs[phi->sgfn], chitiny);
+				}
+				if (BP == sPp->data->ble)
+					break;
+				BP = BP->next;
+			}
+			sPp = sPp->next;
+		}
+
+		int erh = ERROR;
+		MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+		if (ERROR)
+		{
+			SH->Dump_Data(StateList, 0, PhysTime, dT_lev);
+			if (myrank == 0)
+			{
+				if (ErrorMonitor->outfile)
+					ErrorMonitor->outfile << "find NaN in state variables on Shell Patches at t = " << PhysTime << endl;
+				MPI_Abort(MPI_COMM_WORLD, 1);
+			}
+		}
+	}
+#endif
+
 	Parallel::Sync_GPU(GH->PatL[lev], SynchList_pre, Symmetry);
+
+#ifdef WithShell
+	if (lev == 0)
+	{
+		clock_t prev_clock, curr_clock;
+		if (myrank == 0)
+			curr_clock = clock();
+		SH->Synch(SynchList_pre, Symmetry);
+		if (myrank == 0)
+		{
+			prev_clock = curr_clock;
+			curr_clock = clock();
+			cout << "Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+		}
+	}
+#endif
+
+#if (MAPBH == 0)
+	// for black hole position
+	if (BH_num > 0 && lev == GH->levels - 1)
+	{
+		compute_Porg_rhs(Porg0, Porg_rhs, Sfx0, Sfy0, Sfz0, lev);
+		for (int ithBH = 0; ithBH < BH_num; ithBH++)
+		{
+			f_rungekutta4_scalar(dT_lev, Porg0[ithBH][0], Porg[ithBH][0], Porg_rhs[ithBH][0], iter_count);
+			f_rungekutta4_scalar(dT_lev, Porg0[ithBH][1], Porg[ithBH][1], Porg_rhs[ithBH][1], iter_count);
+			f_rungekutta4_scalar(dT_lev, Porg0[ithBH][2], Porg[ithBH][2], Porg_rhs[ithBH][2], iter_count);
+			if (Symmetry > 0)
+				Porg[ithBH][2] = fabs(Porg[ithBH][2]);
+			if (Symmetry == 2)
+			{
+				Porg[ithBH][0] = fabs(Porg[ithBH][0]);
+				Porg[ithBH][1] = fabs(Porg[ithBH][1]);
+			}
+			if (!finite(Porg[ithBH][0]) || !finite(Porg[ithBH][1]) || !finite(Porg[ithBH][2]))
+			{
+				if (ErrorMonitor->outfile)
+					ErrorMonitor->outfile << "predictor step finds NaN for BH's position from ("
+										  << Porg0[ithBH][0] << "," << Porg0[ithBH][1] << "," << Porg0[ithBH][2] << ")" << endl;
+
+				MyList<var> *DG_List = new MyList<var>(Sfx0);
+				DG_List->insert(Sfx0);
+				DG_List->insert(Sfy0);
+				DG_List->insert(Sfz0);
+				Parallel::Dump_Data(GH->PatL[lev], DG_List, 0, PhysTime, dT_lev);
+				DG_List->clearList();
+			}
+		}
+	}
+	if (lev == a_lev)
+	{
+		AnalysisStuff(lev, dT_lev);
+	}
+#endif
+
 	// corrector
 	for (iter_count = 1; iter_count < 4; iter_count++) {
 		// for RK4: t0, t0+dt/2, t0+dt/2, t0+dt;
@@ -205,13 +369,22 @@ void bssn_class::Step_GPU(int lev, int YN) {
 			MyList<Block> *BP = Pp->data->blb;
 			while (BP) {
 				Block *cg = BP->data;
-				if (myrank == cg->rank) {	
+				if (myrank == cg->rank) {
+#if (AGM == 0)
 					gpu_enforce_ga_launch(
 						cg->stream, cg->shape, cg->shape_pad,
 						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
 						cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn]
 					);
-					
+#elif (AGM == 1)
+					if (iter_count == 3)
+						gpu_enforce_ga_launch(
+							cg->stream, cg->shape, cg->shape_pad,
+							cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
+							cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn]
+						);
+#endif
+
 					gpu_apply_symmetry_bd_fused_launch(
 						cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
 						cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
@@ -243,12 +416,12 @@ void bssn_class::Step_GPU(int lev, int YN) {
 						cg->d_fgfs[Axx1->sgfn], cg->d_fgfs[Axy1->sgfn], cg->d_fgfs[Axz1->sgfn],
 						cg->d_fgfs[Ayy1->sgfn], cg->d_fgfs[Ayz1->sgfn], cg->d_fgfs[Azz1->sgfn],
 						cg->d_fgfs[Gmx1->sgfn], cg->d_fgfs[Gmy1->sgfn], cg->d_fgfs[Gmz1->sgfn],
-						cg->d_fgfs[Lap1->sgfn], 
+						cg->d_fgfs[Lap1->sgfn],
 						cg->d_fgfs[Sfx1->sgfn], cg->d_fgfs[Sfy1->sgfn], cg->d_fgfs[Sfz1->sgfn],
 						cg->d_fgfs[dtSfx1->sgfn], cg->d_fgfs[dtSfy1->sgfn], cg->d_fgfs[dtSfz1->sgfn],
-						cg->d_fgfs[rho->sgfn], 
+						cg->d_fgfs[rho->sgfn],
 						cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
-						cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn], 
+						cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
 						cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
 						cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
 						cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
@@ -256,7 +429,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 						cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
 						cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
 						cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
-						cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn], 
+						cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
 						cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
 						cg->d_fgfs[Cons_Ham->sgfn],
 						cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
@@ -266,14 +439,14 @@ void bssn_class::Step_GPU(int lev, int YN) {
 
 					MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varl1 = SynchList_cor, *varlrhs = RHSList; // we do not check the correspondence here
 					while (varl0) {
-                        FusedRK4Vars rk4_vars; 
+                        FusedRK4Vars rk4_vars;
                         rk4_vars.num_vars = 0;
-                        FusedSommerfeldVars somm_vars; 
+                        FusedSommerfeldVars somm_vars;
                         somm_vars.num_vars = 0;
 
                         while (varl0 && rk4_vars.num_vars < MAX_FUSED_VARS) {
                             rk4_vars.f0[rk4_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
-                            rk4_vars.f1[rk4_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn]; 
+                            rk4_vars.f1[rk4_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn];
                             rk4_vars.f_rhs[rk4_vars.num_vars] = cg->d_fgfs[varlrhs->data->sgfn];
 
                             if (lev == 0) {
@@ -298,6 +471,8 @@ void bssn_class::Step_GPU(int lev, int YN) {
                             varlrhs = varlrhs->next;
                         }
 
+#if (SommerType == 0)
+#ifndef WithShell
                         if (lev == 0) {
                             gpu_fused_sommerfeld_routbam_launch(
                                 cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
@@ -305,20 +480,30 @@ void bssn_class::Step_GPU(int lev, int YN) {
                                 somm_vars, Symmetry
                             );
                         }
+#endif
+#endif
 
                         gpu_fused_rungekutta4_rout_launch(
                             cg->stream, cg->shape, cg->shape_pad, dT_lev,
                             rk4_vars, iter_count
                         );
 
+#ifndef WithShell
                         if (lev > 0) {
+#endif
                             gpu_fused_sommerfeld_rout_launch(
                                 cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
                                 Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
                                 dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
                                 somm_vars, Symmetry, cor
                             );
+#ifndef WithShell
                         }
+#endif
+
+#if (SommerType == 1)
+#warning "SommerType=1 (Shibata) corrector outer-boundary path not migrated to fused GPU kernels; see master AMSS_NCKU_source/bssn_step_gpu.C lines 379-386"
+#endif
                     }
 
 					gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi1->sgfn], chitiny);
@@ -329,7 +514,134 @@ void bssn_class::Step_GPU(int lev, int YN) {
 			}
 			Pp = Pp->next;
 		}
+
+#ifdef WithShell
+#warning "WithShell corrector shell-evolution path uses legacy CPU/old-GPU entry points; needs reimplementation. See master AMSS_NCKU_source/bssn_step_gpu.C lines 420-496 for original code."
+		// evolve Shell Patches -- see predictor section above for the same caveats.
+		if (lev == 0)
+		{
+			int ERROR = 0;
+			sPp = SH->PatL;
+			while (sPp)
+			{
+				MyList<Block> *BP = sPp->data->blb;
+				int fngfs = sPp->data->fngfs;
+				while (BP)
+				{
+					Block *cg = BP->data;
+					if (myrank == cg->rank)
+					{
+#if (AGM == 0)
+						f_enforce_ga(cg->shape,
+									 cg->fgfs[gxx->sgfn], cg->fgfs[gxy->sgfn], cg->fgfs[gxz->sgfn], cg->fgfs[gyy->sgfn], cg->fgfs[gyz->sgfn], cg->fgfs[gzz->sgfn],
+									 cg->fgfs[Axx->sgfn], cg->fgfs[Axy->sgfn], cg->fgfs[Axz->sgfn], cg->fgfs[Ayy->sgfn], cg->fgfs[Ayz->sgfn], cg->fgfs[Azz->sgfn]);
+#elif (AGM == 1)
+						if (iter_count == 3)
+							f_enforce_ga(cg->shape,
+										 cg->fgfs[gxx->sgfn], cg->fgfs[gxy->sgfn], cg->fgfs[gxz->sgfn], cg->fgfs[gyy->sgfn], cg->fgfs[gyz->sgfn], cg->fgfs[gzz->sgfn],
+										 cg->fgfs[Axx->sgfn], cg->fgfs[Axy->sgfn], cg->fgfs[Axz->sgfn], cg->fgfs[Ayy->sgfn], cg->fgfs[Ayz->sgfn], cg->fgfs[Azz->sgfn]);
+#endif
+
+						if (gpu_rhs_ss(CALLED_BY_STEP, myrank, RHS_SS_PARA_CALLED_THEN))
+						{
+							cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
+								 << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
+							ERROR = 1;
+						}
+
+						{
+							MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varl1 = SynchList_cor, *varlrhs = RHSList;
+							while (varl0)
+							{
+								f_sommerfeld_routbam_ss(cg->shape, cg->X[0], cg->X[1], cg->X[2],
+														sPp->data->bbox[0], sPp->data->bbox[1], sPp->data->bbox[2], sPp->data->bbox[3], sPp->data->bbox[4], sPp->data->bbox[5],
+														cg->fgfs[varl1->data->sgfn],
+														cg->fgfs[varl->data->sgfn], varl0->data->propspeed, varl0->data->SoA,
+														Symmetry);
+
+								f_rungekutta4_rout(cg->shape, dT_lev, cg->fgfs[varl0->data->sgfn], cg->fgfs[varl1->data->sgfn], cg->fgfs[varlrhs->data->sgfn],
+												   iter_count);
+
+								varl0 = varl0->next;
+								varl = varl->next;
+								varl1 = varl1->next;
+								varlrhs = varlrhs->next;
+							}
+						}
+						f_lowerboundset(cg->shape, cg->fgfs[phi1->sgfn], chitiny);
+					}
+					if (BP == sPp->data->ble)
+						break;
+					BP = BP->next;
+				}
+				sPp = sPp->next;
+			}
+			int erh = ERROR;
+			MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+			if (ERROR)
+			{
+				SH->Dump_Data(SynchList_pre, 0, PhysTime, dT_lev);
+				if (myrank == 0)
+				{
+					if (ErrorMonitor->outfile)
+						ErrorMonitor->outfile << "find NaN on Shell Patches in RK4 substep#" << iter_count << " variables at t = " << PhysTime << endl;
+					MPI_Abort(MPI_COMM_WORLD, 1);
+				}
+			}
+		}
+#endif
+
 		Parallel::Sync_GPU(GH->PatL[lev], SynchList_cor, Symmetry);
+
+#ifdef WithShell
+		if (lev == 0)
+		{
+			clock_t prev_clock, curr_clock;
+			if (myrank == 0)
+				curr_clock = clock();
+			SH->Synch(SynchList_cor, Symmetry);
+			if (myrank == 0)
+			{
+				prev_clock = curr_clock;
+				curr_clock = clock();
+				cout << "Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+			}
+		}
+#endif
+
+#if (MAPBH == 0)
+		// for black hole position
+		if (BH_num > 0 && lev == GH->levels - 1)
+		{
+			compute_Porg_rhs(Porg, Porg1, Sfx, Sfy, Sfz, lev);
+			for (int ithBH = 0; ithBH < BH_num; ithBH++)
+			{
+				f_rungekutta4_scalar(dT_lev, Porg0[ithBH][0], Porg1[ithBH][0], Porg_rhs[ithBH][0], iter_count);
+				f_rungekutta4_scalar(dT_lev, Porg0[ithBH][1], Porg1[ithBH][1], Porg_rhs[ithBH][1], iter_count);
+				f_rungekutta4_scalar(dT_lev, Porg0[ithBH][2], Porg1[ithBH][2], Porg_rhs[ithBH][2], iter_count);
+				if (Symmetry > 0)
+					Porg1[ithBH][2] = fabs(Porg1[ithBH][2]);
+				if (Symmetry == 2)
+				{
+					Porg1[ithBH][0] = fabs(Porg1[ithBH][0]);
+					Porg1[ithBH][1] = fabs(Porg1[ithBH][1]);
+				}
+				if (!finite(Porg1[ithBH][0]) || !finite(Porg1[ithBH][1]) || !finite(Porg1[ithBH][2]))
+				{
+					if (ErrorMonitor->outfile)
+						ErrorMonitor->outfile << iter_count << " corrector step finds NaN for BH's position from ("
+											  << Porg[ithBH][0] << "," << Porg[ithBH][1] << "," << Porg[ithBH][2] << ")" << endl;
+
+					MyList<var> *DG_List = new MyList<var>(Sfx0);
+					DG_List->insert(Sfx0);
+					DG_List->insert(Sfy0);
+					DG_List->insert(Sfz0);
+					Parallel::Dump_Data(GH->PatL[lev], DG_List, 0, PhysTime, dT_lev);
+					DG_List->clearList();
+				}
+			}
+		}
+#endif
 
 		// swap time level
 		if (iter_count < 3) {
@@ -345,8 +657,63 @@ void bssn_class::Step_GPU(int lev, int YN) {
 				}
 				Pp = Pp->next;
 			}
+
+#ifdef WithShell
+			if (lev == 0)
+			{
+				sPp = SH->PatL;
+				while (sPp)
+				{
+					MyList<Block> *BP = sPp->data->blb;
+					while (BP)
+					{
+						Block *cg = BP->data;
+						cg->swapList(SynchList_pre, SynchList_cor, myrank);
+						if (BP == sPp->data->ble)
+							break;
+						BP = BP->next;
+					}
+					sPp = sPp->next;
+				}
+			}
+#endif
+
+#if (MAPBH == 0)
+			// for black hole position
+			if (BH_num > 0 && lev == GH->levels - 1)
+			{
+				for (int ithBH = 0; ithBH < BH_num; ithBH++)
+				{
+					Porg[ithBH][0] = Porg1[ithBH][0];
+					Porg[ithBH][1] = Porg1[ithBH][1];
+					Porg[ithBH][2] = Porg1[ithBH][2];
+				}
+			}
+#endif
 		}
 	}
+
+#if (RPS == 0)
+	// mesh refinement boundary part
+	RestrictProlong(lev, YN, BB);
+
+#ifdef WithShell
+	if (lev == 0)
+	{
+		clock_t prev_clock, curr_clock;
+		if (myrank == 0)
+			curr_clock = clock();
+		SH->CS_Inter(SynchList_cor, Symmetry);
+		if (myrank == 0)
+		{
+			prev_clock = curr_clock;
+			curr_clock = clock();
+			cout << "CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+		}
+	}
+#endif
+#endif
+
 	// note the data structure before update
 	// SynchList_cor 1   -----------
 	//
@@ -369,6 +736,28 @@ void bssn_class::Step_GPU(int lev, int YN) {
 		}
 		Pp = Pp->next;
 	}
+
+#ifdef WithShell
+	if (lev == 0)
+	{
+		sPp = SH->PatL;
+		while (sPp)
+		{
+			MyList<Block> *BP = sPp->data->blb;
+			while (BP)
+			{
+				Block *cg = BP->data;
+				cg->swapList(StateList, SynchList_cor, myrank);
+				cg->swapList(OldStateList, SynchList_cor, myrank);
+				if (BP == sPp->data->ble)
+					break;
+				BP = BP->next;
+			}
+			sPp = sPp->next;
+		}
+	}
+#endif
+
 	// for black hole position
 	if (BH_num > 0 && lev == GH->levels - 1)
 	{
