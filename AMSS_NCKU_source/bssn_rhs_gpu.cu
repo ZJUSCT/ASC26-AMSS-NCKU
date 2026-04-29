@@ -1312,12 +1312,16 @@ void gpu_compute_rhs_bssn_launch(
 
     // Dynamic shared memory size for K1, K2, K4: 3 tiles of doubles
     constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
-    cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,
-                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
-    cudaFuncSetAttribute(bssn_rhs_eval_kernel<ghost_width, GAUGE>,
-                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
-    cudaFuncSetAttribute(bssn_constraints_kernel<ghost_width>,
-                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+    static bool smem_attr_set = false;
+    if (!smem_attr_set) {
+        cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        cudaFuncSetAttribute(bssn_rhs_eval_kernel<ghost_width, GAUGE>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        cudaFuncSetAttribute(bssn_constraints_kernel<ghost_width>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        smem_attr_set = true;
+    }
 
     // 1. 生成共形几何
     bssn_ricci_kernel<ghost_width><<<grid_legacy, block_legacy, smem_size, stream>>>(
@@ -1416,8 +1420,12 @@ void gpu_ricci_only_launch(
         (ex[2] + block.z - 1) / block.z
     );
     constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
-    cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,
-                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+    static bool smem_attr_set = false;
+    if (!smem_attr_set) {
+        cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        smem_attr_set = true;
+    }
 
     bssn_ricci_kernel<ghost_width><<<grid, block, smem_size, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
@@ -1463,10 +1471,14 @@ void gpu_rhs_rest_launch(
         (ex[2] + block.z - 1) / block.z
     );
     constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
-    cudaFuncSetAttribute(bssn_rhs_eval_kernel<ghost_width, GAUGE>,
-                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
-    cudaFuncSetAttribute(bssn_constraints_kernel<ghost_width>,
-                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+    static bool smem_attr_set = false;
+    if (!smem_attr_set) {
+        cudaFuncSetAttribute(bssn_rhs_eval_kernel<ghost_width, GAUGE>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        cudaFuncSetAttribute(bssn_constraints_kernel<ghost_width>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        smem_attr_set = true;
+    }
 
     // K2: RHS eval
     bssn_rhs_eval_kernel<ghost_width, GAUGE><<<grid, block, smem_size, stream>>>(
@@ -1554,10 +1566,14 @@ void gpu_compute_constraints_only_launch(
 
     // Dynamic shared memory size for K1 and K4: 3 tiles of doubles
     constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
-    cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,
-                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
-    cudaFuncSetAttribute(bssn_constraints_kernel<ghost_width>,
-                         cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+    static bool smem_attr_set = false;
+    if (!smem_attr_set) {
+        cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        cudaFuncSetAttribute(bssn_constraints_kernel<ghost_width>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        smem_attr_set = true;
+    }
 
     // 1. 生成共形几何
     bssn_ricci_kernel<ghost_width><<<grid, block, smem_size, stream>>>(
