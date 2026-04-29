@@ -7,7 +7,11 @@
 #include <iostream>
 #include "gpu_manager.h"
 
-#define MAX_ORDN 6
+#ifdef ghost_width
+#define MAX_ORDN (2 * ghost_width)
+#else
+#define MAX_ORDN 10
+#endif
 #ifndef GPU_DEBUG_PRINT
 #define GPU_DEBUG_PRINT 0
 #endif
@@ -79,16 +83,17 @@ __device__ __forceinline__ double f_at_1b_pad(
 }
 
 __device__ __forceinline__ void get_lagrange_weights(double x, double* w) {
-    const double inv_den[MAX_ORDN] = {
-        -1.0 / 120.0,  1.0 / 24.0, -1.0 / 12.0, 
+    constexpr int LAGRANGE_PTS = 6;
+    const double inv_den[LAGRANGE_PTS] = {
+        -1.0 / 120.0,  1.0 / 24.0, -1.0 / 12.0,
          1.0 / 12.0,  -1.0 / 24.0,  1.0 / 120.0
     };
-    
+
     #pragma unroll
-    for (int i = 0; i < MAX_ORDN; ++i) {
+    for (int i = 0; i < LAGRANGE_PTS; ++i) {
         double num = 1.0;
         #pragma unroll
-        for (int j = 0; j < MAX_ORDN; ++j) {
+        for (int j = 0; j < LAGRANGE_PTS; ++j) {
             if (i != j) num *= (x - (double)j);
         }
         w[i] = num * inv_den[i];

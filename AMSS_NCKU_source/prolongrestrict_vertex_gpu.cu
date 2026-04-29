@@ -1279,12 +1279,6 @@ void gpu_fused_vertex_restrict_launch_impl(
 //  Falls back to ghost_width macro if out of range.
 // ============================================================
 
-static inline int infer_gw(const int* pextc, const int* extc) {
-    int gw = (pextc[0] - extc[0]) / 2;
-    if (gw >= 2 && gw <= 5) return gw;
-    return ghost_width;
-}
-
 void gpu_vertex_prolong3_launch(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
@@ -1293,21 +1287,9 @@ void gpu_vertex_prolong3_launch(
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 ) {
-    int gw = infer_gw(pextc, extc);
-    switch (gw) {
-        case 2: gpu_vertex_prolong_launch_impl<2>(stream,
-            d_src_c, d_dst_f, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry); break;
-        case 3: gpu_vertex_prolong_launch_impl<3>(stream,
-            d_src_c, d_dst_f, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry); break;
-        case 4: gpu_vertex_prolong_launch_impl<4>(stream,
-            d_src_c, d_dst_f, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry); break;
-        case 5: gpu_vertex_prolong_launch_impl<5>(stream,
-            d_src_c, d_dst_f, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry); break;
-    }
+    gpu_vertex_prolong_launch_impl<ghost_width>(stream,
+        d_src_c, d_dst_f, llbc, uubc, extc, pextc,
+        llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry);
 }
 
 void gpu_vertex_restrict3_launch(
@@ -1318,21 +1300,9 @@ void gpu_vertex_restrict3_launch(
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 ) {
-    int gw = infer_gw(pextc, extc);
-    switch (gw) {
-        case 2: gpu_vertex_restrict_launch_impl<2>(stream,
-            d_src_f, d_dst_c, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry); break;
-        case 3: gpu_vertex_restrict_launch_impl<3>(stream,
-            d_src_f, d_dst_c, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry); break;
-        case 4: gpu_vertex_restrict_launch_impl<4>(stream,
-            d_src_f, d_dst_c, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry); break;
-        case 5: gpu_vertex_restrict_launch_impl<5>(stream,
-            d_src_f, d_dst_c, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry); break;
-    }
+    gpu_vertex_restrict_launch_impl<ghost_width>(stream,
+        d_src_f, d_dst_c, llbc, uubc, extc, pextc,
+        llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry);
 }
 
 void gpu_vertex_prolongcopy3_launch(
@@ -1363,24 +1333,9 @@ void gpu_vertex_prolongmix3_launch(
     const double* illb, const double* iuub,
     const double* SoA, int Symmetry
 ) {
-    // exti = extc + 2*GW, extf = 2*extc-1 => extc = (extf+1)/2
-    int extc0 = (extf[0] + 1) / 2;
-    int gw = (exti[0] - extc0) / 2;
-    if (gw < 2 || gw > 5) gw = ghost_width;
-    switch (gw) {
-        case 2: gpu_vertex_prolongmix_launch_impl<2>(stream,
-            d_src_f, d_src_i, d_dst_f, llbc, uubc, llbf, uubf, extf,
-            exti, llbp, uubp, illb, iuub, SoA, Symmetry); break;
-        case 3: gpu_vertex_prolongmix_launch_impl<3>(stream,
-            d_src_f, d_src_i, d_dst_f, llbc, uubc, llbf, uubf, extf,
-            exti, llbp, uubp, illb, iuub, SoA, Symmetry); break;
-        case 4: gpu_vertex_prolongmix_launch_impl<4>(stream,
-            d_src_f, d_src_i, d_dst_f, llbc, uubc, llbf, uubf, extf,
-            exti, llbp, uubp, illb, iuub, SoA, Symmetry); break;
-        case 5: gpu_vertex_prolongmix_launch_impl<5>(stream,
-            d_src_f, d_src_i, d_dst_f, llbc, uubc, llbf, uubf, extf,
-            exti, llbp, uubp, illb, iuub, SoA, Symmetry); break;
-    }
+    gpu_vertex_prolongmix_launch_impl<ghost_width>(stream,
+        d_src_f, d_src_i, d_dst_f, llbc, uubc, llbf, uubf, extf,
+        exti, llbp, uubp, illb, iuub, SoA, Symmetry);
 }
 
 void gpu_fused_vertex_prolong3_launch(
@@ -1391,21 +1346,9 @@ void gpu_fused_vertex_prolong3_launch(
     const double* llbt, const double* uubt,
     int Symmetry
 ) {
-    int gw = infer_gw(pextc, extc);
-    switch (gw) {
-        case 2: gpu_fused_vertex_prolong_launch_impl<2>(stream,
-            vars, d_dst_1d, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, llbt, uubt, Symmetry); break;
-        case 3: gpu_fused_vertex_prolong_launch_impl<3>(stream,
-            vars, d_dst_1d, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, llbt, uubt, Symmetry); break;
-        case 4: gpu_fused_vertex_prolong_launch_impl<4>(stream,
-            vars, d_dst_1d, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, llbt, uubt, Symmetry); break;
-        case 5: gpu_fused_vertex_prolong_launch_impl<5>(stream,
-            vars, d_dst_1d, llbc, uubc, extc, pextc,
-            llbf, uubf, extf, llbt, uubt, Symmetry); break;
-    }
+    gpu_fused_vertex_prolong_launch_impl<ghost_width>(stream,
+        vars, d_dst_1d, llbc, uubc, extc, pextc,
+        llbf, uubf, extf, llbt, uubt, Symmetry);
 }
 
 void gpu_fused_vertex_restrict3_launch(
@@ -1416,21 +1359,7 @@ void gpu_fused_vertex_restrict3_launch(
     const double* llbt, const double* uubt,
     int Symmetry
 ) {
-    // GW = (pextf - extf) / 2
-    int gw = (pextf[0] - extf[0]) / 2;
-    if (gw < 2 || gw > 5) gw = ghost_width;
-    switch (gw) {
-        case 2: gpu_fused_vertex_restrict_launch_impl<2>(stream,
-            vars, d_dst_1d, llbc, uubc, extc,
-            llbf, uubf, extf, pextf, llbt, uubt, Symmetry); break;
-        case 3: gpu_fused_vertex_restrict_launch_impl<3>(stream,
-            vars, d_dst_1d, llbc, uubc, extc,
-            llbf, uubf, extf, pextf, llbt, uubt, Symmetry); break;
-        case 4: gpu_fused_vertex_restrict_launch_impl<4>(stream,
-            vars, d_dst_1d, llbc, uubc, extc,
-            llbf, uubf, extf, pextf, llbt, uubt, Symmetry); break;
-        case 5: gpu_fused_vertex_restrict_launch_impl<5>(stream,
-            vars, d_dst_1d, llbc, uubc, extc,
-            llbf, uubf, extf, pextf, llbt, uubt, Symmetry); break;
-    }
+    gpu_fused_vertex_restrict_launch_impl<ghost_width>(stream,
+        vars, d_dst_1d, llbc, uubc, extc,
+        llbf, uubf, extf, pextf, llbt, uubt, Symmetry);
 }
