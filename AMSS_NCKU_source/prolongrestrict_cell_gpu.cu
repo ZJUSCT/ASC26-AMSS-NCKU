@@ -1005,13 +1005,6 @@ void gpu_prolongcopy_launch_impl(
     int sk_start = kmini - 1;
     int di_start = 0, dj_start = 0, dk_start = 0;
 
-    // Compute output dimensions: exto + 2*ghost_width
-    // exto = ubp - lbp + 1 (fine grid points in target)
-    // The output array funo has dimensions (exto[0]+2*GW, exto[1]+2*GW, exto[2]+2*GW)
-    int exto0 = ubp[0] - lbp[0] + 1 + 2 * ghost_width;
-    int exto1 = ubp[1] - lbp[1] + 1 + 2 * ghost_width;
-    int exto2 = ubp[2] - lbp[2] + 1 + 2 * ghost_width;
-
     int ni = imaxi - imini + 1;
     int nj = jmaxi - jmini + 1;
     int nk = kmaxi - kmini + 1;
