@@ -1018,17 +1018,6 @@ void gpu_prolongcopy_launch_impl(
 
     if (ni <= 0 || nj <= 0 || nk <= 0) return;
 
-    // Zero-fill the output first (handles boundary zero-padding)
-    size_t total_out = (size_t)extf[0] * extf[1] * extf[2];
-    // Output is funo which is exto+2*GW sized, stored in d_dst_f region
-    // We use pextf for the stride
-    // Actually the output array is the padded fine array, just memset the target region
-    // For simplicity, zero the output region
-    for (int dk = 0; dk < nk; dk++) {
-        for (int dj = 0; dj < nj; dj++) {
-            // This is too slow for host, just launch kernel with bounds check
-        }
-    }
     // Kernel handles out-of-bounds via the source/dest index mapping
     dim3 block(8, 8, 4);
     dim3 grid((ni + block.x - 1) / block.x,

@@ -696,8 +696,7 @@ __global__ void fused_prolong_kernel(
     int lbc0, int lbc1, int lbc2,
     int lbf0, int lbf1, int lbf2,
     int pextc0, int pextc1,
-    int pextf0, int pextf1,
-    int extf0_total, int extf1_total,
+    int extf0, int extf1, int extf2,
     FusedVars vars,
     double* __restrict__ d_dst_1d,
     int Symmetry
@@ -729,7 +728,7 @@ __global__ void fused_prolong_kernel(
     int j_local = blockIdx.y * blockDim.y + threadIdx.y;
     int k_local = blockIdx.z * blockDim.z + threadIdx.z;
 
-    int total_per_var = extf0_total * extf1_total * pextf0;
+    int total_per_var = extf0 * extf1 * extf2;
 
     // Pre-compute per-thread values outside the loop
     bool is_valid = (i_local < ni && j_local < nj && k_local < nk);
@@ -758,7 +757,7 @@ __global__ void fused_prolong_kernel(
         smem_j_base = cxI_j_0b - (GW - 1) - base_c_j;
         smem_k_base = cxI_k_0b - (GW - 1) - base_c_k;
 
-        out_idx = (k * pextf1 + j) * pextf0 + i;
+        out_idx = (k * extf1 + j) * extf0 + i;
     }
 
     const double* C_V = VertexCoeffs<GW>::prolong();
@@ -838,7 +837,7 @@ __global__ void fused_restrict_kernel(
     int lbc0, int lbc1, int lbc2,
     int lbf0, int lbf1, int lbf2,
     int pextf0, int pextf1,
-    int extc0_total, int extc1_total, int extc0_padded,
+    int extc0, int extc1, int extc2,
     FusedVars vars,
     double* __restrict__ d_dst_1d,
     int Symmetry
@@ -857,8 +856,8 @@ __global__ void fused_restrict_kernel(
     int fine_j = 2 * (j + lbc1) - lbf1 - 1;
     int fine_k = 2 * (k + lbc2) - lbf2 - 1;
 
-    int total_per_var = extc0_total * extc1_total * extc0_padded;
-    int out_idx = (k * extc1_total + j) * extc0_padded + i;
+    int total_per_var = extc0 * extc1 * extc2;
+    int out_idx = (k * extc1 + j) * extc0 + i;
 
     for (int v = 0; v < vars.num_vars; ++v) {
         d_dst_1d[v * total_per_var + out_idx] =
@@ -1077,7 +1076,7 @@ void gpu_prolongmix_launch_impl(
     double* d_dst_f,         // funf output (same as d_src_f for in-place)
     const double* llbc, const double* uubc,
     const double* llbf, const double* uubf, const int* extf,
-    const int* exti,         // exti = extc + 2*ghost_width dimensions
+    const int* exti,         // exti = interior coarse extent (kernel adds 2*GW for padding)
     const double* llbp, const double* uubp,
     const double* illb, const double* iuub,  // fine grid inner bounds
     const double* SoA, int Symmetry
@@ -1205,8 +1204,7 @@ void gpu_fused_prolong_launch_impl(
         idx.lbc[0], idx.lbc[1], idx.lbc[2],
         idx.lbf[0], idx.lbf[1], idx.lbf[2],
         pextc[0], pextc[1],
-        extf[0], extf[1],
-        extf[0], extf[1],
+        extf[0], extf[1], extf[2],
         vars, d_dst_1d, Symmetry
     );
 }
@@ -1270,7 +1268,7 @@ void gpu_fused_restrict_launch_impl(
         lbc[0], lbc[1], lbc[2],
         lbf[0], lbf[1], lbf[2],
         pextf[0], pextf[1],
-        extc[0], extc[1], extc[0],
+        extc[0], extc[1], extc[2],
         vars, d_dst_1d, Symmetry
     );
 }
