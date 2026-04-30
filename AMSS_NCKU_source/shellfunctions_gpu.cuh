@@ -39,6 +39,7 @@ double d_getcartr_scalar(double R_val)
 __device__ __forceinline__
 double d_getdRdcartr_scalar(double R_val, double cartr_val)
 {
+    (void)R_val;
     double A, B, r0, eps;
     d_shellcordpar(A, B, r0, eps);
     double cmr = cartr_val - r0;
@@ -52,6 +53,7 @@ double d_getdRdcartr_scalar(double R_val, double cartr_val)
 __device__ __forceinline__
 double d_getdRdcartrcartr_scalar(double R_val, double cartr_val)
 {
+    (void)R_val;
     double A, B, r0, eps;
     d_shellcordpar(A, B, r0, eps);
     double cmr = cartr_val - r0;
