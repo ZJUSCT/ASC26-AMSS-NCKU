@@ -1287,7 +1287,7 @@ __global__ void z4c_tz_advection_dissipation_kernel(
 
 void gpu_compute_rhs_z4c_common_launch(
     cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
+    double* chi, double* constraint_chi, double* trK,
     double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
     double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
     double* Gamx, double* Gamy, double* Gamz, double* Lap,
@@ -1432,10 +1432,12 @@ void gpu_compute_rhs_z4c_common_launch(
         symmetry, eps, X, Y, Z, betax, betay, betaz, TZ, TZ_rhs);
 
     // Active Z4c_rhs.f90 ignores co and always returns constraints evaluated
-    // with the unshifted trK after computing the Z4 RHS.
+    // with the unshifted trK after computing the Z4 RHS. The z4cnot wrapper
+    // computes RHS with lowerbounded chi but recomputes final constraints with
+    // the original chi, so keep the final-constraint chi pointer separate.
 #if (ABV == 1)
     gpu_constraint_bssn_launch(
-        stream, ex, pex, X, Y, Z, chi, trK,
+        stream, ex, pex, X, Y, Z, constraint_chi, trK,
         dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz,
         Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
@@ -1447,9 +1449,18 @@ void gpu_compute_rhs_z4c_common_launch(
         Hcon, Mxcon, Mycon, Mzcon, Gmxcon, Gmycon, Gmzcon,
         symmetry);
 #else
+    if (constraint_chi != chi) {
+        gpu_ricci_gamma_launch(
+            stream, ex, pex, X, Y, Z, constraint_chi,
+            dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz,
+            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
+            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
+            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
+            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz, symmetry);
+    }
     z4c_base_constraints_kernel<ghost_width><<<grid, block, smem_size, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev, X, Y, Z,
-        chi, trK, trK, dxx, gxy, gxz, dyy, gyz, dzz,
+        constraint_chi, trK, trK, dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz, Gamx, Gamy, Gamz, rho, Sx, Sy, Sz,
         Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
         Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
@@ -1493,7 +1504,7 @@ void gpu_compute_rhs_z4c_launch(
 {
     (void)co;
     gpu_compute_rhs_z4c_common_launch(
-        stream, ex, pex, T, X, Y, Z, chi, trK,
+        stream, ex, pex, T, X, Y, Z, chi, chi, trK,
         dxx, gxy, gxz, dyy, gyz, dzz, Axx, Axy, Axz, Ayy, Ayz, Azz,
         Gamx, Gamy, Gamz, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz, TZ,
         chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
@@ -1548,7 +1559,7 @@ void gpu_compute_rhs_z4cnot_launch(
         total, chi_storage, chitiny);
 
     gpu_compute_rhs_z4c_common_launch(
-        stream, ex, pex, T, X, Y, Z, chihere, trK,
+        stream, ex, pex, T, X, Y, Z, chihere, chi, trK,
         dxx, gxy, gxz, dyy, gyz, dzz, Axx, Axy, Axz, Ayy, Ayz, Azz,
         Gamx, Gamy, Gamz, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz, TZ,
         chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
