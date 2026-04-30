@@ -63,7 +63,8 @@ void gpu_david_milton_cpbc_ss_launch(
     double *Rxx, double *Rxy, double *Rxz,
     double *Ryy, double *Ryz, double *Rzz,
     double *Gmxcon, double *Gmycon, double *Gmzcon,
-    int Symmetry, double eps, int sst);
+    int Symmetry, double eps, int sst,
+    bool has_outer);
 
 void gpu_david_milton_extroplate_ss_launch(
     cudaStream_t &stream,
@@ -77,7 +78,8 @@ void gpu_david_milton_extroplate_ss_launch(
     double *Gmx, double *Gmy, double *Gmz,
     double *Lap, double *betax, double *betay, double *betaz,
     double *dtSfx, double *dtSfy, double *dtSfz,
-    double zmin, double zmax);
+    double zmin, double zmax,
+    bool has_outer);
 
 extern "C"
 {

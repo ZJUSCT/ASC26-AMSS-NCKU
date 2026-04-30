@@ -493,7 +493,7 @@ __global__ void cpbc_main_kernel(
 
 // =====================================================================
 // Kernel 2: cpbc_zero_rhs_kernel
-//   Zeros all 21 RHS arrays over a given k-range.
+//   Zeros all 25 RHS arrays over a given k-range.
 //   Used for the inner ghost zone (gp=6) before applying CPBC.
 // =====================================================================
 __global__ void cpbc_zero_rhs_kernel(
@@ -668,7 +668,8 @@ void gpu_david_milton_cpbc_ss_launch_impl(
     double *Rxx, double *Rxy, double *Rxz,
     double *Ryy, double *Ryz, double *Rzz,
     double *Gmxcon, double *Gmycon, double *Gmzcon,
-    int Symmetry, double eps, int sst)
+    int Symmetry, double eps, int sst,
+    bool has_outer)
 {
     (void)dtSfx; (void)dtSfy; (void)dtSfz;
     (void)pGamxxx; (void)pGamxxy; (void)pGamxxz;
@@ -683,23 +684,9 @@ void gpu_david_milton_cpbc_ss_launch_impl(
 
     // -----------------------------------------------------------------
     // Compute boundary layer indices on host.
-    // The Fortran layer array uses 1-based indexing.  Here we compute
-    // 0-based k-ranges for the boundary layers.
-    //
-    // Fortran outer: layer(3,3)=ex(3)-CPBC_ghost_width, layer(6,3)=ex(3)-CPBC_ghost_width
-    //   => 0-based: k_start = ex[2]-CPBC_ghost_width-1 .. ex[2]-CPBC_ghost_width-1
-    //      i.e. a single layer at ex[2]-CPBC_ghost_width-1
-    // Fortran gp=6: k from layer(3,6) to layer(6,6) for ghost zone zeroing
-    //   For outer: k from ex[2]-CPBC_ghost_width to ex[2]-1  (0-based)
+    // has_outer is passed from the caller, who determines whether this
+    // patch touches the outer boundary (Fortran: abs(R(ex3)-zmax) < dR).
     // -----------------------------------------------------------------
-
-    // Determine if outer boundary exists.
-    // Fortran: dabs(R(ex(3))-zmax) < dR where dR = R(2)-R(1)
-    // Approximate using z-grid info: check whether the reconstructed
-    // upper endpoint of the z-grid lies within one grid spacing of zmax.
-    double dZ = (ex[2] > 1) ? (zmax - zmin) / (ex[2] - 1) : 0.0;
-    double z_hi = zmin + (ex[2] > 0 ? (ex[2] - 1) * dZ : 0.0);
-    bool has_outer = (ex[2] > 1) && (fabs(z_hi - zmax) < fabs(dZ));
 
     // 0-based k indices:
     // CPBC ghost zone: from (ex[2] - CPBC_ghost_width) to (ex[2] - 1)
@@ -777,7 +764,7 @@ void gpu_david_milton_cpbc_ss_launch_impl(
 
     // -----------------------------------------------------------------
     // Step 3: KO dissipation (if eps > 0)
-    //   Call gpu_kodis_sh_launch for each of the 21 BSSN variables
+    //   Call gpu_kodis_sh_launch for each of the 22 BSSN variables
     //   with the appropriate SoA symmetry flags.
     // -----------------------------------------------------------------
     if (eps > 0.0) {
@@ -897,7 +884,8 @@ void gpu_david_milton_cpbc_ss_launch(
     double *Rxx, double *Rxy, double *Rxz,
     double *Ryy, double *Ryz, double *Rzz,
     double *Gmxcon, double *Gmycon, double *Gmzcon,
-    int Symmetry, double eps, int sst)
+    int Symmetry, double eps, int sst,
+    bool has_outer)
 {
     gpu_david_milton_cpbc_ss_launch_impl<ghost_width>(
         stream, ex, pex,
@@ -930,7 +918,8 @@ void gpu_david_milton_cpbc_ss_launch(
         pGamzyy, pGamzyz, pGamzzz,
         Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
         Gmxcon, Gmycon, Gmzcon,
-        Symmetry, eps, sst);
+        Symmetry, eps, sst,
+        has_outer);
 }
 
 // =====================================================================
@@ -951,9 +940,14 @@ void gpu_david_milton_extroplate_ss_launch(
     double *Gmx, double *Gmy, double *Gmz,
     double *Lap, double *betax, double *betay, double *betaz,
     double *dtSfx, double *dtSfy, double *dtSfz,
-    double zmin, double zmax)
+    double zmin, double zmax,
+    bool has_outer)
 {
     (void)crho; (void)sigma; (void)R;
+    (void)zmin; (void)zmax;
+
+    // Only extrapolate for patches that touch the outer boundary
+    if (!has_outer) return;
 
     // Fortran bounds check: ex(3) > CPBC_ghost_width + (ghost_width*2+1)
     if (ex[2] <= ghost_width + (ghost_width * 2 + 1)) {
