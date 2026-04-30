@@ -1168,9 +1168,10 @@ __global__ void z4c_gamma_tz_gradient_correction_kernel(
     const int imax = ex0 - 1;
     const int jmax = ex1 - 1;
     const int kmax = ex2 - 1;
-    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -2;
-    if (symmetry > 1 && fabs(X[0]) < dX) imin = -2;
-    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -2;
+    constexpr int ORD = ghost_width - 1;
+    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -ORD;
+    if (symmetry > 1 && fabs(X[0]) < dX) imin = -ORD;
+    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -ORD;
 
     __shared__ double smem[TileParams<ghost_width>::Z][TileParams<ghost_width>::Y][TileParams<ghost_width>::X];
     load_field_to_smem<ghost_width>(smem, TZ, dims, pdims, block_i, block_j, block_k, ONE, ONE, ONE);
