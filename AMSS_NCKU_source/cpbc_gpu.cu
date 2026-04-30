@@ -1,5 +1,5 @@
 // =========================================================================
-// cpbc_gpu.cu — CUDA kernels and host launch functions for the
+// cpbc_gpu.cu -- CUDA kernels and host launch functions for the
 //               compactified periodic boundary condition (CPBC) module.
 //
 // Mirrors the Fortran implementations:
@@ -9,6 +9,7 @@
 
 #include "cpbc_gpu.cuh"
 #include "diff_new_sh_gpu.cuh"
+#include "point_diff_new_sh_gpu.cuh"
 #include "derivatives.h"
 
 #include "gpu_manager.h"
@@ -32,70 +33,20 @@ static __constant__ double d_kappa2 = 0.0;
 static __constant__ double d_eta    = 2.0;
 
 // =====================================================================
-// Chain rule helpers: convert shell derivatives to Cartesian
-//
-// d_fderivs_sh_point_gw returns derivatives w.r.t. shell coords (crho,sigma,R).
-// The Fortran code converts these to Cartesian via point_fderivs_shc:
-//   fx = dR/dx * gz + d(crho)/dx * gx + d(sigma)/dx * gy
-// These helpers replicate that conversion.
+// NOTE: Shell-to-Cartesian chain rule conversion is now handled by the
+// proper device functions d_point_fderivs_shc_gw and
+// d_point_fdderivs_shc_gw from point_diff_new_sh_gpu.cuh.
+// These combine shell differentiation and coordinate transformation
+// into a single call, replacing the former manual two-step approach.
 // =====================================================================
-
-__device__ __forceinline__ void shell_to_cart_d1(
-    double gx, double gy, double gz,
-    double drhodx, double drhody, double drhodz,
-    double dsigmadx, double dsigmady, double dsigmadz,
-    double dRdx, double dRdy, double dRdz,
-    double &fx, double &fy, double &fz)
-{
-    fx = dRdx * gz + drhodx * gx + dsigmadx * gy;
-    fy = dRdy * gz + drhody * gx + dsigmady * gy;
-    fz = dRdz * gz + drhodz * gx + dsigmadz * gy;
-}
-
-__device__ __forceinline__ void shell_to_cart_d2(
-    double gx, double gy, double gz,                          // first shell derivs
-    double gxx, double gxy, double gxz, double gyy, double gyz, double gzz, // second shell derivs
-    // first-order Jacobian
-    double drhodx, double drhody, double drhodz,
-    double dsigmadx, double dsigmady, double dsigmadz,
-    double dRdx, double dRdy, double dRdz,
-    // second-order Jacobian
-    double drhodxx, double drhodxy, double drhodxz, double drhodyy, double drhodyz, double drhodzz,
-    double dsigmadxx, double dsigmadxy, double dsigmadxz, double dsigmadyy, double dsigmadyz, double dsigmadzz,
-    double dRdxx, double dRdxy, double dRdxz, double dRdyy, double dRdyz, double dRdzz,
-    // outputs: Cartesian second derivatives
-    double &fxx, double &fxy, double &fxz, double &fyy, double &fyz, double &fzz)
-{
-    fxx = dRdxx*gz + drhodxx*gx + dsigmadxx*gy
-        + dRdx*dRdx*gzz + drhodx*drhodx*gxx + dsigmadx*dsigmadx*gyy
-        + 2.0*(dRdx*drhodx*gxz + dRdx*dsigmadx*gyz + drhodx*dsigmadx*gxy);
-    fyy = dRdyy*gz + drhodyy*gx + dsigmadyy*gy
-        + dRdy*dRdy*gzz + drhody*drhody*gxx + dsigmady*dsigmady*gyy
-        + 2.0*(dRdy*drhody*gxz + dRdy*dsigmady*gyz + drhody*dsigmady*gxy);
-    fzz = dRdzz*gz + drhodzz*gx + dsigmadzz*gy
-        + dRdz*dRdz*gzz + drhodz*drhodz*gxx + dsigmadz*dsigmadz*gyy
-        + 2.0*(dRdz*drhodz*gxz + dRdz*dsigmadz*gyz + drhodz*dsigmadz*gxy);
-    fxy = dRdxy*gz + drhodxy*gx + dsigmadxy*gy
-        + dRdx*dRdy*gzz + drhodx*drhody*gxx + dsigmadx*dsigmady*gyy
-        + dRdx*drhody*gxz + dRdx*dsigmady*gyz + drhodx*dsigmady*gxy
-        + dRdy*drhodx*gxz + dRdy*dsigmadx*gyz + drhody*dsigmadx*gxy;
-    fxz = dRdxz*gz + drhodxz*gx + dsigmadxz*gy
-        + dRdx*dRdz*gzz + drhodx*drhodz*gxx + dsigmadx*dsigmadz*gyy
-        + dRdx*drhodz*gxz + dRdx*dsigmadz*gyz + drhodx*dsigmadz*gxy
-        + dRdz*drhodx*gxz + dRdz*dsigmadx*gyz + drhodz*dsigmadx*gxy;
-    fyz = dRdyz*gz + drhodyz*gx + dsigmadyz*gy
-        + dRdy*dRdz*gzz + drhody*drhodz*gxx + dsigmady*dsigmadz*gyy
-        + dRdy*drhodz*gxz + dRdy*dsigmadz*gyz + drhody*dsigmadz*gxy
-        + dRdz*drhody*gxz + dRdz*dsigmady*gyz + drhodz*dsigmady*gxy;
-}
 
 // =====================================================================
 // Kernel 1: cpbc_main_kernel<GW>
 //   Template on ghost_width GW.
 //   Each thread processes one (i,j,k) point in the boundary layer.
-//   Computes derivatives via d_fderivs_sh_point_gw / d_fdderivs_sh_point_gw,
-//   converts shell derivatives to Cartesian via chain rule,
-//   then calls d_cpbc_point to produce RHS outputs.
+//   Computes derivatives via d_point_fderivs_shc_gw /
+//   d_point_fdderivs_shc_gw which handle shell-to-Cartesian conversion
+//   internally, then calls d_cpbc_point to produce RHS outputs.
 // =====================================================================
 template<int GW>
 __global__ void cpbc_main_kernel(
@@ -167,17 +118,6 @@ __global__ void cpbc_main_kernel(
     int ex[3]  = {ex0, ex1, ex2};
     int pex[3] = {pex0, pex1, pex2};
 
-    // Load Jacobian values at this point (shared by all derivative conversions)
-    double J_drhodx  = drhodx[idx],  J_drhody  = drhody[idx],  J_drhodz  = drhodz[idx];
-    double J_dsigdx  = dsigmadx[idx], J_dsigdy  = dsigmady[idx], J_dsigdz  = dsigmadz[idx];
-    double J_dRdx    = dRdx[idx],    J_dRdy    = dRdy[idx],    J_dRdz    = dRdz[idx];
-    double J_drhodxx = drhodxx[idx], J_drhodxy = drhodxy[idx], J_drhodxz = drhodxz[idx];
-    double J_drhodyy = drhodyy[idx], J_drhodyz = drhodyz[idx], J_drhodzz = drhodzz[idx];
-    double J_dsigdxx = dsigmadxx[idx], J_dsigdxy = dsigmadxy[idx], J_dsigdxz = dsigmadxz[idx];
-    double J_dsigdyy = dsigmadyy[idx], J_dsigdyz = dsigmadyz[idx], J_dsigdzz = dsigmadzz[idx];
-    double J_dRdxx   = dRdxx[idx],   J_dRdxy   = dRdxy[idx],   J_dRdxz   = dRdxz[idx];
-    double J_dRdyy   = dRdyy[idx],   J_dRdyz   = dRdyz[idx],   J_dRdzz   = dRdzz[idx];
-
     // Derived variables
     double alpn1 = Lap[idx] + ONE;
     double chin1 = chi[idx] + ONE;
@@ -187,430 +127,291 @@ __global__ void cpbc_main_kernel(
 
     // -----------------------------------------------------------------
     // First derivatives of 23 BSSN fields
+    // Each call computes shell derivatives and converts to Cartesian
+    // in one step via d_point_fderivs_shc_gw.
     // -----------------------------------------------------------------
 
     // trK: SYM,SYM,SYM
     double Kx, Ky, Kz;
-    {
-        double Kx_s, Ky_s, Kz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, trK, &Kx_s, &Ky_s, &Kz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Kx_s, Ky_s, Kz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Kx, Ky, Kz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, trK, &Kx, &Ky, &Kz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // chi: SYM,SYM,SYM (save shell derivs for 2nd deriv chain rule)
+    // chi: SYM,SYM,SYM
     double chix, chiy, chiz;
-    double chix_s, chiy_s, chiz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, chi, &chix_s, &chiy_s, &chiz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(chix_s, chiy_s, chiz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            chix, chiy, chiz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // Lap: SYM,SYM,SYM (save shell derivs for 2nd deriv chain rule)
+    // Lap: SYM,SYM,SYM
     double Lapx, Lapy, Lapz;
-    double Lapx_s, Lapy_s, Lapz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, Lap, &Lapx_s, &Lapy_s, &Lapz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Lapx_s, Lapy_s, Lapz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Lapx, Lapy, Lapz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Lap, &Lapx, &Lapy, &Lapz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // TZ: SYM,SYM,SYM
     double TZx, TZy, TZz;
-    {
-        double TZx_s, TZy_s, TZz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, TZ, &TZx_s, &TZy_s, &TZz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(TZx_s, TZy_s, TZz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            TZx, TZy, TZz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, TZ, &TZx, &TZy, &TZz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // Gamx: ANTI,SYM,SYM
     double Gamxx, Gamxy, Gamxz;
-    {
-        double Gamxx_s, Gamxy_s, Gamxz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, Gamx, &Gamxx_s, &Gamxy_s, &Gamxz_s,
-            crho, sigma, R, ANTI, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Gamxx_s, Gamxy_s, Gamxz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Gamxx, Gamxy, Gamxz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Gamx, &Gamxx, &Gamxy, &Gamxz,
+        crho, sigma, R, ANTI, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // Gamy: SYM,ANTI,SYM
     double Gamyx, Gamyy, Gamyz;
-    {
-        double Gamyx_s, Gamyy_s, Gamyz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, Gamy, &Gamyx_s, &Gamyy_s, &Gamyz_s,
-            crho, sigma, R, SYM, ANTI, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Gamyx_s, Gamyy_s, Gamyz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Gamyx, Gamyy, Gamyz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Gamy, &Gamyx, &Gamyy, &Gamyz,
+        crho, sigma, R, SYM, ANTI, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // Gamz: SYM,SYM,ANTI
     double Gamzx, Gamzy, Gamzz;
-    {
-        double Gamzx_s, Gamzy_s, Gamzz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, Gamz, &Gamzx_s, &Gamzy_s, &Gamzz_s,
-            crho, sigma, R, SYM, SYM, ANTI, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Gamzx_s, Gamzy_s, Gamzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Gamzx, Gamzy, Gamzz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Gamz, &Gamzx, &Gamzy, &Gamzz,
+        crho, sigma, R, SYM, SYM, ANTI, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // betax: ANTI,SYM,SYM (save shell derivs for 2nd deriv chain rule)
+    // betax: ANTI,SYM,SYM
     double sfxx, sfxy, sfxz;
-    double sfxx_s, sfxy_s, sfxz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, betax, &sfxx_s, &sfxy_s, &sfxz_s,
-            crho, sigma, R, ANTI, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(sfxx_s, sfxy_s, sfxz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            sfxx, sfxy, sfxz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, betax, &sfxx, &sfxy, &sfxz,
+        crho, sigma, R, ANTI, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // betay: SYM,ANTI,SYM (save shell derivs for 2nd deriv chain rule)
+    // betay: SYM,ANTI,SYM
     double sfyx, sfyy, sfyz;
-    double sfyx_s, sfyy_s, sfyz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, betay, &sfyx_s, &sfyy_s, &sfyz_s,
-            crho, sigma, R, SYM, ANTI, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(sfyx_s, sfyy_s, sfyz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            sfyx, sfyy, sfyz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, betay, &sfyx, &sfyy, &sfyz,
+        crho, sigma, R, SYM, ANTI, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // betaz: SYM,SYM,ANTI (save shell derivs for 2nd deriv chain rule)
+    // betaz: SYM,SYM,ANTI
     double sfzx, sfzy, sfzz;
-    double sfzx_s, sfzy_s, sfzz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, betaz, &sfzx_s, &sfzy_s, &sfzz_s,
-            crho, sigma, R, SYM, SYM, ANTI, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(sfzx_s, sfzy_s, sfzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            sfzx, sfzy, sfzz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, betaz, &sfzx, &sfzy, &sfzz,
+        crho, sigma, R, SYM, SYM, ANTI, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // Axx: SYM,SYM,SYM
     double Axxx, Axxy, Axxz;
-    {
-        double Axxx_s, Axxy_s, Axxz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, Axx, &Axxx_s, &Axxy_s, &Axxz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Axxx_s, Axxy_s, Axxz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Axxx, Axxy, Axxz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Axx, &Axxx, &Axxy, &Axxz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // Axy: ANTI,ANTI,SYM
     double Axyx, Axyy, Axyz;
-    {
-        double Axyx_s, Axyy_s, Axyz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, Axy, &Axyx_s, &Axyy_s, &Axyz_s,
-            crho, sigma, R, ANTI, ANTI, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Axyx_s, Axyy_s, Axyz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Axyx, Axyy, Axyz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Axy, &Axyx, &Axyy, &Axyz,
+        crho, sigma, R, ANTI, ANTI, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // Axz: ANTI,SYM,ANTI
     double Axzx, Axzy, Axzz;
-    {
-        double Axzx_s, Axzy_s, Axzz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, Axz, &Axzx_s, &Axzy_s, &Axzz_s,
-            crho, sigma, R, ANTI, SYM, ANTI, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Axzx_s, Axzy_s, Axzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Axzx, Axzy, Axzz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Axz, &Axzx, &Axzy, &Axzz,
+        crho, sigma, R, ANTI, SYM, ANTI, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // Ayy: SYM,SYM,SYM
     double Ayyx, Ayyy, Ayyz;
-    {
-        double Ayyx_s, Ayyy_s, Ayyz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, Ayy, &Ayyx_s, &Ayyy_s, &Ayyz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Ayyx_s, Ayyy_s, Ayyz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Ayyx, Ayyy, Ayyz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Ayy, &Ayyx, &Ayyy, &Ayyz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // Ayz: SYM,ANTI,ANTI
     double Ayzx, Ayzy, Ayzz;
-    {
-        double Ayzx_s, Ayzy_s, Ayzz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, Ayz, &Ayzx_s, &Ayzy_s, &Ayzz_s,
-            crho, sigma, R, SYM, ANTI, ANTI, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Ayzx_s, Ayzy_s, Ayzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Ayzx, Ayzy, Ayzz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Ayz, &Ayzx, &Ayzy, &Ayzz,
+        crho, sigma, R, SYM, ANTI, ANTI, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // Azz: SYM,SYM,SYM
     double Azzx, Azzy, Azzz;
-    {
-        double Azzx_s, Azzy_s, Azzz_s;
-        d_fderivs_sh_point_gw<GW>(ex, pex, Azz, &Azzx_s, &Azzy_s, &Azzz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(Azzx_s, Azzy_s, Azzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            Azzx, Azzy, Azzz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, Azz, &Azzx, &Azzy, &Azzz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // dxx (= gxx - 1): SYM,SYM,SYM (save shell derivs for 2nd deriv chain rule)
+    // dxx (= gxx - 1): SYM,SYM,SYM
     double gxxx, gxxy, gxxz;
-    double gxxx_s, gxxy_s, gxxz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, dxx, &gxxx_s, &gxxy_s, &gxxz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(gxxx_s, gxxy_s, gxxz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            gxxx, gxxy, gxxz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, dxx, &gxxx, &gxxy, &gxxz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // gxy: ANTI,ANTI,SYM (save shell derivs for 2nd deriv chain rule)
+    // gxy: ANTI,ANTI,SYM
     double gxyx, gxyy, gxyz;
-    double gxyx_s, gxyy_s, gxyz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, gxy, &gxyx_s, &gxyy_s, &gxyz_s,
-            crho, sigma, R, ANTI, ANTI, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(gxyx_s, gxyy_s, gxyz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            gxyx, gxyy, gxyz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, gxy, &gxyx, &gxyy, &gxyz,
+        crho, sigma, R, ANTI, ANTI, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // gxz: ANTI,SYM,ANTI (save shell derivs for 2nd deriv chain rule)
+    // gxz: ANTI,SYM,ANTI
     double gxzx, gxzy, gxzz;
-    double gxzx_s, gxzy_s, gxzz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, gxz, &gxzx_s, &gxzy_s, &gxzz_s,
-            crho, sigma, R, ANTI, SYM, ANTI, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(gxzx_s, gxzy_s, gxzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            gxzx, gxzy, gxzz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, gxz, &gxzx, &gxzy, &gxzz,
+        crho, sigma, R, ANTI, SYM, ANTI, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // dyy (= gyy - 1): SYM,SYM,SYM (save shell derivs for 2nd deriv chain rule)
+    // dyy (= gyy - 1): SYM,SYM,SYM
     double gyyx, gyyy, gyyz;
-    double gyyx_s, gyyy_s, gyyz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, dyy, &gyyx_s, &gyyy_s, &gyyz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(gyyx_s, gyyy_s, gyyz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            gyyx, gyyy, gyyz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, dyy, &gyyx, &gyyy, &gyyz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // gyz: SYM,ANTI,ANTI (save shell derivs for 2nd deriv chain rule)
+    // gyz: SYM,ANTI,ANTI
     double gyzx, gyzy, gyzz;
-    double gyzx_s, gyzy_s, gyzz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, gyz, &gyzx_s, &gyzy_s, &gyzz_s,
-            crho, sigma, R, SYM, ANTI, ANTI, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(gyzx_s, gyzy_s, gyzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            gyzx, gyzy, gyzz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, gyz, &gyzx, &gyzy, &gyzz,
+        crho, sigma, R, SYM, ANTI, ANTI, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
-    // dzz (= gzz - 1): SYM,SYM,SYM (save shell derivs for 2nd deriv chain rule)
+    // dzz (= gzz - 1): SYM,SYM,SYM
     double gzzx, gzzy, gzzz;
-    double gzzx_s, gzzy_s, gzzz_s;
-    {
-        d_fderivs_sh_point_gw<GW>(ex, pex, dzz, &gzzx_s, &gzzy_s, &gzzz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d1(gzzx_s, gzzy_s, gzzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            gzzx, gzzy, gzzz);
-    }
+    d_point_fderivs_shc_gw<GW>(ex, pex, dzz, &gzzx, &gzzy, &gzzz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        gx, gy, gz);
 
     // -----------------------------------------------------------------
-    // Second derivatives (10 fields: Lap, chi, dxx, dyy, dzz, gxy, gxz,
+    // Second derivatives (11 fields: Lap, chi, dxx, dyy, dzz, gxy, gxz,
     //                         gyz, betax, betay, betaz)
+    // Each call computes shell derivatives and converts to Cartesian
+    // in one step via d_point_fdderivs_shc_gw.
     // -----------------------------------------------------------------
 
     // Lap: SYM,SYM,SYM
     double Lapxx, Lapxy, Lapxz, Lapyy, Lapyz, Lapzz;
-    {
-        double Lapxx_s, Lapxy_s, Lapxz_s, Lapyy_s, Lapyz_s, Lapzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, Lap,
-            &Lapxx_s, &Lapxy_s, &Lapxz_s, &Lapyy_s, &Lapyz_s, &Lapzz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(Lapx_s, Lapy_s, Lapz_s,
-            Lapxx_s, Lapxy_s, Lapxz_s, Lapyy_s, Lapyz_s, Lapzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            Lapxx, Lapxy, Lapxz, Lapyy, Lapyz, Lapzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, Lap,
+        &Lapxx, &Lapxy, &Lapxz, &Lapyy, &Lapyz, &Lapzz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // chi: SYM,SYM,SYM
     double chixx, chixy, chixz, chiyy, chiyz, chizz;
-    {
-        double chixx_s, chixy_s, chixz_s, chiyy_s, chiyz_s, chizz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, chi,
-            &chixx_s, &chixy_s, &chixz_s, &chiyy_s, &chiyz_s, &chizz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(chix_s, chiy_s, chiz_s,
-            chixx_s, chixy_s, chixz_s, chiyy_s, chiyz_s, chizz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            chixx, chixy, chixz, chiyy, chiyz, chizz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, chi,
+        &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // dxx: SYM,SYM,SYM
     double gxxxx, gxxxy, gxxxz, gxxyy, gxxyz, gxxzz;
-    {
-        double gxxxx_s, gxxxy_s, gxxxz_s, gxxyy_s, gxxyz_s, gxxzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, dxx,
-            &gxxxx_s, &gxxxy_s, &gxxxz_s, &gxxyy_s, &gxxyz_s, &gxxzz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(gxxx_s, gxxy_s, gxxz_s,
-            gxxxx_s, gxxxy_s, gxxxz_s, gxxyy_s, gxxyz_s, gxxzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            gxxxx, gxxxy, gxxxz, gxxyy, gxxyz, gxxzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, dxx,
+        &gxxxx, &gxxxy, &gxxxz, &gxxyy, &gxxyz, &gxxzz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // dyy: SYM,SYM,SYM
     double gyyxx, gyyxy, gyyxz, gyyyy, gyyyz, gyyzz;
-    {
-        double gyyxx_s, gyyxy_s, gyyxz_s, gyyyy_s, gyyyz_s, gyyzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, dyy,
-            &gyyxx_s, &gyyxy_s, &gyyxz_s, &gyyyy_s, &gyyyz_s, &gyyzz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(gyyx_s, gyyy_s, gyyz_s,
-            gyyxx_s, gyyxy_s, gyyxz_s, gyyyy_s, gyyyz_s, gyyzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            gyyxx, gyyxy, gyyxz, gyyyy, gyyyz, gyyzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, dyy,
+        &gyyxx, &gyyxy, &gyyxz, &gyyyy, &gyyyz, &gyyzz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // dzz: SYM,SYM,SYM
     double gzzxx, gzzxy, gzzxz, gzzyy, gzzyz, gzzzz;
-    {
-        double gzzxx_s, gzzxy_s, gzzxz_s, gzzyy_s, gzzyz_s, gzzzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, dzz,
-            &gzzxx_s, &gzzxy_s, &gzzxz_s, &gzzyy_s, &gzzyz_s, &gzzzz_s,
-            crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(gzzx_s, gzzy_s, gzzz_s,
-            gzzxx_s, gzzxy_s, gzzxz_s, gzzyy_s, gzzyz_s, gzzzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            gzzxx, gzzxy, gzzxz, gzzyy, gzzyz, gzzzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, dzz,
+        &gzzxx, &gzzxy, &gzzxz, &gzzyy, &gzzyz, &gzzzz,
+        crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // gxy: ANTI,ANTI,SYM
     double gxyxx, gxyxy, gxyxz, gxyyy, gxyyz, gxyzz;
-    {
-        double gxyxx_s, gxyxy_s, gxyxz_s, gxyyy_s, gxyyz_s, gxyzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, gxy,
-            &gxyxx_s, &gxyxy_s, &gxyxz_s, &gxyyy_s, &gxyyz_s, &gxyzz_s,
-            crho, sigma, R, ANTI, ANTI, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(gxyx_s, gxyy_s, gxyz_s,
-            gxyxx_s, gxyxy_s, gxyxz_s, gxyyy_s, gxyyz_s, gxyzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            gxyxx, gxyxy, gxyxz, gxyyy, gxyyz, gxyzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, gxy,
+        &gxyxx, &gxyxy, &gxyxz, &gxyyy, &gxyyz, &gxyzz,
+        crho, sigma, R, ANTI, ANTI, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // gxz: ANTI,SYM,ANTI
     double gxzxx, gxzxy, gxzxz, gxzyy, gxzyz, gxzzz;
-    {
-        double gxzxx_s, gxzxy_s, gxzxz_s, gxzyy_s, gxzyz_s, gxzzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, gxz,
-            &gxzxx_s, &gxzxy_s, &gxzxz_s, &gxzyy_s, &gxzyz_s, &gxzzz_s,
-            crho, sigma, R, ANTI, SYM, ANTI, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(gxzx_s, gxzy_s, gxzz_s,
-            gxzxx_s, gxzxy_s, gxzxz_s, gxzyy_s, gxzyz_s, gxzzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            gxzxx, gxzxy, gxzxz, gxzyy, gxzyz, gxzzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, gxz,
+        &gxzxx, &gxzxy, &gxzxz, &gxzyy, &gxzyz, &gxzzz,
+        crho, sigma, R, ANTI, SYM, ANTI, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // gyz: SYM,ANTI,ANTI
     double gyzxx, gyzxy, gyzxz, gyzyy, gyzyz, gyzzz;
-    {
-        double gyzxx_s, gyzxy_s, gyzxz_s, gyzyy_s, gyzyz_s, gyzzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, gyz,
-            &gyzxx_s, &gyzxy_s, &gyzxz_s, &gyzyy_s, &gyzyz_s, &gyzzz_s,
-            crho, sigma, R, SYM, ANTI, ANTI, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(gyzx_s, gyzy_s, gyzz_s,
-            gyzxx_s, gyzxy_s, gyzxz_s, gyzyy_s, gyzyz_s, gyzzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            gyzxx, gyzxy, gyzxz, gyzyy, gyzyz, gyzzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, gyz,
+        &gyzxx, &gyzxy, &gyzxz, &gyzyy, &gyzyz, &gyzzz,
+        crho, sigma, R, SYM, ANTI, ANTI, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // betax: ANTI,SYM,SYM
     double sfxxx, sfxxy, sfxxz, sfxyy, sfxyz, sfxzz;
-    {
-        double sfxxx_s, sfxxy_s, sfxxz_s, sfxyy_s, sfxyz_s, sfxzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, betax,
-            &sfxxx_s, &sfxxy_s, &sfxxz_s, &sfxyy_s, &sfxyz_s, &sfxzz_s,
-            crho, sigma, R, ANTI, SYM, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(sfxx_s, sfxy_s, sfxz_s,
-            sfxxx_s, sfxxy_s, sfxxz_s, sfxyy_s, sfxyz_s, sfxzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            sfxxx, sfxxy, sfxxz, sfxyy, sfxyz, sfxzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, betax,
+        &sfxxx, &sfxxy, &sfxxz, &sfxyy, &sfxyz, &sfxzz,
+        crho, sigma, R, ANTI, SYM, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // betay: SYM,ANTI,SYM
     double sfyxx, sfyxy, sfyxz, sfyyy, sfyyz, sfyzz;
-    {
-        double sfyxx_s, sfyxy_s, sfyxz_s, sfyyy_s, sfyyz_s, sfyzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, betay,
-            &sfyxx_s, &sfyxy_s, &sfyxz_s, &sfyyy_s, &sfyyz_s, &sfyzz_s,
-            crho, sigma, R, SYM, ANTI, SYM, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(sfyx_s, sfyy_s, sfyz_s,
-            sfyxx_s, sfyxy_s, sfyxz_s, sfyyy_s, sfyyz_s, sfyzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            sfyxx, sfyxy, sfyxz, sfyyy, sfyyz, sfyzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, betay,
+        &sfyxx, &sfyxy, &sfyxz, &sfyyy, &sfyyz, &sfyzz,
+        crho, sigma, R, SYM, ANTI, SYM, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // betaz: SYM,SYM,ANTI
     double sfzxx, sfzxy, sfzxz, sfzyy, sfzyz, sfzzz;
-    {
-        double sfzxx_s, sfzxy_s, sfzxz_s, sfzyy_s, sfzyz_s, sfzzz_s;
-        d_fdderivs_sh_point_gw<GW>(ex, pex, betaz,
-            &sfzxx_s, &sfzxy_s, &sfzxz_s, &sfzyy_s, &sfzyz_s, &sfzzz_s,
-            crho, sigma, R, SYM, SYM, ANTI, Symmetry, 0, sst, gx, gy, gz);
-        shell_to_cart_d2(sfzx_s, sfzy_s, sfzz_s,
-            sfzxx_s, sfzxy_s, sfzxz_s, sfzyy_s, sfzyz_s, sfzzz_s,
-            J_drhodx, J_drhody, J_drhodz, J_dsigdx, J_dsigdy, J_dsigdz, J_dRdx, J_dRdy, J_dRdz,
-            J_drhodxx, J_drhodxy, J_drhodxz, J_drhodyy, J_drhodyz, J_drhodzz,
-            J_dsigdxx, J_dsigdxy, J_dsigdxz, J_dsigdyy, J_dsigdyz, J_dsigdzz,
-            J_dRdxx, J_dRdxy, J_dRdxz, J_dRdyy, J_dRdyz, J_dRdzz,
-            sfzxx, sfzxy, sfzxz, sfzyy, sfzyz, sfzzz);
-    }
+    d_point_fdderivs_shc_gw<GW>(ex, pex, betaz,
+        &sfzxx, &sfzxy, &sfzxz, &sfzyy, &sfzyz, &sfzzz,
+        crho, sigma, R, SYM, SYM, ANTI, Symmetry, 0, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
+        gx, gy, gz);
 
     // -----------------------------------------------------------------
     // Call d_cpbc_point to compute the RHS outputs
