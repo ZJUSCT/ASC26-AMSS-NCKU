@@ -18,6 +18,7 @@
 #include <cuda_runtime.h>
 #include <math.h>
 #include <cmath>
+#include <stdio.h>
 
 // ---------------------------------------------------------------------
 // Compile-time constants matching macrodef.fh / Fortran parameters
@@ -107,11 +108,10 @@ __global__ void cpbc_main_kernel(
 {
     int gx = blockIdx.x * blockDim.x + threadIdx.x;
     int gy = blockIdx.y * blockDim.y + threadIdx.y;
-    int gz = blockIdx.z * blockDim.z + threadIdx.z;
+    int gz = k_start + blockIdx.z * blockDim.z + threadIdx.z;
 
-    // Bounds: only iterate over the boundary layer in z
     if (gx >= ex0 || gy >= ex1) return;
-    if (gz < k_start || gz > k_end) return;
+    if (gz > k_end) return;
 
     size_t idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * gz);
 
@@ -528,10 +528,10 @@ __global__ void cpbc_zero_rhs_kernel(
 {
     int gx = blockIdx.x * blockDim.x + threadIdx.x;
     int gy = blockIdx.y * blockDim.y + threadIdx.y;
-    int gz = blockIdx.z * blockDim.z + threadIdx.z;
+    int gz = k_start + blockIdx.z * blockDim.z + threadIdx.z;
 
     if (gx >= ex0 || gy >= ex1) return;
-    if (gz < k_start || gz > k_end) return;
+    if (gz > k_end) return;
 
     size_t idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * gz);
 
@@ -571,7 +571,7 @@ __global__ void repo_extro_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
     double* __restrict__ f,
-    int k_base,      // 0-based start of ghost zone (ex2 - CPBC_ghost_width + 1)
+    int k_base,      // 0-based start of ghost zone (ex2 - ghost_width)
     int tpp,         // 0=Lagrange, 1=CG, 2=extended Lagrange
     int gw)          // ghost_width
 {
@@ -580,33 +580,45 @@ __global__ void repo_extro_kernel(
 
     if (gi >= ex0 || gj >= ex1) return;
 
-    const int NP_slice = pex0 * pex1;
+    const size_t zstride = (size_t)pex0 * pex1;
 
     if (tpp == 0) {
         // Lagrange: NP = ghost_width*2+1
         int NP = gw * 2 + 1;
         for (int k = k_base; k < ex2; ++k) {
             size_t idx = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * k);
-            f[idx] = d_extroplate_lag(NP, &f[(size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * (k - NP))]);
+            double f_local[16];
+            size_t base = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * (k - NP));
+            for (int n = 0; n < NP; ++n)
+                f_local[n] = f[base + n * zstride];
+            f[idx] = d_extroplate_lag(NP, f_local);
         }
     } else if (tpp == 1) {
         // Chebyshev-Gauss: NP = ghost_width*2
         int NP = gw * 2;
         for (int k = k_base; k < ex2; ++k) {
             size_t idx = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * k);
-            f[idx] = d_extroplate_cg(NP, &f[(size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * (k - NP))]);
+            double f_local[16];
+            size_t base = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * (k - NP));
+            for (int n = 0; n < NP; ++n)
+                f_local[n] = f[base + n * zstride];
+            f[idx] = d_extroplate_cg(NP, f_local);
         }
     } else if (tpp == 2) {
         // Extended Lagrange: NP = ghost_width*2+1 + CPBC_ghost_width
-        int NP = gw * 2 + 1 + gw; // CPBC_ghost_width == ghost_width
-        // In-place modification of ghost zone points
-        // The Fortran code modifies f(i,j,ex3-NP+1:ex3), but since we only touch
-        // ghost zone points beyond k_base, we work on the tail of the array.
-        // This case is complex; for now, just do the CG method as default.
-        int NP_cg = gw * 2;
-        for (int k = k_base; k < ex2; ++k) {
-            size_t idx = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * k);
-            f[idx] = d_extroplate_cg(NP_cg, &f[(size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * (k - NP_cg))]);
+        int NP = gw * 2 + 1 + gw;
+        int NI = NP - gw;
+        double f_local[32];
+        // Gather the tail NP values from (ex2-NP) to (ex2-1)
+        size_t base = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * (ex2 - NP));
+        for (int n = 0; n < NP; ++n)
+            f_local[n] = f[base + n * zstride];
+        // In-place modification of ghost zone points via d_extroplate_lag2
+        d_extroplate_lag2(NP, f_local, gw);
+        // Write back the modified ghost zone points (last gw elements)
+        for (int n = NI; n < NP; ++n) {
+            size_t dst = base + n * zstride;
+            f[dst] = f_local[n];
         }
     }
 }
@@ -681,17 +693,13 @@ void gpu_david_milton_cpbc_ss_launch_impl(
     //   For outer: k from ex[2]-CPBC_ghost_width to ex[2]-1  (0-based)
     // -----------------------------------------------------------------
 
-    // Use z array spacing to detect boundary alignment
-    // dZ is approximated from the grid parameters
-    double dZ = (zmax - zmin) / (ex[2] - 1);
-
-    // Determine if outer boundary exists
-    // Fortran: dabs(R(ex(3))-zmax) < dR  where dR = R(2)-R(1)
-    // Since we don't have R on host, approximate using z-grid info:
-    // The outer boundary exists when the grid extends to zmax.
-    bool has_outer = (fabs(zmax - zmin - (ex[2] - 1) * dZ) < 1e-10);
-    // Actually, always assume the grid spans the domain
-    has_outer = true;
+    // Determine if outer boundary exists.
+    // Fortran: dabs(R(ex(3))-zmax) < dR where dR = R(2)-R(1)
+    // Approximate using z-grid info: check whether the reconstructed
+    // upper endpoint of the z-grid lies within one grid spacing of zmax.
+    double dZ = (ex[2] > 1) ? (zmax - zmin) / (ex[2] - 1) : 0.0;
+    double z_hi = zmin + (ex[2] > 0 ? (ex[2] - 1) * dZ : 0.0);
+    bool has_outer = (ex[2] > 1) && (fabs(z_hi - zmax) < fabs(dZ));
 
     // 0-based k indices:
     // CPBC ghost zone: from (ex[2] - CPBC_ghost_width) to (ex[2] - 1)
@@ -946,16 +954,22 @@ void gpu_david_milton_extroplate_ss_launch(
     double zmin, double zmax)
 {
     (void)crho; (void)sigma; (void)R;
-    (void)zmin;
+
+    // Fortran bounds check: ex(3) > CPBC_ghost_width + (ghost_width*2+1)
+    if (ex[2] <= ghost_width + (ghost_width * 2 + 1)) {
+        fprintf(stderr, "repo_extro: ex[2]=%d too small for ghost_width=%d\n",
+                ex[2], ghost_width);
+        return;
+    }
 
     // Use tpp=1 (Chebyshev-Gauss extrapolation) matching Fortran default
     const int tpp = 1;
 
-    // 0-based ghost zone start: ex[2] - CPBC_ghost_width (0-based)
+    // 0-based ghost zone start: ex[2] - ghost_width (0-based)
     // Fortran: k from layer(3,gp)+1 to ex(3), where layer(3,gp) = ex(3)-CPBC_ghost_width
     //   => 1-based k_start = ex(3)-CPBC_ghost_width+1
-    //   => 0-based k_start = ex[2]-CPBC_ghost_width
-    int k_base = ex[2] - ghost_width;  // 0-based first extrapolation k
+    //   => 0-based k_start = ex[2]-ghost_width
+    int k_base = ex[2] - ghost_width;
 
     dim3 block2d(16, 16, 1);
     dim3 grid2d(
@@ -973,8 +987,6 @@ void gpu_david_milton_extroplate_ss_launch(
         Lap, betax, betay, betaz,
         dtSfx, dtSfy, dtSfz
     };
-
-    (void)zmax;  // boundary detection handled via k_base
 
     for (int v = 0; v < 25; ++v) {
         repo_extro_kernel<<<grid2d, block2d, 0, stream>>>(
