@@ -25,6 +25,8 @@
 #include <cmath>
 #include <cstdio>
 
+#ifdef Vertex
+
 // ============================================================
 //  1. Constant Memory Coefficients
 //
@@ -157,7 +159,7 @@ static inline VertexProlongIndex compute_vertex_prolong_index(
 // ============================================================
 
 // -------------------------------------------------------------------
-//  vertex_prolong_kernel<GW>
+//  prolong_kernel<GW>
 //
 //  Vertex prolongation kernel with parity-based interpolation.
 //
@@ -174,7 +176,7 @@ static inline VertexProlongIndex compute_vertex_prolong_index(
 //    3. Fully-folded 3D interpolation across all parities.
 // -------------------------------------------------------------------
 template<int GW>
-__global__ void vertex_prolong_kernel(
+__global__ void prolong_kernel(
     int ni, int nj, int nk,
     int i_start, int j_start, int k_start,
     int lbc0, int lbc1, int lbc2,
@@ -307,14 +309,14 @@ __global__ void vertex_prolong_kernel(
 }
 
 // -------------------------------------------------------------------
-//  vertex_restrict_kernel
+//  restrict_kernel
 //
 //  Vertex restriction is a direct copy: each coarse point maps to
 //  a specific fine point. No interpolation or shared memory needed.
 //
 //  Mapping: fine_C = 2*(coarse_C + lbc) - lbf - 1
 // -------------------------------------------------------------------
-__global__ void vertex_restrict_kernel(
+__global__ void restrict_kernel(
     int ni, int nj, int nk,
     int i_start, int j_start, int k_start,
     int lbc0, int lbc1, int lbc2,
@@ -346,7 +348,7 @@ __global__ void vertex_restrict_kernel(
 }
 
 // -------------------------------------------------------------------
-//  vertex_prolongcopy_kernel
+//  prolongcopy_kernel
 //
 //  Block copy from coarse grid to fine grid output with ghost zone.
 //  Each thread copies one element from src_c[imini+i, jmini+j, kmini+k]
@@ -354,7 +356,7 @@ __global__ void vertex_restrict_kernel(
 //
 //  The host precomputes imini/imaxi etc. using vertex CD/FD formulas.
 // -------------------------------------------------------------------
-__global__ void vertex_prolongcopy_kernel(
+__global__ void prolongcopy_kernel(
     int ni, int nj, int nk,
     int imini, int jmini, int kmini,
     int dst_x_offset, int dst_y_offset, int dst_z_offset,
@@ -384,7 +386,7 @@ __global__ void vertex_prolongcopy_kernel(
 }
 
 // -------------------------------------------------------------------
-//  vertex_prolongmix_kernel<GW>
+//  prolongmix_kernel<GW>
 //
 //  Mixed prolongation for points where exactly 2 of 3 dimensions
 //  have fine-grid data available. The remaining dimension uses
@@ -399,7 +401,7 @@ __global__ void vertex_prolongcopy_kernel(
 //    4. Call polint_device for the remaining dimension at x=0
 // -------------------------------------------------------------------
 template<int GW>
-__global__ void vertex_prolongmix_kernel(
+__global__ void prolongmix_kernel(
     int ni, int nj, int nk,
     int i_start, int j_start, int k_start,
     int lbc0, int lbc1, int lbc2,
@@ -681,14 +683,14 @@ __global__ void vertex_prolongmix_kernel(
 }
 
 // -------------------------------------------------------------------
-//  fused_vertex_prolong_kernel<GW>
+//  fused_prolong_kernel<GW>
 //
-//  Same as vertex_prolong_kernel<GW> but loops over vars.num_vars.
+//  Same as prolong_kernel<GW> but loops over vars.num_vars.
 //  Loads smem from vars.ptrs[v] each iteration.
 //  Writes to d_dst_1d[v * total_per_var + out_idx].
 // -------------------------------------------------------------------
 template<int GW>
-__global__ void fused_vertex_prolong_kernel(
+__global__ void fused_prolong_kernel(
     int ni, int nj, int nk,
     int i_start, int j_start, int k_start,
     int lbc0, int lbc1, int lbc2,
@@ -825,12 +827,12 @@ __global__ void fused_vertex_prolong_kernel(
 }
 
 // -------------------------------------------------------------------
-//  fused_vertex_restrict_kernel
+//  fused_restrict_kernel
 //
-//  Same as vertex_restrict_kernel but loops over vars.num_vars.
+//  Same as restrict_kernel but loops over vars.num_vars.
 //  Direct copy per variable, no interpolation needed.
 // -------------------------------------------------------------------
-__global__ void fused_vertex_restrict_kernel(
+__global__ void fused_restrict_kernel(
     int ni, int nj, int nk,
     int i_start, int j_start, int k_start,
     int lbc0, int lbc1, int lbc2,
@@ -869,13 +871,13 @@ __global__ void fused_vertex_restrict_kernel(
 // ============================================================
 
 // -------------------------------------------------------------------
-//  gpu_vertex_prolong_launch_impl<GW>
+//  gpu_prolong_launch_impl<GW>
 //
 //  Host launch function for vertex prolongation.
 //  Uses vertex CD/FD: CD = (uubc-llbc)/(extc-1), FD = CD/2.
 // -------------------------------------------------------------------
 template<int GW>
-void gpu_vertex_prolong_launch_impl(
+void gpu_prolong_launch_impl(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -896,7 +898,7 @@ void gpu_vertex_prolong_launch_impl(
     constexpr size_t shmem_bytes =
         (2 + 2 * GW) * (4 + 2 * GW) * (4 + 2 * GW) * sizeof(double);
 
-    vertex_prolong_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
+    prolong_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
         idx.ni, idx.nj, idx.nk,
         idx.i_start, idx.j_start, idx.k_start,
         idx.lbc[0], idx.lbc[1], idx.lbc[2],
@@ -909,13 +911,13 @@ void gpu_vertex_prolong_launch_impl(
 }
 
 // -------------------------------------------------------------------
-//  gpu_vertex_restrict_launch_impl
+//  gpu_restrict_launch_impl
 //
 //  Host launch function for vertex restriction (direct copy).
 //  Uses vertex CD/FD: FD = (uubf-llbf)/(extf-1), CD = 2*FD.
 // -------------------------------------------------------------------
 template<int GW>
-void gpu_vertex_restrict_launch_impl(
+void gpu_restrict_launch_impl(
     cudaStream_t stream,
     const double* d_src_f, double* d_dst_c,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -962,7 +964,7 @@ void gpu_vertex_restrict_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    vertex_restrict_kernel<<<grid, block, 0, stream>>>(
+    restrict_kernel<<<grid, block, 0, stream>>>(
         ni, nj, nk,
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
@@ -975,12 +977,12 @@ void gpu_vertex_restrict_launch_impl(
 }
 
 // -------------------------------------------------------------------
-//  gpu_vertex_prolongcopy_launch_impl
+//  gpu_prolongcopy_launch_impl
 //
 //  Host launch for vertex prolongcopy (block copy with ghost zones).
 //  Uses vertex CD/FD: CD = (uubc-llbc)/(extc-1), FD = CD/2.
 // -------------------------------------------------------------------
-void gpu_vertex_prolongcopy_launch_impl(
+void gpu_prolongcopy_launch_impl(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -1051,7 +1053,7 @@ void gpu_vertex_prolongcopy_launch_impl(
     // imini, jmini, kmini are 1-based Fortran indices into extc array
     // dst_x, dst_y, dst_z are 1-based Fortran indices into output array
     // Kernel expects 0-based indices
-    vertex_prolongcopy_kernel<<<grid, block, 0, stream>>>(
+    prolongcopy_kernel<<<grid, block, 0, stream>>>(
         ni, nj, nk,
         imini - 1, jmini - 1, kmini - 1,  // 0-based src offset
         dst_x - 1, dst_y - 1, dst_z - 1,  // 0-based dst offset
@@ -1062,13 +1064,13 @@ void gpu_vertex_prolongcopy_launch_impl(
 }
 
 // -------------------------------------------------------------------
-//  gpu_vertex_prolongmix_launch_impl<GW>
+//  gpu_prolongmix_launch_impl<GW>
 //
 //  Host launch for vertex prolongmix (mixed interpolation).
 //  Uses vertex CD/FD: FD = (uubf-llbf)/(extf-1), CD = 2*FD.
 // -------------------------------------------------------------------
 template<int GW>
-void gpu_vertex_prolongmix_launch_impl(
+void gpu_prolongmix_launch_impl(
     cudaStream_t stream,
     const double* d_src_f,   // funf (fine grid, in/out)
     const double* d_src_i,   // funi (coarse stencil data with ghost zones)
@@ -1154,7 +1156,7 @@ void gpu_vertex_prolongmix_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    vertex_prolongmix_kernel<GW><<<grid, block, 0, stream>>>(
+    prolongmix_kernel<GW><<<grid, block, 0, stream>>>(
         ni, nj, nk,
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],       // lbc (1-based Fortran)
@@ -1171,10 +1173,10 @@ void gpu_vertex_prolongmix_launch_impl(
 }
 
 // -------------------------------------------------------------------
-//  gpu_fused_vertex_prolong_launch_impl<GW>
+//  gpu_fused_prolong_launch_impl<GW>
 // -------------------------------------------------------------------
 template<int GW>
-void gpu_fused_vertex_prolong_launch_impl(
+void gpu_fused_prolong_launch_impl(
     cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -1197,7 +1199,7 @@ void gpu_fused_vertex_prolong_launch_impl(
     constexpr size_t shmem_bytes =
         (2 + 2 * GW) * (4 + 2 * GW) * (4 + 2 * GW) * sizeof(double);
 
-    fused_vertex_prolong_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
+    fused_prolong_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
         idx.ni, idx.nj, idx.nk,
         idx.i_start, idx.j_start, idx.k_start,
         idx.lbc[0], idx.lbc[1], idx.lbc[2],
@@ -1210,10 +1212,10 @@ void gpu_fused_vertex_prolong_launch_impl(
 }
 
 // -------------------------------------------------------------------
-//  gpu_fused_vertex_restrict_launch_impl
+//  gpu_fused_restrict_launch_impl
 // -------------------------------------------------------------------
 template<int GW>
-void gpu_fused_vertex_restrict_launch_impl(
+void gpu_fused_restrict_launch_impl(
     cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
     const double* llbc, const double* uubc, const int* extc,
@@ -1262,7 +1264,7 @@ void gpu_fused_vertex_restrict_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    fused_vertex_restrict_kernel<<<grid, block, 0, stream>>>(
+    fused_restrict_kernel<<<grid, block, 0, stream>>>(
         ni, nj, nk,
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
@@ -1280,7 +1282,7 @@ void gpu_fused_vertex_restrict_launch_impl(
 //  Falls back to ghost_width macro if out of range.
 // ============================================================
 
-void gpu_vertex_prolong3_launch(
+void gpu_prolong3_launch(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -1288,12 +1290,12 @@ void gpu_vertex_prolong3_launch(
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 ) {
-    gpu_vertex_prolong_launch_impl<ghost_width>(stream,
+    gpu_prolong_launch_impl<ghost_width>(stream,
         d_src_c, d_dst_f, llbc, uubc, extc, pextc,
         llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry);
 }
 
-void gpu_vertex_restrict3_launch(
+void gpu_restrict3_launch(
     cudaStream_t stream,
     const double* d_src_f, double* d_dst_c,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -1301,12 +1303,12 @@ void gpu_vertex_restrict3_launch(
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 ) {
-    gpu_vertex_restrict_launch_impl<ghost_width>(stream,
+    gpu_restrict_launch_impl<ghost_width>(stream,
         d_src_f, d_dst_c, llbc, uubc, extc, pextc,
         llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry);
 }
 
-void gpu_vertex_prolongcopy3_launch(
+void gpu_prolongcopy3_launch(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -1314,7 +1316,7 @@ void gpu_vertex_prolongcopy3_launch(
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 ) {
-    gpu_vertex_prolongcopy_launch_impl(stream,
+    gpu_prolongcopy_launch_impl(stream,
         d_src_c, d_dst_f,
         llbc, uubc, extc, pextc,
         llbf, uubf, extf, pextf,
@@ -1322,24 +1324,24 @@ void gpu_vertex_prolongcopy3_launch(
         SoA, Symmetry);
 }
 
-void gpu_vertex_prolongmix3_launch(
+void gpu_prolongmix3_launch(
     cudaStream_t stream,
     const double* d_src_f,   // funf
     const double* d_src_i,   // funi
     double* d_dst_f,         // funf output
     const double* llbc, const double* uubc,
-    const double* llbf, const double* uubf, const int* extf,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
     const int* exti,
     const double* llbp, const double* uubp,
     const double* illb, const double* iuub,
     const double* SoA, int Symmetry
 ) {
-    gpu_vertex_prolongmix_launch_impl<ghost_width>(stream,
+    gpu_prolongmix_launch_impl<ghost_width>(stream,
         d_src_f, d_src_i, d_dst_f, llbc, uubc, llbf, uubf, extf,
         exti, llbp, uubp, illb, iuub, SoA, Symmetry);
 }
 
-void gpu_fused_vertex_prolong3_launch(
+void gpu_fused_prolong3_launch(
     cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -1347,12 +1349,12 @@ void gpu_fused_vertex_prolong3_launch(
     const double* llbt, const double* uubt,
     int Symmetry
 ) {
-    gpu_fused_vertex_prolong_launch_impl<ghost_width>(stream,
+    gpu_fused_prolong_launch_impl<ghost_width>(stream,
         vars, d_dst_1d, llbc, uubc, extc, pextc,
         llbf, uubf, extf, llbt, uubt, Symmetry);
 }
 
-void gpu_fused_vertex_restrict3_launch(
+void gpu_fused_restrict3_launch(
     cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
     const double* llbc, const double* uubc, const int* extc,
@@ -1360,7 +1362,9 @@ void gpu_fused_vertex_restrict3_launch(
     const double* llbt, const double* uubt,
     int Symmetry
 ) {
-    gpu_fused_vertex_restrict_launch_impl<ghost_width>(stream,
+    gpu_fused_restrict_launch_impl<ghost_width>(stream,
         vars, d_dst_1d, llbc, uubc, extc,
         llbf, uubf, extf, pextf, llbt, uubt, Symmetry);
 }
+
+#endif // Vertex

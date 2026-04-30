@@ -90,11 +90,7 @@ void gpu_fused_restrict3_launch(
     int Symmetry
 );
 
-// ============================================================
-//  Cell GPU prolongcopy3 / prolongmix3 launch functions
-// ============================================================
-
-void gpu_cell_prolongcopy3_launch(
+void gpu_prolongcopy3_launch(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -103,7 +99,7 @@ void gpu_cell_prolongcopy3_launch(
     const double* SoA, int Symmetry
 );
 
-void gpu_cell_prolongmix3_launch(
+void gpu_prolongmix3_launch(
     cudaStream_t stream,
     const double* d_src_f, const double* d_src_i, double* d_dst_f,
     const double* llbc, const double* uubc,
@@ -112,66 +108,6 @@ void gpu_cell_prolongmix3_launch(
     const double* llbp, const double* uubp,
     const double* illb, const double* iuub,
     const double* SoA, int Symmetry
-);
-
-// ============================================================
-//  Vertex GPU launch functions
-// ============================================================
-
-void gpu_vertex_prolong3_launch(
-    cudaStream_t stream,
-    const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
-);
-
-void gpu_vertex_restrict3_launch(
-    cudaStream_t stream,
-    const double* d_src_f, double* d_dst_c,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
-);
-
-void gpu_vertex_prolongcopy3_launch(
-    cudaStream_t stream,
-    const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
-);
-
-void gpu_vertex_prolongmix3_launch(
-    cudaStream_t stream,
-    const double* d_src_f, const double* d_src_i, double* d_dst_f,
-    const double* llbc, const double* uubc,
-    const double* llbf, const double* uubf, const int* extf,
-    const int* exti,
-    const double* llbp, const double* uubp,
-    const double* illb, const double* iuub,
-    const double* SoA, int Symmetry
-);
-
-void gpu_fused_vertex_prolong3_launch(
-    cudaStream_t stream,
-    FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf,
-    const double* llbt, const double* uubt,
-    int Symmetry
-);
-
-void gpu_fused_vertex_restrict3_launch(
-    cudaStream_t stream,
-    FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    int Symmetry
 );
 
 #endif /* PROLONGRESTRICT_H */

@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstdio>
 
+#ifdef Cell
+
 // ============================================================
 //  1. Constant Memory Coefficients for all ghost_width values
 // ============================================================
@@ -931,7 +933,7 @@ void gpu_fused_restrict3_launch(
 //  6. Cell prolongcopy3 kernel and launch
 // ============================================================
 
-__global__ void cell_prolongcopy_kernel(
+__global__ void prolongcopy_kernel(
     int ni, int nj, int nk,
     int src_i_start, int src_j_start, int src_k_start,
     int dst_i_start, int dst_j_start, int dst_k_start,
@@ -958,7 +960,7 @@ __global__ void cell_prolongcopy_kernel(
         d_src_c[(sk * pextc1 + sj) * pextc0 + si];
 }
 
-void gpu_cell_prolongcopy_launch_impl(
+void gpu_prolongcopy_launch_impl(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -1033,7 +1035,7 @@ void gpu_cell_prolongcopy_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    cell_prolongcopy_kernel<<<grid, block, 0, stream>>>(
+    prolongcopy_kernel<<<grid, block, 0, stream>>>(
         ni, nj, nk,
         si_start, sj_start, sk_start,
         di_start, dj_start, dk_start,
@@ -1043,7 +1045,7 @@ void gpu_cell_prolongcopy_launch_impl(
     );
 }
 
-void gpu_cell_prolongcopy3_launch(
+void gpu_prolongcopy3_launch(
     cudaStream_t stream,
     const double* d_src_c, double* d_dst_f,
     const double* llbc, const double* uubc, const int* extc, const int* pextc,
@@ -1051,7 +1053,7 @@ void gpu_cell_prolongcopy3_launch(
     const double* llbt, const double* uubt,
     const double* SoA, int Symmetry
 ) {
-    gpu_cell_prolongcopy_launch_impl(stream,
+    gpu_prolongcopy_launch_impl(stream,
         d_src_c, d_dst_f,
         llbc, uubc, extc, pextc,
         llbf, uubf, extf, pextf,
@@ -1064,7 +1066,7 @@ void gpu_cell_prolongcopy3_launch(
 // ============================================================
 
 template<int GW>
-__global__ void cell_prolongmix_kernel(
+__global__ void prolongmix_kernel(
     int ni, int nj, int nk,
     int i_start, int j_start, int k_start,
     int lbc0, int lbc1, int lbc2,
@@ -1332,7 +1334,7 @@ __global__ void cell_prolongmix_kernel(
 }
 
 template<int GW>
-void gpu_cell_prolongmix_launch_impl(
+void gpu_prolongmix_launch_impl(
     cudaStream_t stream,
     const double* d_src_f, const double* d_src_i, double* d_dst_f,
     const double* llbc, const double* uubc,
@@ -1407,7 +1409,7 @@ void gpu_cell_prolongmix_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    cell_prolongmix_kernel<GW><<<grid, block, 0, stream>>>(
+    prolongmix_kernel<GW><<<grid, block, 0, stream>>>(
         ni, nj, nk,
         i_start, j_start, k_start,
         lbc[0], lbc[1], lbc[2],
@@ -1426,7 +1428,7 @@ void gpu_cell_prolongmix_launch_impl(
     );
 }
 
-void gpu_cell_prolongmix3_launch(
+void gpu_prolongmix3_launch(
     cudaStream_t stream,
     const double* d_src_f, const double* d_src_i, double* d_dst_f,
     const double* llbc, const double* uubc,
@@ -1436,7 +1438,7 @@ void gpu_cell_prolongmix3_launch(
     const double* illb, const double* iuub,
     const double* SoA, int Symmetry
 ) {
-    gpu_cell_prolongmix_launch_impl<ghost_width>(stream,
+    gpu_prolongmix_launch_impl<ghost_width>(stream,
         d_src_f, d_src_i, d_dst_f,
         llbc, uubc,
         llbf, uubf, extf, pextf,
@@ -1445,3 +1447,5 @@ void gpu_cell_prolongmix3_launch(
         illb, iuub,
         SoA, Symmetry);
 }
+
+#endif // Cell
