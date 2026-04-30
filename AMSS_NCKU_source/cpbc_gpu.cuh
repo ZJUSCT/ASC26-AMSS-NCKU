@@ -34,6 +34,8 @@ __device__ __forceinline__ double d_extroplate_cg(int N, const double* f) {
     case 4:  return 4.0*f[3] - 6.0*f[2] + 4.0*f[1] - f[0];
     case 6:  return 6.0*f[5] - 15.0*f[4] + 20.0*f[3] - 15.0*f[2] + 6.0*f[1] - f[0];
     case 8:  return 8.0*f[7] - 28.0*f[6] + 56.0*f[5] - 70.0*f[4] + 56.0*f[3] - 28.0*f[2] + 8.0*f[1] - f[0];
+    case 10: return 10.0*f[9] - 45.0*f[8] + 120.0*f[7] - 210.0*f[6] + 252.0*f[5]
+                  - 210.0*f[4] + 120.0*f[3] - 45.0*f[2] + 10.0*f[1] - f[0];
     default: return 0.0;
     }
 }
