@@ -8,7 +8,7 @@
 #include "gpu_manager.h"
 
 #ifdef ghost_width
-#define MAX_ORDN (2 * ghost_width)
+#define MAX_ORDN (((6) > (2 * ghost_width)) ? (6) : (2 * ghost_width))
 #else
 #define MAX_ORDN 10
 #endif
