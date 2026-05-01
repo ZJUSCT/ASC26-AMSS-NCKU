@@ -2,6 +2,7 @@
 #define ADM_RICCI_GAMMA_GPU_CUH
 
 #include "diff_new_gpu.cuh"
+#include "diff_new_sh_gpu.cuh"
 
 // ============================================================
 // Device helper functions ported from getnp4old.f90
@@ -290,6 +291,177 @@ __device__ __forceinline__ void d_adm_ricci_gamma_point(
     );
 
     // Ricci tensor
+    d_adm_ricci(
+        gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
+        Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz,
+        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
+    );
+}
+
+// ============================================================
+// Shell variant: compute Christoffel and Ricci at one point
+// using shell-coordinate derivatives (crho, sigma, R).
+// ============================================================
+template<int GW>
+__device__ __forceinline__ void d_adm_ricci_gamma_point_ss(
+    const int ex[3], const int pex[3],
+    int i, int j, int k, size_t idx,
+    const double* crho, const double* sigma, const double* Rcoord,
+    const double* dxx, const double* gxy, const double* gxz,
+    const double* dyy, const double* gyz, const double* dzz,
+    double& Gamxxx, double& Gamxxy, double& Gamxxz,
+    double& Gamxyy, double& Gamxyz, double& Gamxzz,
+    double& Gamyxx, double& Gamyxy, double& Gamyxz,
+    double& Gamyyy, double& Gamyyz, double& Gamyzz,
+    double& Gamzxx, double& Gamzxy, double& Gamzxz,
+    double& Gamzyy, double& Gamzyz, double& Gamzzz,
+    double& Rxx, double& Rxy, double& Rxz,
+    double& Ryy, double& Ryz, double& Rzz,
+    int symmetry, int sst
+) {
+    const double SYM = 1.0;
+    const double ANTI = -1.0;
+    const double ONE = 1.0;
+
+    // First derivatives using shell stencil
+    double gxxx, gxxy, gxxz;
+    d_fderivs_sh_point_gw<GW>(ex, pex, dxx, &gxxx, &gxxy, &gxxz, crho, sigma, Rcoord,
+                               SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
+
+    double gxyx, gxyy, gxyz;
+    d_fderivs_sh_point_gw<GW>(ex, pex, gxy, &gxyx, &gxyy, &gxyz, crho, sigma, Rcoord,
+                               ANTI, ANTI, SYM, symmetry, 0, sst, i, j, k);
+
+    double gxzx, gxzy, gxzz;
+    d_fderivs_sh_point_gw<GW>(ex, pex, gxz, &gxzx, &gxzy, &gxzz, crho, sigma, Rcoord,
+                               ANTI, SYM, ANTI, symmetry, 0, sst, i, j, k);
+
+    double gyyx, gyyy, gyyz;
+    d_fderivs_sh_point_gw<GW>(ex, pex, dyy, &gyyx, &gyyy, &gyyz, crho, sigma, Rcoord,
+                               SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
+
+    double gyzx, gyzy, gyzz;
+    d_fderivs_sh_point_gw<GW>(ex, pex, gyz, &gyzx, &gyzy, &gyzz, crho, sigma, Rcoord,
+                               SYM, ANTI, ANTI, symmetry, 0, sst, i, j, k);
+
+    double gzzx, gzzy, gzzz;
+    d_fderivs_sh_point_gw<GW>(ex, pex, dzz, &gzzx, &gzzy, &gzzz, crho, sigma, Rcoord,
+                               SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
+
+    // Kind 1 connection (same algebra)
+    double ass_Gamxxx, ass_Gamxxy, ass_Gamxxz;
+    double ass_Gamxyy, ass_Gamxyz, ass_Gamxzz;
+    double ass_Gamyxx, ass_Gamyxy, ass_Gamyxz;
+    double ass_Gamyyy, ass_Gamyyz, ass_Gamyzz;
+    double ass_Gamzxx, ass_Gamzxy, ass_Gamzxz;
+    double ass_Gamzyy, ass_Gamzyz, ass_Gamzzz;
+
+    d_kind1_connection(
+        gxxx, gxyx, gxzx, gyyx, gyzx, gzzx,
+        gxxy, gxyy, gxzy, gyyy, gyzy, gzzy,
+        gxxz, gxyz, gxzz, gyyz, gyzz, gzzz,
+        ass_Gamxxx, ass_Gamxxy, ass_Gamxxz,
+        ass_Gamxyy, ass_Gamxyz, ass_Gamxzz,
+        ass_Gamyxx, ass_Gamyxy, ass_Gamyxz,
+        ass_Gamyyy, ass_Gamyyz, ass_Gamyzz,
+        ass_Gamzxx, ass_Gamzxy, ass_Gamzxz,
+        ass_Gamzyy, ass_Gamzyz, ass_Gamzzz
+    );
+
+    // Metric and inverse
+    double l_gxx = dxx[idx] + ONE;
+    double l_gyy = dyy[idx] + ONE;
+    double l_gzz = dzz[idx] + ONE;
+    double l_gxy = gxy[idx];
+    double l_gxz = gxz[idx];
+    double l_gyz = gyz[idx];
+
+    double detG = l_gxx * l_gyy * l_gzz + l_gxy * l_gyz * l_gxz + l_gxz * l_gxy * l_gyz
+                - l_gxz * l_gyy * l_gxz - l_gxy * l_gxy * l_gzz - l_gxx * l_gyz * l_gyz;
+
+    double gupxx =  (l_gyy * l_gzz - l_gyz * l_gyz) / detG;
+    double gupxy = -(l_gxy * l_gzz - l_gyz * l_gxz) / detG;
+    double gupxz =  (l_gxy * l_gyz - l_gyy * l_gxz) / detG;
+    double gupyy =  (l_gxx * l_gzz - l_gxz * l_gxz) / detG;
+    double gupyz = -(l_gxx * l_gyz - l_gxy * l_gxz) / detG;
+    double gupzz =  (l_gxx * l_gyy - l_gxy * l_gxy) / detG;
+
+    // Kind 2 connection
+    d_kind2_connection(
+        gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
+        ass_Gamxxx, ass_Gamxxy, ass_Gamxxz,
+        ass_Gamxyy, ass_Gamxyz, ass_Gamxzz,
+        ass_Gamyxx, ass_Gamyxy, ass_Gamyxz,
+        ass_Gamyyy, ass_Gamyyz, ass_Gamyzz,
+        ass_Gamzxx, ass_Gamzxy, ass_Gamzxz,
+        ass_Gamzyy, ass_Gamzyz, ass_Gamzzz,
+        Gamxxx, Gamxxy, Gamxxz,
+        Gamxyy, Gamxyz, Gamxzz,
+        Gamyxx, Gamyxy, Gamyxz,
+        Gamyyy, Gamyyz, Gamyzz,
+        Gamzxx, Gamzxy, Gamzxz,
+        Gamzyy, Gamzyz, Gamzzz
+    );
+
+    // Second derivatives using shell stencil
+    double gxxxx, gxxxy, gxxxz, gxxyy, gxxyz, gxxzz;
+    d_fdderivs_sh_point_gw<GW>(ex, pex, dxx,
+        &gxxxx, &gxxxy, &gxxxz, &gxxyy, &gxxyz, &gxxzz,
+        crho, sigma, Rcoord,
+        SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
+
+    double gxyxx, gxyxy, gxyxz, gxyyy, gxyyz, gxyzz;
+    d_fdderivs_sh_point_gw<GW>(ex, pex, gxy,
+        &gxyxx, &gxyxy, &gxyxz, &gxyyy, &gxyyz, &gxyzz,
+        crho, sigma, Rcoord,
+        ANTI, ANTI, SYM, symmetry, 0, sst, i, j, k);
+
+    double gxzxx, gxzxy, gxzxz, gxzyy, gxzyz, gxzzz;
+    d_fdderivs_sh_point_gw<GW>(ex, pex, gxz,
+        &gxzxx, &gxzxy, &gxzxz, &gxzyy, &gxzyz, &gxzzz,
+        crho, sigma, Rcoord,
+        ANTI, SYM, ANTI, symmetry, 0, sst, i, j, k);
+
+    double gyyxx, gyyxy, gyyxz, gyyyy, gyyyz, gyyzz;
+    d_fdderivs_sh_point_gw<GW>(ex, pex, dyy,
+        &gyyxx, &gyyxy, &gyyxz, &gyyyy, &gyyyz, &gyyzz,
+        crho, sigma, Rcoord,
+        SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
+
+    double gyzxx, gyzxy, gyzxz, gyzyy, gyzyz, gyzzz;
+    d_fdderivs_sh_point_gw<GW>(ex, pex, gyz,
+        &gyzxx, &gyzxy, &gyzxz, &gyzyy, &gyzyz, &gyzzz,
+        crho, sigma, Rcoord,
+        SYM, ANTI, ANTI, symmetry, 0, sst, i, j, k);
+
+    double gzzxx, gzzxy, gzzxz, gzzyy, gzzyz, gzzzz;
+    d_fdderivs_sh_point_gw<GW>(ex, pex, dzz,
+        &gzzxx, &gzzxy, &gzzxz, &gzzyy, &gzzyz, &gzzzz,
+        crho, sigma, Rcoord,
+        SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
+
+    // Riemann
+    double Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz;
+    d_adm_riemann(
+        gxxxx, gxxxy, gxxxz, gxxyy, gxxyz, gxxzz,
+        gxyxx, gxyxy, gxyxz, gxyyy, gxyyz, gxyzz,
+        gxzxx, gxzxy, gxzxz, gxzyy, gxzyz, gxzzz,
+        gyyxx, gyyxy, gyyxz, gyyyy, gyyyz, gyyzz,
+        gyzxx, gyzxy, gyzxz, gyzyy, gyzyz, gyzzz,
+        gzzxx, gzzxy, gzzxz, gzzyy, gzzyz, gzzzz,
+        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
+        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
+        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
+        ass_Gamxxx, ass_Gamxxy, ass_Gamxxz,
+        ass_Gamxyy, ass_Gamxyz, ass_Gamxzz,
+        ass_Gamyxx, ass_Gamyxy, ass_Gamyxz,
+        ass_Gamyyy, ass_Gamyyz, ass_Gamyzz,
+        ass_Gamzxx, ass_Gamzxy, ass_Gamzxz,
+        ass_Gamzyy, ass_Gamzyz, ass_Gamzzz,
+        Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz
+    );
+
+    // Ricci
     d_adm_ricci(
         gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
         Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz,
