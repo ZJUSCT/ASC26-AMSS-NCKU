@@ -45,7 +45,6 @@ extern "C"
 #ifdef newc
 #include <cuda_runtime.h>
 
-extern "C"
 void gpu_compute_rhs_empart_launch(
     cudaStream_t &stream,
     int* ex, int* pex,
@@ -64,7 +63,6 @@ void gpu_compute_rhs_empart_launch(
     int symmetry, int lev, double eps
 );
 
-extern "C"
 void gpu_compute_rhs_empart_ss_launch(
     cudaStream_t &stream,
     int* ex, int* pex,
