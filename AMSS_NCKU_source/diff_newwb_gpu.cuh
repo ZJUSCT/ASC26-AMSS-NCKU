@@ -16,8 +16,9 @@
 
 // ============================================================================
 // First derivatives with one-sided boundary fallback
-// Direct function (non-template) to avoid nvcc template optimization bug.
-// When GW=2,4,5 support is needed, add #if branches or explicit instantiations.
+// Direct function (non-template) to avoid an nvcc template + if-constexpr optimization bug.
+// Supports ghost_width = 2,3,4,5 via the compile-time constant `ghost_width`
+// and the corresponding `if constexpr` stencil branches below.
 // ============================================================================
 __device__ void d_fderivs_newwb_gw(
     const int ex[3], const int pex[3], const double* f,
@@ -307,27 +308,16 @@ __device__ void d_fdderivs_newwb_gw(
     do {
         if constexpr (GW >= 5) {
             if (i+4 <= imax && i-4 >= imin && j+4 <= jmax && j-4 >= jmin) {
+                const int off8[] = {-4, -3, -2, -1, 1, 2, 3, 4};
+                const double c8[] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
                 double s = 0.0;
                 #pragma unroll
                 for (int jn = 0; jn < 8; jn++) {
                     double row = 0.0;
-                    int jo = jn - 4;
                     #pragma unroll
-                    for (int in = 0; in < 8; in++) {
-                        int io = in - 4;
-                        double cc;
-                        if (in == 0) cc = 3.0; else if (in == 1) cc = -32.0;
-                        else if (in == 2) cc = 168.0; else if (in == 3) cc = -672.0;
-                        else if (in == 4) cc = 672.0; else if (in == 5) cc = -168.0;
-                        else if (in == 6) cc = 32.0; else cc = -3.0;
-                        row += cc * fh(i+io, j+jo, k);
-                    }
-                    double cj;
-                    if (jn == 0) cj = 3.0; else if (jn == 1) cj = -32.0;
-                    else if (jn == 2) cj = 168.0; else if (jn == 3) cj = -672.0;
-                    else if (jn == 4) cj = 672.0; else if (jn == 5) cj = -168.0;
-                    else if (jn == 6) cj = 32.0; else cj = -3.0;
-                    s += cj * row;
+                    for (int in = 0; in < 8; in++)
+                        row += c8[in] * fh(i+off8[in], j+off8[jn], k);
+                    s += c8[jn] * row;
                 }
                 *fxy = s / (840.0 * 840.0 * dX * dY);
                 break;
@@ -335,16 +325,16 @@ __device__ void d_fdderivs_newwb_gw(
         }
         if constexpr (GW >= 4) {
             if (i+3 <= imax && i-3 >= imin && j+3 <= jmax && j-3 >= jmin) {
+                const int off6[] = {-3, -2, -1, 1, 2, 3};
+                const double c6[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
                 double s = 0.0;
-                double coef[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
                 #pragma unroll
                 for (int jn = 0; jn < 6; jn++) {
                     double row = 0.0;
-                    int jo = jn - 3;
                     #pragma unroll
                     for (int in = 0; in < 6; in++)
-                        row += coef[in] * fh(i+in-3, j+jo, k);
-                    s += coef[jn] * row;
+                        row += c6[in] * fh(i+off6[in], j+off6[jn], k);
+                    s += c6[jn] * row;
                 }
                 *fxy = s / (60.0 * 60.0 * dX * dY);
                 break;
@@ -369,27 +359,16 @@ __device__ void d_fdderivs_newwb_gw(
     do {
         if constexpr (GW >= 5) {
             if (i+4 <= imax && i-4 >= imin && k+4 <= kmax && k-4 >= kmin) {
+                const int off8[] = {-4, -3, -2, -1, 1, 2, 3, 4};
+                const double c8[] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
                 double s = 0.0;
                 #pragma unroll
                 for (int kn = 0; kn < 8; kn++) {
                     double row = 0.0;
-                    int ko = kn - 4;
                     #pragma unroll
-                    for (int in = 0; in < 8; in++) {
-                        int io = in - 4;
-                        double cc;
-                        if (in == 0) cc = 3.0; else if (in == 1) cc = -32.0;
-                        else if (in == 2) cc = 168.0; else if (in == 3) cc = -672.0;
-                        else if (in == 4) cc = 672.0; else if (in == 5) cc = -168.0;
-                        else if (in == 6) cc = 32.0; else cc = -3.0;
-                        row += cc * fh(i+io, j, k+ko);
-                    }
-                    double ck;
-                    if (kn == 0) ck = 3.0; else if (kn == 1) ck = -32.0;
-                    else if (kn == 2) ck = 168.0; else if (kn == 3) ck = -672.0;
-                    else if (kn == 4) ck = 672.0; else if (kn == 5) ck = -168.0;
-                    else if (kn == 6) ck = 32.0; else ck = -3.0;
-                    s += ck * row;
+                    for (int in = 0; in < 8; in++)
+                        row += c8[in] * fh(i+off8[in], j, k+off8[kn]);
+                    s += c8[kn] * row;
                 }
                 *fxz = s / (840.0 * 840.0 * dX * dZ);
                 break;
@@ -397,15 +376,16 @@ __device__ void d_fdderivs_newwb_gw(
         }
         if constexpr (GW >= 4) {
             if (i+3 <= imax && i-3 >= imin && k+3 <= kmax && k-3 >= kmin) {
+                const int off6[] = {-3, -2, -1, 1, 2, 3};
+                const double c6[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
                 double s = 0.0;
-                double coef[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
                 #pragma unroll
                 for (int kn = 0; kn < 6; kn++) {
                     double row = 0.0;
                     #pragma unroll
                     for (int in = 0; in < 6; in++)
-                        row += coef[in] * fh(i+in-3, j, k+kn-3);
-                    s += coef[kn] * row;
+                        row += c6[in] * fh(i+off6[in], j, k+off6[kn]);
+                    s += c6[kn] * row;
                 }
                 *fxz = s / (60.0 * 60.0 * dX * dZ);
                 break;
@@ -430,27 +410,16 @@ __device__ void d_fdderivs_newwb_gw(
     do {
         if constexpr (GW >= 5) {
             if (j+4 <= jmax && j-4 >= jmin && k+4 <= kmax && k-4 >= kmin) {
+                const int off8[] = {-4, -3, -2, -1, 1, 2, 3, 4};
+                const double c8[] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
                 double s = 0.0;
                 #pragma unroll
                 for (int kn = 0; kn < 8; kn++) {
                     double row = 0.0;
-                    int ko = kn - 4;
                     #pragma unroll
-                    for (int jn = 0; jn < 8; jn++) {
-                        int jo = jn - 4;
-                        double cc;
-                        if (jn == 0) cc = 3.0; else if (jn == 1) cc = -32.0;
-                        else if (jn == 2) cc = 168.0; else if (jn == 3) cc = -672.0;
-                        else if (jn == 4) cc = 672.0; else if (jn == 5) cc = -168.0;
-                        else if (jn == 6) cc = 32.0; else cc = -3.0;
-                        row += cc * fh(i, j+jo, k+ko);
-                    }
-                    double ck;
-                    if (kn == 0) ck = 3.0; else if (kn == 1) ck = -32.0;
-                    else if (kn == 2) ck = 168.0; else if (kn == 3) ck = -672.0;
-                    else if (kn == 4) ck = 672.0; else if (kn == 5) ck = -168.0;
-                    else if (kn == 6) ck = 32.0; else ck = -3.0;
-                    s += ck * row;
+                    for (int jn = 0; jn < 8; jn++)
+                        row += c8[jn] * fh(i, j+off8[jn], k+off8[kn]);
+                    s += c8[kn] * row;
                 }
                 *fyz = s / (840.0 * 840.0 * dY * dZ);
                 break;
@@ -458,15 +427,16 @@ __device__ void d_fdderivs_newwb_gw(
         }
         if constexpr (GW >= 4) {
             if (j+3 <= jmax && j-3 >= jmin && k+3 <= kmax && k-3 >= kmin) {
+                const int off6[] = {-3, -2, -1, 1, 2, 3};
+                const double c6[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
                 double s = 0.0;
-                double coef[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
                 #pragma unroll
                 for (int kn = 0; kn < 6; kn++) {
                     double row = 0.0;
                     #pragma unroll
                     for (int jn = 0; jn < 6; jn++)
-                        row += coef[jn] * fh(i, j+jn-3, k+kn-3);
-                    s += coef[kn] * row;
+                        row += c6[jn] * fh(i, j+off6[jn], k+off6[kn]);
+                    s += c6[kn] * row;
                 }
                 *fyz = s / (60.0 * 60.0 * dY * dZ);
                 break;
