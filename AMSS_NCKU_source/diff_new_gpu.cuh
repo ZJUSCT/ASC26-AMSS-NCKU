@@ -114,7 +114,20 @@ __device__ __forceinline__ void d_fderivs_point_gw(
         );
     };
 
-    if constexpr (GW == 3) {
+    if constexpr (GW == 2) {
+        const double d2dx = 0.5/dX;
+        const double d2dy = 0.5/dY;
+        const double d2dz = 0.5/dZ;
+        if (i+1 <= imax && i-1 >= imin) {
+            *fx = d2dx*(-fh(i-1,j,k) + fh(i+1,j,k));
+        }
+        if (j+1 <= jmax && j-1 >= jmin) {
+            *fy = d2dy*(-fh(i,j-1,k) + fh(i,j+1,k));
+        }
+        if (k+1 <= kmax && k-1 >= kmin) {
+            *fz = d2dz*(-fh(i,j,k-1) + fh(i,j,k+1));
+        }
+    } else if constexpr (GW == 3) {
         // GW=3: isotropic fallback (matches Fortran diff_new.f90 #else "for bam comparison")
         if (i+2 <= imax && i-2 >= imin &&
             j+2 <= jmax && j-2 >= jmin &&
@@ -267,41 +280,69 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         );
     };
 
-    if constexpr (GW <= 3) {
+    if constexpr (GW == 2) {
+        const bool fit_x = (i+1 <= imax && i-1 >= imin);
+        const bool fit_y = (j+1 <= jmax && j-1 >= jmin);
+        const bool fit_z = (k+1 <= kmax && k-1 >= kmin);
+
+        const double Sdxdx = 1.0/(dX*dX);
+        const double Sdydy = 1.0/(dY*dY);
+        const double Sdzdz = 1.0/(dZ*dZ);
+        const double Sdxdy = 0.25/(dX*dY);
+        const double Sdxdz = 0.25/(dX*dZ);
+        const double Sdydz = 0.25/(dY*dZ);
+
+        if (fit_x) {
+            *fxx = Sdxdx*(fh(i-1,j,k) - 2*fh(i,j,k) + fh(i+1,j,k));
+        }
+        if (fit_y) {
+            *fyy = Sdydy*(fh(i,j-1,k) - 2*fh(i,j,k) + fh(i,j+1,k));
+        }
+        if (fit_z) {
+            *fzz = Sdzdz*(fh(i,j,k-1) - 2*fh(i,j,k) + fh(i,j,k+1));
+        }
+        if (fit_x && fit_y) {
+            *fxy = Sdxdy*(fh(i-1,j-1,k) - fh(i+1,j-1,k) - fh(i-1,j+1,k) + fh(i+1,j+1,k));
+        }
+        if (fit_x && fit_z) {
+            *fxz = Sdxdz*(fh(i-1,j,k-1) - fh(i+1,j,k-1) - fh(i-1,j,k+1) + fh(i+1,j,k+1));
+        }
+        if (fit_y && fit_z) {
+            *fyz = Sdydz*(fh(i,j-1,k-1) - fh(i,j+1,k-1) - fh(i,j-1,k+1) + fh(i,j+1,k+1));
+        }
+    } else if constexpr (GW == 3) {
         // GW <= 3: isotropic fallback (matches Fortran diff_new.f90 behavior)
         // ---------- 4th order (GW >= 3) ----------
-        if constexpr (GW >= 3) {
-            if (i+2 <= imax && i-2 >= imin &&
-                j+2 <= jmax && j-2 >= jmin &&
-                k+2 <= kmax && k-2 >= kmin) {
-                const double Fdxdx = 1.0/12.0/(dX*dX);
-                const double Fdydy = 1.0/12.0/(dY*dY);
-                const double Fdzdz = 1.0/12.0/(dZ*dZ);
-                const double Fdxdy = 1.0/144.0/(dX*dY);
-                const double Fdxdz = 1.0/144.0/(dX*dZ);
-                const double Fdydz = 1.0/144.0/(dY*dZ);
+        if (i+2 <= imax && i-2 >= imin &&
+            j+2 <= jmax && j-2 >= jmin &&
+            k+2 <= kmax && k-2 >= kmin) {
+            const double Fdxdx = 1.0/12.0/(dX*dX);
+            const double Fdydy = 1.0/12.0/(dY*dY);
+            const double Fdzdz = 1.0/12.0/(dZ*dZ);
+            const double Fdxdy = 1.0/144.0/(dX*dY);
+            const double Fdxdz = 1.0/144.0/(dX*dZ);
+            const double Fdydz = 1.0/144.0/(dY*dZ);
 
-                *fxx = Fdxdx*(-fh(i-2,j,k)+16*fh(i-1,j,k)-30*fh(i,j,k)
-                              -fh(i+2,j,k)+16*fh(i+1,j,k));
-                *fyy = Fdydy*(-fh(i,j-2,k)+16*fh(i,j-1,k)-30*fh(i,j,k)
-                              -fh(i,j+2,k)+16*fh(i,j+1,k));
-                *fzz = Fdzdz*(-fh(i,j,k-2)+16*fh(i,j,k-1)-30*fh(i,j,k)
-                              -fh(i,j,k+2)+16*fh(i,j,k+1));
+            *fxx = Fdxdx*(-fh(i-2,j,k)+16*fh(i-1,j,k)-30*fh(i,j,k)
+                          -fh(i+2,j,k)+16*fh(i+1,j,k));
+            *fyy = Fdydy*(-fh(i,j-2,k)+16*fh(i,j-1,k)-30*fh(i,j,k)
+                          -fh(i,j+2,k)+16*fh(i,j+1,k));
+            *fzz = Fdzdz*(-fh(i,j,k-2)+16*fh(i,j,k-1)-30*fh(i,j,k)
+                          -fh(i,j,k+2)+16*fh(i,j,k+1));
 
-                *fxy = Fdxdy*(   (fh(i-2,j-2,k)- 8*fh(i-1,j-2,k)+ 8*fh(i+1,j-2,k)-fh(i+2,j-2,k))
-                            - 8*(fh(i-2,j-1,k)- 8*fh(i-1,j-1,k)+ 8*fh(i+1,j-1,k)-fh(i+2,j-1,k))
-                            + 8*(fh(i-2,j+1,k)- 8*fh(i-1,j+1,k)+ 8*fh(i+1,j+1,k)-fh(i+2,j+1,k))
-                            -   (fh(i-2,j+2,k)- 8*fh(i-1,j+2,k)+ 8*fh(i+1,j+2,k)-fh(i+2,j+2,k)));
-                *fxz = Fdxdz*(   (fh(i-2,j,k-2)- 8*fh(i-1,j,k-2)+ 8*fh(i+1,j,k-2)-fh(i+2,j,k-2))
-                            - 8*(fh(i-2,j,k-1)- 8*fh(i-1,j,k-1)+ 8*fh(i+1,j,k-1)-fh(i+2,j,k-1))
-                            + 8*(fh(i-2,j,k+1)- 8*fh(i-1,j,k+1)+ 8*fh(i+1,j,k+1)-fh(i+2,j,k+1))
-                            -   (fh(i-2,j,k+2)- 8*fh(i-1,j,k+2)+ 8*fh(i+1,j,k+2)-fh(i+2,j,k+2)));
-                *fyz = Fdydz*(   (fh(i,j-2,k-2)- 8*fh(i,j-1,k-2)+ 8*fh(i,j+1,k-2)-fh(i,j+2,k-2))
-                            - 8*(fh(i,j-2,k-1)- 8*fh(i,j-1,k-1)+ 8*fh(i,j+1,k-1)-fh(i,j+2,k-1))
-                            + 8*(fh(i,j-2,k+1)- 8*fh(i,j-1,k+1)+ 8*fh(i,j+1,k+1)-fh(i,j+2,k+1))
-                            -   (fh(i,j-2,k+2)- 8*fh(i,j-1,k+2)+ 8*fh(i,j+1,k+2)-fh(i,j+2,k+2)));
-                return;
-            }
+            *fxy = Fdxdy*(   (fh(i-2,j-2,k)- 8*fh(i-1,j-2,k)+ 8*fh(i+1,j-2,k)-fh(i+2,j-2,k))
+                        - 8*(fh(i-2,j-1,k)- 8*fh(i-1,j-1,k)+ 8*fh(i+1,j-1,k)-fh(i+2,j-1,k))
+                        + 8*(fh(i-2,j+1,k)- 8*fh(i-1,j+1,k)+ 8*fh(i+1,j+1,k)-fh(i+2,j+1,k))
+                        -   (fh(i-2,j+2,k)- 8*fh(i-1,j+2,k)+ 8*fh(i+1,j+2,k)-fh(i+2,j+2,k)));
+            *fxz = Fdxdz*(   (fh(i-2,j,k-2)- 8*fh(i-1,j,k-2)+ 8*fh(i+1,j,k-2)-fh(i+2,j,k-2))
+                        - 8*(fh(i-2,j,k-1)- 8*fh(i-1,j,k-1)+ 8*fh(i+1,j,k-1)-fh(i+2,j,k-1))
+                        + 8*(fh(i-2,j,k+1)- 8*fh(i-1,j,k+1)+ 8*fh(i+1,j,k+1)-fh(i+2,j,k+1))
+                        -   (fh(i-2,j,k+2)- 8*fh(i-1,j,k+2)+ 8*fh(i+1,j,k+2)-fh(i+2,j,k+2)));
+            *fyz = Fdydz*(   (fh(i,j-2,k-2)- 8*fh(i,j-1,k-2)+ 8*fh(i,j+1,k-2)-fh(i,j+2,k-2))
+                        - 8*(fh(i,j-2,k-1)- 8*fh(i,j-1,k-1)+ 8*fh(i,j+1,k-1)-fh(i,j+2,k-1))
+                        + 8*(fh(i,j-2,k+1)- 8*fh(i,j-1,k+1)+ 8*fh(i,j+1,k+1)-fh(i,j+2,k+1))
+                        -   (fh(i,j-2,k+2)- 8*fh(i,j-1,k+2)+ 8*fh(i,j+1,k+2)-fh(i,j+2,k+2)));
+            return;
         }
         // ---------- 2nd order (always) ----------
         if (i+1 <= imax && i-1 >= imin &&
