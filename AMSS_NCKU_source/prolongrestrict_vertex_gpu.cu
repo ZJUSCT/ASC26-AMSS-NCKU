@@ -1276,8 +1276,7 @@ void gpu_fused_restrict_launch_impl(
 // ============================================================
 //  6. API Wrapper Functions
 //
-//  Runtime dispatch: infer GW from pextc/extc (GW = (pextc-extc)/2).
-//  Falls back to ghost_width macro if out of range.
+//  Compile-time dispatch via ghost_width macro (from macrodef.fh).
 // ============================================================
 
 void gpu_prolong3_launch(
