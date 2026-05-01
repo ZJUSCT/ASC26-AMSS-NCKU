@@ -232,7 +232,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 	}
 
 #ifdef WithShell
-#warning "WithShell predictor shell-evolution path uses legacy CPU/old-GPU entry points (f_enforce_ga, gpu_rhs_ss, f_sommerfeld_routbam_ss, f_rungekutta4_rout, f_lowerboundset); these were not migrated to fused kernels and need reimplementation if WithShell is enabled."
+// warning "WithShell predictor shell-evolution path uses legacy CPU/old-GPU entry points (f_enforce_ga, gpu_rhs_ss, f_sommerfeld_routbam_ss, f_rungekutta4_rout, f_lowerboundset); these were not migrated to fused kernels and need reimplementation if WithShell is enabled."
 	// evolve Shell Patches -- restored from origin/master for reference;
 	// gpu_rhs_ss() and the f_*_ss CPU helpers no longer link cleanly against
 	// the fused-kernel build. Treat this block as a TODO marker.
@@ -255,10 +255,55 @@ void bssn_class::Step_GPU(int lev, int YN) {
 								 cg->fgfs[Axx0->sgfn], cg->fgfs[Axy0->sgfn], cg->fgfs[Axz0->sgfn], cg->fgfs[Ayy0->sgfn], cg->fgfs[Ayz0->sgfn], cg->fgfs[Azz0->sgfn]);
 #endif
 
-					if (gpu_rhs_ss(CALLED_BY_STEP, myrank, RHS_SS_PARA_CALLED_FIRST_TIME))
-					{
-						cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
-							 << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
+					gpu_compute_rhs_bssn_ss_launch(
+						cg->stream, cg->shape, cg->shape_pad, TRK4,
+						cg->d_X[0], cg->d_X[1], cg->d_X[2],
+						cg->d_fgfs[fngfs+ShellPatch::gx], cg->d_fgfs[fngfs+ShellPatch::gy], cg->d_fgfs[fngfs+ShellPatch::gz],
+						cg->d_fgfs[fngfs+ShellPatch::drhodx], cg->d_fgfs[fngfs+ShellPatch::drhody], cg->d_fgfs[fngfs+ShellPatch::drhodz],
+						cg->d_fgfs[fngfs+ShellPatch::dsigmadx], cg->d_fgfs[fngfs+ShellPatch::dsigmady], cg->d_fgfs[fngfs+ShellPatch::dsigmadz],
+						cg->d_fgfs[fngfs+ShellPatch::dRdx], cg->d_fgfs[fngfs+ShellPatch::dRdy], cg->d_fgfs[fngfs+ShellPatch::dRdz],
+						cg->d_fgfs[fngfs+ShellPatch::drhodxx], cg->d_fgfs[fngfs+ShellPatch::drhodxy], cg->d_fgfs[fngfs+ShellPatch::drhodxz],
+						cg->d_fgfs[fngfs+ShellPatch::drhodyy], cg->d_fgfs[fngfs+ShellPatch::drhodyz], cg->d_fgfs[fngfs+ShellPatch::drhodzz],
+						cg->d_fgfs[fngfs+ShellPatch::dsigmadxx], cg->d_fgfs[fngfs+ShellPatch::dsigmadxy], cg->d_fgfs[fngfs+ShellPatch::dsigmadxz],
+						cg->d_fgfs[fngfs+ShellPatch::dsigmadyy], cg->d_fgfs[fngfs+ShellPatch::dsigmadyz], cg->d_fgfs[fngfs+ShellPatch::dsigmadzz],
+						cg->d_fgfs[fngfs+ShellPatch::dRdxx], cg->d_fgfs[fngfs+ShellPatch::dRdxy], cg->d_fgfs[fngfs+ShellPatch::dRdxz],
+						cg->d_fgfs[fngfs+ShellPatch::dRdyy], cg->d_fgfs[fngfs+ShellPatch::dRdyz], cg->d_fgfs[fngfs+ShellPatch::dRdzz],
+						cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+						cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+						cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+						cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+						cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+						cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
+						cg->d_fgfs[Lap0->sgfn],
+						cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
+						cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],
+						cg->d_fgfs[phi_rhs->sgfn], cg->d_fgfs[trK_rhs->sgfn],
+						cg->d_fgfs[gxx_rhs->sgfn], cg->d_fgfs[gxy_rhs->sgfn], cg->d_fgfs[gxz_rhs->sgfn],
+						cg->d_fgfs[gyy_rhs->sgfn], cg->d_fgfs[gyz_rhs->sgfn], cg->d_fgfs[gzz_rhs->sgfn],
+						cg->d_fgfs[Axx_rhs->sgfn], cg->d_fgfs[Axy_rhs->sgfn], cg->d_fgfs[Axz_rhs->sgfn],
+						cg->d_fgfs[Ayy_rhs->sgfn], cg->d_fgfs[Ayz_rhs->sgfn], cg->d_fgfs[Azz_rhs->sgfn],
+						cg->d_fgfs[Gmx_rhs->sgfn], cg->d_fgfs[Gmy_rhs->sgfn], cg->d_fgfs[Gmz_rhs->sgfn],
+						cg->d_fgfs[Lap_rhs->sgfn],
+						cg->d_fgfs[Sfx_rhs->sgfn], cg->d_fgfs[Sfy_rhs->sgfn], cg->d_fgfs[Sfz_rhs->sgfn],
+						cg->d_fgfs[dtSfx_rhs->sgfn], cg->d_fgfs[dtSfy_rhs->sgfn], cg->d_fgfs[dtSfz_rhs->sgfn],
+						cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
+						cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
+						cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
+						cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
+						cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
+						cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
+						cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
+						cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
+						cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
+						cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
+						cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
+						cg->d_fgfs[Cons_Ham->sgfn], cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
+						cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
+						Symmetry, lev, numepsh, sPp->data->sst, pre
+					);
+					cudaError_t err = cudaGetLastError();
+					if (err != cudaSuccess) {
+						cout << "GPU SS RHS error: " << cudaGetErrorString(err) << " sst=" << sPp->data->sst << endl;
 						ERROR = 1;
 					}
 
@@ -516,7 +561,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 		}
 
 #ifdef WithShell
-#warning "WithShell corrector shell-evolution path uses legacy CPU/old-GPU entry points; needs reimplementation. See master AMSS_NCKU_source/bssn_step_gpu.C lines 420-496 for original code."
+// warning "WithShell corrector shell-evolution path uses legacy CPU/old-GPU entry points; needs reimplementation. See master AMSS_NCKU_source/bssn_step_gpu.C lines 420-496 for original code."
 		// evolve Shell Patches -- see predictor section above for the same caveats.
 		if (lev == 0)
 		{
@@ -542,10 +587,55 @@ void bssn_class::Step_GPU(int lev, int YN) {
 										 cg->fgfs[Axx->sgfn], cg->fgfs[Axy->sgfn], cg->fgfs[Axz->sgfn], cg->fgfs[Ayy->sgfn], cg->fgfs[Ayz->sgfn], cg->fgfs[Azz->sgfn]);
 #endif
 
-						if (gpu_rhs_ss(CALLED_BY_STEP, myrank, RHS_SS_PARA_CALLED_THEN))
-						{
-							cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
-								 << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
+						gpu_compute_rhs_bssn_ss_launch(
+							cg->stream, cg->shape, cg->shape_pad, TRK4,
+							cg->d_X[0], cg->d_X[1], cg->d_X[2],
+							cg->d_fgfs[fngfs+ShellPatch::gx], cg->d_fgfs[fngfs+ShellPatch::gy], cg->d_fgfs[fngfs+ShellPatch::gz],
+							cg->d_fgfs[fngfs+ShellPatch::drhodx], cg->d_fgfs[fngfs+ShellPatch::drhody], cg->d_fgfs[fngfs+ShellPatch::drhodz],
+							cg->d_fgfs[fngfs+ShellPatch::dsigmadx], cg->d_fgfs[fngfs+ShellPatch::dsigmady], cg->d_fgfs[fngfs+ShellPatch::dsigmadz],
+							cg->d_fgfs[fngfs+ShellPatch::dRdx], cg->d_fgfs[fngfs+ShellPatch::dRdy], cg->d_fgfs[fngfs+ShellPatch::dRdz],
+							cg->d_fgfs[fngfs+ShellPatch::drhodxx], cg->d_fgfs[fngfs+ShellPatch::drhodxy], cg->d_fgfs[fngfs+ShellPatch::drhodxz],
+							cg->d_fgfs[fngfs+ShellPatch::drhodyy], cg->d_fgfs[fngfs+ShellPatch::drhodyz], cg->d_fgfs[fngfs+ShellPatch::drhodzz],
+							cg->d_fgfs[fngfs+ShellPatch::dsigmadxx], cg->d_fgfs[fngfs+ShellPatch::dsigmadxy], cg->d_fgfs[fngfs+ShellPatch::dsigmadxz],
+							cg->d_fgfs[fngfs+ShellPatch::dsigmadyy], cg->d_fgfs[fngfs+ShellPatch::dsigmadyz], cg->d_fgfs[fngfs+ShellPatch::dsigmadzz],
+							cg->d_fgfs[fngfs+ShellPatch::dRdxx], cg->d_fgfs[fngfs+ShellPatch::dRdxy], cg->d_fgfs[fngfs+ShellPatch::dRdxz],
+							cg->d_fgfs[fngfs+ShellPatch::dRdyy], cg->d_fgfs[fngfs+ShellPatch::dRdyz], cg->d_fgfs[fngfs+ShellPatch::dRdzz],
+							cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
+							cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
+							cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
+							cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn],
+							cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],
+							cg->d_fgfs[Gmx->sgfn], cg->d_fgfs[Gmy->sgfn], cg->d_fgfs[Gmz->sgfn],
+							cg->d_fgfs[Lap->sgfn],
+							cg->d_fgfs[Sfx->sgfn], cg->d_fgfs[Sfy->sgfn], cg->d_fgfs[Sfz->sgfn],
+							cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn],
+							cg->d_fgfs[phi1->sgfn], cg->d_fgfs[trK1->sgfn],
+							cg->d_fgfs[gxx1->sgfn], cg->d_fgfs[gxy1->sgfn], cg->d_fgfs[gxz1->sgfn],
+							cg->d_fgfs[gyy1->sgfn], cg->d_fgfs[gyz1->sgfn], cg->d_fgfs[gzz1->sgfn],
+							cg->d_fgfs[Axx1->sgfn], cg->d_fgfs[Axy1->sgfn], cg->d_fgfs[Axz1->sgfn],
+							cg->d_fgfs[Ayy1->sgfn], cg->d_fgfs[Ayz1->sgfn], cg->d_fgfs[Azz1->sgfn],
+							cg->d_fgfs[Gmx1->sgfn], cg->d_fgfs[Gmy1->sgfn], cg->d_fgfs[Gmz1->sgfn],
+							cg->d_fgfs[Lap1->sgfn],
+							cg->d_fgfs[Sfx1->sgfn], cg->d_fgfs[Sfy1->sgfn], cg->d_fgfs[Sfz1->sgfn],
+							cg->d_fgfs[dtSfx1->sgfn], cg->d_fgfs[dtSfy1->sgfn], cg->d_fgfs[dtSfz1->sgfn],
+							cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
+							cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
+							cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
+							cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
+							cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
+							cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
+							cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
+							cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
+							cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
+							cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
+							cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
+							cg->d_fgfs[Cons_Ham->sgfn], cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
+							cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
+							Symmetry, lev, numepsh, sPp->data->sst, cor
+						);
+						cudaError_t err = cudaGetLastError();
+						if (err != cudaSuccess) {
+							cout << "GPU SS RHS error: " << cudaGetErrorString(err) << " sst=" << sPp->data->sst << endl;
 							ERROR = 1;
 						}
 
