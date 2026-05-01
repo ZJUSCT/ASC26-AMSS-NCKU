@@ -764,7 +764,7 @@ void gpu_david_milton_cpbc_ss_launch_impl(
 
     // -----------------------------------------------------------------
     // Step 3: KO dissipation (if eps > 0)
-    //   Call gpu_kodis_sh_launch for each of the 22 BSSN variables
+    //   Call gpu_kodis_sh_launch for each of the 25 BSSN variables
     //   with the appropriate SoA symmetry flags.
     // -----------------------------------------------------------------
     if (eps > 0.0) {
@@ -836,6 +836,15 @@ void gpu_david_milton_cpbc_ss_launch_impl(
         // TZ: SSS
         gpu_kodis_sh_launch(stream, ex, pex, TZ, TZ_rhs,
             crho, sigma, R, 1.0, 1.0, 1.0, Symmetry, eps, sst);
+        // dtSfx: ASS
+        gpu_kodis_sh_launch(stream, ex, pex, dtSfx, dtSfx_rhs,
+            crho, sigma, R, -1.0, 1.0, 1.0, Symmetry, eps, sst);
+        // dtSfy: SAS
+        gpu_kodis_sh_launch(stream, ex, pex, dtSfy, dtSfy_rhs,
+            crho, sigma, R, 1.0, -1.0, 1.0, Symmetry, eps, sst);
+        // dtSfz: SSA
+        gpu_kodis_sh_launch(stream, ex, pex, dtSfz, dtSfz_rhs,
+            crho, sigma, R, 1.0, 1.0, -1.0, Symmetry, eps, sst);
     }
 }
 
