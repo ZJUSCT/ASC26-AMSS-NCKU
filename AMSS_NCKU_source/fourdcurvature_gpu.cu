@@ -41,23 +41,14 @@ __device__ __forceinline__ double d_get4ricciscalar(
     const double trS = gupxx * Sxx + gupyy * Syy + gupzz * Szz
                      + TWO * (gupxy * Sxy + gupxz * Sxz + gupyz * Syz);
 
-    // f) K_ij = A_ij / chi + (1/3) * trK * g_ij
-    const double inv_chi = ONE / chi;
-    const double Kxx = Axx * inv_chi + ONE_THIRD * trK * l_gxx;
-    const double Kxy = Axy * inv_chi + ONE_THIRD * trK * gxy;
-    const double Kxz = Axz * inv_chi + ONE_THIRD * trK * gxz;
-    const double Kyy = Ayy * inv_chi + ONE_THIRD * trK * l_gyy;
-    const double Kyz = Ayz * inv_chi + ONE_THIRD * trK * gyz;
-    const double Kzz = Azz * inv_chi + ONE_THIRD * trK * l_gzz;
-
-    // g) Ksq = K_ij K^{ij}
-    const double Ksq = contract_symmetric_square(
+    // f) A_ij A^{ij} — uses input A_ij directly (matches Fortran fourdcurvature.f90)
+    const double Asq = contract_symmetric_square(
         gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
-        Kxx, Kxy, Kxz, Kyy, Kyz, Kzz);
+        Axx, Axy, Axz, Ayy, Ayz, Azz);
 
-    // h) 4D Ricci scalar:
-    //    RR = K_{ij}K^{ij} - (2/3)trK^2 - (1+chi)trR - 8*pi*(3*rho - (1+chi)trS)
-    const double RR = Ksq
+    // g) 4D Ricci scalar:
+    //    RR = A_{ij}A^{ij} - (2/3)trK^2 - (1+chi)trR - 8*pi*(3*rho - (1+chi)trS)
+    const double RR = Asq
                     - F2O3 * trK * trK
                     - chipn1 * trR
                     - F8 * CUDART_PI * (THREE * rho - chipn1 * trS);
