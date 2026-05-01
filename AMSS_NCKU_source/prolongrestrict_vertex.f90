@@ -343,6 +343,7 @@
 
        ya = funi(cxI(1)-ghost_width+1:cxI(1)+ghost_width,cxI(2)-ghost_width+1:cxI(2)+ghost_width,cxI(3)-ghost_width+1:cxI(3)+ghost_width)
 
+
        fg = 0
        if(cxT(1)>=i.and.cxB(1)<=i) fg(1) = 1
        if(cxT(2)>=j.and.cxB(2)<=j) fg(2) = 1
@@ -360,6 +361,7 @@
        ii=i+lbf(1)-1
        jj=j+lbf(2)-1
        kk=k+lbf(3)-1
+
 
        if(ii/2*2==ii)then
          do n=1,ghost_width
@@ -547,7 +549,7 @@
          endif
 #elif (ghost_width == 3)
          if(ii/2*2==ii)then
-             tmp2= C1*(ya(1,:,:)+ya(6,:,:))+C2*(ya(6,:,:)+ya(5,:,:))+C3*(ya(3,:,:)+ya(4,:,:))
+             tmp2= C1*(ya(1,:,:)+ya(6,:,:))+C2*(ya(2,:,:)+ya(5,:,:))+C3*(ya(3,:,:)+ya(4,:,:))
          else
              tmp2= ya(3,:,:)
          endif

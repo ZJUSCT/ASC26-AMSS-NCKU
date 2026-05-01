@@ -90,4 +90,24 @@ void gpu_fused_restrict3_launch(
     int Symmetry
 );
 
+void gpu_prolongcopy3_launch(
+    cudaStream_t stream,
+    const double* d_src_c, double* d_dst_f,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
+    const double* llbt, const double* uubt,
+    const double* SoA, int Symmetry
+);
+
+void gpu_prolongmix3_launch(
+    cudaStream_t stream,
+    const double* d_src_f, const double* d_src_i, double* d_dst_f,
+    const double* llbc, const double* uubc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
+    const int* exti,
+    const double* llbp, const double* uubp,
+    const double* illb, const double* iuub,
+    const double* SoA, int Symmetry
+);
+
 #endif /* PROLONGRESTRICT_H */
