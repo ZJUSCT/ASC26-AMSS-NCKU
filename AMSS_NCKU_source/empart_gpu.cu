@@ -7,6 +7,7 @@
 #include "gpu_manager.h"
 #include "macrodef.fh"
 #include <cuda_runtime.h>
+#include <math_constants.h>
 #include <cmath>
 
 #ifndef IDX3D_PAD
@@ -98,9 +99,9 @@ __global__ void empart_rhs_kernel(
     const int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
     // ---- Constants ----
-    const double PI = acos(-1.0);
-    const double FOUR_PI = 4.0 * PI;
-    const double EIT = 8.0;
+    constexpr double PI = CUDART_PI;
+    constexpr double FOUR_PI = 4.0 * CUDART_PI;
+    constexpr double EIT = 8.0;
 
     // ---- Load local field values ----
     const double val_chi  = chi[idx];
@@ -131,7 +132,7 @@ __global__ void empart_rhs_kernel(
     // ---- alpn1 and chin1 (point-wise) ----
     const double alpn1 = val_Lap + ONE;
     const double chin1 = val_chi + ONE;
-    const double chi3o2 = pow(chin1, 1.5);
+    const double chi3o2 = chin1 * sqrt(chin1);
     const double inv_chin1 = 1.0 / chin1;
 
     // ---- Conformal metric components ----
@@ -604,9 +605,9 @@ __global__ void empart_rhs_ss_kernel(
     const int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
     // ---- Constants ----
-    const double PI = acos(-1.0);
-    const double FOUR_PI = 4.0 * PI;
-    const double EIT = 8.0;
+    constexpr double PI = CUDART_PI;
+    constexpr double FOUR_PI = 4.0 * CUDART_PI;
+    constexpr double EIT = 8.0;
 
     // ---- Load local field values ----
     const double val_chi   = chi[idx];
@@ -640,7 +641,7 @@ __global__ void empart_rhs_ss_kernel(
     // ---- alpn1 and chin1 (point-wise) ----
     const double alpn1 = val_Lap + ONE;
     const double chin1 = val_chi + ONE;
-    const double chi3o2 = pow(chin1, 1.5);
+    const double chi3o2 = chin1 * sqrt(chin1);
     const double inv_chin1 = 1.0 / chin1;
 
     // ---- Conformal metric components ----
