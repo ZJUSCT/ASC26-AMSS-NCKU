@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstdio>
 
+#ifdef Cell
+
 // ============================================================
 //  1. Constant Memory Coefficients for all ghost_width values
 // ============================================================
@@ -868,9 +870,9 @@ void gpu_fused_restrict_launch_impl(
 }
 
 // ============================================================
-//  5. API Wrapper Functions (backward-compatible)
+//  5. API Wrapper Functions
 //
-//  Dispatch through ghost_width from macrodef.fh.
+//  Compile-time dispatch via ghost_width macro (from macrodef.fh).
 //  Signatures match declarations in prolongrestrict.h exactly.
 // ============================================================
 
@@ -883,11 +885,8 @@ void gpu_prolong3_launch(
     const double* SoA, int Symmetry
 ) {
     gpu_prolong_launch_impl<ghost_width>(stream,
-        d_src_c, d_dst_f,
-        llbc, uubc, extc, pextc,
-        llbf, uubf, extf, pextf,
-        llbt, uubt,
-        SoA, Symmetry);
+        d_src_c, d_dst_f, llbc, uubc, extc, pextc,
+        llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry);
 }
 
 void gpu_restrict3_launch(
@@ -899,11 +898,8 @@ void gpu_restrict3_launch(
     const double* SoA, int Symmetry
 ) {
     gpu_restrict_launch_impl<ghost_width>(stream,
-        d_src_f, d_dst_c,
-        llbc, uubc, extc, pextc,
-        llbf, uubf, extf, pextf,
-        llbt, uubt,
-        SoA, Symmetry);
+        d_src_f, d_dst_c, llbc, uubc, extc, pextc,
+        llbf, uubf, extf, pextf, llbt, uubt, SoA, Symmetry);
 }
 
 void gpu_fused_prolong3_launch(
@@ -915,11 +911,8 @@ void gpu_fused_prolong3_launch(
     int Symmetry
 ) {
     gpu_fused_prolong_launch_impl<ghost_width>(stream,
-        vars, d_dst_1d,
-        llbc, uubc, extc, pextc,
-        llbf, uubf, extf,
-        llbt, uubt,
-        Symmetry);
+        vars, d_dst_1d, llbc, uubc, extc, pextc,
+        llbf, uubf, extf, llbt, uubt, Symmetry);
 }
 
 void gpu_fused_restrict3_launch(
@@ -931,9 +924,509 @@ void gpu_fused_restrict3_launch(
     int Symmetry
 ) {
     gpu_fused_restrict_launch_impl<ghost_width>(stream,
-        vars, d_dst_1d,
-        llbc, uubc, extc,
+        vars, d_dst_1d, llbc, uubc, extc,
+        llbf, uubf, extf, pextf, llbt, uubt, Symmetry);
+}
+
+// ============================================================
+//  6. Cell prolongcopy3 kernel and launch
+// ============================================================
+
+__global__ void prolongcopy_kernel(
+    int ni, int nj, int nk,
+    int src_i_start, int src_j_start, int src_k_start,
+    int dst_i_start, int dst_j_start, int dst_k_start,
+    int pextc0, int pextc1,
+    int pextf0, int pextf1,
+    const double* __restrict__ d_src_c,
+    double* __restrict__ d_dst_f
+) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i >= ni || j >= nj || k >= nk) return;
+
+    int si = src_i_start + i;
+    int sj = src_j_start + j;
+    int sk = src_k_start + k;
+
+    int di = dst_i_start + i;
+    int dj = dst_j_start + j;
+    int dk = dst_k_start + k;
+
+    d_dst_f[(dk * pextf1 + dj) * pextf0 + di] =
+        d_src_c[(sk * pextc1 + sj) * pextc0 + si];
+}
+
+void gpu_prolongcopy_launch_impl(
+    cudaStream_t stream,
+    const double* d_src_c, double* d_dst_f,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
+    const double* llbt, const double* uubt,
+    const double* SoA, int Symmetry
+) {
+    double CD[3], FD[3], base[3];
+    int lbc[3], ubc[3], lbf[3], ubf[3], lbp[3], ubp[3], lbpc[3], ubpc[3];
+
+    for (int d = 0; d < 3; d++) {
+        CD[d] = (uubc[d] - llbc[d]) / (double)extc[d];
+        FD[d] = CD[d] / 2.0;
+        if (llbc[d] <= llbf[d]) {
+            base[d] = llbc[d];
+        } else {
+            int j_val = (int)std::trunc((llbc[d] - llbf[d]) / FD[d] + 0.4);
+            if ((j_val / 2) * 2 == j_val) base[d] = llbf[d];
+            else base[d] = llbf[d] - CD[d] / 2.0;
+        }
+
+        lbf[d] = (int)std::trunc((llbf[d] - base[d]) / FD[d] + 0.4) + 1;
+        ubf[d] = (int)std::trunc((uubf[d] - base[d]) / FD[d] + 0.4);
+        lbc[d] = (int)std::trunc((llbc[d] - base[d]) / CD[d] + 0.4) + 1;
+        ubc[d] = (int)std::trunc((uubc[d] - base[d]) / CD[d] + 0.4);
+        lbp[d] = (int)std::trunc((llbt[d] - base[d]) / FD[d] + 0.4) + 1;
+        lbpc[d] = (int)std::trunc((llbt[d] - base[d]) / CD[d] + 0.4) + 1;
+        ubp[d] = (int)std::trunc((uubt[d] - base[d]) / FD[d] + 0.4);
+        ubpc[d] = (int)std::trunc((uubt[d] - base[d]) / CD[d] + 0.4);
+    }
+
+    int imini = lbpc[0] - lbc[0] + 1 - ghost_width;
+    int imaxi = ubpc[0] - lbc[0] + 1 + ghost_width;
+    int jmini = lbpc[1] - lbc[1] + 1 - ghost_width;
+    int jmaxi = ubpc[1] - lbc[1] + 1 + ghost_width;
+    int kmini = lbpc[2] - lbc[2] + 1 - ghost_width;
+    int kmaxi = ubpc[2] - lbc[2] + 1 + ghost_width;
+
+    // Convert from 1-based Fortran to 0-based C indices
+    int si_start = imini - 1;
+    int sj_start = jmini - 1;
+    int sk_start = kmini - 1;
+    int di_start = 0, dj_start = 0, dk_start = 0;
+
+    int ni = imaxi - imini + 1;
+    int nj = jmaxi - jmini + 1;
+    int nk = kmaxi - kmini + 1;
+
+    if (ni <= 0 || nj <= 0 || nk <= 0) return;
+
+    // Kernel handles out-of-bounds via the source/dest index mapping
+    dim3 block(8, 8, 4);
+    dim3 grid((ni + block.x - 1) / block.x,
+              (nj + block.y - 1) / block.y,
+              (nk + block.z - 1) / block.z);
+
+    prolongcopy_kernel<<<grid, block, 0, stream>>>(
+        ni, nj, nk,
+        si_start, sj_start, sk_start,
+        di_start, dj_start, dk_start,
+        pextc[0], pextc[1],
+        pextf[0], pextf[1],
+        d_src_c, d_dst_f
+    );
+}
+
+void gpu_prolongcopy3_launch(
+    cudaStream_t stream,
+    const double* d_src_c, double* d_dst_f,
+    const double* llbc, const double* uubc, const int* extc, const int* pextc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
+    const double* llbt, const double* uubt,
+    const double* SoA, int Symmetry
+) {
+    gpu_prolongcopy_launch_impl(stream,
+        d_src_c, d_dst_f,
+        llbc, uubc, extc, pextc,
         llbf, uubf, extf, pextf,
         llbt, uubt,
-        Symmetry);
+        SoA, Symmetry);
 }
+
+// ============================================================
+//  7. Cell prolongmix3 kernel and launch
+// ============================================================
+
+template<int GW>
+__global__ void prolongmix_kernel(
+    int ni, int nj, int nk,
+    int i_start, int j_start, int k_start,
+    int lbc0, int lbc1, int lbc2,
+    int lbf0, int lbf1, int lbf2,
+    int lbpc0, int lbpc1, int lbpc2,
+    int ilb0, int ilb1, int ilb2,
+    int iub0, int iub1, int iub2,
+    int pextf0, int pextf1,
+    int pexti0, int pexti1,
+    const double* __restrict__ d_src_f,
+    const double* __restrict__ d_src_i,
+    double* __restrict__ d_dst_f,
+    double illb_v0, double illb_v1, double illb_v2,
+    double iuub_v0, double iuub_v1, double iuub_v2,
+    double llbf_v0, double llbf_v1, double llbf_v2,
+    double FD_v0, double FD_v1, double FD_v2,
+    int Symmetry
+) {
+    constexpr int STENCIL = 2 * GW;
+    constexpr int NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2;
+
+    double illb_arr[3] = {illb_v0, illb_v1, illb_v2};
+    double iuub_arr[3] = {iuub_v0, iuub_v1, iuub_v2};
+    double llbf_arr[3] = {llbf_v0, llbf_v1, llbf_v2};
+    double FD_arr[3] = {FD_v0, FD_v1, FD_v2};
+
+    int i_local = blockIdx.x * blockDim.x + threadIdx.x;
+    int j_local = blockIdx.y * blockDim.y + threadIdx.y;
+    int k_local = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i_local >= ni || j_local >= nj || k_local >= nk) return;
+
+    int i = i_start + i_local;
+    int j = j_start + j_local;
+    int k = k_start + k_local;
+
+    int cxI[3] = {i, j, k};
+
+    // Cell center coordinate (before coarse conversion)
+    // i,j,k are 0-based; Fortran uses (cxI_f - 0.5) with 1-based cxI_f = cxI_0 + 1
+    double ccp[3];
+    for (int d = 0; d < 3; d++)
+        ccp[d] = llbf_arr[d] + (cxI[d] + 0.5) * FD_arr[d];
+
+    // fg: which dims have fine data
+    int fg[3] = {0, 0, 0};
+    for (int d = 0; d < 3; d++)
+        if (illb_arr[d] < ccp[d] && iuub_arr[d] > ccp[d]) fg[d] = 1;
+
+    int sum_fg = fg[0] + fg[1] + fg[2];
+    if (sum_fg != 2) return;
+
+    // Convert to coarse reference
+    int lbf[3] = {lbf0, lbf1, lbf2};
+    int lbpc[3] = {lbpc0, lbpc1, lbpc2};
+    int ilb[3] = {ilb0, ilb1, ilb2};
+    int iub_arr[3] = {iub0, iub1, iub2};
+
+    int cxI_coarse[3];
+    for (int d = 0; d < 3; d++)
+        cxI_coarse[d] = (cxI[d] + lbf[d]) / 2 - lbpc[d] + 1;
+
+    // Load stencil ya[STENCIL][STENCIL][STENCIL] from funi
+    double ya[10][10][10]; // max STENCIL=10
+    for (int sz = 0; sz < STENCIL; sz++) {
+        for (int sy = 0; sy < STENCIL; sy++) {
+            for (int sx = 0; sx < STENCIL; sx++) {
+                int gi = cxI_coarse[0] - GW + 1 + sx - 1;
+                int gj = cxI_coarse[1] - GW + 1 + sy - 1;
+                int gk = cxI_coarse[2] - GW + 1 + sz - 1;
+                ya[sz][sy][sx] =
+                    d_src_i[((gk) * pexti1 + (gj)) * pexti0 + (gi)];
+            }
+        }
+    }
+
+    int ii = i + lbf0;
+    int jj = j + lbf1;
+    int kk = k + lbf2;
+
+    bool i_even = ((ii / 2) * 2 == ii);
+    bool j_even = ((jj / 2) * 2 == jj);
+    bool k_even = ((kk / 2) * 2 == kk);
+
+    const double* C_P = Coeffs<GW>::prolong();
+
+    double X[10], Y[10], Z[10]; // coordinate arrays, max size 10
+
+    // Determine which dimension needs interpolation
+    int interp_dim = -1;
+    for (int d = 0; d < 3; d++)
+        if (fg[d] == 0) interp_dim = d;
+
+    // Build coordinate arrays for boundary dimension
+    // and compute cxB, cxT for fine data replacement
+    int cxI_fine[3] = {i, j, k};
+    int cxB[3], cxT[3];
+
+    for (int d = 0; d < 3; d++) {
+        if (d != interp_dim) continue;
+
+        bool even = (d == 0) ? i_even : ((d == 1) ? j_even : k_even);
+        double* coord = (d == 0) ? X : ((d == 1) ? Y : Z);
+
+        if (even) {
+            for (int n = 1; n <= GW; n++) {
+                coord[GW - n]     = -0.5 - (n - 1) * 2;
+                coord[GW - 1 + n] =  1.5 + (n - 1) * 2;
+            }
+        } else {
+            for (int n = 1; n <= GW; n++) {
+                coord[GW - n]     = -1.5 - (n - 1) * 2;
+                coord[GW - 1 + n] =  0.5 + (n - 1) * 2;
+            }
+        }
+
+        if (cxI_fine[d] > iub_arr[d]) {
+            cxB[d] = iub_arr[d] - GW + 1 + (cxI_fine[d] - iub_arr[d] + 1) / 2;
+            cxT[d] = iub_arr[d];
+        } else if (cxI_fine[d] < ilb[d]) {
+            cxB[d] = ilb[d];
+            cxT[d] = ilb[d] + GW - 1 - (ilb[d] - cxI_fine[d]) / 2;
+        } else {
+            cxB[d] = cxI_fine[d];
+            cxT[d] = cxI_fine[d];
+        }
+    }
+
+    // Reduce ya through the two "fine" dimensions and interpolate
+    // Dimension mapping: 0=x, 1=y, 2=z
+    double result = 0.0;
+
+    if (interp_dim == 0) {
+        // Interpolate in x, reduce y and z with prolong coefficients
+        double tmp1[10];
+        for (int sx = 0; sx < STENCIL; sx++) {
+            double tmp2[10];
+            for (int sy = 0; sy < STENCIL; sy++) {
+                int c_idx_y = j_even ? sy : (STENCIL - 1 - sy);
+                double val_z = 0.0;
+                for (int sz = 0; sz < STENCIL; sz++) {
+                    int c_idx_z = k_even ? sz : (STENCIL - 1 - sz);
+                    val_z += C_P[c_idx_z] * ya[sz][sy][sx];
+                }
+                tmp2[sy] = val_z;
+            }
+            double val_y = 0.0;
+            for (int sy = 0; sy < STENCIL; sy++) {
+                int c_idx_y = j_even ? sy : (STENCIL - 1 - sy);
+                val_y += C_P[c_idx_y] * tmp2[sy];
+            }
+            tmp1[sx] = val_y;
+        }
+
+        // Replace with fine data
+        if (cxI_fine[0] > iub_arr[0]) {
+            for (int n = cxB[0]; n <= cxT[0]; n++) {
+                int idx = GW - cxI_fine[0] + n;
+                if (idx >= 0 && idx < STENCIL) {
+                    X[idx] = (double)(n - cxI_fine[0]);
+                    tmp1[idx] = d_src_f[(k * pextf1 + j) * pextf0 + n];
+                }
+            }
+        } else if (cxI_fine[0] < ilb[0]) {
+            for (int n = cxB[0]; n <= cxT[0]; n++) {
+                int idx = GW - cxI_fine[0] + n;
+                if (idx >= 0 && idx < STENCIL) {
+                    X[idx] = (double)(n - cxI_fine[0]);
+                    tmp1[idx] = d_src_f[(k * pextf1 + j) * pextf0 + n];
+                }
+            }
+        }
+
+        double dy;
+        result = polint_device(X, tmp1, 0.0, &dy, STENCIL);
+
+    } else if (interp_dim == 1) {
+        // Interpolate in y, reduce x and z
+        double tmp1[10];
+        for (int sy = 0; sy < STENCIL; sy++) {
+            double tmp2[10];
+            for (int sx = 0; sx < STENCIL; sx++) {
+                int c_idx_x = i_even ? sx : (STENCIL - 1 - sx);
+                double val_z = 0.0;
+                for (int sz = 0; sz < STENCIL; sz++) {
+                    int c_idx_z = k_even ? sz : (STENCIL - 1 - sz);
+                    val_z += C_P[c_idx_z] * ya[sz][sy][sx];
+                }
+                tmp2[sx] = val_z;
+            }
+            double val_x = 0.0;
+            for (int sx = 0; sx < STENCIL; sx++) {
+                int c_idx_x = i_even ? sx : (STENCIL - 1 - sx);
+                val_x += C_P[c_idx_x] * tmp2[sx];
+            }
+            tmp1[sy] = val_x;
+        }
+
+        if (cxI_fine[1] > iub_arr[1]) {
+            for (int n = cxB[1]; n <= cxT[1]; n++) {
+                int idx = GW - cxI_fine[1] + n;
+                if (idx >= 0 && idx < STENCIL) {
+                    Y[idx] = (double)(n - cxI_fine[1]);
+                    tmp1[idx] = d_src_f[(k * pextf1 + n) * pextf0 + i];
+                }
+            }
+        } else if (cxI_fine[1] < ilb[1]) {
+            for (int n = cxB[1]; n <= cxT[1]; n++) {
+                int idx = GW - cxI_fine[1] + n;
+                if (idx >= 0 && idx < STENCIL) {
+                    Y[idx] = (double)(n - cxI_fine[1]);
+                    tmp1[idx] = d_src_f[(k * pextf1 + n) * pextf0 + i];
+                }
+            }
+        }
+
+        double dy;
+        result = polint_device(Y, tmp1, 0.0, &dy, STENCIL);
+
+    } else { // interp_dim == 2
+        // Interpolate in z, reduce x and y
+        double tmp1[10];
+        for (int sz = 0; sz < STENCIL; sz++) {
+            double tmp2[10];
+            for (int sx = 0; sx < STENCIL; sx++) {
+                int c_idx_x = i_even ? sx : (STENCIL - 1 - sx);
+                double val_y = 0.0;
+                for (int sy = 0; sy < STENCIL; sy++) {
+                    int c_idx_y = j_even ? sy : (STENCIL - 1 - sy);
+                    val_y += C_P[c_idx_y] * ya[sz][sy][sx];
+                }
+                tmp2[sx] = val_y;
+            }
+            double val_x = 0.0;
+            for (int sx = 0; sx < STENCIL; sx++) {
+                int c_idx_x = i_even ? sx : (STENCIL - 1 - sx);
+                val_x += C_P[c_idx_x] * tmp2[sx];
+            }
+            tmp1[sz] = val_x;
+        }
+
+        if (cxI_fine[2] > iub_arr[2]) {
+            for (int n = cxB[2]; n <= cxT[2]; n++) {
+                int idx = GW - cxI_fine[2] + n;
+                if (idx >= 0 && idx < STENCIL) {
+                    Z[idx] = (double)(n - cxI_fine[2]);
+                    tmp1[idx] = d_src_f[(n * pextf1 + j) * pextf0 + i];
+                }
+            }
+        } else if (cxI_fine[2] < ilb[2]) {
+            for (int n = cxB[2]; n <= cxT[2]; n++) {
+                int idx = GW - cxI_fine[2] + n;
+                if (idx >= 0 && idx < STENCIL) {
+                    Z[idx] = (double)(n - cxI_fine[2]);
+                    tmp1[idx] = d_src_f[(n * pextf1 + j) * pextf0 + i];
+                }
+            }
+        }
+
+        double dy;
+        result = polint_device(Z, tmp1, 0.0, &dy, STENCIL);
+    }
+
+    d_dst_f[(k * pextf1 + j) * pextf0 + i] = result;
+}
+
+template<int GW>
+void gpu_prolongmix_launch_impl(
+    cudaStream_t stream,
+    const double* d_src_f, const double* d_src_i, double* d_dst_f,
+    const double* llbc, const double* uubc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
+    const int* exti,
+    const double* llbp, const double* uubp,
+    const double* illb, const double* iuub,
+    const double* SoA, int Symmetry
+) {
+    double FD[3], CD[3], base[3];
+    int lbc[3], ubc[3], lbf[3], ubf[3], lbp[3], ubp[3], lbpc[3], ubpc[3];
+    int ilb[3], iub_arr[3];
+
+    for (int d = 0; d < 3; d++) {
+        FD[d] = (uubf[d] - llbf[d]) / (double)extf[d];
+        CD[d] = FD[d] * 2.0;
+        if (llbc[d] <= llbf[d]) {
+            base[d] = llbc[d];
+        } else {
+            int j_val = (int)std::trunc((llbc[d] - llbf[d]) / FD[d] + 0.4);
+            if ((j_val / 2) * 2 == j_val) base[d] = llbf[d];
+            else base[d] = llbf[d] - CD[d] / 2.0;
+        }
+
+        lbf[d] = (int)std::trunc((llbf[d] - base[d]) / FD[d] + 0.4) + 1;
+        ubf[d] = (int)std::trunc((uubf[d] - base[d]) / FD[d] + 0.4);
+        lbc[d] = (int)std::trunc((llbc[d] - base[d]) / CD[d] + 0.4) + 1;
+        ubc[d] = (int)std::trunc((uubc[d] - base[d]) / CD[d] + 0.4);
+        lbp[d] = (int)std::trunc((llbp[d] - base[d]) / FD[d] + 0.4) + 1;
+        lbpc[d] = (int)std::trunc((llbp[d] - base[d]) / CD[d] + 0.4) + 1;
+        ubp[d] = (int)std::trunc((uubp[d] - base[d]) / FD[d] + 0.4);
+        ubpc[d] = (int)std::trunc((uubp[d] - base[d]) / CD[d] + 0.4);
+        ilb[d] = (int)std::trunc((illb[d] - base[d]) / FD[d] + 0.4) + 1;
+        iub_arr[d] = (int)std::trunc((iuub[d] - base[d]) / FD[d] + 0.4);
+    }
+
+    int imino = lbp[0] - lbf[0] + 1;
+    int imaxo = ubp[0] - lbf[0] + 1;
+    int jmino = lbp[1] - lbf[1] + 1;
+    int jmaxo = ubp[1] - lbf[1] + 1;
+    int kmino = lbp[2] - lbf[2] + 1;
+    int kmaxo = ubp[2] - lbf[2] + 1;
+
+    // Adjust lbpc/ubpc by ghost_width
+    for (int d = 0; d < 3; d++) {
+        lbpc[d] -= ghost_width;
+        ubpc[d] += ghost_width;
+    }
+
+    // Convert ilb/iub to fine-grid relative indices
+    int ilb_rel[3], iub_rel[3];
+    for (int d = 0; d < 3; d++) {
+        ilb_rel[d] = ilb[d] - lbf[d] + 1;
+        iub_rel[d] = iub_arr[d] - lbf[d] + 1;
+        ilb_rel[d] = std::max(ilb_rel[d], 1);
+        iub_rel[d] = std::min(iub_rel[d], extf[d]);
+    }
+
+    int ni = imaxo - imino + 1;
+    int nj = jmaxo - jmino + 1;
+    int nk = kmaxo - kmino + 1;
+
+    if (ni <= 0 || nj <= 0 || nk <= 0) return;
+
+    // Convert from 1-based Fortran to 0-based C indexing
+    int i_start = imino - 1;
+    int j_start = jmino - 1;
+    int k_start = kmino - 1;
+
+    dim3 block(8, 8, 4);
+    dim3 grid((ni + block.x - 1) / block.x,
+              (nj + block.y - 1) / block.y,
+              (nk + block.z - 1) / block.z);
+
+    prolongmix_kernel<GW><<<grid, block, 0, stream>>>(
+        ni, nj, nk,
+        i_start, j_start, k_start,
+        lbc[0], lbc[1], lbc[2],
+        lbf[0], lbf[1], lbf[2],
+        lbpc[0], lbpc[1], lbpc[2],
+        ilb_rel[0] - 1, ilb_rel[1] - 1, ilb_rel[2] - 1,
+        iub_rel[0] - 1, iub_rel[1] - 1, iub_rel[2] - 1,
+        pextf[0], pextf[1],
+        exti[0] + 2 * ghost_width, exti[1] + 2 * ghost_width,
+        d_src_f, d_src_i, d_dst_f,
+        illb[0], illb[1], illb[2],
+        iuub[0], iuub[1], iuub[2],
+        llbf[0], llbf[1], llbf[2],
+        FD[0], FD[1], FD[2],
+        Symmetry
+    );
+}
+
+void gpu_prolongmix3_launch(
+    cudaStream_t stream,
+    const double* d_src_f, const double* d_src_i, double* d_dst_f,
+    const double* llbc, const double* uubc,
+    const double* llbf, const double* uubf, const int* extf, const int* pextf,
+    const int* exti,
+    const double* llbp, const double* uubp,
+    const double* illb, const double* iuub,
+    const double* SoA, int Symmetry
+) {
+    gpu_prolongmix_launch_impl<ghost_width>(stream,
+        d_src_f, d_src_i, d_dst_f,
+        llbc, uubc,
+        llbf, uubf, extf, pextf,
+        exti,
+        llbp, uubp,
+        illb, iuub,
+        SoA, Symmetry);
+}
+
+#endif // Cell
