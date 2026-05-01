@@ -663,6 +663,12 @@ __device__ void d_fdderivsdavid_newwb(
     if (symmetry > EQ_SYMM && fabs(X[0]) < dX) imin = -ORD;
     if (symmetry > EQ_SYMM && fabs(Y[0]) < dY) jmin = -ORD;
 
+    *fxx = 0.0; *fyy = 0.0; *fzz = 0.0;
+    *fxy = 0.0; *fxz = 0.0; *fyz = 0.0;
+
+    // Fortran fdderivsdavid loops 1..ex-1 (C: 0..ex-2), no one-sided fallback
+    if (i >= imax || j >= jmax || k >= kmax) return;
+
     const auto fh = [&](int ii, int jj, int kk) -> double {
         return d_symmetry_bd_0b_pad(ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                                      f, ii, jj, kk, SYM1, SYM2, SYM3);
@@ -672,33 +678,16 @@ __device__ void d_fdderivsdavid_newwb(
         *fxx = (fh(i-2,j,k) - 2.0*fh(i,j,k) + fh(i+2,j,k)) / (4.0 * dX * dX);
     else if (i+1 <= imax && i-1 >= imin)
         *fxx = (fh(i-1,j,k) - 2.0*fh(i,j,k) + fh(i+1,j,k)) / (dX * dX);
-    else if (i == imin)
-        *fxx = (fh(i,j,k) - 2.0*fh(i+1,j,k) + fh(i+2,j,k)) / (dX * dX);
-    else if (i == imax)
-        *fxx = (fh(i-2,j,k) - 2.0*fh(i-1,j,k) + fh(i,j,k)) / (dX * dX);
-    else *fxx = 0.0;
 
     if (j+2 <= jmax && j-2 >= jmin)
         *fyy = (fh(i,j-2,k) - 2.0*fh(i,j,k) + fh(i,j+2,k)) / (4.0 * dY * dY);
     else if (j+1 <= jmax && j-1 >= jmin)
         *fyy = (fh(i,j-1,k) - 2.0*fh(i,j,k) + fh(i,j+1,k)) / (dY * dY);
-    else if (j == jmin)
-        *fyy = (fh(i,j,k) - 2.0*fh(i,j+1,k) + fh(i,j+2,k)) / (dY * dY);
-    else if (j == jmax)
-        *fyy = (fh(i,j-2,k) - 2.0*fh(i,j-1,k) + fh(i,j,k)) / (dY * dY);
-    else *fyy = 0.0;
 
     if (k+2 <= kmax && k-2 >= kmin)
         *fzz = (fh(i,j,k-2) - 2.0*fh(i,j,k) + fh(i,j,k+2)) / (4.0 * dZ * dZ);
     else if (k+1 <= kmax && k-1 >= kmin)
         *fzz = (fh(i,j,k-1) - 2.0*fh(i,j,k) + fh(i,j,k+1)) / (dZ * dZ);
-    else if (k == kmin)
-        *fzz = (fh(i,j,k) - 2.0*fh(i,j,k+1) + fh(i,j,k+2)) / (dZ * dZ);
-    else if (k == kmax)
-        *fzz = (fh(i,j,k-2) - 2.0*fh(i,j,k-1) + fh(i,j,k)) / (dZ * dZ);
-    else *fzz = 0.0;
-
-    *fxy = 0.0; *fxz = 0.0; *fyz = 0.0;
 }
 #endif // ghost_width == 2
 
