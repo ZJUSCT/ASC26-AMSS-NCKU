@@ -1,6 +1,7 @@
 #include "getnpem2.h"
 
 #include <cmath>
+#include <cuda_runtime.h>
 #include "macrodef.h"
 
 // ---------------------------------------------------------
@@ -215,7 +216,8 @@ __device__ __forceinline__ void d_getnpem2_point(
     double HEz = (l_gxz*Ex + l_gyz*Ey + l_gzz*Ez) * chipn1;
 
     // f = chipn1^(-3/2) for EM field scaling
-    double f_em = pow(ONE / chipn1, 1.5);
+    double t = sqrt(ONE / chipn1);
+    double f_em = t * t * t;
 
     // HB = f * (v x B)
     double HBx = (vy*Bz - vz*By) * f_em;
@@ -290,7 +292,8 @@ __device__ __forceinline__ void d_getnpem1_point(
     Rphi1 = HEx*vx + HEy*vy + HEz*vz;
 
     // f = chipn1^(-3/2) for EM field scaling
-    double f_em = pow(ONE / chipn1, 1.5);
+    double t = sqrt(ONE / chipn1);
+    double f_em = t * t * t;
 
     // HB = f * (u x w)
     double HBx = (uy*wz - uz*wy) * f_em;
