@@ -42,4 +42,49 @@ extern "C"
                                 double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
                                 int &, int &, double &, int &);
 }
+#ifdef newc
+#include <cuda_runtime.h>
+
+extern "C"
+void gpu_compute_rhs_empart_launch(
+    cudaStream_t &stream,
+    int* ex, int* pex,
+    double* X, double* Y, double* Z,
+    double* chi, double* Jx, double* Jy, double* Jz, double* qchar,
+    double* dxx, double* dxy, double* dxz, double* dyy, double* dyz, double* dzz,
+    double* Lap, double* betax, double* betay, double* betaz, double* trK,
+    double* Ex, double* Ey, double* Ez, double* Bx, double* By, double* Bz,
+    double* Kpsi, double* Kphi,
+    double* Ex_rhs, double* Ey_rhs, double* Ez_rhs,
+    double* Bx_rhs, double* By_rhs, double* Bz_rhs,
+    double* Kpsi_rhs, double* Kphi_rhs,
+    double* rho, double* Sx, double* Sy, double* Sz,
+    double* Sxx, double* Sxy, double* Sxz,
+    double* Syy, double* Syz, double* Szz,
+    int symmetry, int lev, double eps
+);
+
+extern "C"
+void gpu_compute_rhs_empart_ss_launch(
+    cudaStream_t &stream,
+    int* ex, int* pex,
+    double* crho, double* sigma, double* R,
+    double* drhodx, double* drhody, double* drhodz,
+    double* dsigmadx, double* dsigmady, double* dsigmadz,
+    double* dRdx, double* dRdy, double* dRdz,
+    double* chi, double* Jx, double* Jy, double* Jz, double* qchar,
+    double* dxx, double* dxy, double* dxz, double* dyy, double* dyz, double* dzz,
+    double* Lap, double* betax, double* betay, double* betaz, double* trK,
+    double* Ex, double* Ey, double* Ez, double* Bx, double* By, double* Bz,
+    double* Kpsi, double* Kphi,
+    double* Ex_rhs, double* Ey_rhs, double* Ez_rhs,
+    double* Bx_rhs, double* By_rhs, double* Bz_rhs,
+    double* Kpsi_rhs, double* Kphi_rhs,
+    double* rho, double* Sx, double* Sy, double* Sz,
+    double* Sxx, double* Sxy, double* Sxz,
+    double* Syy, double* Syz, double* Szz,
+    int symmetry, int lev, double eps, int sst
+);
+#endif /* newc */
+
 #endif /* EMPART_H */
