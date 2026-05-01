@@ -644,6 +644,7 @@ __device__ void d_fddxx_newwb_gw(
 // ============================================================================
 // fdderivsdavid (GW=2 only) — strided 2nd derivative
 // ============================================================================
+#if ghost_width == 2
 __device__ void d_fdderivsdavid_newwb(
     const int ex[3], const int pex[3], const double* f,
     double* fxx, double* fxy, double* fxz,
@@ -699,6 +700,7 @@ __device__ void d_fdderivsdavid_newwb(
 
     *fxy = 0.0; *fxz = 0.0; *fyz = 0.0;
 }
+#endif // ghost_width == 2
 
 // ============================================================================
 // Backward-compatible wrappers
