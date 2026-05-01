@@ -21,6 +21,7 @@
   integer::i,j,k
   real*8, parameter :: ZEO = 0.d0,TWO=2.d0
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,rr)
   do k=1,ex(3)
   do j=1,ex(2)
   do i=1,ex(1)
@@ -29,6 +30,7 @@
   enddo
   enddo
   enddo
+!$OMP END PARALLEL DO
 
   Spi = ZEO
 
@@ -52,6 +54,7 @@
   integer::i,j,k
   real*8, parameter :: ZEO = 0.d0,TWO=2.d0
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,rr)
   do k=1,ex(3)
   do j=1,ex(2)
   do i=1,ex(1)
@@ -60,6 +63,7 @@
   enddo
   enddo
   enddo
+!$OMP END PARALLEL DO
 
   Spi = ZEO
 

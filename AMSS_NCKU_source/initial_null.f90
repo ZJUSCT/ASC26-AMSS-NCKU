@@ -381,6 +381,7 @@ call initial_null_paramter(beta0,C1,C2,nu,m)
 
   II = dcmplx(0.d0,1.d0)
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,x,y,z,gr,gt,gp,tgrho,tgsigma,tc,ts,Jr,swtf,ff)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -443,6 +444,7 @@ call initial_null_paramter(beta0,C1,C2,nu,m)
   enddo
   enddo
   enddo
+  !$OMP END PARALLEL DO
 
 return
 
@@ -847,6 +849,7 @@ call initial_null_paramter(beta0,C1,C2,nu,m)
 
   II = dcmplx(0.d0,1.d0)
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,x,y,z,hgr,gt,gp,tgrho,tgsigma,tc,ts,Jr,swtf,ff)
   do i=1,ex(1) 
   do j=1,ex(2)
   do k=1,ex(3)
@@ -908,6 +911,7 @@ call initial_null_paramter(beta0,C1,C2,nu,m)
   enddo
   enddo
   enddo
+  !$OMP END PARALLEL DO
 
 return
 
@@ -1148,6 +1152,7 @@ T=0.25d0
 
   II = dcmplx(0.d0,1.d0)
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,x,y,z,hgr,gt,gp,tgrho,tgsigma,tc,ts,rf,Jr,swtf,ff)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -1237,6 +1242,7 @@ T=0.25d0
   enddo
   enddo
   enddo
+  !$OMP END PARALLEL DO
 
   return
 
