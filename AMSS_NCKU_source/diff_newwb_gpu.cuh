@@ -352,7 +352,25 @@ __device__ void d_fdderivs_newwb_gw(
         }
         if (i+1 <= imax && i-1 >= imin && j+1 <= jmax && j-1 >= jmin) {
             *fxy = Sdxdy * (fh(i-1,j-1,k) - fh(i+1,j-1,k) - fh(i-1,j+1,k) + fh(i+1,j+1,k));
+            break;
         }
+        // One-sided corner/edge fallback (matches Fortran diff_newwb)
+        if (i == imin && j+1 <= jmax && j-1 >= jmin)
+            *fxy = (fh(i,j-1,k) - fh(i+1,j-1,k) - fh(i,j+1,k) + fh(i+1,j+1,k)) / (2.0 * dX * dY);
+        else if (i == imax && j+1 <= jmax && j-1 >= jmin)
+            *fxy = (fh(i-1,j-1,k) - fh(i,j-1,k) - fh(i-1,j+1,k) + fh(i,j+1,k)) / (2.0 * dX * dY);
+        else if (j == jmin && i+1 <= imax && i-1 >= imin)
+            *fxy = (fh(i-1,j,k) - fh(i-1,j+1,k) - fh(i+1,j,k) + fh(i+1,j+1,k)) / (2.0 * dX * dY);
+        else if (j == jmax && i+1 <= imax && i-1 >= imin)
+            *fxy = (fh(i-1,j-1,k) - fh(i-1,j,k) - fh(i+1,j-1,k) + fh(i+1,j,k)) / (2.0 * dX * dY);
+        else if (i == imin && j == jmin)
+            *fxy = (fh(i+1,j+1,k) - fh(i+1,j,k) - fh(i,j+1,k) + fh(i,j,k)) / (dX * dY);
+        else if (i == imin && j == jmax)
+            *fxy = (fh(i+1,j,k) - fh(i+1,j-1,k) - fh(i,j,k) + fh(i,j-1,k)) / (dX * dY);
+        else if (i == imax && j == jmin)
+            *fxy = (fh(i,j+1,k) - fh(i,j,k) - fh(i-1,j+1,k) + fh(i-1,j,k)) / (dX * dY);
+        else if (i == imax && j == jmax)
+            *fxy = (fh(i,j,k) - fh(i,j-1,k) - fh(i-1,j,k) + fh(i-1,j-1,k)) / (dX * dY);
     } while(false);
 
     // --- fxz ---
@@ -403,7 +421,24 @@ __device__ void d_fdderivs_newwb_gw(
         }
         if (i+1 <= imax && i-1 >= imin && k+1 <= kmax && k-1 >= kmin) {
             *fxz = Sdxdz * (fh(i-1,j,k-1) - fh(i+1,j,k-1) - fh(i-1,j,k+1) + fh(i+1,j,k+1));
+            break;
         }
+        if (i == imin && k+1 <= kmax && k-1 >= kmin)
+            *fxz = (fh(i,j,k-1) - fh(i+1,j,k-1) - fh(i,j,k+1) + fh(i+1,j,k+1)) / (2.0 * dX * dZ);
+        else if (i == imax && k+1 <= kmax && k-1 >= kmin)
+            *fxz = (fh(i-1,j,k-1) - fh(i,j,k-1) - fh(i-1,j,k+1) + fh(i,j,k+1)) / (2.0 * dX * dZ);
+        else if (k == kmin && i+1 <= imax && i-1 >= imin)
+            *fxz = (fh(i-1,j,k) - fh(i-1,j,k+1) - fh(i+1,j,k) + fh(i+1,j,k+1)) / (2.0 * dX * dZ);
+        else if (k == kmax && i+1 <= imax && i-1 >= imin)
+            *fxz = (fh(i-1,j,k-1) - fh(i-1,j,k) - fh(i+1,j,k-1) + fh(i+1,j,k)) / (2.0 * dX * dZ);
+        else if (i == imin && k == kmin)
+            *fxz = (fh(i+1,j,k+1) - fh(i+1,j,k) - fh(i,j,k+1) + fh(i,j,k)) / (dX * dZ);
+        else if (i == imin && k == kmax)
+            *fxz = (fh(i+1,j,k) - fh(i+1,j,k-1) - fh(i,j,k) + fh(i,j,k-1)) / (dX * dZ);
+        else if (i == imax && k == kmin)
+            *fxz = (fh(i,j,k+1) - fh(i,j,k) - fh(i-1,j,k+1) + fh(i-1,j,k)) / (dX * dZ);
+        else if (i == imax && k == kmax)
+            *fxz = (fh(i,j,k) - fh(i,j,k-1) - fh(i-1,j,k) + fh(i-1,j,k-1)) / (dX * dZ);
     } while(false);
 
     // --- fyz ---
@@ -454,7 +489,24 @@ __device__ void d_fdderivs_newwb_gw(
         }
         if (j+1 <= jmax && j-1 >= jmin && k+1 <= kmax && k-1 >= kmin) {
             *fyz = Sdydz * (fh(i,j-1,k-1) - fh(i,j+1,k-1) - fh(i,j-1,k+1) + fh(i,j+1,k+1));
+            break;
         }
+        if (j == jmin && k+1 <= kmax && k-1 >= kmin)
+            *fyz = (fh(i,j,k-1) - fh(i,j+1,k-1) - fh(i,j,k+1) + fh(i,j+1,k+1)) / (2.0 * dY * dZ);
+        else if (j == jmax && k+1 <= kmax && k-1 >= kmin)
+            *fyz = (fh(i,j-1,k-1) - fh(i,j,k-1) - fh(i,j-1,k+1) + fh(i,j,k+1)) / (2.0 * dY * dZ);
+        else if (k == kmin && j+1 <= jmax && j-1 >= jmin)
+            *fyz = (fh(i,j,k) - fh(i,j,k+1) - fh(i,j+1,k) + fh(i,j+1,k+1)) / (2.0 * dY * dZ);
+        else if (k == kmax && j+1 <= jmax && j-1 >= jmin)
+            *fyz = (fh(i,j-1,k-1) - fh(i,j-1,k) - fh(i,j,k-1) + fh(i,j,k)) / (2.0 * dY * dZ);
+        else if (j == jmin && k == kmin)
+            *fyz = (fh(i,j+1,k+1) - fh(i,j+1,k) - fh(i,j,k+1) + fh(i,j,k)) / (dY * dZ);
+        else if (j == jmin && k == kmax)
+            *fyz = (fh(i,j+1,k) - fh(i,j+1,k-1) - fh(i,j,k) + fh(i,j,k-1)) / (dY * dZ);
+        else if (j == jmax && k == kmin)
+            *fyz = (fh(i,j,k+1) - fh(i,j,k) - fh(i,j-1,k+1) + fh(i,j-1,k)) / (dY * dZ);
+        else if (j == jmax && k == kmax)
+            *fyz = (fh(i,j,k) - fh(i,j,k-1) - fh(i,j-1,k) + fh(i,j-1,k-1)) / (dY * dZ);
     } while(false);
 
     (void)onoff;
