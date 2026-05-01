@@ -88,9 +88,6 @@ extern "C"
 }
 
 // GPU launch wrappers for EM Newman-Penrose scalars
-#ifdef __CUDACC__
-#include <cuda_runtime.h>
-
 void gpu_getnpem2_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
@@ -116,6 +113,5 @@ void gpu_getnpem1_launch(
     double* d_Rphi1, double* d_Iphi1,
     int symmetry
 );
-#endif
 
 #endif /* GETNPEM2_H */
