@@ -623,6 +623,11 @@ __global__ void sommerfeld_routbam_ss_kernel(
     (void)SYM1; (void)SYM2; (void)SYM3; (void)Symmetry;
 
     double dZ = Z[1] - Z[0];
+
+    bool is_zmax = (gz + 1 == ex2 && fabs(Z[gz] - zmax) < dZ);
+    bool is_zmin = (gz == 0 && fabs(Z[gz] - zmin) < dZ);
+    if (!is_zmax && !is_zmin) return;
+
     double d2dz = 0.5 / dZ;
 
     int kmin_0b = 0;
@@ -630,7 +635,7 @@ __global__ void sommerfeld_routbam_ss_kernel(
 
     size_t idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * (size_t)gz);
 
-    if (gz + 1 == ex2 && fabs(Z[gz] - zmax) < dZ) {
+    if (is_zmax) {
         double f_curr = f0[idx];
         double fz = 0.0;
 
@@ -655,7 +660,7 @@ __global__ void sommerfeld_routbam_ss_kernel(
         f_rhs[idx] = -velocity * (fz + f_curr / Z[gz]);
     }
 
-    if (gz + 1 == 1 && fabs(Z[0] - zmin) < dZ) {
+    if (is_zmin) {
         f_rhs[idx] = 0.0;
     }
 }
@@ -700,6 +705,11 @@ __global__ void fused_sommerfeld_routbam_ss_kernel(
     (void)Symmetry;
 
     double dZ = Z[1] - Z[0];
+
+    bool is_zmax = (gz + 1 == ex2 && fabs(Z[gz] - zmax) < dZ);
+    bool is_zmin = (gz == 0 && fabs(Z[gz] - zmin) < dZ);
+    if (!is_zmax && !is_zmin) return;
+
     double d2dz = 0.5 / dZ;
 
     int kmin_0b = 0;
@@ -707,7 +717,7 @@ __global__ void fused_sommerfeld_routbam_ss_kernel(
 
     size_t ex_idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * (size_t)gz);
 
-    if (gz + 1 == ex2 && fabs(Z[gz] - zmax) < dZ) {
+    if (is_zmax) {
         double z_val = Z[gz];
         size_t sz_step = (size_t)pex0 * (size_t)pex1;
 
@@ -739,7 +749,7 @@ __global__ void fused_sommerfeld_routbam_ss_kernel(
         }
     }
 
-    if (gz + 1 == 1 && fabs(Z[0] - zmin) < dZ) {
+    if (is_zmin) {
         for (int v = 0; v < vars.num_vars; ++v) {
             vars.f_out[v][ex_idx] = 0.0;
         }
