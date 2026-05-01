@@ -25,7 +25,9 @@ using namespace std;
 #endif
 
 #include <mpi.h>
+#ifdef __CUDACC__
 #include <cuda_runtime.h>
+#endif
 
 namespace misc
 {
@@ -92,6 +94,8 @@ complex<double> First_Bessel(const complex<double> a,complex<double> x);
     void next2power(long int Nin, long int &Nout, int &M);
     int MYpow2(int i);
 
+#ifdef __CUDACC__
     __device__ __forceinline__ double wigner_d_device(int l, int m, int s, double costheta);
+#endif
 }
 #endif /* MISC_H */

@@ -19,8 +19,7 @@ __device__ __forceinline__ void d_bssn2adm(
     double& Kyy, double& Kyz, double& Kzz
 ) {
     const double F1o3 = 1.0 / 3.0;
-
-    double inv_chi = 1.0 / chi;
+    const double inv_chi = 1.0 / chi;
 
     adm_gxx = gxx * inv_chi;
     adm_gxy = gxy * inv_chi;
