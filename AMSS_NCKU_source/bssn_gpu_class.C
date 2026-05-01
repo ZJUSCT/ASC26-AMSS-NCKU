@@ -2229,17 +2229,17 @@ void bssn_class::RestrictProlong(int lev, int YN, bool BB)
             while (Pp)
             {
                 if (BB)
-                    Parallel::prepare_inter_time_level(Pp->data, StateList, OldStateList, SynchList_cor,
+                    Parallel::gpu_prepare_inter_time_level(Pp->data, StateList, OldStateList, SynchList_cor,
                                                                                          SynchList_pre, 0); // use SynchList_pre as temporal storage space
                 else
-                    Parallel::prepare_inter_time_level(Pp->data, StateList, OldStateList,
+                    Parallel::gpu_prepare_inter_time_level(Pp->data, StateList, OldStateList,
                                                                                          SynchList_pre, 0); // use SynchList_pre as temporal storage space
                 Pp = Pp->next;
             }
 
-            Parallel::Restrict(GH->PatL[lev - 1], GH->PatL[lev], SynchList_cor, SynchList_pre, Symmetry);
+            Parallel::Restrict_GPU(GH->PatL[lev - 1], GH->PatL[lev], SynchList_cor, SynchList_pre, Symmetry);
 
-            Parallel::Sync(GH->PatL[lev - 1], SynchList_pre, Symmetry);
+            Parallel::Sync_GPU(GH->PatL[lev - 1], SynchList_pre, Symmetry);
 
             Ppc = GH->PatL[lev - 1];
             while (Ppc)
@@ -2247,7 +2247,7 @@ void bssn_class::RestrictProlong(int lev, int YN, bool BB)
                 Pp = GH->PatL[lev];
                 while (Pp)
                 {
-                    Parallel::OutBdLow2Hi(Ppc->data, Pp->data, SynchList_pre, SynchList_cor, Symmetry);
+                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, SynchList_pre, SynchList_cor, Symmetry);
                     Pp = Pp->next;
                 }
                 Ppc = Ppc->next;
@@ -2257,9 +2257,9 @@ void bssn_class::RestrictProlong(int lev, int YN, bool BB)
         {
             if (myrank == 0)
                 cout << "===: " << GH->Lt[lev - 1] << "," << GH->Lt[lev] + dT_lev << endl;
-            Parallel::Restrict(GH->PatL[lev - 1], GH->PatL[lev], SynchList_cor, StateList, Symmetry);
+            Parallel::Restrict_GPU(GH->PatL[lev - 1], GH->PatL[lev], SynchList_cor, StateList, Symmetry);
 
-            Parallel::Sync(GH->PatL[lev - 1], StateList, Symmetry);
+            Parallel::Sync_GPU(GH->PatL[lev - 1], StateList, Symmetry);
 
             Ppc = GH->PatL[lev - 1];
             while (Ppc)
@@ -2267,14 +2267,14 @@ void bssn_class::RestrictProlong(int lev, int YN, bool BB)
                 Pp = GH->PatL[lev];
                 while (Pp)
                 {
-                    Parallel::OutBdLow2Hi(Ppc->data, Pp->data, StateList, SynchList_cor, Symmetry);
+                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, StateList, SynchList_cor, Symmetry);
                     Pp = Pp->next;
                 }
                 Ppc = Ppc->next;
             }
         }
 
-        Parallel::Sync(GH->PatL[lev], SynchList_cor, Symmetry);
+        Parallel::Sync_GPU(GH->PatL[lev], SynchList_cor, Symmetry);
     }
 }
 
