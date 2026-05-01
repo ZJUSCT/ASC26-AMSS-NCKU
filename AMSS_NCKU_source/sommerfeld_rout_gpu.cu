@@ -600,3 +600,169 @@ void gpu_fused_sommerfeld_routbam_launch(
         vars, Symmetry
     );
 }
+
+__global__ void sommerfeld_routbam_ss_kernel(
+    int ex0, int ex1, int ex2,
+    int pex0, int pex1, int pex2,
+    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
+    double xmin, double ymin, double zmin,
+    double xmax, double ymax, double zmax,
+    double* __restrict__ f_rhs,
+    const double* __restrict__ f0,
+    double velocity,
+    const double SYM1, const double SYM2, const double SYM3,
+    int Symmetry
+) {
+    int gx = blockIdx.x * blockDim.x + threadIdx.x;
+    int gy = blockIdx.y * blockDim.y + threadIdx.y;
+    int gz = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (gx >= ex0 || gy >= ex1 || gz >= ex2) return;
+    (void)pex2;
+    (void)X; (void)Y; (void)xmin; (void)ymin; (void)xmax; (void)ymax;
+    (void)SYM1; (void)SYM2; (void)SYM3; (void)Symmetry;
+
+    double dZ = Z[1] - Z[0];
+    double d2dz = 0.5 / dZ;
+
+    int kmin_0b = 0;
+    int kmax_0b = ex2 - 1;
+
+    size_t idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * (size_t)gz);
+
+    if (gz + 1 == ex2 && fabs(Z[gz] - zmax) < dZ) {
+        double f_curr = f0[idx];
+        double fz = 0.0;
+
+        if (velocity > 0.0) {
+            if (gz - 2 >= kmin_0b) {
+                fz = d2dz * (3.0 * f_curr - 4.0 * f0[idx - pex0*pex1] + f0[idx - 2*pex0*pex1]);
+            } else if (gz - 1 >= kmin_0b) {
+                fz = d2dz * (-f0[idx - pex0*pex1] + f0[idx + pex0*pex1]);
+            } else {
+                fz = d2dz * (-f0[idx + 2*pex0*pex1] + 4.0 * f0[idx + pex0*pex1] - 3.0 * f_curr);
+            }
+        } else if (velocity < 0.0) {
+            if (gz + 2 <= kmax_0b) {
+                fz = d2dz * (-f0[idx + 2*pex0*pex1] + 4.0 * f0[idx + pex0*pex1] - 3.0 * f_curr);
+            } else if (gz + 1 <= kmax_0b) {
+                fz = d2dz * (-f0[idx - pex0*pex1] + f0[idx + pex0*pex1]);
+            } else {
+                fz = d2dz * (3.0 * f_curr - 4.0 * f0[idx - pex0*pex1] + f0[idx - 2*pex0*pex1]);
+            }
+        }
+
+        f_rhs[idx] = -velocity * (fz + f_curr / Z[gz]);
+    }
+
+    if (gz + 1 == 1 && fabs(Z[0] - zmin) < dZ) {
+        f_rhs[idx] = 0.0;
+    }
+}
+
+void gpu_sommerfeld_routbam_ss_launch(
+    cudaStream_t &stream,
+    int ex[3], int pex[3],
+    const double* d_X, const double* d_Y, const double* d_Z,
+    double xmin, double ymin, double zmin,
+    double xmax, double ymax, double zmax,
+    double* d_f_rhs, const double* d_f0,
+    double velocity, const double SoA[3], int Symmetry
+) {
+    dim3 block(8, 8, 4);
+    dim3 grid((ex[0] + block.x - 1) / block.x,
+              (ex[1] + block.y - 1) / block.y,
+              (ex[2] + block.z - 1) / block.z);
+
+    sommerfeld_routbam_ss_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+        d_X, d_Y, d_Z, xmin, ymin, zmin, xmax, ymax, zmax,
+        d_f_rhs, d_f0, velocity, SoA[0], SoA[1], SoA[2], Symmetry
+    );
+}
+
+__global__ void fused_sommerfeld_routbam_ss_kernel(
+    int ex0, int ex1, int ex2,
+    int pex0, int pex1, int pex2,
+    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
+    double xmin, double ymin, double zmin,
+    double xmax, double ymax, double zmax,
+    FusedSommerfeldVars vars,
+    int Symmetry
+) {
+    int gx = blockIdx.x * blockDim.x + threadIdx.x;
+    int gy = blockIdx.y * blockDim.y + threadIdx.y;
+    int gz = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (gx >= ex0 || gy >= ex1 || gz >= ex2) return;
+    (void)pex2;
+    (void)X; (void)Y; (void)xmin; (void)ymin; (void)xmax; (void)ymax;
+    (void)Symmetry;
+
+    double dZ = Z[1] - Z[0];
+    double d2dz = 0.5 / dZ;
+
+    int kmin_0b = 0;
+    int kmax_0b = ex2 - 1;
+
+    size_t ex_idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * (size_t)gz);
+
+    if (gz + 1 == ex2 && fabs(Z[gz] - zmax) < dZ) {
+        double z_val = Z[gz];
+        size_t sz_step = (size_t)pex0 * (size_t)pex1;
+
+        for (int v = 0; v < vars.num_vars; ++v) {
+            double velocity = vars.propspeed[v];
+            const double* f0_v = vars.f0[v];
+            double f_curr = f0_v[ex_idx];
+            double fz = 0.0;
+
+            if (velocity > 0.0) {
+                if (gz - 2 >= kmin_0b) {
+                    fz = d2dz * (3.0 * f_curr - 4.0 * f0_v[ex_idx - sz_step] + f0_v[ex_idx - 2*sz_step]);
+                } else if (gz - 1 >= kmin_0b) {
+                    fz = d2dz * (-f0_v[ex_idx - sz_step] + f0_v[ex_idx + sz_step]);
+                } else {
+                    fz = d2dz * (-f0_v[ex_idx + 2*sz_step] + 4.0 * f0_v[ex_idx + sz_step] - 3.0 * f_curr);
+                }
+            } else if (velocity < 0.0) {
+                if (gz + 2 <= kmax_0b) {
+                    fz = d2dz * (-f0_v[ex_idx + 2*sz_step] + 4.0 * f0_v[ex_idx + sz_step] - 3.0 * f_curr);
+                } else if (gz + 1 <= kmax_0b) {
+                    fz = d2dz * (-f0_v[ex_idx - sz_step] + f0_v[ex_idx + sz_step]);
+                } else {
+                    fz = d2dz * (3.0 * f_curr - 4.0 * f0_v[ex_idx - sz_step] + f0_v[ex_idx - 2*sz_step]);
+                }
+            }
+
+            vars.f_out[v][ex_idx] = -velocity * (fz + f_curr / z_val);
+        }
+    }
+
+    if (gz + 1 == 1 && fabs(Z[0] - zmin) < dZ) {
+        for (int v = 0; v < vars.num_vars; ++v) {
+            vars.f_out[v][ex_idx] = 0.0;
+        }
+    }
+}
+
+void gpu_fused_sommerfeld_routbam_ss_launch(
+    cudaStream_t &stream,
+    int ex[3], int pex[3],
+    const double* d_X, const double* d_Y, const double* d_Z,
+    double xmin, double ymin, double zmin,
+    double xmax, double ymax, double zmax,
+    FusedSommerfeldVars vars, int Symmetry
+) {
+    if (vars.num_vars == 0) return;
+    dim3 block(8, 8, 4);
+    dim3 grid((ex[0] + block.x - 1) / block.x,
+              (ex[1] + block.y - 1) / block.y,
+              (ex[2] + block.z - 1) / block.z);
+
+    fused_sommerfeld_routbam_ss_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], d_X, d_Y, d_Z,
+        xmin, ymin, zmin, xmax, ymax, zmax,
+        vars, Symmetry
+    );
+}
