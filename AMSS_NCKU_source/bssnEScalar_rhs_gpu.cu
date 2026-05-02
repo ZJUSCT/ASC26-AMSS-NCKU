@@ -483,7 +483,7 @@ __global__ void bssn_escalar_ss_eval_kernel(
     const double Gamxa = gupxx * pGxxx + gupyy * pGxyy + gupzz * pGxzz + 2.0 * (gupxy * pGxxy + gupxz * pGxxz + gupyz * pGxyz);
     const double Gamya = gupxx * pGyxx + gupyy * pGyyy + gupzz * pGyzz + 2.0 * (gupxy * pGyxy + gupxz * pGyxz + gupyz * pGyyz);
     const double Gamza = gupxx * pGzxx + gupyy * pGzyy + gupzz * pGzzz + 2.0 * (gupxy * pGzxy + gupxz * pGzxz + gupyz * pGzyz);
-    const double fxx_beta = bx_xx + by_yy + bz_zz;
+    const double fxx_beta = bx_xx + by_xy + bz_xz;
     const double fxy_beta = bx_xy + by_yy + bz_yz;
     const double fxz_beta = bx_xz + by_yz + bz_zz;
 
