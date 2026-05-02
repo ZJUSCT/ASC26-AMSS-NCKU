@@ -181,6 +181,9 @@ __global__ void z4c_ss_main_kernel(
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+    (void)T;  // unused in current implementation
+
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
@@ -1105,9 +1108,6 @@ __global__ void z4c_ss_main_kernel(
     Gmzcon[idx] = l_Gmzcon;
 }
 
-#undef DERIV1_SH
-#undef DERIV2_SH
-
 // ==========================================================================
 // Kernel 3: Advection + constraint damping + KO dissipation
 // Translates lines 1186-1389 of Z4c_rhs_ss.f90
@@ -1184,6 +1184,8 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
 
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
@@ -1323,6 +1325,8 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     }
 }
 
+#undef DERIV1_SH
+#undef DERIV2_SH
 #undef ADVECT_SH
 
 // ==========================================================================
@@ -1376,7 +1380,7 @@ void gpu_compute_rhs_z4c_ss_launch(
     double* Gmxcon, double* Gmycon, double* Gmzcon,
     int symmetry, int lev, double eps, int sst, int co)
 {
-    (void)T; (void)co;  // unused in current implementation
+    (void)co;  // unused in current implementation
     dim3 grid, block;
     compute_grid_block(ex, grid, block);
 
