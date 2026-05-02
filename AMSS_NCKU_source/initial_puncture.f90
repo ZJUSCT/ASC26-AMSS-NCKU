@@ -20,6 +20,7 @@ integer :: i,j,k
 real*8 ::x,y,z
 real*8,parameter :: M = 1.d0,ZEO=0.d0,mF1o3=-1.d0/3.d0
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,x,y,z)
 do i=1,ex(1)
   x = XX(i)
 do j=1,ex(2)
@@ -81,6 +82,7 @@ do k=1,ex(3)
 enddo
 enddo
 enddo
+!$OMP END PARALLEL DO
 dtSfx = ZEO
 dtSfy = ZEO
 dtSfz = ZEO
@@ -107,6 +109,7 @@ integer :: i,j,k
 real*8 ::x,y,z
 real*8,parameter :: M = 1.d0,ZEO=0.d0,mF1o3=-1.d0/3.d0
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,x,y,z)
 do i=1,ex(1)
 do j=1,ex(2)
 do k=1,ex(3)
@@ -168,6 +171,7 @@ do k=1,ex(3)
 enddo
 enddo
 enddo
+!$OMP END PARALLEL DO
 dtSfx = ZEO
 dtSfy = ZEO
 dtSfz = ZEO
@@ -226,6 +230,7 @@ end subroutine get_initial_kerrschild_ss
   PP = dsqrt(Px**2 + Py**2 + Pz**2)
   SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -292,6 +297,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   chi = ONE / psi **4 - ONE
 
@@ -371,6 +377,7 @@ end subroutine get_initial_kerrschild_ss
   real*8 :: mup,mus,b,ell
   real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,M,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -521,6 +528,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   chi = ONE / psi **4 - ONE
 
@@ -671,6 +679,7 @@ end subroutine get_initial_kerrschild_ss
   Sy = Spin(2)
   Sz = Spin(3)
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -715,6 +724,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   chi = ONE / psi **4 - ONE
 
@@ -795,6 +805,7 @@ end subroutine get_initial_kerrschild_ss
   real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
   real*8,parameter::TINYRR=1.d-14
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -897,6 +908,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   chi = ONE / psi **4 - ONE
 
@@ -979,6 +991,7 @@ end subroutine get_initial_kerrschild_ss
   real*8,parameter :: TINYRR=1.d-14
   real*8,parameter :: phi0=1.d0,r0=120.d0,sigma=8.d0
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -1083,6 +1096,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   psi = chi + psi
 
@@ -1163,6 +1177,7 @@ end subroutine get_initial_kerrschild_ss
   real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
   real*8,parameter :: TINYRR=1.d-14
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -1267,6 +1282,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   psi = chi + psi
 
@@ -1350,6 +1366,7 @@ end subroutine get_initial_kerrschild_ss
   real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
   real*8,parameter::TINYRR=1.d-14
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -1504,6 +1521,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   chi = ONE / psi **4 - ONE
 
@@ -1583,6 +1601,7 @@ end subroutine get_initial_kerrschild_ss
   real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
   real*8,parameter::TINYRR=1.d-14
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -1737,6 +1756,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   chi = ONE / psi **4 - ONE
 
@@ -1817,6 +1837,7 @@ end subroutine get_initial_kerrschild_ss
   real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
   real*8,parameter::TINYRR=1.d-14
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -1921,6 +1942,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   chi = ONE / psi **4 - ONE
 
@@ -2003,6 +2025,7 @@ end subroutine get_initial_kerrschild_ss
   real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
   real*8,parameter::TINYRR=1.d-14
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,u5,mup,mus,b,ell)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -2161,6 +2184,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   chi = ONE / psi **4 - ONE
 
@@ -2250,6 +2274,7 @@ end subroutine get_initial_kerrschild_ss
 
   call setparameters(a2,r0,phi0,sigma,l2)
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -2356,6 +2381,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   psi = chi + psi
 
@@ -2446,6 +2472,7 @@ end subroutine get_initial_kerrschild_ss
 
   call setparameters(a2,r0,phi0,sigma,l2)
 
+  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
    do j = 1,ex(2)
     do i = 1,ex(1)
@@ -2552,6 +2579,7 @@ end subroutine get_initial_kerrschild_ss
     enddo
    enddo
   enddo
+  !$OMP END PARALLEL DO
 
   psi = chi + psi
 
