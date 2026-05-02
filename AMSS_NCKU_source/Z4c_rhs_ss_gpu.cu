@@ -1396,7 +1396,7 @@ void gpu_compute_rhs_z4c_ss_launch(
     // Kernel 3: Advection + damping + KO dissipation
     z4c_ss_advection_dissipation_kernel<ghost_width><<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
-        symmetry, lev, eps, sst,
+        symmetry, 0, eps, sst,
         crho, sigma, R,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
