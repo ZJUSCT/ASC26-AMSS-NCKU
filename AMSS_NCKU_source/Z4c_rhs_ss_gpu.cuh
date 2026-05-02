@@ -1,8 +1,6 @@
 #pragma once
 
 #include <cuda_runtime_api.h>
-#include "macrodef.fh"
-#include "gpu_info.h"
 
 // Z4c shell-coordinate RHS GPU kernels and launch function.
 // Declarations only; implementation in Z4c_rhs_ss_gpu.cu.
