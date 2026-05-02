@@ -26,7 +26,7 @@ void set_escalar_parameter_(double&, double&, double&, double&, double&);
 #endif
 }
 
-static inline void load_escalar_parameters(double& a2, double& r0, double& phi0, double& sigma0, double& l2)
+static inline void load_escalar_parameters(double& a2, double& phi0, double& r0, double& sigma0, double& l2)
 {
 #ifdef fortran1
     set_escalar_parameter(a2, phi0, r0, sigma0, l2);
@@ -58,7 +58,7 @@ __global__ void scalar_rhs_kernel(
 
     double fxx, fxy, fxz, fyy, fyz, fzz;
     d_fdderivs_point_gw<GW>(ex, pex, Sphi, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz,
-                            X, Y, Z, 1.0, 1.0, 1.0, symmetry, lev, i, j, k);
+                            X, Y, Z, 1.0, 1.0, 1.0, symmetry, 0, i, j, k);
 
     double rhs_phi = Spi[idx];
     double rhs_pi = fxx + fyy + fzz;
@@ -98,7 +98,7 @@ __global__ void scalar_rhs_ss_kernel(
 
     double fxx, fxy, fxz, fyy, fyz, fzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, Sphi, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz,
-                                crho, sigma, R, 1.0, 1.0, 1.0, symmetry, lev, sst,
+                                crho, sigma, R, 1.0, 1.0, 1.0, symmetry, 0, sst,
                                 drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
                                 drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
                                 dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -144,11 +144,11 @@ __global__ void escalar_matter_kernel(
     double kx, ky, kz;
     double fxx, fxy, fxz, fyy, fyz, fzz;
 
-    d_fderivs_point_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz, X, Y, Z, 1.0, 1.0, 1.0, symmetry, lev, i, j, k);
-    d_fderivs_point_gw<GW>(ex, pex, Lap, &lapx, &lapy, &lapz, X, Y, Z, 1.0, 1.0, 1.0, symmetry, lev, i, j, k);
-    d_fderivs_point_gw<GW>(ex, pex, Sphi, &kx, &ky, &kz, X, Y, Z, 1.0, 1.0, 1.0, symmetry, lev, i, j, k);
+    d_fderivs_point_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz, X, Y, Z, 1.0, 1.0, 1.0, symmetry, 0, i, j, k);
+    d_fderivs_point_gw<GW>(ex, pex, Lap, &lapx, &lapy, &lapz, X, Y, Z, 1.0, 1.0, 1.0, symmetry, 0, i, j, k);
+    d_fderivs_point_gw<GW>(ex, pex, Sphi, &kx, &ky, &kz, X, Y, Z, 1.0, 1.0, 1.0, symmetry, 0, i, j, k);
     d_fdderivs_point_gw<GW>(ex, pex, Sphi, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz,
-                            X, Y, Z, 1.0, 1.0, 1.0, symmetry, lev, i, j, k);
+                            X, Y, Z, 1.0, 1.0, 1.0, symmetry, 0, i, j, k);
 
     const double gxx = dxx[idx] + 1.0;
     const double gyy = dyy[idx] + 1.0;
@@ -259,10 +259,10 @@ __global__ void escalar_matter_ss_kernel(
     double fxx, fxy, fxz, fyy, fyz, fzz;
 
 #define SHC_FDER(F,S1,S2,S3,FX,FY,FZ) \
-    d_point_fderivs_shc_gw<GW>(ex, pex, F, FX, FY, FZ, crho, sigma, R, S1, S2, S3, symmetry, lev, sst, \
+    d_point_fderivs_shc_gw<GW>(ex, pex, F, FX, FY, FZ, crho, sigma, R, S1, S2, S3, symmetry, 0, sst, \
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k)
 #define SHC_FDDER(F,S1,S2,S3,FXX,FXY,FXZ,FYY,FYZ,FZZ) \
-    d_point_fdderivs_shc_gw<GW>(ex, pex, F, FXX, FXY, FXZ, FYY, FYZ, FZZ, crho, sigma, R, S1, S2, S3, symmetry, lev, sst, \
+    d_point_fdderivs_shc_gw<GW>(ex, pex, F, FXX, FXY, FXZ, FYY, FYZ, FZZ, crho, sigma, R, S1, S2, S3, symmetry, 0, sst, \
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, \
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, \
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, \
@@ -373,10 +373,10 @@ __global__ void bssn_escalar_ss_eval_kernel(
     const int pex[3] = {pex0, pex1, pex2};
 
 #define SHC_FDER(F,S1,S2,S3,FX,FY,FZ) \
-    d_point_fderivs_shc_gw<GW>(ex, pex, F, FX, FY, FZ, crho, sigma, Rcoord, S1, S2, S3, symmetry, lev, sst, \
+    d_point_fderivs_shc_gw<GW>(ex, pex, F, FX, FY, FZ, crho, sigma, Rcoord, S1, S2, S3, symmetry, 0, sst, \
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k)
 #define SHC_FDDER(F,S1,S2,S3,FXX,FXY,FXZ,FYY,FYZ,FZZ) \
-    d_point_fdderivs_shc_gw<GW>(ex, pex, F, FXX, FXY, FXZ, FYY, FYZ, FZZ, crho, sigma, Rcoord, S1, S2, S3, symmetry, lev, sst, \
+    d_point_fdderivs_shc_gw<GW>(ex, pex, F, FXX, FXY, FXZ, FYY, FYZ, FZZ, crho, sigma, Rcoord, S1, S2, S3, symmetry, 0, sst, \
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, \
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, \
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, \
@@ -594,7 +594,7 @@ __global__ void bssn_escalar_ss_advect_ko_kernel(
     const int pex[3] = {pex0, pex1, pex2};
     double fx, fy, fz;
     d_point_fderivs_shc_gw<GW>(ex, pex, f, &fx, &fy, &fz, crho, sigma, Rcoord,
-                               sym1, sym2, sym3, symmetry, lev, sst,
+                               sym1, sym2, sym3, symmetry, 0, sst,
                                drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     f_rhs[idx] += betax[idx] * fx + betay[idx] * fy + betaz[idx] * fz;
     if (eps > 0.0) {
@@ -679,8 +679,8 @@ void gpu_compute_rhs_bssn_escalar_launch(
 {
     dim3 grid, block;
     scalar_grid(ex, grid, block);
-    double a2, r0, phi0, sigma0, l2;
-    load_escalar_parameters(a2, r0, phi0, sigma0, l2);
+    double a2, phi0, r0, sigma0, l2;
+    load_escalar_parameters(a2, phi0, r0, sigma0, l2);
     escalar_matter_kernel<ghost_width><<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], X, Y, Z,
         chi, trK, dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz, Lap,
@@ -743,8 +743,8 @@ void gpu_compute_rhs_bssn_escalar_ss_launch(
 {
     dim3 grid, block;
     scalar_grid(ex, grid, block);
-    double a2, r0, phi0, sigma0, l2;
-    load_escalar_parameters(a2, r0, phi0, sigma0, l2);
+    double a2, phi0, r0, sigma0, l2;
+    load_escalar_parameters(a2, phi0, r0, sigma0, l2);
 
     escalar_matter_ss_kernel<ghost_width><<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],

@@ -3,7 +3,10 @@
 
 #include <math.h>
 
+#ifndef MACRODEF_FH_INCLUDED
+#define MACRODEF_FH_INCLUDED
 #include "macrodef.fh"
+#endif
 
 #ifndef IDX3D_PAD
 #define IDX3D_PAD(i, j, k, pnx, pny) ((i) + (pnx) * ((j) + (pny) * (k)))
