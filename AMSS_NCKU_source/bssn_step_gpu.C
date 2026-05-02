@@ -232,7 +232,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 	}
 
 #ifdef WithShell
-// warning "WithShell predictor shell-evolution path uses legacy CPU/old-GPU entry points (f_enforce_ga, gpu_rhs_ss, f_sommerfeld_routbam_ss, f_rungekutta4_rout, f_lowerboundset); these were not migrated to fused kernels and need reimplementation if WithShell is enabled."
+#warning "WithShell predictor shell-evolution path uses legacy CPU/old-GPU entry points; needs reimplementation. gpu_compute_rhs_bssn_ss_launch is now used for the RHS portion."
 	// evolve Shell Patches -- restored from origin/master for reference;
 	// gpu_rhs_ss() and the f_*_ss CPU helpers no longer link cleanly against
 	// the fused-kernel build. Treat this block as a TODO marker.
@@ -561,7 +561,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 		}
 
 #ifdef WithShell
-// warning "WithShell corrector shell-evolution path uses legacy CPU/old-GPU entry points; needs reimplementation. See master AMSS_NCKU_source/bssn_step_gpu.C lines 420-496 for original code."
+#warning "WithShell corrector shell-evolution path uses legacy CPU/old-GPU entry points; needs reimplementation. gpu_compute_rhs_bssn_ss_launch is now used for the RHS portion."
 		// evolve Shell Patches -- see predictor section above for the same caveats.
 		if (lev == 0)
 		{
