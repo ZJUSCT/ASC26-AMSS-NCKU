@@ -400,6 +400,15 @@ __global__ void bssn_escalar_ss_eval_kernel(
     SHC_FDER(Lap, 1.0, 1.0, 1.0, &Lapx, &Lapy, &Lapz);
     SHC_FDER(trK, 1.0, 1.0, 1.0, &Kx, &Ky, &Kz);
 
+    double gxxx, gxxy, gxxz, gxyx, gxyy, gxyz_m, gxzx, gxzy, gxzz_m;
+    double gyyx, gyyy, gyyz, gyzx, gyzy, gyzz_m, gzzx, gzzy, gzzz_m;
+    SHC_FDER(dxx, 1.0, 1.0, 1.0, &gxxx, &gxxy, &gxxz);
+    SHC_FDER(gxy, -1.0, -1.0, 1.0, &gxyx, &gxyy, &gxyz_m);
+    SHC_FDER(gxz, -1.0, 1.0, -1.0, &gxzx, &gxzy, &gxzz_m);
+    SHC_FDER(dyy, 1.0, 1.0, 1.0, &gyyx, &gyyy, &gyyz);
+    SHC_FDER(gyz, 1.0, -1.0, -1.0, &gyzx, &gyzy, &gyzz_m);
+    SHC_FDER(dzz, 1.0, 1.0, 1.0, &gzzx, &gzzy, &gzzz_m);
+
     const double l_gxx = dxx[idx] + 1.0, l_gxy = gxy[idx], l_gxz = gxz[idx];
     const double l_gyy = dyy[idx] + 1.0, l_gyz = gyz[idx], l_gzz = dzz[idx] + 1.0;
     double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
@@ -421,6 +430,25 @@ __global__ void bssn_escalar_ss_eval_kernel(
     gxy_rhs[idx] = -2.0 * alpn1 * l_Axy + ESC_F1o3 * l_gxy * div_beta + l_gxx * betaxy + l_gxz * betazy + l_gyy * betayx + l_gyz * betazx - l_gxy * betazz;
     gyz_rhs[idx] = -2.0 * alpn1 * l_Ayz + ESC_F1o3 * l_gyz * div_beta + l_gxy * betaxz + l_gyy * betayz + l_gxz * betaxy + l_gzz * betazy - l_gyz * betaxx;
     gxz_rhs[idx] = -2.0 * alpn1 * l_Axz + ESC_F1o3 * l_gxz * div_beta + l_gxx * betaxz + l_gxy * betayz + l_gyz * betayx + l_gzz * betazx - l_gxz * betayy;
+
+    const double cGxxx = 0.5 * (gupxx * gxxx + gupxy * (2.0 * gxyx - gxxy) + gupxz * (2.0 * gxzx - gxxz));
+    const double cGyxx = 0.5 * (gupxy * gxxx + gupyy * (2.0 * gxyx - gxxy) + gupyz * (2.0 * gxzx - gxxz));
+    const double cGzxx = 0.5 * (gupxz * gxxx + gupyz * (2.0 * gxyx - gxxy) + gupzz * (2.0 * gxzx - gxxz));
+    const double cGxyy = 0.5 * (gupxx * (2.0 * gxyy - gyyx) + gupxy * gyyy + gupxz * (2.0 * gyzy - gyyz));
+    const double cGyyy = 0.5 * (gupxy * (2.0 * gxyy - gyyx) + gupyy * gyyy + gupyz * (2.0 * gyzy - gyyz));
+    const double cGzyy = 0.5 * (gupxz * (2.0 * gxyy - gyyx) + gupyz * gyyy + gupzz * (2.0 * gyzy - gyyz));
+    const double cGxzz = 0.5 * (gupxx * (2.0 * gxzz_m - gzzx) + gupxy * (2.0 * gyzz_m - gzzy) + gupxz * gzzz_m);
+    const double cGyzz = 0.5 * (gupxy * (2.0 * gxzz_m - gzzx) + gupyy * (2.0 * gyzz_m - gzzy) + gupyz * gzzz_m);
+    const double cGzzz = 0.5 * (gupxz * (2.0 * gxzz_m - gzzx) + gupyz * (2.0 * gyzz_m - gzzy) + gupzz * gzzz_m);
+    const double cGxxy = 0.5 * (gupxx * gxxy + gupxy * gyyx + gupxz * (gxzy + gyzx - gxyz_m));
+    const double cGyxy = 0.5 * (gupxy * gxxy + gupyy * gyyx + gupyz * (gxzy + gyzx - gxyz_m));
+    const double cGzxy = 0.5 * (gupxz * gxxy + gupyz * gyyx + gupzz * (gxzy + gyzx - gxyz_m));
+    const double cGxxz = 0.5 * (gupxx * gxxz + gupxy * (gxyz_m + gyzx - gxzy) + gupxz * gzzx);
+    const double cGyxz = 0.5 * (gupxy * gxxz + gupyy * (gxyz_m + gyzx - gxzy) + gupyz * gzzx);
+    const double cGzxz = 0.5 * (gupxz * gxxz + gupyz * (gxyz_m + gyzx - gxzy) + gupzz * gzzx);
+    const double cGxyz = 0.5 * (gupxx * (gxyz_m + gxzy - gyzx) + gupxy * gyyz + gupxz * gzzy);
+    const double cGyyz = 0.5 * (gupxy * (gxyz_m + gxzy - gyzx) + gupyy * gyyz + gupyz * gzzy);
+    const double cGzyz = 0.5 * (gupxz * (gxyz_m + gxzy - gyzx) + gupyz * gyyz + gupzz * gzzy);
 
     const double pGxxx = Gamxxx[idx], pGxxy = Gamxxy[idx], pGxxz = Gamxxz[idx];
     const double pGxyy = Gamxyy[idx], pGxyz = Gamxyz[idx], pGxzz = Gamxzz[idx];
@@ -474,43 +502,64 @@ __global__ void bssn_escalar_ss_eval_kernel(
     trK_rhs[idx] = -chin1 * trD2a + alpn1 * (ESC_F1o3 * val_trK * val_trK + trA2 + ESC_FOUR_PI * (rho[idx] + s_trace));
     Lap_rhs[idx] = -2.0 * alpn1 * val_trK;
 
-    const double Aup_xx = Au_xx * gupxx + Au_xy * gupxy + Au_xz * gupxz;
-    const double Aup_xy = Au_xx * gupxy + Au_xy * gupyy + Au_xz * gupyz;
-    const double Aup_xz = Au_xx * gupxz + Au_xy * gupyz + Au_xz * gupzz;
-    const double Aup_yy = Au_yx * gupxy + Au_yy * gupyy + Au_yz * gupyz;
-    const double Aup_yz = Au_yx * gupxz + Au_yy * gupyz + Au_yz * gupzz;
-    const double Aup_zz = Au_zx * gupxz + Au_zy * gupyz + Au_zz * gupzz;
-    const double Gamxa = gupxx * pGxxx + gupyy * pGxyy + gupzz * pGxzz + 2.0 * (gupxy * pGxxy + gupxz * pGxxz + gupyz * pGxyz);
-    const double Gamya = gupxx * pGyxx + gupyy * pGyyy + gupzz * pGyzz + 2.0 * (gupxy * pGyxy + gupxz * pGyxz + gupyz * pGyyz);
-    const double Gamza = gupxx * pGzxx + gupyy * pGzyy + gupzz * pGzzz + 2.0 * (gupxy * pGzxy + gupxz * pGzxz + gupyz * pGzyz);
+    const double Aup_xx = gupxx * gupxx * l_Axx + gupxy * gupxy * l_Ayy + gupxz * gupxz * l_Azz
+        + 2.0 * (gupxx * gupxy * l_Axy + gupxx * gupxz * l_Axz + gupxy * gupxz * l_Ayz);
+    const double Aup_yy = gupxy * gupxy * l_Axx + gupyy * gupyy * l_Ayy + gupyz * gupyz * l_Azz
+        + 2.0 * (gupxy * gupyy * l_Axy + gupxy * gupyz * l_Axz + gupyy * gupyz * l_Ayz);
+    const double Aup_zz = gupxz * gupxz * l_Axx + gupyz * gupyz * l_Ayy + gupzz * gupzz * l_Azz
+        + 2.0 * (gupxz * gupyz * l_Axy + gupxz * gupzz * l_Axz + gupyz * gupzz * l_Ayz);
+    const double Aup_xy = gupxx * gupxy * l_Axx + gupxy * gupyy * l_Ayy + gupxz * gupyz * l_Azz
+        + (gupxx * gupyy + gupxy * gupxy) * l_Axy
+        + (gupxx * gupyz + gupxz * gupxy) * l_Axz
+        + (gupxy * gupyz + gupxz * gupyy) * l_Ayz;
+    const double Aup_xz = gupxx * gupxz * l_Axx + gupxy * gupyz * l_Ayy + gupxz * gupzz * l_Azz
+        + (gupxx * gupyz + gupxy * gupxz) * l_Axy
+        + (gupxx * gupzz + gupxz * gupxz) * l_Axz
+        + (gupxy * gupzz + gupxz * gupyz) * l_Ayz;
+    const double Aup_yz = gupxy * gupxz * l_Axx + gupyy * gupyz * l_Ayy + gupyz * gupzz * l_Azz
+        + (gupxy * gupyz + gupyy * gupxz) * l_Axy
+        + (gupxy * gupzz + gupyz * gupxz) * l_Axz
+        + (gupyy * gupzz + gupyz * gupyz) * l_Ayz;
+    const double Gamxa = gupxx * cGxxx + gupyy * cGxyy + gupzz * cGxzz + 2.0 * (gupxy * cGxxy + gupxz * cGxxz + gupyz * cGxyz);
+    const double Gamya = gupxx * cGyxx + gupyy * cGyyy + gupzz * cGyzz + 2.0 * (gupxy * cGyxy + gupxz * cGyxz + gupyz * cGyyz);
+    const double Gamza = gupxx * cGzxx + gupyy * cGzyy + gupzz * cGzzz + 2.0 * (gupxy * cGzxy + gupxz * cGzxz + gupyz * cGzyz);
     const double fxx_beta = bx_xx + by_xy + bz_xz;
     const double fxy_beta = bx_xy + by_yy + bz_yz;
     const double fxz_beta = bx_xz + by_yz + bz_zz;
+    const double partial_Gamx = ESC_F1o3 * (gupxx * fxx_beta + gupxy * fxy_beta + gupxz * fxz_beta)
+        + gupxx * bx_xx + gupyy * bx_yy + gupzz * bx_zz
+        + 2.0 * (gupxy * bx_xy + gupxz * bx_xz + gupyz * bx_yz);
+    const double partial_Gamy = ESC_F1o3 * (gupxy * fxx_beta + gupyy * fxy_beta + gupyz * fxz_beta)
+        + gupxx * by_xx + gupyy * by_yy + gupzz * by_zz
+        + 2.0 * (gupxy * by_xy + gupxz * by_xz + gupyz * by_yz);
+    const double partial_Gamz = ESC_F1o3 * (gupxz * fxx_beta + gupyz * fxy_beta + gupzz * fxz_beta)
+        + gupxx * bz_xx + gupyy * bz_yy + gupzz * bz_zz
+        + 2.0 * (gupxy * bz_xy + gupxz * bz_xz + gupyz * bz_yz);
 
     double gxrhs = -2.0 * (Lapx * Aup_xx + Lapy * Aup_xy + Lapz * Aup_xz)
         + 2.0 * alpn1 * (-ESC_F3o2 * inv_chin1 * (chix * Aup_xx + chiy * Aup_xy + chiz * Aup_xz)
         - gupxx * (ESC_F2o3 * Kx + ESC_EIGHT * M_PI * Sx[idx])
         - gupxy * (ESC_F2o3 * Ky + ESC_EIGHT * M_PI * Sy[idx])
         - gupxz * (ESC_F2o3 * Kz + ESC_EIGHT * M_PI * Sz[idx])
-        + pGxxx * Aup_xx + pGxyy * Aup_yy + pGxzz * Aup_zz + 2.0 * (pGxxy * Aup_xy + pGxxz * Aup_xz + pGxyz * Aup_yz));
+        + cGxxx * Aup_xx + cGxyy * Aup_yy + cGxzz * Aup_zz + 2.0 * (cGxxy * Aup_xy + cGxxz * Aup_xz + cGxyz * Aup_yz));
     double gyrhs = -2.0 * (Lapx * Aup_xy + Lapy * Aup_yy + Lapz * Aup_yz)
         + 2.0 * alpn1 * (-ESC_F3o2 * inv_chin1 * (chix * Aup_xy + chiy * Aup_yy + chiz * Aup_yz)
         - gupxy * (ESC_F2o3 * Kx + ESC_EIGHT * M_PI * Sx[idx])
         - gupyy * (ESC_F2o3 * Ky + ESC_EIGHT * M_PI * Sy[idx])
         - gupyz * (ESC_F2o3 * Kz + ESC_EIGHT * M_PI * Sz[idx])
-        + pGyxx * Aup_xx + pGyyy * Aup_yy + pGyzz * Aup_zz + 2.0 * (pGyxy * Aup_xy + pGyxz * Aup_xz + pGyyz * Aup_yz));
+        + cGyxx * Aup_xx + cGyyy * Aup_yy + cGyzz * Aup_zz + 2.0 * (cGyxy * Aup_xy + cGyxz * Aup_xz + cGyyz * Aup_yz));
     double gzrhs = -2.0 * (Lapx * Aup_xz + Lapy * Aup_yz + Lapz * Aup_zz)
         + 2.0 * alpn1 * (-ESC_F3o2 * inv_chin1 * (chix * Aup_xz + chiy * Aup_yz + chiz * Aup_zz)
         - gupxz * (ESC_F2o3 * Kx + ESC_EIGHT * M_PI * Sx[idx])
         - gupyz * (ESC_F2o3 * Ky + ESC_EIGHT * M_PI * Sy[idx])
         - gupzz * (ESC_F2o3 * Kz + ESC_EIGHT * M_PI * Sz[idx])
-        + pGzxx * Aup_xx + pGzyy * Aup_yy + pGzzz * Aup_zz + 2.0 * (pGzxy * Aup_xy + pGzxz * Aup_xz + pGzyz * Aup_yz));
+        + cGzxx * Aup_xx + cGzyy * Aup_yy + cGzzz * Aup_zz + 2.0 * (cGzxy * Aup_xy + cGzxz * Aup_xz + cGzyz * Aup_yz));
     gxrhs += ESC_F2o3 * Gamxa * div_beta - (Gamxa * betaxx + Gamya * betaxy + Gamza * betaxz)
-          + ESC_F1o3 * (gupxx * fxx_beta + gupxy * fxy_beta + gupxz * fxz_beta);
+          + partial_Gamx;
     gyrhs += ESC_F2o3 * Gamya * div_beta - (Gamxa * betayx + Gamya * betayy + Gamza * betayz)
-          + ESC_F1o3 * (gupxy * fxx_beta + gupyy * fxy_beta + gupyz * fxz_beta);
+          + partial_Gamy;
     gzrhs += ESC_F2o3 * Gamza * div_beta - (Gamxa * betazx + Gamya * betazy + Gamza * betazz)
-          + ESC_F1o3 * (gupxz * fxx_beta + gupyz * fxy_beta + gupzz * fxz_beta);
+          + partial_Gamz;
     Gamx_rhs[idx] = gxrhs; Gamy_rhs[idx] = gyrhs; Gamz_rhs[idx] = gzrhs;
 
     betax_rhs[idx] = ESC_FF * dtSfx[idx];
