@@ -2,6 +2,8 @@
 #ifndef SCALAR_RHS_H
 #define SCALAR_RHS_H
 
+#include <cuda_runtime_api.h>
+
 #ifdef fortran1
 #define f_compute_rhs_scalar compute_rhs_scalar
 #define f_compute_rhs_scalar_ss compute_rhs_scalar_ss
@@ -36,4 +38,26 @@ extern "C"
 								double *, double *,											// Sphi_rhs,Spi_rhs
 								int &, int &, double &, int &);
 }
+
+void gpu_compute_rhs_scalar_launch(cudaStream_t& stream, int* ex, int* pex, double T,
+								   double* X, double* Y, double* Z,
+								   double* Sphi, double* Spi,
+								   double* Sphi_rhs, double* Spi_rhs,
+								   int symmetry, int lev, double eps);
+
+void gpu_compute_rhs_scalar_ss_launch(cudaStream_t& stream, int* ex, int* pex, double T,
+									  double* crho, double* sigma, double* R,
+									  double* x, double* y, double* z,
+									  double* drhodx, double* drhody, double* drhodz,
+									  double* dsigmadx, double* dsigmady, double* dsigmadz,
+									  double* dRdx, double* dRdy, double* dRdz,
+									  double* drhodxx, double* drhodxy, double* drhodxz,
+									  double* drhodyy, double* drhodyz, double* drhodzz,
+									  double* dsigmadxx, double* dsigmadxy, double* dsigmadxz,
+									  double* dsigmadyy, double* dsigmadyz, double* dsigmadzz,
+									  double* dRdxx, double* dRdxy, double* dRdxz,
+									  double* dRdyy, double* dRdyz, double* dRdzz,
+									  double* Sphi, double* Spi,
+									  double* Sphi_rhs, double* Spi_rhs,
+									  int symmetry, int lev, double eps, int sst);
 #endif /* SCALAR_RHS_H */
