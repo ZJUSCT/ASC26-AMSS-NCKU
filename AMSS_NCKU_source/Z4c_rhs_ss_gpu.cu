@@ -46,6 +46,53 @@ constexpr double FF = 0.75;
 constexpr double eta_val = 2.0;
 
 // ==========================================================================
+// Shell derivative wrappers (file scope, replace per-kernel macros)
+// ==========================================================================
+template<int GW>
+__device__ __forceinline__ void deriv1_sh(
+    const int ex[3], const int pex[3], const double* f,
+    double &fx, double &fy, double &fz,
+    double s1, double s2, double s3,
+    const double* crho, const double* sigma, const double* R,
+    int symmetry, int lev, int sst,
+    const double* drhodx, const double* drhody, const double* drhodz,
+    const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
+    const double* dRdx, const double* dRdy, const double* dRdz,
+    int i, int j, int k)
+{
+    d_point_fderivs_shc_gw<GW>(ex, pex, f, &fx, &fy, &fz,
+        crho, sigma, R, s1, s2, s3, symmetry, lev, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz,
+        dRdx, dRdy, dRdz, i, j, k);
+}
+
+template<int GW>
+__device__ __forceinline__ void deriv2_sh(
+    const int ex[3], const int pex[3], const double* f,
+    double &fxx, double &fxy, double &fxz, double &fyy, double &fyz, double &fzz,
+    double s1, double s2, double s3,
+    const double* crho, const double* sigma, const double* R,
+    int symmetry, int lev, int sst,
+    const double* drhodx, const double* drhody, const double* drhodz,
+    const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
+    const double* dRdx, const double* dRdy, const double* dRdz,
+    const double* drhodxx, const double* drhodxy, const double* drhodxz,
+    const double* drhodyy, const double* drhodyz, const double* drhodzz,
+    const double* dsigmadxx, const double* dsigmadxy, const double* dsigmadxz,
+    const double* dsigmadyy, const double* dsigmadyz, const double* dsigmadzz,
+    const double* dRdxx, const double* dRdxy, const double* dRdxz,
+    const double* dRdyy, const double* dRdyz, const double* dRdzz,
+    int i, int j, int k)
+{
+    d_point_fdderivs_shc_gw<GW>(ex, pex, f, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz,
+        crho, sigma, R, s1, s2, s3, symmetry, lev, sst,
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
+}
+
+// ==========================================================================
 // Kernel 1+2 merged: Ricci + RHS eval + constraints
 // Translates lines 5-1184 of Z4c_rhs_ss.f90
 // ==========================================================================
@@ -189,23 +236,6 @@ __global__ void z4c_ss_main_kernel(
 
     int idx = z4c_idx3d(i, j, k, pex0, pex1);
 
-    // Macro: first derivatives via shell coordinate transform
-    // NOTE: pass crho/sigma/R (1D shell coordinate arrays), NOT X/Y/Z (3D physical coords)
-    #define DERIV1_SH(f, fx, fy, fz, s1, s2, s3) \
-        d_point_fderivs_shc_gw<GW>(ex, pex, f, &fx, &fy, &fz, \
-            crho, sigma, R, s1, s2, s3, symmetry, lev, sst, \
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, \
-            dRdx, dRdy, dRdz, i, j, k)
-
-    // Macro: second derivatives via shell coordinate transform
-    #define DERIV2_SH(f, fxx, fxy, fxz, fyy, fyz, fzz, s1, s2, s3) \
-        d_point_fdderivs_shc_gw<GW>(ex, pex, f, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, \
-            crho, sigma, R, s1, s2, s3, symmetry, lev, sst, \
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, \
-            drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, \
-            dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, \
-            dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k)
-
     // =====================================================================
     // Phase 0: Basic quantities
     // =====================================================================
@@ -258,14 +288,14 @@ __global__ void z4c_ss_main_kernel(
     double betaxx, betaxy, betaxz;
     double betayx, betayy, betayz;
     double betazx, betazy, betazz;
-    DERIV1_SH(betax, betaxx, betaxy, betaxz, ANTI_VAL, SYM_VAL, SYM_VAL);
-    DERIV1_SH(betay, betayx, betayy, betayz, SYM_VAL, ANTI_VAL, SYM_VAL);
-    DERIV1_SH(betaz, betazx, betazy, betazz, SYM_VAL, SYM_VAL, ANTI_VAL);
+    deriv1_sh<GW>(ex, pex, betax, betaxx, betaxy, betaxz, ANTI_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
+    deriv1_sh<GW>(ex, pex, betay, betayx, betayy, betayz, SYM_VAL, ANTI_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
+    deriv1_sh<GW>(ex, pex, betaz, betazx, betazy, betazz, SYM_VAL, SYM_VAL, ANTI_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double div_beta = betaxx + betayy + betazz;
 
     double chix, chiy, chiz;
-    DERIV1_SH(chi, chix, chiy, chiz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv1_sh<GW>(ex, pex, chi, chix, chiy, chiz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double chi_rhs_val = F2o3 * chin1 * (alpn1 * trKd - div_beta);
 
@@ -279,12 +309,12 @@ __global__ void z4c_ss_main_kernel(
     double gyzx, gyzy, gyzz;
     double gzzx, gzzy, gzzz;
 
-    DERIV1_SH(dxx, gxxx, gxxy, gxxz, SYM_VAL, SYM_VAL, SYM_VAL);
-    DERIV1_SH(gxy, gxyx, gxyy, gxyz, ANTI_VAL, ANTI_VAL, SYM_VAL);
-    DERIV1_SH(gxz, gxzx, gxzy, gxzz, ANTI_VAL, SYM_VAL, ANTI_VAL);
-    DERIV1_SH(dyy, gyyx, gyyy, gyyz, SYM_VAL, SYM_VAL, SYM_VAL);
-    DERIV1_SH(gyz, gyzx, gyzy, gyzz, SYM_VAL, ANTI_VAL, ANTI_VAL);
-    DERIV1_SH(dzz, gzzx, gzzy, gzzz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv1_sh<GW>(ex, pex, dxx, gxxx, gxxy, gxxz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
+    deriv1_sh<GW>(ex, pex, gxy, gxyx, gxyy, gxyz, ANTI_VAL, ANTI_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
+    deriv1_sh<GW>(ex, pex, gxz, gxzx, gxzy, gxzz, ANTI_VAL, SYM_VAL, ANTI_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
+    deriv1_sh<GW>(ex, pex, dyy, gyyx, gyyy, gyyz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
+    deriv1_sh<GW>(ex, pex, gyz, gyzx, gyzy, gyzz, SYM_VAL, ANTI_VAL, ANTI_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
+    deriv1_sh<GW>(ex, pex, dzz, gzzx, gzzy, gzzz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double gxx_rhs_val = -TWO * alpn1 * l_Axx - F2o3 * l_gxx * div_beta
         + TWO * (l_gxx * betaxx + l_gxy * betayx + l_gxz * betazx);
@@ -324,12 +354,12 @@ __global__ void z4c_ss_main_kernel(
     double gxzxx, gxzxy, gxzxz, gxzyy, gxzyz, gxzzz;
     double gyzxx, gyzxy, gyzxz, gyzyy, gyzyz, gyzzz;
 
-    DERIV2_SH(dxx, gxxxx, gxxxy, gxxxz, gxxyy, gxxyz, gxxzz, SYM_VAL, SYM_VAL, SYM_VAL);
-    DERIV2_SH(dyy, gyyxx, gyyxy, gyyxz, gyyyy, gyyyz, gyyzz, SYM_VAL, SYM_VAL, SYM_VAL);
-    DERIV2_SH(dzz, gzzxx, gzzxy, gzzxz, gzzyy, gzzyz, gzzzz, SYM_VAL, SYM_VAL, SYM_VAL);
-    DERIV2_SH(gxy, gxyxx, gxyxy, gxyxz, gxyyy, gxyyz, gxyzz, ANTI_VAL, ANTI_VAL, SYM_VAL);
-    DERIV2_SH(gxz, gxzxx, gxzxy, gxzxz, gxzyy, gxzyz, gxzzz, ANTI_VAL, SYM_VAL, ANTI_VAL);
-    DERIV2_SH(gyz, gyzxx, gyzxy, gyzxz, gyzyy, gyzyz, gyzzz, SYM_VAL, ANTI_VAL, ANTI_VAL);
+    deriv2_sh<GW>(ex, pex, dxx, gxxxx, gxxxy, gxxxz, gxxyy, gxxyz, gxxzz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
+    deriv2_sh<GW>(ex, pex, dyy, gyyxx, gyyxy, gyyxz, gyyyy, gyyyz, gyyzz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
+    deriv2_sh<GW>(ex, pex, dzz, gzzxx, gzzxy, gzzxz, gzzyy, gzzyz, gzzzz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
+    deriv2_sh<GW>(ex, pex, gxy, gxyxx, gxyxy, gxyxz, gxyyy, gxyyz, gxyzz, ANTI_VAL, ANTI_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
+    deriv2_sh<GW>(ex, pex, gxz, gxzxx, gxzxy, gxzxz, gxzyy, gxzyz, gxzzz, ANTI_VAL, SYM_VAL, ANTI_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
+    deriv2_sh<GW>(ex, pex, gyz, gyzxx, gyzxy, gyzxz, gyzyy, gyzyz, gyzzz, SYM_VAL, ANTI_VAL, ANTI_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
 
     // =====================================================================
     // Phase 5: Christoffel symbols (second kind)
@@ -556,9 +586,9 @@ __global__ void z4c_ss_main_kernel(
     double Gamxx, Gamxy, Gamxz;
     double Gamyx, Gamyy_v, Gamyz;
     double Gamzx, Gamzy, Gamzz;
-    DERIV1_SH(Gamx, Gamxx, Gamxy, Gamxz, ANTI_VAL, SYM_VAL, SYM_VAL);
-    DERIV1_SH(Gamy, Gamyx, Gamyy_v, Gamyz, SYM_VAL, ANTI_VAL, SYM_VAL);
-    DERIV1_SH(Gamz, Gamzx, Gamzy, Gamzz, SYM_VAL, SYM_VAL, ANTI_VAL);
+    deriv1_sh<GW>(ex, pex, Gamx, Gamxx, Gamxy, Gamxz, ANTI_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
+    deriv1_sh<GW>(ex, pex, Gamy, Gamyx, Gamyy_v, Gamyz, SYM_VAL, ANTI_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
+    deriv1_sh<GW>(ex, pex, Gamz, Gamzx, Gamzy, Gamzz, SYM_VAL, SYM_VAL, ANTI_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     TZ_rhs_val = chix * l_Gmxcon + chiy * l_Gmycon + chiz * l_Gmzcon
         + chin1 * (Gamxx + Gamyy_v + Gamzz -
@@ -607,13 +637,13 @@ __global__ void z4c_ss_main_kernel(
     // Phase 9: Gam^i_rhs (without shift terms)
     // =====================================================================
     double Lapx, Lapy, Lapz;
-    DERIV1_SH(Lap, Lapx, Lapy, Lapz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv1_sh<GW>(ex, pex, Lap, Lapx, Lapy, Lapz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double Kx, Ky, Kz;
-    DERIV1_SH(trK, Kx, Ky, Kz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv1_sh<GW>(ex, pex, trK, Kx, Ky, Kz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double fxx, fxy, fxz;
-    DERIV1_SH(TZ, fxx, fxy, fxz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv1_sh<GW>(ex, pex, TZ, fxx, fxy, fxz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Kx = Kx + fxx / TWO;
     Ky = Ky + fxy / TWO;
     Kz = Kz + fxz / TWO;
@@ -648,9 +678,9 @@ __global__ void z4c_ss_main_kernel(
     // =====================================================================
     // Phase 10: Second derivatives of shift, Gam^i_rhs continued
     // =====================================================================
-    DERIV2_SH(betax, gxxx, gxyx, gxzx, gyyx, gyzx, gzzx, ANTI_VAL, SYM_VAL, SYM_VAL);
-    DERIV2_SH(betay, gxxy, gxyy, gxzy, gyyy, gyzy, gzzy, SYM_VAL, ANTI_VAL, SYM_VAL);
-    DERIV2_SH(betaz, gxxz, gxyz, gxzz, gyyz, gyzz, gzzz, SYM_VAL, SYM_VAL, ANTI_VAL);
+    deriv2_sh<GW>(ex, pex, betax, gxxx, gxyx, gxzx, gyyx, gyzx, gzzx, ANTI_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
+    deriv2_sh<GW>(ex, pex, betay, gxxy, gxyy, gxzy, gyyy, gyzy, gzzy, SYM_VAL, ANTI_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
+    deriv2_sh<GW>(ex, pex, betaz, gxxz, gxyz, gxzz, gyyz, gyzz, gzzz, SYM_VAL, SYM_VAL, ANTI_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
 
     fxx = gxxx + gxyy + gxzz;
     fxy = gxyx + gyyy + gyzz;
@@ -798,7 +828,7 @@ __global__ void z4c_ss_main_kernel(
     // Phase 12: Covariant D^2 chi, chi correction to Ricci
     // =====================================================================
     double fyy, fyz, fzz;
-    DERIV2_SH(chi, fxx, fxy, fxz, fyy, fyz, fzz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv2_sh<GW>(ex, pex, chi, fxx, fxy, fxz, fyy, fyz, fzz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
 
     fxx = fxx - Gamxxx * chix - Gamyxx * chiy - Gamzxx * chiz;
     fxy = fxy - Gamxxy * chix - Gamyxy * chiy - Gamzxy * chiz;
@@ -856,7 +886,7 @@ __global__ void z4c_ss_main_kernel(
     // =====================================================================
     // Phase 14: Covariant D^2 Lap, Aij_rhs, trK_rhs
     // =====================================================================
-    DERIV2_SH(Lap, fxx, fxy, fxz, fyy, fyz, fzz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv2_sh<GW>(ex, pex, Lap, fxx, fxy, fxz, fyy, fyz, fzz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, i, j, k);
 
     fxx = fxx - Gamxxx * Lapx - Gamyxx * Lapy - Gamzxx * Lapz;
     fxy = fxy - Gamxxy * Lapx - Gamyxy * Lapy - Gamzxy * Lapz;
@@ -981,22 +1011,22 @@ __global__ void z4c_ss_main_kernel(
     double gxxz_A, gxyz_A, gxzz_A, gyyz_A, gyzz_A, gzzz_A;
 
     double dAxx_dx, dAxx_dy, dAxx_dz;
-    DERIV1_SH(Axx, dAxx_dx, dAxx_dy, dAxx_dz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv1_sh<GW>(ex, pex, Axx, dAxx_dx, dAxx_dy, dAxx_dz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double dAxy_dx, dAxy_dy, dAxy_dz;
-    DERIV1_SH(Axy, dAxy_dx, dAxy_dy, dAxy_dz, ANTI_VAL, ANTI_VAL, SYM_VAL);
+    deriv1_sh<GW>(ex, pex, Axy, dAxy_dx, dAxy_dy, dAxy_dz, ANTI_VAL, ANTI_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double dAxz_dx, dAxz_dy, dAxz_dz;
-    DERIV1_SH(Axz, dAxz_dx, dAxz_dy, dAxz_dz, ANTI_VAL, SYM_VAL, ANTI_VAL);
+    deriv1_sh<GW>(ex, pex, Axz, dAxz_dx, dAxz_dy, dAxz_dz, ANTI_VAL, SYM_VAL, ANTI_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double dAyy_dx, dAyy_dy, dAyy_dz;
-    DERIV1_SH(Ayy, dAyy_dx, dAyy_dy, dAyy_dz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv1_sh<GW>(ex, pex, Ayy, dAyy_dx, dAyy_dy, dAyy_dz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double dAyz_dx, dAyz_dy, dAyz_dz;
-    DERIV1_SH(Ayz, dAyz_dx, dAyz_dy, dAyz_dz, SYM_VAL, ANTI_VAL, ANTI_VAL);
+    deriv1_sh<GW>(ex, pex, Ayz, dAyz_dx, dAyz_dy, dAyz_dz, SYM_VAL, ANTI_VAL, ANTI_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     double dAzz_dx, dAzz_dy, dAzz_dz;
-    DERIV1_SH(Azz, dAzz_dx, dAzz_dy, dAzz_dz, SYM_VAL, SYM_VAL, SYM_VAL);
+    deriv1_sh<GW>(ex, pex, Azz, dAzz_dx, dAzz_dy, dAzz_dz, SYM_VAL, SYM_VAL, SYM_VAL, crho, sigma, R, symmetry, lev, sst, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
     // D_i A_jk - 1/chi d_i chi * A_jk
     // x-direction
@@ -1147,6 +1177,9 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     const double* __restrict__ Gamx,
     const double* __restrict__ Gamy,
     const double* __restrict__ Gamz,
+    const double* __restrict__ Gmxcon,
+    const double* __restrict__ Gmycon,
+    const double* __restrict__ Gmzcon,
     const double* __restrict__ Lap,
     const double* __restrict__ betax,
     const double* __restrict__ betay,
@@ -1233,67 +1266,15 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     ADVECT_SH(dtSfz, dtSfz_rhs, SYM_VAL, SYM_VAL, ANTI_VAL);
     ADVECT_SH(TZ,    TZ_rhs,    SYM_VAL, SYM_VAL, SYM_VAL);
 
-    // Constraint damping: recompute Gamxa/Gamya/Gamza
-    double l_dxx = dxx[idx], l_gxy = gxy[idx], l_gxz = gxz[idx];
-    double l_dyy = dyy[idx], l_gyz = gyz[idx], l_dzz = dzz[idx];
-    double l_gxx = l_dxx + ONE, l_gyy = l_dyy + ONE, l_gzz = l_dzz + ONE;
-    double det_g = l_gxx*l_gyy*l_gzz + TWO*l_gxy*l_gyz*l_gxz
-        - l_gxz*l_gyy*l_gxz - l_gxx*l_gyz*l_gyz - l_gzz*l_gxy*l_gxy;
-    double inv_det = ONE / det_g;
-    double gupxx = (l_gyy*l_gzz - l_gyz*l_gyz)*inv_det;
-    double gupxy = -(l_gxy*l_gzz - l_gyz*l_gxz)*inv_det;
-    double gupxz = (l_gxy*l_gyz - l_gyy*l_gxz)*inv_det;
-    double gupyy = (l_gxx*l_gzz - l_gxz*l_gxz)*inv_det;
-    double gupyz = -(l_gxx*l_gyz - l_gxy*l_gxz)*inv_det;
-    double gupzz = (l_gxx*l_gyy - l_gxy*l_gxy)*inv_det;
-
-    // Recompute Christoffel symbols for Gamxa/Gamya/Gamza
-    // Need metric derivatives
-    double gxxx_v, gxxy_v, gxxz_v, gxyx_v, gxyy_v, gxyz_v;
-    double gxzx_v, gxzy_v, gxzz_v, gyyx_v, gyyy_v, gyyz_v;
-    double gyzx_v, gyzy_v, gyzz_v, gzzx_v, gzzy_v, gzzz_v;
-    DERIV1_SH(dxx, gxxx_v, gxxy_v, gxxz_v, SYM_VAL, SYM_VAL, SYM_VAL);
-    DERIV1_SH(gxy, gxyx_v, gxyy_v, gxyz_v, ANTI_VAL, ANTI_VAL, SYM_VAL);
-    DERIV1_SH(gxz, gxzx_v, gxzy_v, gxzz_v, ANTI_VAL, SYM_VAL, ANTI_VAL);
-    DERIV1_SH(dyy, gyyx_v, gyyy_v, gyyz_v, SYM_VAL, SYM_VAL, SYM_VAL);
-    DERIV1_SH(gyz, gyzx_v, gyzy_v, gyzz_v, SYM_VAL, ANTI_VAL, ANTI_VAL);
-    DERIV1_SH(dzz, gzzx_v, gzzy_v, gzzz_v, SYM_VAL, SYM_VAL, SYM_VAL);
-
-    double Gamxxx_v = HALF*(gupxx*gxxx_v + gupxy*(TWO*gxyx_v-gxxy_v) + gupxz*(TWO*gxzx_v-gxxz_v));
-    double Gamxyy_v = HALF*(gupxx*(TWO*gxyy_v-gyyx_v) + gupxy*gyyy_v + gupxz*(TWO*gyzy_v-gyyz_v));
-    double Gamxzz_v = HALF*(gupxx*(TWO*gxzz_v-gzzx_v) + gupxy*(TWO*gyzz_v-gzzy_v) + gupxz*gzzz_v);
-    double Gamxxy_v = HALF*(gupxx*gxxy_v + gupxy*gyyx_v + gupxz*(gxzy_v+gyzx_v-gxyz_v));
-    double Gamxxz_v = HALF*(gupxx*gxxz_v + gupxy*(gxyz_v+gyzx_v-gxzy_v) + gupxz*gzzx_v);
-    double Gamxyz_v = HALF*(gupxx*(gxyz_v+gxzy_v-gyzx_v) + gupxy*gyyz_v + gupxz*gzzy_v);
-
-    double Gamyxx_v = HALF*(gupxy*gxxx_v + gupyy*(TWO*gxyx_v-gxxy_v) + gupyz*(TWO*gxzx_v-gxxz_v));
-    double Gamyyy_v = HALF*(gupxy*(TWO*gxyy_v-gyyx_v) + gupyy*gyyy_v + gupyz*(TWO*gyzy_v-gyyz_v));
-    double Gamyzz_v = HALF*(gupxy*(TWO*gxzz_v-gzzx_v) + gupyy*(TWO*gyzz_v-gzzy_v) + gupyz*gzzz_v);
-    double Gamyxy_v = HALF*(gupxy*gxxy_v + gupyy*gyyx_v + gupyz*(gxzy_v+gyzx_v-gxyz_v));
-    double Gamyxz_v = HALF*(gupxy*gxxz_v + gupyy*(gxyz_v+gyzx_v-gxzy_v) + gupyz*gzzx_v);
-    double Gamyyz_v = HALF*(gupxy*(gxyz_v+gxzy_v-gyzx_v) + gupyy*gyyz_v + gupyz*gzzy_v);
-
-    double Gamzxx_v = HALF*(gupxz*gxxx_v + gupyz*(TWO*gxyx_v-gxxy_v) + gupzz*(TWO*gxzx_v-gxxz_v));
-    double Gamzyy_v = HALF*(gupxz*(TWO*gxyy_v-gyyx_v) + gupyz*gyyy_v + gupzz*(TWO*gyzy_v-gyyz_v));
-    double Gamzzz_v = HALF*(gupxz*(TWO*gxzz_v-gzzx_v) + gupyz*(TWO*gyzz_v-gzzy_v) + gupzz*gzzz_v);
-    double Gamzxy_v = HALF*(gupxz*gxxy_v + gupyz*gyyx_v + gupzz*(gxzy_v+gyzx_v-gxyz_v));
-    double Gamzxz_v = HALF*(gupxz*gxxz_v + gupyz*(gxyz_v+gyzx_v-gxzy_v) + gupzz*gzzx_v);
-    double Gamzyz_v = HALF*(gupxz*(gxyz_v+gxzy_v-gyzx_v) + gupyz*gyyz_v + gupzz*gzzy_v);
-
-    double Gamxa_v = gupxx*Gamxxx_v + gupyy*Gamxyy_v + gupzz*Gamxzz_v
-        + TWO*(gupxy*Gamxxy_v + gupxz*Gamxxz_v + gupyz*Gamxyz_v);
-    double Gamya_v = gupxx*Gamyxx_v + gupyy*Gamyyy_v + gupzz*Gamyzz_v
-        + TWO*(gupxy*Gamyxy_v + gupxz*Gamyxz_v + gupyz*Gamyyz_v);
-    double Gamza_v = gupxx*Gamzxx_v + gupyy*Gamzyy_v + gupzz*Gamzzz_v
-        + TWO*(gupxy*Gamzxy_v + gupxz*Gamzxz_v + gupyz*Gamzyz_v);
-
+    // Constraint damping: use precomputed Gmxcon/Gmycon/Gmzcon from main kernel
+    // Gmxcon = Gamx - Gamxa, Gmycon = Gamya - Gmya, Gmzcon = Gamz - Gamza
     double l_TZ = TZ[idx];
     double l_alpn1 = Lap[idx] + ONE;
     TZ_rhs[idx]   -= l_alpn1 * (TWO + kappa2) * kappa1 * l_TZ;
     trK_rhs[idx]   += l_alpn1 * kappa1 * (ONE - kappa2) * l_TZ;
-    Gamx_rhs[idx]  -= TWO * l_alpn1 * kappa1 * (Gamx[idx] - Gamxa_v);
-    Gamy_rhs[idx]  -= TWO * l_alpn1 * kappa1 * (Gamy[idx] - Gamya_v);
-    Gamz_rhs[idx]  -= TWO * l_alpn1 * kappa1 * (Gamz[idx] - Gamza_v);
+    Gamx_rhs[idx]  -= TWO * l_alpn1 * kappa1 * Gmxcon[idx];
+    Gamy_rhs[idx]  -= TWO * l_alpn1 * kappa1 * Gmycon[idx];
+    Gamz_rhs[idx]  -= TWO * l_alpn1 * kappa1 * Gmzcon[idx];
 
     // KO dissipation
     if (eps > 0) {
@@ -1325,8 +1306,6 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     }
 }
 
-#undef DERIV1_SH
-#undef DERIV2_SH
 #undef ADVECT_SH
 
 // ==========================================================================
@@ -1415,7 +1394,7 @@ void gpu_compute_rhs_z4c_ss_launch(
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz,
-        Gamx, Gamy, Gamz, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz, TZ,
+        Gamx, Gamy, Gamz, Gmxcon, Gmycon, Gmzcon, Lap, betax, betay, betaz, dtSfx, dtSfy, dtSfz, TZ,
         chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
         Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
         Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
