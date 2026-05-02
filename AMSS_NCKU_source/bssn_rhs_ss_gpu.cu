@@ -23,7 +23,6 @@ constexpr double EIGHT = 8.0;
 constexpr double FOUR = 4.0;
 constexpr double F16 = 16.0;
 constexpr double F8 = 8.0;
-constexpr double THR = 3.0;
 constexpr double PIO = M_PI;
 
 template<int GW, int GAUGE_PARAM>
@@ -1403,212 +1402,48 @@ void gpu_compute_rhs_bssn_ss_launch(
     double Mass1 = Mass[0], Mass2 = Mass[1];
     int BHN_val = BHN;
 
-    if (GAUGE == 0)
-    {
-        bssn_rhs_ss_kernel<ghost_width, 0><<<grid, block, 0, stream>>>(
-            ex0, ex1, ex2, pex0, pex1, pex2,
-            symmetry, lev, eps, co, sst,
-            BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
-            drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
-            dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
-            dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
-            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-            Axx, Axy, Axz, Ayy, Ayz, Azz,
-            Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
-            dtSfx, dtSfy, dtSfz, rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
-            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
-            dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
-            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-            ham_Res, movx_Res, movy_Res, movz_Res,
-            Gmx_Res, Gmy_Res, Gmz_Res);
-    }
-    else if (GAUGE == 1)
-    {
-        bssn_rhs_ss_kernel<ghost_width, 1><<<grid, block, 0, stream>>>(
-            ex0, ex1, ex2, pex0, pex1, pex2,
-            symmetry, lev, eps, co, sst,
-            BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
-            drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
-            dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
-            dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
-            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-            Axx, Axy, Axz, Ayy, Ayz, Azz,
-            Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
-            dtSfx, dtSfy, dtSfz, rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
-            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
-            dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
-            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-            ham_Res, movx_Res, movy_Res, movz_Res,
-            Gmx_Res, Gmy_Res, Gmz_Res);
-    }
-    else if (GAUGE == 2)
-    {
-        bssn_rhs_ss_kernel<ghost_width, 2><<<grid, block, 0, stream>>>(
-            ex0, ex1, ex2, pex0, pex1, pex2,
-            symmetry, lev, eps, co, sst,
-            BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
-            drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
-            dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
-            dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
-            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-            Axx, Axy, Axz, Ayy, Ayz, Azz,
-            Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
-            dtSfx, dtSfy, dtSfz, rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
-            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
-            dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
-            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-            ham_Res, movx_Res, movy_Res, movz_Res,
-            Gmx_Res, Gmy_Res, Gmz_Res);
-    }
-    else if (GAUGE == 3)
-    {
-        bssn_rhs_ss_kernel<ghost_width, 3><<<grid, block, 0, stream>>>(
-            ex0, ex1, ex2, pex0, pex1, pex2,
-            symmetry, lev, eps, co, sst,
-            BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
-            drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
-            dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
-            dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
-            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-            Axx, Axy, Axz, Ayy, Ayz, Azz,
-            Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
-            dtSfx, dtSfy, dtSfz, rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
-            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
-            dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
-            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-            ham_Res, movx_Res, movy_Res, movz_Res,
-            Gmx_Res, Gmy_Res, Gmz_Res);
-    }
-    else if (GAUGE == 4)
-    {
-        bssn_rhs_ss_kernel<ghost_width, 4><<<grid, block, 0, stream>>>(
-            ex0, ex1, ex2, pex0, pex1, pex2,
-            symmetry, lev, eps, co, sst,
-            BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
-            drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
-            dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
-            dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
-            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-            Axx, Axy, Axz, Ayy, Ayz, Azz,
-            Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
-            dtSfx, dtSfy, dtSfz, rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
-            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
-            dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
-            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-            ham_Res, movx_Res, movy_Res, movz_Res,
-            Gmx_Res, Gmy_Res, Gmz_Res);
-    }
-    else if (GAUGE == 5)
-    {
-        bssn_rhs_ss_kernel<ghost_width, 5><<<grid, block, 0, stream>>>(
-            ex0, ex1, ex2, pex0, pex1, pex2,
-            symmetry, lev, eps, co, sst,
-            BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
-            drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
-            dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
-            dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
-            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-            Axx, Axy, Axz, Ayy, Ayz, Azz,
-            Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
-            dtSfx, dtSfy, dtSfz, rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
-            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
-            dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
-            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-            ham_Res, movx_Res, movy_Res, movz_Res,
-            Gmx_Res, Gmy_Res, Gmz_Res);
-    }
-    else if (GAUGE == 6)
-    {
-        bssn_rhs_ss_kernel<ghost_width, 6><<<grid, block, 0, stream>>>(
-            ex0, ex1, ex2, pex0, pex1, pex2,
-            symmetry, lev, eps, co, sst,
-            BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
-            drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
-            dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
-            dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
-            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-            Axx, Axy, Axz, Ayy, Ayz, Azz,
-            Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
-            dtSfx, dtSfy, dtSfz, rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
-            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
-            dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
-            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-            ham_Res, movx_Res, movy_Res, movz_Res,
-            Gmx_Res, Gmy_Res, Gmz_Res);
-    }
-    else if (GAUGE == 7)
-    {
-        bssn_rhs_ss_kernel<ghost_width, 7><<<grid, block, 0, stream>>>(
-            ex0, ex1, ex2, pex0, pex1, pex2,
-            symmetry, lev, eps, co, sst,
-            BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
-            drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
-            drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
-            dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
-            dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz,
-            chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
-            Axx, Axy, Axz, Ayy, Ayz, Azz,
-            Gamx, Gamy, Gamz, Lap, betax, betay, betaz,
-            dtSfx, dtSfy, dtSfz, rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz,
-            chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-            Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-            Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
-            dtSfx_rhs, dtSfy_rhs, dtSfz_rhs,
-            Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz,
-            Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz,
-            Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
-            Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
-            ham_Res, movx_Res, movy_Res, movz_Res,
-            Gmx_Res, Gmy_Res, Gmz_Res);
-    }
+#define LAUNCH_BSSN_RHS_SS(G) \
+    bssn_rhs_ss_kernel<ghost_width, G><<<grid, block, 0, stream>>>( \
+        ex0, ex1, ex2, pex0, pex1, pex2, \
+        symmetry, lev, eps, co, sst, \
+        BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2, \
+        crho, sigma, R, X, Y, Z, \
+        drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, \
+        drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, \
+        dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, \
+        dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz, \
+        chi, trK, dxx, gxy, gxz, dyy, gyz, dzz, \
+        Axx, Axy, Axz, Ayy, Ayz, Azz, \
+        Gamx, Gamy, Gamz, Lap, betax, betay, betaz, \
+        dtSfx, dtSfy, dtSfz, rho, Sx, Sy, Sz, Sxx, Sxy, Sxz, Syy, Syz, Szz, \
+        chi_rhs, trK_rhs, gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs, \
+        Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs, \
+        Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs, \
+        dtSfx_rhs, dtSfy_rhs, dtSfz_rhs, \
+        Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz, \
+        Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz, \
+        Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz, \
+        Rxx, Rxy, Rxz, Ryy, Ryz, Rzz, \
+        ham_Res, movx_Res, movy_Res, movz_Res, \
+        Gmx_Res, Gmy_Res, Gmz_Res)
+
+#if GAUGE == 0
+    LAUNCH_BSSN_RHS_SS(0);
+#elif GAUGE == 1
+    LAUNCH_BSSN_RHS_SS(1);
+#elif GAUGE == 2
+    LAUNCH_BSSN_RHS_SS(2);
+#elif GAUGE == 3
+    LAUNCH_BSSN_RHS_SS(3);
+#elif GAUGE == 4
+    LAUNCH_BSSN_RHS_SS(4);
+#elif GAUGE == 5
+    LAUNCH_BSSN_RHS_SS(5);
+#elif GAUGE == 6
+    LAUNCH_BSSN_RHS_SS(6);
+#elif GAUGE == 7
+    LAUNCH_BSSN_RHS_SS(7);
+#endif
+
+#undef LAUNCH_BSSN_RHS_SS
 }
