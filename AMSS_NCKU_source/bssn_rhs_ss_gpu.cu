@@ -122,19 +122,19 @@ __global__ void bssn_rhs_ss_kernel(
     // ===================================================================
     double betaxx, betaxy, betaxz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betax, &betaxx, &betaxy, &betaxz,
-        X, Y, Z, ANTI, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     double betayx, betayy, betayz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betay, &betayx, &betayy, &betayz,
-        X, Y, Z, SYM, ANTI, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, ANTI, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     double betazx, betazy, betazz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betaz, &betazx, &betazy, &betazz,
-        X, Y, Z, SYM, SYM, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
@@ -145,7 +145,7 @@ __global__ void bssn_rhs_ss_kernel(
     // ===================================================================
     double chix, chiy, chiz;
     d_point_fderivs_shc_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
     chi_rhs[idx] = F2o3 * l_chin1 * (l_alpn1 * l_trK - div_beta);
@@ -157,27 +157,27 @@ __global__ void bssn_rhs_ss_kernel(
     double gyyx, gyyy, gyyz, gyzx, gyzy, gyzz, gzzx, gzzy, gzzz;
 
     d_point_fderivs_shc_gw<GW>(ex, pex, dxx, &gxxx, &gxxy, &gxxz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
     d_point_fderivs_shc_gw<GW>(ex, pex, gxy_f, &gxyx, &gxyy, &gxyz,
-        X, Y, Z, ANTI, ANTI, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, ANTI, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
     d_point_fderivs_shc_gw<GW>(ex, pex, gxz_f, &gxzx, &gxzy, &gxzz,
-        X, Y, Z, ANTI, SYM, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, SYM, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
     d_point_fderivs_shc_gw<GW>(ex, pex, dyy, &gyyx, &gyyy, &gyyz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
     d_point_fderivs_shc_gw<GW>(ex, pex, gyz_f, &gyzx, &gyzy, &gyzz,
-        X, Y, Z, SYM, ANTI, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, ANTI, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
     d_point_fderivs_shc_gw<GW>(ex, pex, dzz, &gzzx, &gzzy, &gzzz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
@@ -315,13 +315,13 @@ __global__ void bssn_rhs_ss_kernel(
     // ===================================================================
     double Lapx, Lapy, Lapz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Lap, &Lapx, &Lapy, &Lapz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     double Kx, Ky, Kz;
     d_point_fderivs_shc_gw<GW>(ex, pex, trK, &Kx, &Ky, &Kz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
@@ -361,7 +361,7 @@ __global__ void bssn_rhs_ss_kernel(
     double bx_fxx, bx_fxy, bx_fxz, bx_fyy, bx_fyz, bx_fzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, betax,
         &bx_fxx, &bx_fxy, &bx_fxz, &bx_fyy, &bx_fyz, &bx_fzz,
-        X, Y, Z, ANTI, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -371,7 +371,7 @@ __global__ void bssn_rhs_ss_kernel(
     double by_fxx, by_fxy, by_fxz, by_fyy, by_fyz, by_fzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, betay,
         &by_fxx, &by_fxy, &by_fxz, &by_fyy, &by_fyz, &by_fzz,
-        X, Y, Z, SYM, ANTI, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, ANTI, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -381,7 +381,7 @@ __global__ void bssn_rhs_ss_kernel(
     double bz_fxx, bz_fxy, bz_fxz, bz_fyy, bz_fyz, bz_fzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, betaz,
         &bz_fxx, &bz_fxy, &bz_fxz, &bz_fyy, &bz_fyz, &bz_fzz,
-        X, Y, Z, SYM, SYM, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -407,19 +407,19 @@ __global__ void bssn_rhs_ss_kernel(
     // ===================================================================
     double Gamxx, Gamxy, Gamxz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Gamx, &Gamxx, &Gamxy, &Gamxz,
-        X, Y, Z, ANTI, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     double Gamyx, Gamyy, Gamyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Gamy, &Gamyx, &Gamyy, &Gamyz,
-        X, Y, Z, SYM, ANTI, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, ANTI, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     double Gamzx, Gamzy, Gamzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Gamz, &Gamzx, &Gamzy, &Gamzz,
-        X, Y, Z, SYM, SYM, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
@@ -477,7 +477,7 @@ __global__ void bssn_rhs_ss_kernel(
     // dxx second derivatives
     d_point_fdderivs_shc_gw<GW>(ex, pex, dxx,
         &d2_fxx, &d2_fxy, &d2_fxz, &d2_fyy, &d2_fyz, &d2_fzz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -489,7 +489,7 @@ __global__ void bssn_rhs_ss_kernel(
     // dyy second derivatives
     d_point_fdderivs_shc_gw<GW>(ex, pex, dyy,
         &d2_fxx, &d2_fxy, &d2_fxz, &d2_fyy, &d2_fyz, &d2_fzz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -501,7 +501,7 @@ __global__ void bssn_rhs_ss_kernel(
     // dzz second derivatives
     d_point_fdderivs_shc_gw<GW>(ex, pex, dzz,
         &d2_fxx, &d2_fxy, &d2_fxz, &d2_fyy, &d2_fyz, &d2_fzz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -513,7 +513,7 @@ __global__ void bssn_rhs_ss_kernel(
     // gxy second derivatives
     d_point_fdderivs_shc_gw<GW>(ex, pex, gxy_f,
         &d2_fxx, &d2_fxy, &d2_fxz, &d2_fyy, &d2_fyz, &d2_fzz,
-        X, Y, Z, ANTI, ANTI, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, ANTI, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -525,7 +525,7 @@ __global__ void bssn_rhs_ss_kernel(
     // gxz second derivatives
     d_point_fdderivs_shc_gw<GW>(ex, pex, gxz_f,
         &d2_fxx, &d2_fxy, &d2_fxz, &d2_fyy, &d2_fyz, &d2_fzz,
-        X, Y, Z, ANTI, SYM, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, SYM, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -537,7 +537,7 @@ __global__ void bssn_rhs_ss_kernel(
     // gyz second derivatives
     d_point_fdderivs_shc_gw<GW>(ex, pex, gyz_f,
         &d2_fxx, &d2_fxy, &d2_fxz, &d2_fyy, &d2_fyz, &d2_fzz,
-        X, Y, Z, SYM, ANTI, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, ANTI, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -761,7 +761,7 @@ __global__ void bssn_rhs_ss_kernel(
     double chixx, chixy, chixz, chiyy, chiyz, chizz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, chi,
         &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -824,7 +824,7 @@ __global__ void bssn_rhs_ss_kernel(
     double Lapxx, Lapxy, Lapxz, Lapyy, Lapyz, Lapzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, Lap,
         &Lapxx, &Lapxy, &Lapxz, &Lapyy, &Lapyz, &Lapzz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -1066,97 +1066,97 @@ __global__ void bssn_rhs_ss_kernel(
 
     // g_ij advection
     d_point_fderivs_shc_gw<GW>(ex, pex, dxx, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     gxx_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, gxy_f, &fadx, &fady, &fadz,
-        X, Y, Z, ANTI, ANTI, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, ANTI, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     gxy_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, gxz_f, &fadx, &fady, &fadz,
-        X, Y, Z, ANTI, SYM, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, SYM, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     gxz_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dyy, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     gyy_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, gyz_f, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, ANTI, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, ANTI, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     gyz_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dzz, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     gzz_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
 
     // A_ij advection
     d_point_fderivs_shc_gw<GW>(ex, pex, Axx, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Axx_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Axy, &fadx, &fady, &fadz,
-        X, Y, Z, ANTI, ANTI, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, ANTI, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Axy_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Axz, &fadx, &fady, &fadz,
-        X, Y, Z, ANTI, SYM, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, SYM, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Axz_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Ayy, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Ayy_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Ayz, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, ANTI, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, ANTI, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Ayz_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Azz, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Azz_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
 
     // chi and trK advection
     d_point_fderivs_shc_gw<GW>(ex, pex, chi, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     chi_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, trK, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     trK_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
 
     // Gam^i advection
     d_point_fderivs_shc_gw<GW>(ex, pex, Gamx, &fadx, &fady, &fadz,
-        X, Y, Z, ANTI, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Gamx_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Gamy, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, ANTI, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, ANTI, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Gamy_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Gamz, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Gamz_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
 
     // Lap advection
     d_point_fderivs_shc_gw<GW>(ex, pex, Lap, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     Lap_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
 
     // beta advection (all gauge values)
     d_point_fderivs_shc_gw<GW>(ex, pex, betax, &fadx, &fady, &fadz,
-        X, Y, Z, ANTI, SYM, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, ANTI, SYM, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     betax_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betay, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, ANTI, SYM, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, ANTI, SYM, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     betay_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betaz, &fadx, &fady, &fadz,
-        X, Y, Z, SYM, SYM, ANTI, symmetry, onoff, sst,
+        crho, sigma, Rcrd, SYM, SYM, ANTI, symmetry, onoff, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
     betaz_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
 
@@ -1164,15 +1164,15 @@ __global__ void bssn_rhs_ss_kernel(
     if constexpr (GAUGE_PARAM == 0 || GAUGE_PARAM == 2 || GAUGE_PARAM == 3 || GAUGE_PARAM == 6 || GAUGE_PARAM == 7)
     {
         d_point_fderivs_shc_gw<GW>(ex, pex, dtSfx, &fadx, &fady, &fadz,
-            X, Y, Z, ANTI, SYM, SYM, symmetry, onoff, sst,
+            crho, sigma, Rcrd, ANTI, SYM, SYM, symmetry, onoff, sst,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
         dtSfx_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
         d_point_fderivs_shc_gw<GW>(ex, pex, dtSfy, &fadx, &fady, &fadz,
-            X, Y, Z, SYM, ANTI, SYM, symmetry, onoff, sst,
+            crho, sigma, Rcrd, SYM, ANTI, SYM, symmetry, onoff, sst,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
         dtSfy_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
         d_point_fderivs_shc_gw<GW>(ex, pex, dtSfz, &fadx, &fady, &fadz,
-            X, Y, Z, SYM, SYM, ANTI, symmetry, onoff, sst,
+            crho, sigma, Rcrd, SYM, SYM, ANTI, symmetry, onoff, sst,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
         dtSfz_rhs[idx] += l_betax * fadx + l_betay * fady + l_betaz * fadz;
     }
@@ -1184,69 +1184,69 @@ __global__ void bssn_rhs_ss_kernel(
     if (eps > 0.0)
     {
         // SSS = (SYM, SYM, SYM): chi, trK, gxx, gyy, gzz, Axx, Ayy, Azz, Lap
-        chi_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, chi, X, Y, Z,
+        chi_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, chi, crho, sigma, Rcrd,
             SYM, SYM, SYM, symmetry, eps, sst, i, j, k);
-        trK_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, trK, X, Y, Z,
+        trK_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, trK, crho, sigma, Rcrd,
             SYM, SYM, SYM, symmetry, eps, sst, i, j, k);
-        gxx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dxx, X, Y, Z,
+        gxx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dxx, crho, sigma, Rcrd,
             SYM, SYM, SYM, symmetry, eps, sst, i, j, k);
-        gyy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dyy, X, Y, Z,
+        gyy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dyy, crho, sigma, Rcrd,
             SYM, SYM, SYM, symmetry, eps, sst, i, j, k);
-        gzz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dzz, X, Y, Z,
+        gzz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dzz, crho, sigma, Rcrd,
             SYM, SYM, SYM, symmetry, eps, sst, i, j, k);
-        Axx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Axx, X, Y, Z,
+        Axx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Axx, crho, sigma, Rcrd,
             SYM, SYM, SYM, symmetry, eps, sst, i, j, k);
-        Ayy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Ayy, X, Y, Z,
+        Ayy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Ayy, crho, sigma, Rcrd,
             SYM, SYM, SYM, symmetry, eps, sst, i, j, k);
-        Azz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Azz, X, Y, Z,
+        Azz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Azz, crho, sigma, Rcrd,
             SYM, SYM, SYM, symmetry, eps, sst, i, j, k);
-        Lap_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Lap, X, Y, Z,
+        Lap_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Lap, crho, sigma, Rcrd,
             SYM, SYM, SYM, symmetry, eps, sst, i, j, k);
 
         // AAS = (ANTI, ANTI, SYM): gxy, Axy
-        gxy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, gxy_f, X, Y, Z,
+        gxy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, gxy_f, crho, sigma, Rcrd,
             ANTI, ANTI, SYM, symmetry, eps, sst, i, j, k);
-        Axy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Axy, X, Y, Z,
+        Axy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Axy, crho, sigma, Rcrd,
             ANTI, ANTI, SYM, symmetry, eps, sst, i, j, k);
 
         // ASA = (ANTI, SYM, ANTI): gxz, Axz
-        gxz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, gxz_f, X, Y, Z,
+        gxz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, gxz_f, crho, sigma, Rcrd,
             ANTI, SYM, ANTI, symmetry, eps, sst, i, j, k);
-        Axz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Axz, X, Y, Z,
+        Axz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Axz, crho, sigma, Rcrd,
             ANTI, SYM, ANTI, symmetry, eps, sst, i, j, k);
 
         // SAA = (SYM, ANTI, ANTI): gyz, Ayz
-        gyz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, gyz_f, X, Y, Z,
+        gyz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, gyz_f, crho, sigma, Rcrd,
             SYM, ANTI, ANTI, symmetry, eps, sst, i, j, k);
-        Ayz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Ayz, X, Y, Z,
+        Ayz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Ayz, crho, sigma, Rcrd,
             SYM, ANTI, ANTI, symmetry, eps, sst, i, j, k);
 
         // ASS = (ANTI, SYM, SYM): Gamx, betax, dtSfx
-        Gamx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamx, X, Y, Z,
+        Gamx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamx, crho, sigma, Rcrd,
             ANTI, SYM, SYM, symmetry, eps, sst, i, j, k);
-        betax_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betax, X, Y, Z,
+        betax_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betax, crho, sigma, Rcrd,
             ANTI, SYM, SYM, symmetry, eps, sst, i, j, k);
 
         // SAS = (SYM, ANTI, SYM): Gamy, betay, dtSfy
-        Gamy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamy, X, Y, Z,
+        Gamy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamy, crho, sigma, Rcrd,
             SYM, ANTI, SYM, symmetry, eps, sst, i, j, k);
-        betay_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betay, X, Y, Z,
+        betay_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betay, crho, sigma, Rcrd,
             SYM, ANTI, SYM, symmetry, eps, sst, i, j, k);
 
         // SSA = (SYM, SYM, ANTI): Gamz, betaz, dtSfz
-        Gamz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamz, X, Y, Z,
+        Gamz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamz, crho, sigma, Rcrd,
             SYM, SYM, ANTI, symmetry, eps, sst, i, j, k);
-        betaz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betaz, X, Y, Z,
+        betaz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betaz, crho, sigma, Rcrd,
             SYM, SYM, ANTI, symmetry, eps, sst, i, j, k);
 
         // dtSf KO dissipation (GAUGE 0, 2, 3, 6, 7)
         if constexpr (GAUGE_PARAM == 0 || GAUGE_PARAM == 2 || GAUGE_PARAM == 3 || GAUGE_PARAM == 6 || GAUGE_PARAM == 7)
         {
-            dtSfx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfx, X, Y, Z,
+            dtSfx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfx, crho, sigma, Rcrd,
                 ANTI, SYM, SYM, symmetry, eps, sst, i, j, k);
-            dtSfy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfy, X, Y, Z,
+            dtSfy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfy, crho, sigma, Rcrd,
                 SYM, ANTI, SYM, symmetry, eps, sst, i, j, k);
-            dtSfz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfz, X, Y, Z,
+            dtSfz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfz, crho, sigma, Rcrd,
                 SYM, SYM, ANTI, symmetry, eps, sst, i, j, k);
         }
     }
@@ -1271,27 +1271,27 @@ __global__ void bssn_rhs_ss_kernel(
 
         // Axx first derivatives
         d_point_fderivs_shc_gw<GW>(ex, pex, Axx, &dA_xxx, &dA_xxy, &dA_xxz,
-            X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+            crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
         // Axy first derivatives
         d_point_fderivs_shc_gw<GW>(ex, pex, Axy, &dA_xyx, &dA_xyy, &dA_xyz,
-            X, Y, Z, ANTI, ANTI, SYM, symmetry, onoff, sst,
+            crho, sigma, Rcrd, ANTI, ANTI, SYM, symmetry, onoff, sst,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
         // Axz first derivatives
         d_point_fderivs_shc_gw<GW>(ex, pex, Axz, &dA_xzx, &dA_xzy, &dA_xzz,
-            X, Y, Z, ANTI, SYM, ANTI, symmetry, onoff, sst,
+            crho, sigma, Rcrd, ANTI, SYM, ANTI, symmetry, onoff, sst,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
         // Ayy first derivatives
         d_point_fderivs_shc_gw<GW>(ex, pex, Ayy, &dA_yyx, &dA_yyy, &dA_yyz,
-            X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+            crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
         // Ayz first derivatives
         d_point_fderivs_shc_gw<GW>(ex, pex, Ayz, &dA_yzx, &dA_yzy, &dA_yzz,
-            X, Y, Z, SYM, ANTI, ANTI, symmetry, onoff, sst,
+            crho, sigma, Rcrd, SYM, ANTI, ANTI, symmetry, onoff, sst,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
         // Azz first derivatives
         d_point_fderivs_shc_gw<GW>(ex, pex, Azz, &dA_zzx, &dA_zzy, &dA_zzz,
-            X, Y, Z, SYM, SYM, SYM, symmetry, onoff, sst,
+            crho, sigma, Rcrd, SYM, SYM, SYM, symmetry, onoff, sst,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, i, j, k);
 
         // Covariant derivative: D_k A_ij - ch^{-1} d_k chi * A_ij
@@ -1409,7 +1409,7 @@ void gpu_compute_rhs_bssn_ss_launch(
             ex0, ex1, ex2, pex0, pex1, pex2,
             symmetry, lev, eps, co, sst,
             BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
+            crho, sigma, R, crho, sigma, Rcrd,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
             drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
             dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -1435,7 +1435,7 @@ void gpu_compute_rhs_bssn_ss_launch(
             ex0, ex1, ex2, pex0, pex1, pex2,
             symmetry, lev, eps, co, sst,
             BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
+            crho, sigma, R, crho, sigma, Rcrd,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
             drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
             dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -1461,7 +1461,7 @@ void gpu_compute_rhs_bssn_ss_launch(
             ex0, ex1, ex2, pex0, pex1, pex2,
             symmetry, lev, eps, co, sst,
             BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
+            crho, sigma, R, crho, sigma, Rcrd,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
             drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
             dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -1487,7 +1487,7 @@ void gpu_compute_rhs_bssn_ss_launch(
             ex0, ex1, ex2, pex0, pex1, pex2,
             symmetry, lev, eps, co, sst,
             BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
+            crho, sigma, R, crho, sigma, Rcrd,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
             drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
             dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -1513,7 +1513,7 @@ void gpu_compute_rhs_bssn_ss_launch(
             ex0, ex1, ex2, pex0, pex1, pex2,
             symmetry, lev, eps, co, sst,
             BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
+            crho, sigma, R, crho, sigma, Rcrd,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
             drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
             dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -1539,7 +1539,7 @@ void gpu_compute_rhs_bssn_ss_launch(
             ex0, ex1, ex2, pex0, pex1, pex2,
             symmetry, lev, eps, co, sst,
             BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
+            crho, sigma, R, crho, sigma, Rcrd,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
             drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
             dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -1565,7 +1565,7 @@ void gpu_compute_rhs_bssn_ss_launch(
             ex0, ex1, ex2, pex0, pex1, pex2,
             symmetry, lev, eps, co, sst,
             BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
+            crho, sigma, R, crho, sigma, Rcrd,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
             drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
             dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -1591,7 +1591,7 @@ void gpu_compute_rhs_bssn_ss_launch(
             ex0, ex1, ex2, pex0, pex1, pex2,
             symmetry, lev, eps, co, sst,
             BHN_val, Porg1, Porg2, Porg3, Porg4, Porg5, Porg6, Mass1, Mass2,
-            crho, sigma, R, X, Y, Z,
+            crho, sigma, R, crho, sigma, Rcrd,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
             drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
             dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
