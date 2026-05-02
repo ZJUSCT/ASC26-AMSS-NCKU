@@ -69,6 +69,7 @@ R = XX*Rmin/(1-XX)
 
 PI = dacos(-1.d0)
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,ggr,tgrho,tgsigma,x,y,z,gr,gt,gp)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -134,6 +135,7 @@ PI = dacos(-1.d0)
   enddo
   enddo
   enddo
+!$OMP END PARALLEL DO
 
   g22 = g22/P**2
   g23 = g23/P**2
@@ -463,6 +465,7 @@ gup22 = g33/det
 gup23 = -g23/det
 gup33 = g22/det
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -487,7 +490,9 @@ gup33 = g22/det
    enddo
    enddo
    enddo
+!$OMP END PARALLEL DO
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,fr,fs,frr,fss,frs,covf)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -504,6 +509,7 @@ gup33 = g22/det
    enddo
    enddo
    enddo
+!$OMP END PARALLEL DO
 
    g00 = KK
 
@@ -543,6 +549,7 @@ gup22 = g33/det
 gup23 = -g23/det
 gup33 = g22/det
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -568,6 +575,7 @@ gup33 = g22/det
    enddo
    enddo
    enddo
+!$OMP END PARALLEL DO
 
   KK = g00
 
@@ -590,6 +598,7 @@ gup33 = g22/det
    enddo
    enddo
    else
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,fr,fs,frr,fss,frs,covf)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -608,6 +617,7 @@ gup33 = g22/det
    enddo
    enddo
    enddo
+!$OMP END PARALLEL DO
    endif
 
    return
@@ -770,6 +780,7 @@ gup22 = g33/det
 gup23 = -g23/det
 gup33 = g22/det
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -794,7 +805,9 @@ gup33 = g22/det
    enddo
    enddo
    enddo
+!$OMP END PARALLEL DO
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,fr,fs,frr,fss,frs,covf)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -814,6 +827,7 @@ gup33 = g22/det
    enddo
    enddo
    enddo
+!$OMP END PARALLEL DO
 
    return
 
@@ -897,6 +911,7 @@ R = XX*Rmin/(1-XX)
 
 PI = dacos(-1.d0)
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,ggr,tgrho,tgsigma,x,y,z,gr,gt,gp,gxx,gxy,gyy,tc,ts,swtf,z220,mx,my,mlx,mly,Jr,ctp)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -988,6 +1003,7 @@ PI = dacos(-1.d0)
   enddo
   enddo
   enddo
+!$OMP END PARALLEL DO
 
 return
 
@@ -1026,6 +1042,7 @@ R = XX*Rmin/(1-XX)
 
 PI = dacos(-1.d0)
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,ggr,tgrho,tgsigma,x,y,z,gr,gt,gp,tc,ts,swtf,z020,z120,z220,Jr,Ur,Wr)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -1111,6 +1128,7 @@ PI = dacos(-1.d0)
   enddo
   enddo
   enddo
+!$OMP END PARALLEL DO
 
 !if(sst==0 .and. crho(1) <-0.9 .and. sigma(1) <-0.9 .and. XX(1)<0.18182)write(*,*)"time = ",time,g00(1,1,1)
 
@@ -1154,6 +1172,7 @@ R = XX*Rmin/(1-XX)
 
 PI = dacos(-1.d0)
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,ggr,tgrho,tgsigma,x,y,z,gr,gt,gp,gxx,gxy,gyy,tc,ts,swtf,z020,z120,z220,mx,my,mlx,mly,Jr,Jrp,Jrt,Ur,Urp,Wr,ctp)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
@@ -1314,6 +1333,7 @@ PI = dacos(-1.d0)
   enddo
   enddo
   enddo
+!$OMP END PARALLEL DO
 
 return
 
