@@ -32,7 +32,6 @@ void gpu_compute_rhs_z4c_launch(
 void gpu_compute_rhs_z4c_ss_launch(
     cudaStream_t &stream, int* ex, int* pex, double T,
     double* crho, double* sigma, double* R,
-    double* X, double* Y, double* Z,
     double* drhodx, double* drhody, double* drhodz,
     double* dsigmadx, double* dsigmady, double* dsigmadz,
     double* dRdx, double* dRdy, double* dRdz,

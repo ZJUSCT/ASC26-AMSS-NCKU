@@ -60,9 +60,6 @@ __global__ void z4c_ss_main_kernel(
     const double* __restrict__ crho,
     const double* __restrict__ sigma,
     const double* __restrict__ R,
-    const double* __restrict__ X,
-    const double* __restrict__ Y,
-    const double* __restrict__ Z,
     const double* __restrict__ drhodx,
     const double* __restrict__ drhody,
     const double* __restrict__ drhodz,
@@ -188,17 +185,18 @@ __global__ void z4c_ss_main_kernel(
 
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    double dZ = Z[1] - Z[0];
+    // Use shell coordinate arrays for grid spacing and boundary detection
+    double dX = crho[1] - crho[0];
+    double dY = sigma[1] - sigma[0];
+    double dZ = R[1] - R[0];
 
     constexpr int ORD = GW - 1;
     int imin = 0, jmin = 0, kmin = 0;
     int imax = ex0 - 1, jmax = ex1 - 1, kmax = ex2 - 1;
 
-    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -ORD;
-    if (symmetry > 1 && fabs(X[0]) < dX) imin = -ORD;
-    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -ORD;
+    if (symmetry > 0 && fabs(R[0]) < dZ) kmin = -ORD;
+    if (symmetry > 1 && fabs(crho[0]) < dX) imin = -ORD;
+    if (symmetry > 1 && fabs(sigma[0]) < dY) jmin = -ORD;
 
     if (i < imin || i > imax || j < jmin || j > jmax || k < kmin || k > kmax)
         return;
@@ -206,16 +204,17 @@ __global__ void z4c_ss_main_kernel(
     int idx = z4c_idx3d(i, j, k, pex0, pex1);
 
     // Macro: first derivatives via shell coordinate transform
+    // NOTE: pass crho/sigma/R (1D shell coordinate arrays), NOT X/Y/Z (3D physical coords)
     #define DERIV1_SH(f, fx, fy, fz, s1, s2, s3) \
         d_point_fderivs_shc_gw<GW>(ex, pex, f, &fx, &fy, &fz, \
-            X, Y, Z, s1, s2, s3, symmetry, lev, sst, \
+            crho, sigma, R, s1, s2, s3, symmetry, lev, sst, \
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, \
             dRdx, dRdy, dRdz, i, j, k)
 
     // Macro: second derivatives via shell coordinate transform
     #define DERIV2_SH(f, fxx, fxy, fxz, fyy, fyz, fzz, s1, s2, s3) \
         d_point_fdderivs_shc_gw<GW>(ex, pex, f, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, \
-            X, Y, Z, s1, s2, s3, symmetry, lev, sst, \
+            crho, sigma, R, s1, s2, s3, symmetry, lev, sst, \
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, \
             drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz, \
             dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz, \
@@ -995,21 +994,6 @@ __global__ void z4c_ss_main_kernel(
     double gxxy_A, gxyy_A, gxzy_A, gyyy_A, gyzy_A, gzzy_A;
     double gxxz_A, gxyz_A, gxzz_A, gyyz_A, gyzz_A, gzzz_A;
 
-    DERIV1_SH(Axx, gxxx_A, gxyx_A, gxzx_A, SYM_VAL, SYM_VAL, SYM_VAL);
-    // Note: fderivs_shc outputs (fx,fy,fz) but Fortran stores as (gxxx,gxxy,gxxz) for Axx
-    // The DERIV1_SH macro outputs to (fx, fy, fz) which in the Fortran are
-    // stored as the 3 directional derivatives. Let me re-read the Fortran:
-    // call fderivs_shc(ex,Axx,gxxx,gxxy,gxxz,...) means gxxx=dAxx/drho, gxxy=dAxx/dsigma, gxxz=dAxx/dR
-    // But the device function returns (fx,fy,fz) as the physical (x,y,z) derivatives.
-    // So DERIV1_SH(Axx, ...) gives the physical x,y,z derivatives of Axx.
-    // The Fortran stores them as gxxx=dAxx/dx, gxxy=dAxx/dy, gxxz=dAxx/dz
-
-    // Wait, the Fortran code uses fderivs_shc which returns the SHELL-coordinate derivatives
-    // (rho,sigma,R derivatives) then transforms to physical (x,y,z) derivatives.
-    // The device function d_point_fderivs_shc_gw does the same transformation.
-    // So DERIV1_SH gives (df/dx, df/dy, df/dz) which matches what the Fortran stores.
-
-    // Re-derive Aij derivatives
     double dAxx_dx, dAxx_dy, dAxx_dz;
     DERIV1_SH(Axx, dAxx_dx, dAxx_dy, dAxx_dz, SYM_VAL, SYM_VAL, SYM_VAL);
 
@@ -1151,9 +1135,6 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     const double* __restrict__ crho,
     const double* __restrict__ sigma,
     const double* __restrict__ R,
-    const double* __restrict__ X,
-    const double* __restrict__ Y,
-    const double* __restrict__ Z,
     const double* __restrict__ drhodx,
     const double* __restrict__ drhody,
     const double* __restrict__ drhodz,
@@ -1221,17 +1202,18 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    double dZ = Z[1] - Z[0];
+    // Use shell coordinate arrays for grid spacing and boundary detection
+    double dX = crho[1] - crho[0];
+    double dY = sigma[1] - sigma[0];
+    double dZ = R[1] - R[0];
 
     constexpr int ORD = GW - 1;
     int imin = 0, jmin = 0, kmin = 0;
     int imax = ex0 - 1, jmax = ex1 - 1, kmax = ex2 - 1;
 
-    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -ORD;
-    if (symmetry > 1 && fabs(X[0]) < dX) imin = -ORD;
-    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -ORD;
+    if (symmetry > 0 && fabs(R[0]) < dZ) kmin = -ORD;
+    if (symmetry > 1 && fabs(crho[0]) < dX) imin = -ORD;
+    if (symmetry > 1 && fabs(sigma[0]) < dY) jmin = -ORD;
 
     if (i < imin || i > imax || j < jmin || j > jmax || k < kmin || k > kmax)
         return;
@@ -1242,7 +1224,7 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     #define ADVECT_SH(field, rhs, s1, s2, s3) do { \
         double _fx, _fy, _fz; \
         d_point_fderivs_shc_gw<GW>(ex, pex, field, &_fx, &_fy, &_fz, \
-            X, Y, Z, s1, s2, s3, symmetry, lev, sst, \
+            crho, sigma, R, s1, s2, s3, symmetry, lev, sst, \
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, \
             dRdx, dRdy, dRdz, i, j, k); \
         rhs[idx] += l_betax*_fx + l_betay*_fy + l_betaz*_fz; \
@@ -1343,31 +1325,31 @@ __global__ void z4c_ss_advection_dissipation_kernel(
 
     // KO dissipation
     if (eps > 0) {
-        chi_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, chi, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        trK_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, trK, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        gxx_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, dxx, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        gxy_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, gxy, X, Y, Z, ANTI_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        gxz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, gxz, X, Y, Z, ANTI_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
-        gyy_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, dyy, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        gyz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, gyz, X, Y, Z, SYM_VAL, ANTI_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
-        gzz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, dzz, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        Axx_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Axx, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        Axy_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Axy, X, Y, Z, ANTI_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        Axz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Axz, X, Y, Z, ANTI_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
-        Ayy_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Ayy, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        Ayz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Ayz, X, Y, Z, SYM_VAL, ANTI_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
-        Azz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Azz, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        Gamx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamx, X, Y, Z, ANTI_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        Gamy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamy, X, Y, Z, SYM_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        Gamz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamz, X, Y, Z, SYM_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
-        Lap_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Lap, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        betax_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betax, X, Y, Z, ANTI_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        betay_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betay, X, Y, Z, SYM_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        betaz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betaz, X, Y, Z, SYM_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
-        dtSfx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfx, X, Y, Z, ANTI_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        dtSfy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfy, X, Y, Z, SYM_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
-        dtSfz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfz, X, Y, Z, SYM_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
-        TZ_rhs[idx]    += d_kodis_sh_point<GW>(ex, pex, TZ, X, Y, Z, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        chi_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, chi, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        trK_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, trK, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        gxx_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, dxx, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        gxy_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, gxy, crho, sigma, R, ANTI_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        gxz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, gxz, crho, sigma, R, ANTI_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
+        gyy_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, dyy, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        gyz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, gyz, crho, sigma, R, SYM_VAL, ANTI_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
+        gzz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, dzz, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        Axx_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Axx, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        Axy_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Axy, crho, sigma, R, ANTI_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        Axz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Axz, crho, sigma, R, ANTI_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
+        Ayy_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Ayy, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        Ayz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Ayz, crho, sigma, R, SYM_VAL, ANTI_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
+        Azz_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Azz, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        Gamx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamx, crho, sigma, R, ANTI_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        Gamy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamy, crho, sigma, R, SYM_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        Gamz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, Gamz, crho, sigma, R, SYM_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
+        Lap_rhs[idx]  += d_kodis_sh_point<GW>(ex, pex, Lap, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        betax_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betax, crho, sigma, R, ANTI_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        betay_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betay, crho, sigma, R, SYM_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        betaz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, betaz, crho, sigma, R, SYM_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
+        dtSfx_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfx, crho, sigma, R, ANTI_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        dtSfy_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfy, crho, sigma, R, SYM_VAL, ANTI_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
+        dtSfz_rhs[idx] += d_kodis_sh_point<GW>(ex, pex, dtSfz, crho, sigma, R, SYM_VAL, SYM_VAL, ANTI_VAL, symmetry, eps, sst, i, j, k);
+        TZ_rhs[idx]    += d_kodis_sh_point<GW>(ex, pex, TZ, crho, sigma, R, SYM_VAL, SYM_VAL, SYM_VAL, symmetry, eps, sst, i, j, k);
     }
 }
 
@@ -1391,7 +1373,6 @@ static void compute_grid_block(const int* ex, dim3& grid, dim3& block)
 void gpu_compute_rhs_z4c_ss_launch(
     cudaStream_t &stream, int* ex, int* pex, double T,
     double* crho, double* sigma, double* R,
-    double* X, double* Y, double* Z,
     double* drhodx, double* drhody, double* drhodz,
     double* dsigmadx, double* dsigmady, double* dsigmadz,
     double* dRdx, double* dRdy, double* dRdz,
@@ -1430,7 +1411,7 @@ void gpu_compute_rhs_z4c_ss_launch(
     z4c_ss_main_kernel<ghost_width><<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
         symmetry, lev, T, sst,
-        crho, sigma, R, X, Y, Z,
+        crho, sigma, R,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         drhodxx, drhodxy, drhodxz, drhodyy, drhodyz, drhodzz,
         dsigmadxx, dsigmadxy, dsigmadxz, dsigmadyy, dsigmadyz, dsigmadzz,
@@ -1453,7 +1434,7 @@ void gpu_compute_rhs_z4c_ss_launch(
     z4c_ss_advection_dissipation_kernel<ghost_width><<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
         symmetry, lev, eps, sst,
-        crho, sigma, R, X, Y, Z,
+        crho, sigma, R,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz,
