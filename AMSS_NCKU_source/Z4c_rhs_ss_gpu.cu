@@ -16,6 +16,10 @@
 #include <math_constants.h>
 #include <math.h>
 
+#if (ABV != 0)
+#error "Z4c_rhs_ss GPU only supports ABV==0. ABV==1 (ricci_gamma_ss + constraint_bssn_ss) is not yet ported."
+#endif
+
 #ifndef Z4C_KAPPA1
 #define Z4C_KAPPA1 0.02
 #endif
@@ -991,6 +995,8 @@ __global__ void z4c_ss_main_kernel(
     dtSfx_rhs_val = ZEO;
     dtSfy_rhs_val = ZEO;
     dtSfz_rhs_val = ZEO;
+#else
+#error "Unsupported GAUGE value for Z4c_rhs_ss GPU. Use GAUGE==0 (B^i) or GAUGE==1 (David puncture)."
 #endif
 
     // =====================================================================
@@ -1268,7 +1274,7 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     ADVECT_SH(TZ,    TZ_rhs,    SYM_VAL, SYM_VAL, SYM_VAL);
 
     // Constraint damping: use precomputed Gmxcon/Gmycon/Gmzcon from main kernel
-    // Gmxcon = Gamx - Gamxa, Gmycon = Gamya - Gmya, Gmzcon = Gamz - Gamza
+    // Gmxcon = Gamx - Gamx_a, Gmycon = Gamy - Gamy_a, Gmzcon = Gamz - Gamz_a
     double l_TZ = TZ[idx];
     double l_alpn1 = Lap[idx] + ONE;
     TZ_rhs[idx]   -= l_alpn1 * (TWO + kappa2) * kappa1 * l_TZ;
