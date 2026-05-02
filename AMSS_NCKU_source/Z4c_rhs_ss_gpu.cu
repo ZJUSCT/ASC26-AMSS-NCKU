@@ -5,8 +5,6 @@
 
 #include "Z4c_rhs_ss_gpu.cuh"
 #include "Z4c_rhs_gpu.cuh"
-#include "bssn_constraint.h"
-#include "ricci_gamma.h"
 #include "point_diff_new_sh_gpu.cuh"
 #include "kodiss_sh_gpu.cuh"
 #include "diff_new_sh_gpu.cuh"
@@ -185,21 +183,6 @@ __global__ void z4c_ss_main_kernel(
 
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
-    // Use shell coordinate arrays for grid spacing and boundary detection
-    double dX = crho[1] - crho[0];
-    double dY = sigma[1] - sigma[0];
-    double dZ = R[1] - R[0];
-
-    constexpr int ORD = GW - 1;
-    int imin = 0, jmin = 0, kmin = 0;
-    int imax = ex0 - 1, jmax = ex1 - 1, kmax = ex2 - 1;
-
-    if (symmetry > 0 && fabs(R[0]) < dZ) kmin = -ORD;
-    if (symmetry > 1 && fabs(crho[0]) < dX) imin = -ORD;
-    if (symmetry > 1 && fabs(sigma[0]) < dY) jmin = -ORD;
-
-    if (i < imin || i > imax || j < jmin || j > jmax || k < kmin || k > kmax)
-        return;
 
     int idx = z4c_idx3d(i, j, k, pex0, pex1);
 
@@ -925,27 +908,27 @@ __global__ void z4c_ss_main_kernel(
         + gupxz*(l_Axy*l_Azz + l_Ayz*l_Axz)
         + gupyz*(l_Ayy*l_Azz + l_Ayz*l_Ayz);
 
-    double chin1_inv = chin1;
-    D2Lap = chin1_inv * D2Lap;
+    double chin1_val = chin1;
+    D2Lap = chin1_val * D2Lap;
 
-    Axx_rhs_val = chin1_inv * Axx_rhs_val + alpn1 * (trKd * l_Axx - TWO * fA_xx)
+    Axx_rhs_val = chin1_val * Axx_rhs_val + alpn1 * (trKd * l_Axx - TWO * fA_xx)
         + TWO * (l_Axx * betaxx + l_Axy * betayx + l_Axz * betazx) - F2o3 * l_Axx * div_beta;
-    Ayy_rhs_val = chin1_inv * Ayy_rhs_val + alpn1 * (trKd * l_Ayy - TWO * fA_yy)
+    Ayy_rhs_val = chin1_val * Ayy_rhs_val + alpn1 * (trKd * l_Ayy - TWO * fA_yy)
         + TWO * (l_Axy * betaxy + l_Ayy * betayy + l_Ayz * betazy) - F2o3 * l_Ayy * div_beta;
-    Azz_rhs_val = chin1_inv * Azz_rhs_val + alpn1 * (trKd * l_Azz - TWO * fA_zz)
+    Azz_rhs_val = chin1_val * Azz_rhs_val + alpn1 * (trKd * l_Azz - TWO * fA_zz)
         + TWO * (l_Axz * betaxz + l_Ayz * betayz + l_Azz * betazz) - F2o3 * l_Azz * div_beta;
-    Axy_rhs_val = chin1_inv * Axy_rhs_val + alpn1 * (trKd * l_Axy - TWO * fA_xy)
+    Axy_rhs_val = chin1_val * Axy_rhs_val + alpn1 * (trKd * l_Axy - TWO * fA_xy)
         + l_Axx * betaxy + l_Axz * betazy + l_Ayy * betayx + l_Ayz * betazx
         + F1o3 * l_Axy * div_beta - l_Axy * betazz;
-    Ayz_rhs_val = chin1_inv * Ayz_rhs_val + alpn1 * (trKd * l_Ayz - TWO * fA_yz)
+    Ayz_rhs_val = chin1_val * Ayz_rhs_val + alpn1 * (trKd * l_Ayz - TWO * fA_yz)
         + l_Axy * betaxz + l_Ayy * betayz + l_Axz * betaxy + l_Azz * betazy
         + F1o3 * l_Ayz * div_beta - l_Ayz * betaxx;
-    Axz_rhs_val = chin1_inv * Axz_rhs_val + alpn1 * (trKd * l_Axz - TWO * fA_xz)
+    Axz_rhs_val = chin1_val * Axz_rhs_val + alpn1 * (trKd * l_Axz - TWO * fA_xz)
         + l_Axx * betaxz + l_Axy * betayz + l_Ayz * betayx + l_Azz * betazx
         + F1o3 * l_Axz * div_beta - l_Axz * betayy;
 
     // trK_rhs
-    double S_trace = chin1_inv * (gupxx*l_Sxx + gupyy*l_Syy + gupzz*l_Szz
+    double S_trace = chin1_val * (gupxx*l_Sxx + gupyy*l_Syy + gupzz*l_Szz
         + TWO*(gupxy*l_Sxy + gupxz*l_Sxz + gupyz*l_Syz));
 
     double trK_rhs_val = -D2Lap + alpn1 * (F1o3 * trKd * trKd
@@ -984,7 +967,7 @@ __global__ void z4c_ss_main_kernel(
     double AijAij = gupxx * fA_xx + gupyy * fA_yy + gupzz * fA_zz
         + TWO * (gupxy * fA_xy + gupxz * fA_xz + gupyz * fA_yz);
 
-    Hcon_val = chin1_inv * Hcon_val + F2o3 * trKd * trKd - AijAij - F16 * PI_VAL * l_rho;
+    Hcon_val = chin1_val * Hcon_val + F2o3 * trKd * trKd - AijAij - F16 * PI_VAL * l_rho;
 
     // =====================================================================
     // Phase 17: Momentum constraint Mxcon, Mycon, Mzcon
@@ -1122,6 +1105,9 @@ __global__ void z4c_ss_main_kernel(
     Gmzcon[idx] = l_Gmzcon;
 }
 
+#undef DERIV1_SH
+#undef DERIV2_SH
+
 // ==========================================================================
 // Kernel 3: Advection + constraint damping + KO dissipation
 // Translates lines 1186-1389 of Z4c_rhs_ss.f90
@@ -1201,22 +1187,6 @@ __global__ void z4c_ss_advection_dissipation_kernel(
 
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
-
-    // Use shell coordinate arrays for grid spacing and boundary detection
-    double dX = crho[1] - crho[0];
-    double dY = sigma[1] - sigma[0];
-    double dZ = R[1] - R[0];
-
-    constexpr int ORD = GW - 1;
-    int imin = 0, jmin = 0, kmin = 0;
-    int imax = ex0 - 1, jmax = ex1 - 1, kmax = ex2 - 1;
-
-    if (symmetry > 0 && fabs(R[0]) < dZ) kmin = -ORD;
-    if (symmetry > 1 && fabs(crho[0]) < dX) imin = -ORD;
-    if (symmetry > 1 && fabs(sigma[0]) < dY) jmin = -ORD;
-
-    if (i < imin || i > imax || j < jmin || j > jmax || k < kmin || k > kmax)
-        return;
 
     int idx = z4c_idx3d(i, j, k, pex0, pex1);
 
@@ -1353,6 +1323,8 @@ __global__ void z4c_ss_advection_dissipation_kernel(
     }
 }
 
+#undef ADVECT_SH
+
 // ==========================================================================
 // Launch helper: compute grid/block dims
 // ==========================================================================
@@ -1404,6 +1376,7 @@ void gpu_compute_rhs_z4c_ss_launch(
     double* Gmxcon, double* Gmycon, double* Gmzcon,
     int symmetry, int lev, double eps, int sst, int co)
 {
+    (void)T; (void)co;  // unused in current implementation
     dim3 grid, block;
     compute_grid_block(ex, grid, block);
 
