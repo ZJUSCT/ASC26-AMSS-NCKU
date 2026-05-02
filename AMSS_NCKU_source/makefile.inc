@@ -6,7 +6,7 @@ CUDA_COMPUTE_CAPABILITY = 80
 filein  = 
 LDLIBS  = -lifcoremt -L$(CUDA_DIR)/lib64 -lcudart
 
-f90appflags  = -O3 -fpp
+f90appflags  = -O3 -fpp -qopenmp
 
 # DEFAULT: Intel MPI
 f90          = mpiifx
