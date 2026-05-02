@@ -61,6 +61,8 @@
       stop
    endif
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) &
+!$OMP PRIVATE(i,j,k,bhi,M,Q,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ext(3)
    do j = 1,ext(2)
     do i = 1,ext(1)
@@ -97,7 +99,7 @@
       b = 2.d0*rr/M
       ell = 1.d0/(1.d0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
+     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)
      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
          +8.4d1*dlog(ell)/b)/4.d1/b**2
      u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
@@ -137,9 +139,9 @@
                    ( ny * Sx * ny - ny * Sy * nx + nz * Sz * nx - nz * Sx * nz ) / rr ) * &
                    THR / ( rr * rr )
 
-     Ex(i,j,k) = Q*nx/rr/rr                
-     Ey(i,j,k) = Q*ny/rr/rr                
-     Ez(i,j,k) = Q*nz/rr/rr                
+     Ex(i,j,k) = Q*nx/rr/rr
+     Ey(i,j,k) = Q*ny/rr/rr
+     Ez(i,j,k) = Q*nz/rr/rr
 ! black hole 2 and 3, ...
      do bhi=2,N
       M = Mass(bhi)
@@ -174,7 +176,7 @@
       b = 2.d0*rr/M
       ell = 1.d0/(1.d0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
+     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)
      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
          +8.4d1*dlog(ell)/b)/4.d1/b**2
      u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
@@ -220,13 +222,14 @@
                   ( ny * Sx * ny - ny * Sy * nx + nz * Sz * nx - nz * Sx * nz ) / rr ) * &
                   THR / ( rr * rr )
 
-     Ex(i,j,k) = Ex(i,j,k) + Q*nx/rr/rr                
-     Ey(i,j,k) = Ey(i,j,k) + Q*ny/rr/rr                
-     Ez(i,j,k) = Ez(i,j,k) + Q*nz/rr/rr  
+     Ex(i,j,k) = Ex(i,j,k) + Q*nx/rr/rr
+     Ey(i,j,k) = Ey(i,j,k) + Q*ny/rr/rr
+     Ez(i,j,k) = Ez(i,j,k) + Q*nz/rr/rr
       enddo
     enddo
    enddo
   enddo
+!$OMP END PARALLEL DO
 
   psi = dsqrt(psi**2 - phi*phi/FOUR)
   chi = ONE / psi **4 - ONE
@@ -267,7 +270,7 @@
   dtSfx = ZEO
   dtSfy = ZEO
   dtSfz = ZEO
- 
+
   Bx = ZEO
   By = ZEO
   Bz = ZEO
@@ -339,6 +342,8 @@
       stop
    endif
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) &
+!$OMP PRIVATE(i,j,k,bhi,M,Q,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ext(3)
    do j = 1,ext(2)
     do i = 1,ext(1)
@@ -375,7 +380,7 @@
       b = 2.d0*rr/M
       ell = 1.d0/(1.d0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
+     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)
      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
          +8.4d1*dlog(ell)/b)/4.d1/b**2
      u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
@@ -498,13 +503,14 @@
                   ( ny * Sx * ny - ny * Sy * nx + nz * Sz * nx - nz * Sx * nz ) / rr ) * &
                   THR / ( rr * rr )
 
-     Ex(i,j,k) = Ex(i,j,k) + Q*nx/rr/rr                
-     Ey(i,j,k) = Ey(i,j,k) + Q*ny/rr/rr                
-     Ez(i,j,k) = Ez(i,j,k) + Q*nz/rr/rr  
+     Ex(i,j,k) = Ex(i,j,k) + Q*nx/rr/rr
+     Ey(i,j,k) = Ey(i,j,k) + Q*ny/rr/rr
+     Ez(i,j,k) = Ez(i,j,k) + Q*nz/rr/rr
       enddo
     enddo
    enddo
   enddo
+!$OMP END PARALLEL DO
 
   psi = dsqrt(psi**2 - phi*phi/FOUR)
   chi = ONE / psi **4 - ONE
@@ -545,7 +551,7 @@
   dtSfx = ZEO
   dtSfy = ZEO
   dtSfz = ZEO
- 
+
   Bx = ZEO
   By = ZEO
   Bz = ZEO
@@ -599,6 +605,7 @@
   real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0,FOUR=4.d0
   real*8,parameter::TINYRR=1.d-14
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Q,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ext(3)
    do j = 1,ext(2)
     do i = 1,ext(1)
@@ -708,13 +715,14 @@
                   ( ny * Sx * ny - ny * Sy * nx + nz * Sz * nx - nz * Sx * nz ) / rr ) * &
                   THR / ( rr * rr )
 
-     Ex(i,j,k) = Ex(i,j,k) + Q*nx/rr/rr                
-     Ey(i,j,k) = Ey(i,j,k) + Q*ny/rr/rr                
-     Ez(i,j,k) = Ez(i,j,k) + Q*nz/rr/rr  
+     Ex(i,j,k) = Ex(i,j,k) + Q*nx/rr/rr
+     Ey(i,j,k) = Ey(i,j,k) + Q*ny/rr/rr
+     Ez(i,j,k) = Ez(i,j,k) + Q*nz/rr/rr
       enddo
     enddo
    enddo
   enddo
+!$OMP END PARALLEL DO
 
   psi = dsqrt(psi**2 - phi*phi/FOUR)
   chi = ONE / psi **4 - ONE
@@ -755,7 +763,7 @@
   dtSfx = ZEO
   dtSfy = ZEO
   dtSfz = ZEO
- 
+
   Bx = ZEO
   By = ZEO
   Bz = ZEO
@@ -808,6 +816,7 @@
   real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0,FOUR=4.d0
   real*8,parameter::TINYRR=1.d-14
 
+!$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Q,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ext(3)
    do j = 1,ext(2)
     do i = 1,ext(1)
@@ -917,13 +926,14 @@
                   ( ny * Sx * ny - ny * Sy * nx + nz * Sz * nx - nz * Sx * nz ) / rr ) * &
                   THR / ( rr * rr )
 
-     Ex(i,j,k) = Ex(i,j,k) + Q*nx/rr/rr                
-     Ey(i,j,k) = Ey(i,j,k) + Q*ny/rr/rr                
-     Ez(i,j,k) = Ez(i,j,k) + Q*nz/rr/rr  
+     Ex(i,j,k) = Ex(i,j,k) + Q*nx/rr/rr
+     Ey(i,j,k) = Ey(i,j,k) + Q*ny/rr/rr
+     Ez(i,j,k) = Ez(i,j,k) + Q*nz/rr/rr
       enddo
     enddo
    enddo
   enddo
+!$OMP END PARALLEL DO
 
   psi = dsqrt(psi**2 - phi*phi/FOUR)
   chi = ONE / psi **4 - ONE
@@ -964,7 +974,7 @@
   dtSfx = ZEO
   dtSfy = ZEO
   dtSfz = ZEO
- 
+
   Bx = ZEO
   By = ZEO
   Bz = ZEO
