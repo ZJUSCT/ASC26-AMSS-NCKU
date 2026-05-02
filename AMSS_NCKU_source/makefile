@@ -58,7 +58,7 @@ initial_guess.o Newton.o Jacobian.o ilucg.o IntPnts0.o IntPnts.o
 
 TwoPunctureFILES = TwoPunctureABE.o TwoPunctures.o 
 
-CUDAFILES = fmisc_gpu.o bssn_rhs_gpu.o bssnEScalar_rhs_gpu.o Z4c_rhs_gpu.o bssn_constraint_gpu.o prolongrestrict_cell_gpu.o prolongrestrict_vertex_gpu.o gpu_manager.o enforce_algebra_gpu.o sommerfeld_rout_gpu.o rungekutta4_rout_gpu.o fadmquantites_bssn_gpu.o MPatch_gpu.o surface_integral_gpu.o getnp4_gpu.o diff_new_sh_gpu.o cpbc_gpu.o ricci_gamma_gpu.o getnp4EScalar_gpu.o getnpem2_gpu.o empart_gpu.o adm_ricci_gamma_gpu.o adm_constraint_gpu.o fourdcurvature_gpu.o Set_Rho_ADM_gpu.o
+CUDAFILES = fmisc_gpu.o bssn_rhs_gpu.o bssnEScalar_rhs_gpu.o Z4c_rhs_gpu.o Z4c_rhs_ss_gpu.o bssn_constraint_gpu.o prolongrestrict_cell_gpu.o prolongrestrict_vertex_gpu.o gpu_manager.o enforce_algebra_gpu.o sommerfeld_rout_gpu.o rungekutta4_rout_gpu.o fadmquantites_bssn_gpu.o MPatch_gpu.o surface_integral_gpu.o getnp4_gpu.o diff_new_sh_gpu.o cpbc_gpu.o ricci_gamma_gpu.o getnp4EScalar_gpu.o getnpem2_gpu.o empart_gpu.o adm_ricci_gamma_gpu.o adm_constraint_gpu.o fourdcurvature_gpu.o Set_Rho_ADM_gpu.o
 
 # file dependences
 $(C++FILES) $(C++FILESGPU) $(F90FILES) $(AHFDOBJS) $(CUDAFILES): macrodef.fh
@@ -92,7 +92,7 @@ TwoPunctureFILES: TwoPunctures.h
 $(CUDAFILES): kodiss.h derivatives.h gpu_manager.h fmisc.h rungekutta4_rout.h sommerfeld_rout.h derivatives.h \
 			  fmisc_gpu.cuh diff_new_gpu.cuh diff_new_sh_gpu.cuh kodiss_sh_gpu.cuh misc_gpu.cuh lopsidediff_gpu.cuh kodiss_gpu.cuh bssn_rhs_gpu.cuh bssnEScalar_rhs_gpu.cuh \
 			  bssn_constraint.h bssn_constraint_gpu.cuh adm_ricci_gamma_gpu.cuh bssn2adm_gpu.cuh gpu_common.cuh \
-			  gpu_fusion.h cpbc.h cpbc_gpu.cuh ricci_gamma.h Z4c_rhs.h Z4c_rhs_gpu.cuh getnpem2.h getnp4.h
+			  gpu_fusion.h cpbc.h cpbc_gpu.cuh ricci_gamma.h Z4c_rhs.h Z4c_rhs_gpu.cuh Z4c_rhs_ss_gpu.cuh point_diff_new_sh_gpu.cuh getnpem2.h getnp4.h
 
 misc.o : zbesh.o
 
