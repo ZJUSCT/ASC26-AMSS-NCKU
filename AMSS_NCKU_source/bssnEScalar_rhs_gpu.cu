@@ -481,7 +481,8 @@ __global__ void bssn_escalar_ss_eval_kernel(
     const double A2_yy = l_Axy * Au_xy + l_Ayy * Au_yy + l_Ayz * Au_zy;
     const double A2_yz = l_Axy * Au_xz + l_Ayy * Au_yz + l_Ayz * Au_zz;
     const double A2_zz = l_Axz * Au_xz + l_Ayz * Au_yz + l_Azz * Au_zz;
-    const double trA2 = l_Axx * Au_xx + l_Ayy * Au_yy + l_Azz * Au_zz + 2.0 * (l_Axy * Au_xy + l_Axz * Au_xz + l_Ayz * Au_yz);
+    const double trA2 = gupxx * A2_xx + gupyy * A2_yy + gupzz * A2_zz
+        + 2.0 * (gupxy * A2_xy + gupxz * A2_xz + gupyz * A2_yz);
 
     const double s_trace = chin1 * (gupxx * Sxx[idx] + gupyy * Syy[idx] + gupzz * Szz[idx] + 2.0 * (gupxy * Sxy[idx] + gupxz * Sxz[idx] + gupyz * Syz[idx]));
     const double src_xx = alpn1 * (Rxx[idx] - ESC_EIGHT * M_PI * Sxx[idx]) - D2a_xx;
