@@ -10,6 +10,7 @@ using namespace std;
 #endif
 
 #include <time.h>
+#include <cmath>
 
 #include "macrodef.h"
 #include "misc.h"
@@ -22,6 +23,117 @@ using namespace std;
 #include "sommerfeld_rout.h"
 #include "shellfunctions.h"
 #include "parameters.h"
+
+static bool scalar_rhs_has_nonfinite(Block *cg, int gfn)
+{
+  const int n = cg->shape[0] * cg->shape[1] * cg->shape[2];
+  for (int idx = 0; idx < n; ++idx)
+  {
+    if (!std::isfinite(cg->fgfs[gfn][idx]))
+      return true;
+  }
+  return false;
+}
+
+static int gpu_compute_scalar_rhs_block(Block *cg, double T,
+                                        int sphi_gfn, int spi_gfn,
+                                        int sphi_rhs_gfn, int spi_rhs_gfn,
+                                        int symmetry, int lev, double eps)
+{
+  cg->mark_cpu_modified(sphi_gfn);
+  cg->mark_cpu_modified(spi_gfn);
+  cg->require_on_gpu(sphi_gfn);
+  cg->require_on_gpu(spi_gfn);
+  GPUManager::getInstance().synchronize_memory();
+
+  gpu_compute_rhs_scalar_launch(cg->stream, cg->shape, cg->shape_pad, T,
+                                cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                                cg->d_fgfs[sphi_gfn], cg->d_fgfs[spi_gfn],
+                                cg->d_fgfs[sphi_rhs_gfn], cg->d_fgfs[spi_rhs_gfn],
+                                symmetry, lev, eps);
+  cg->mark_gpu_modified(sphi_rhs_gfn);
+  cg->mark_gpu_modified(spi_rhs_gfn);
+  GPUManager::synchronize_stream(cg->stream);
+
+  cg->require_on_cpu(sphi_rhs_gfn);
+  cg->require_on_cpu(spi_rhs_gfn);
+  GPUManager::getInstance().synchronize_memory();
+
+  return scalar_rhs_has_nonfinite(cg, sphi_rhs_gfn) || scalar_rhs_has_nonfinite(cg, spi_rhs_gfn);
+}
+
+static int gpu_compute_scalar_rhs_shell_block(Block *cg, double T, int fngfs,
+                                              int sphi_gfn, int spi_gfn,
+                                              int sphi_rhs_gfn, int spi_rhs_gfn,
+                                              int symmetry, int lev, double eps, int sst)
+{
+  const int shell_inputs[] = {
+      ShellPatch::drhodx, ShellPatch::drhody, ShellPatch::drhodz,
+      ShellPatch::dsigmadx, ShellPatch::dsigmady, ShellPatch::dsigmadz,
+      ShellPatch::dRdx, ShellPatch::dRdy, ShellPatch::dRdz,
+      ShellPatch::drhodxx, ShellPatch::drhodxy, ShellPatch::drhodxz,
+      ShellPatch::drhodyy, ShellPatch::drhodyz, ShellPatch::drhodzz,
+      ShellPatch::dsigmadxx, ShellPatch::dsigmadxy, ShellPatch::dsigmadxz,
+      ShellPatch::dsigmadyy, ShellPatch::dsigmadyz, ShellPatch::dsigmadzz,
+      ShellPatch::dRdxx, ShellPatch::dRdxy, ShellPatch::dRdxz,
+      ShellPatch::dRdyy, ShellPatch::dRdyz, ShellPatch::dRdzz};
+
+  cg->mark_cpu_modified(sphi_gfn);
+  cg->mark_cpu_modified(spi_gfn);
+  cg->require_on_gpu(sphi_gfn);
+  cg->require_on_gpu(spi_gfn);
+  for (unsigned int n = 0; n < sizeof(shell_inputs) / sizeof(shell_inputs[0]); ++n)
+  {
+    cg->mark_cpu_modified(fngfs + shell_inputs[n]);
+    cg->require_on_gpu(fngfs + shell_inputs[n]);
+  }
+  GPUManager::getInstance().synchronize_memory();
+
+  gpu_compute_rhs_scalar_ss_launch(cg->stream, cg->shape, cg->shape_pad, T,
+                                   cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                                   cg->d_fgfs[fngfs + ShellPatch::gx],
+                                   cg->d_fgfs[fngfs + ShellPatch::gy],
+                                   cg->d_fgfs[fngfs + ShellPatch::gz],
+                                   cg->d_fgfs[fngfs + ShellPatch::drhodx],
+                                   cg->d_fgfs[fngfs + ShellPatch::drhody],
+                                   cg->d_fgfs[fngfs + ShellPatch::drhodz],
+                                   cg->d_fgfs[fngfs + ShellPatch::dsigmadx],
+                                   cg->d_fgfs[fngfs + ShellPatch::dsigmady],
+                                   cg->d_fgfs[fngfs + ShellPatch::dsigmadz],
+                                   cg->d_fgfs[fngfs + ShellPatch::dRdx],
+                                   cg->d_fgfs[fngfs + ShellPatch::dRdy],
+                                   cg->d_fgfs[fngfs + ShellPatch::dRdz],
+                                   cg->d_fgfs[fngfs + ShellPatch::drhodxx],
+                                   cg->d_fgfs[fngfs + ShellPatch::drhodxy],
+                                   cg->d_fgfs[fngfs + ShellPatch::drhodxz],
+                                   cg->d_fgfs[fngfs + ShellPatch::drhodyy],
+                                   cg->d_fgfs[fngfs + ShellPatch::drhodyz],
+                                   cg->d_fgfs[fngfs + ShellPatch::drhodzz],
+                                   cg->d_fgfs[fngfs + ShellPatch::dsigmadxx],
+                                   cg->d_fgfs[fngfs + ShellPatch::dsigmadxy],
+                                   cg->d_fgfs[fngfs + ShellPatch::dsigmadxz],
+                                   cg->d_fgfs[fngfs + ShellPatch::dsigmadyy],
+                                   cg->d_fgfs[fngfs + ShellPatch::dsigmadyz],
+                                   cg->d_fgfs[fngfs + ShellPatch::dsigmadzz],
+                                   cg->d_fgfs[fngfs + ShellPatch::dRdxx],
+                                   cg->d_fgfs[fngfs + ShellPatch::dRdxy],
+                                   cg->d_fgfs[fngfs + ShellPatch::dRdxz],
+                                   cg->d_fgfs[fngfs + ShellPatch::dRdyy],
+                                   cg->d_fgfs[fngfs + ShellPatch::dRdyz],
+                                   cg->d_fgfs[fngfs + ShellPatch::dRdzz],
+                                   cg->d_fgfs[sphi_gfn], cg->d_fgfs[spi_gfn],
+                                   cg->d_fgfs[sphi_rhs_gfn], cg->d_fgfs[spi_rhs_gfn],
+                                   symmetry, lev, eps, sst);
+  cg->mark_gpu_modified(sphi_rhs_gfn);
+  cg->mark_gpu_modified(spi_rhs_gfn);
+  GPUManager::synchronize_stream(cg->stream);
+
+  cg->require_on_cpu(sphi_rhs_gfn);
+  cg->require_on_cpu(spi_rhs_gfn);
+  GPUManager::getInstance().synchronize_memory();
+
+  return scalar_rhs_has_nonfinite(cg, sphi_rhs_gfn) || scalar_rhs_has_nonfinite(cg, spi_rhs_gfn);
+}
 
 scalar_class::scalar_class(double Couranti, double StartTimei, double TotalTimei, double DumpTimei, double CheckTimei, double AnasTimei,
                            int Symmetryi, int checkruni, char *checkfilenamei, double numepssi, double numepsbi,
@@ -402,10 +514,9 @@ void scalar_class::Step(int lev, int YN)
       Block *cg = BP->data;
       if (myrank == cg->rank)
       {
-        if (f_compute_rhs_scalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
-                                 cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
-                                 cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
-                                 Symmetry, lev, ndeps))
+        if (gpu_compute_scalar_rhs_block(cg, TRK4, Sphi0->sgfn, Spi0->sgfn,
+                                         Sphi_rhs->sgfn, Spi_rhs->sgfn,
+                                         Symmetry, lev, ndeps))
         {
           cout << "find NaN in domain: (" << cg->bbox[0] << ":" << cg->bbox[3] << "," << cg->bbox[1] << ":" << cg->bbox[4] << ","
                << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -480,20 +591,9 @@ void scalar_class::Step(int lev, int YN)
         Block *cg = BP->data;
         if (myrank == cg->rank)
         {
-          if (f_compute_rhs_scalar_ss(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
-                                      cg->fgfs[fngfs + ShellPatch::gx], cg->fgfs[fngfs + ShellPatch::gy], cg->fgfs[fngfs + ShellPatch::gz],
-                                      cg->fgfs[fngfs + ShellPatch::drhodx], cg->fgfs[fngfs + ShellPatch::drhody], cg->fgfs[fngfs + ShellPatch::drhodz],
-                                      cg->fgfs[fngfs + ShellPatch::dsigmadx], cg->fgfs[fngfs + ShellPatch::dsigmady], cg->fgfs[fngfs + ShellPatch::dsigmadz],
-                                      cg->fgfs[fngfs + ShellPatch::dRdx], cg->fgfs[fngfs + ShellPatch::dRdy], cg->fgfs[fngfs + ShellPatch::dRdz],
-                                      cg->fgfs[fngfs + ShellPatch::drhodxx], cg->fgfs[fngfs + ShellPatch::drhodxy], cg->fgfs[fngfs + ShellPatch::drhodxz],
-                                      cg->fgfs[fngfs + ShellPatch::drhodyy], cg->fgfs[fngfs + ShellPatch::drhodyz], cg->fgfs[fngfs + ShellPatch::drhodzz],
-                                      cg->fgfs[fngfs + ShellPatch::dsigmadxx], cg->fgfs[fngfs + ShellPatch::dsigmadxy], cg->fgfs[fngfs + ShellPatch::dsigmadxz],
-                                      cg->fgfs[fngfs + ShellPatch::dsigmadyy], cg->fgfs[fngfs + ShellPatch::dsigmadyz], cg->fgfs[fngfs + ShellPatch::dsigmadzz],
-                                      cg->fgfs[fngfs + ShellPatch::dRdxx], cg->fgfs[fngfs + ShellPatch::dRdxy], cg->fgfs[fngfs + ShellPatch::dRdxz],
-                                      cg->fgfs[fngfs + ShellPatch::dRdyy], cg->fgfs[fngfs + ShellPatch::dRdyz], cg->fgfs[fngfs + ShellPatch::dRdzz],
-                                      cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
-                                      cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
-                                      Symmetry, lev, ndeps, sPp->data->sst))
+          if (gpu_compute_scalar_rhs_shell_block(cg, TRK4, fngfs, Sphi0->sgfn, Spi0->sgfn,
+                                                 Sphi_rhs->sgfn, Spi_rhs->sgfn,
+                                                 Symmetry, lev, ndeps, sPp->data->sst))
           {
             cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
                  << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -587,10 +687,9 @@ void scalar_class::Step(int lev, int YN)
         Block *cg = BP->data;
         if (myrank == cg->rank)
         {
-          if (f_compute_rhs_scalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
-                                   cg->fgfs[Sphi->sgfn], cg->fgfs[Spi->sgfn],
-                                   cg->fgfs[Sphi1->sgfn], cg->fgfs[Spi1->sgfn],
-                                   Symmetry, lev, ndeps))
+          if (gpu_compute_scalar_rhs_block(cg, TRK4, Sphi->sgfn, Spi->sgfn,
+                                           Sphi1->sgfn, Spi1->sgfn,
+                                           Symmetry, lev, ndeps))
           {
             cout << "find NaN in domain: (" << cg->bbox[0] << ":" << cg->bbox[3] << "," << cg->bbox[1] << ":" << cg->bbox[4] << ","
                  << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -664,20 +763,9 @@ void scalar_class::Step(int lev, int YN)
           Block *cg = BP->data;
           if (myrank == cg->rank)
           {
-            if (f_compute_rhs_scalar_ss(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
-                                        cg->fgfs[fngfs + ShellPatch::gx], cg->fgfs[fngfs + ShellPatch::gy], cg->fgfs[fngfs + ShellPatch::gz],
-                                        cg->fgfs[fngfs + ShellPatch::drhodx], cg->fgfs[fngfs + ShellPatch::drhody], cg->fgfs[fngfs + ShellPatch::drhodz],
-                                        cg->fgfs[fngfs + ShellPatch::dsigmadx], cg->fgfs[fngfs + ShellPatch::dsigmady], cg->fgfs[fngfs + ShellPatch::dsigmadz],
-                                        cg->fgfs[fngfs + ShellPatch::dRdx], cg->fgfs[fngfs + ShellPatch::dRdy], cg->fgfs[fngfs + ShellPatch::dRdz],
-                                        cg->fgfs[fngfs + ShellPatch::drhodxx], cg->fgfs[fngfs + ShellPatch::drhodxy], cg->fgfs[fngfs + ShellPatch::drhodxz],
-                                        cg->fgfs[fngfs + ShellPatch::drhodyy], cg->fgfs[fngfs + ShellPatch::drhodyz], cg->fgfs[fngfs + ShellPatch::drhodzz],
-                                        cg->fgfs[fngfs + ShellPatch::dsigmadxx], cg->fgfs[fngfs + ShellPatch::dsigmadxy], cg->fgfs[fngfs + ShellPatch::dsigmadxz],
-                                        cg->fgfs[fngfs + ShellPatch::dsigmadyy], cg->fgfs[fngfs + ShellPatch::dsigmadyz], cg->fgfs[fngfs + ShellPatch::dsigmadzz],
-                                        cg->fgfs[fngfs + ShellPatch::dRdxx], cg->fgfs[fngfs + ShellPatch::dRdxy], cg->fgfs[fngfs + ShellPatch::dRdxz],
-                                        cg->fgfs[fngfs + ShellPatch::dRdyy], cg->fgfs[fngfs + ShellPatch::dRdyz], cg->fgfs[fngfs + ShellPatch::dRdzz],
-                                        cg->fgfs[Sphi->sgfn], cg->fgfs[Spi->sgfn],
-                                        cg->fgfs[Sphi1->sgfn], cg->fgfs[Spi1->sgfn],
-                                        Symmetry, lev, ndeps, sPp->data->sst))
+            if (gpu_compute_scalar_rhs_shell_block(cg, TRK4, fngfs, Sphi->sgfn, Spi->sgfn,
+                                                   Sphi1->sgfn, Spi1->sgfn,
+                                                   Symmetry, lev, ndeps, sPp->data->sst))
             {
               cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
                    << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -866,10 +954,9 @@ void scalar_class::Step(int lev, int YN)
       Block *cg = BP->data;
       if (myrank == cg->rank)
       {
-        if (f_compute_rhs_scalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
-                                 cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
-                                 cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
-                                 Symmetry, lev, ndeps))
+        if (gpu_compute_scalar_rhs_block(cg, TRK4, Sphi0->sgfn, Spi0->sgfn,
+                                         Sphi_rhs->sgfn, Spi_rhs->sgfn,
+                                         Symmetry, lev, ndeps))
         {
           cout << "find NaN in domain: (" << cg->bbox[0] << ":" << cg->bbox[3] << "," << cg->bbox[1] << ":" << cg->bbox[4] << ","
                << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -943,20 +1030,9 @@ void scalar_class::Step(int lev, int YN)
         Block *cg = BP->data;
         if (myrank == cg->rank)
         {
-          if (f_compute_rhs_scalar_ss(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
-                                      cg->fgfs[fngfs + ShellPatch::gx], cg->fgfs[fngfs + ShellPatch::gy], cg->fgfs[fngfs + ShellPatch::gz],
-                                      cg->fgfs[fngfs + ShellPatch::drhodx], cg->fgfs[fngfs + ShellPatch::drhody], cg->fgfs[fngfs + ShellPatch::drhodz],
-                                      cg->fgfs[fngfs + ShellPatch::dsigmadx], cg->fgfs[fngfs + ShellPatch::dsigmady], cg->fgfs[fngfs + ShellPatch::dsigmadz],
-                                      cg->fgfs[fngfs + ShellPatch::dRdx], cg->fgfs[fngfs + ShellPatch::dRdy], cg->fgfs[fngfs + ShellPatch::dRdz],
-                                      cg->fgfs[fngfs + ShellPatch::drhodxx], cg->fgfs[fngfs + ShellPatch::drhodxy], cg->fgfs[fngfs + ShellPatch::drhodxz],
-                                      cg->fgfs[fngfs + ShellPatch::drhodyy], cg->fgfs[fngfs + ShellPatch::drhodyz], cg->fgfs[fngfs + ShellPatch::drhodzz],
-                                      cg->fgfs[fngfs + ShellPatch::dsigmadxx], cg->fgfs[fngfs + ShellPatch::dsigmadxy], cg->fgfs[fngfs + ShellPatch::dsigmadxz],
-                                      cg->fgfs[fngfs + ShellPatch::dsigmadyy], cg->fgfs[fngfs + ShellPatch::dsigmadyz], cg->fgfs[fngfs + ShellPatch::dsigmadzz],
-                                      cg->fgfs[fngfs + ShellPatch::dRdxx], cg->fgfs[fngfs + ShellPatch::dRdxy], cg->fgfs[fngfs + ShellPatch::dRdxz],
-                                      cg->fgfs[fngfs + ShellPatch::dRdyy], cg->fgfs[fngfs + ShellPatch::dRdyz], cg->fgfs[fngfs + ShellPatch::dRdzz],
-                                      cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
-                                      cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
-                                      Symmetry, lev, ndeps, sPp->data->sst))
+          if (gpu_compute_scalar_rhs_shell_block(cg, TRK4, fngfs, Sphi0->sgfn, Spi0->sgfn,
+                                                 Sphi_rhs->sgfn, Spi_rhs->sgfn,
+                                                 Symmetry, lev, ndeps, sPp->data->sst))
           {
             cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
                  << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
