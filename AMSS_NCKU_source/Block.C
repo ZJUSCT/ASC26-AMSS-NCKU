@@ -58,10 +58,23 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 	{
 		for (int i = 0; i < dim; i++)
 		{
-			X[i] = new double[shape[i]];
-			double h = (bbox[dim + i] - bbox[i]) / shape[i];
-			for (int j = 0; j < shape[i]; j++)
-				X[i][j] = bbox[i] + (j + 0.5) * h;
+				X[i] = new double[shape[i]];
+#ifdef Vertex
+#ifdef Cell
+#error "Both Cell and Vertex are defined"
+#endif
+				double h = (bbox[dim + i] - bbox[i]) / (shape[i] - 1);
+				for (int j = 0; j < shape[i]; j++)
+					X[i][j] = bbox[i] + j * h;
+#else
+#ifdef Cell
+				double h = (bbox[dim + i] - bbox[i]) / shape[i];
+				for (int j = 0; j < shape[i]; j++)
+					X[i][j] = bbox[i] + (j + 0.5) * h;
+#else
+#error "Not define Vertex nor Cell"
+#endif
+#endif
             d_X[i] = GPUManager::getInstance().allocate_device_memory<double>(shape[i], 0, false);
             GPUManager::getInstance().sync_to_gpu(X[i], d_X[i], shape[i]);
 		}
@@ -192,7 +205,23 @@ double Block::getdX(int dir)
 		MPI_Abort(MPI_COMM_WORLD, 1);
 	}
 	double h;
+#ifdef Vertex
+#ifdef Cell
+#error "Both Cell and Vertex are defined"
+#endif
+	if (shape[dir] == 1)
+	{
+		cout << "Block::getdX: for direction " << dir << ", this Block has only one point. Can not determine dX for vertex center grid." << endl;
+		MPI_Abort(MPI_COMM_WORLD, 1);
+	}
+	h = (bbox[dim + dir] - bbox[dir]) / (shape[dir] - 1);
+#else
+#ifdef Cell
 	h = (bbox[dim + dir] - bbox[dir]) / shape[dir];
+#else
+#error "Not define Vertex nor Cell"
+#endif
+#endif
 	return h;
 }
 void Block::swapList(MyList<var> *VarList1, MyList<var> *VarList2, int myrank)
