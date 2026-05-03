@@ -15,6 +15,8 @@ using namespace std;
 #include "misc.h"
 #include "shellfunctions.h"
 #include "parameters.h"
+#include "gpu_manager.h"
+#include "gpu_info.h"
 
 #define PI M_PI
 
@@ -3161,6 +3163,214 @@ void ShellPatch::Interp_Points(MyList<var> *VarList,
   delete[] DH;
   delete[] llb;
   delete[] uub;
+}
+
+void ShellPatch::Interp_Points_GPU(
+    cudaStream_t stream,
+    MyList<var> *VarList,
+    int NN, double **d_XX,
+    double *d_Shellf, int Symmetry
+) {
+  int myrank;
+  MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
+
+  int ordn = 2 * ghost_width;
+  MyList<var> *varl;
+  int num_var = 0;
+  varl = VarList;
+  while (varl) { num_var++; varl = varl->next; }
+
+  // CPU-side: call getlocalpox for each point to get local coords + sst
+  double **XX = new double*[dim];
+  for (int i = 0; i < dim; i++) {
+    XX[i] = new double[NN];
+    GPUManager::getInstance().sync_to_cpu(XX[i], d_XX[i], NN, stream);
+  }
+  GPUManager::synchronize_stream(stream);
+
+  double *h_lx = new double[NN];
+  double *h_ly = new double[NN];
+  double *h_lz = new double[NN];
+  for (int j = 0; j < NN; j++) {
+    double pox[dim];
+    int sst_unused;
+    getlocalpox(XX[0][j], XX[1][j], XX[2][j], sst_unused, pox[0], pox[1], pox[2]);
+    h_lx[j] = pox[0];
+    h_ly[j] = pox[1];
+    h_lz[j] = pox[2];
+  }
+  for (int i = 0; i < dim; i++) delete[] XX[i];
+  delete[] XX;
+
+  // Copy local coords to GPU
+  double *d_lx = GPUManager::getInstance().allocate_device_memory<double>(NN, stream);
+  double *d_ly = GPUManager::getInstance().allocate_device_memory<double>(NN, stream);
+  double *d_lz = GPUManager::getInstance().allocate_device_memory<double>(NN, stream);
+  GPUManager::getInstance().sync_to_gpu(h_lx, d_lx, NN, stream);
+  GPUManager::getInstance().sync_to_gpu(h_ly, d_ly, NN, stream);
+  GPUManager::getInstance().sync_to_gpu(h_lz, d_lz, NN, stream);
+  delete[] h_lx; delete[] h_ly; delete[] h_lz;
+
+  double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
+  int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
+  GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var, stream);
+  GPUManager::getInstance().memset_device_memory(d_local_weight, NN, stream);
+
+  int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+  GPUManager::getInstance().memset_device_memory(d_global_weight, NN, stream);
+  GPUManager::getInstance().synchronize_memory();
+
+  double *DH = new double[dim];
+  for (int i = 0; i < dim; i++) DH[i] = getdX(i);
+
+  // For each ss_patch, launch interpolation using full NN arrays.
+  // The kernel's llb/uub check filters points to only the matching block.
+  // Each point belongs to exactly one block in one ss_patch.
+  MyList<ss_patch> *sPp = PatL;
+  while (sPp) {
+    int sst_val = sPp->data->sst;
+
+    MyList<Block> *Bp = sPp->data->blb;
+    while (Bp) {
+      Block *BP = Bp->data;
+      if (myrank == BP->rank) {
+        double llb[dim], uub[dim];
+        for (int i = 0; i < dim; i++) {
+#ifdef Vertex
+#ifdef Cell
+#error Both Cell and Vertex are defined
+#endif
+          llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + (ghost_width - 0.5) * DH[i];
+          uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - (ghost_width - 0.5) * DH[i];
+#else
+#ifdef Cell
+          llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + ghost_width * DH[i];
+          uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - ghost_width * DH[i];
+#else
+#error Not define Vertex nor Cell
+#endif
+#endif
+        }
+
+        int shape_0 = BP->shape[0];
+        int shape_1 = BP->shape[1];
+        int shape_2 = BP->shape[2];
+        int pshape_0 = BP->shape_pad[0];
+        int pshape_1 = BP->shape_pad[1];
+        int pshape_2 = BP->shape_pad[2];
+
+        double llb_0 = llb[0], llb_1 = llb[1], llb_2 = llb[2];
+        double uub_0 = uub[0], uub_1 = uub[1], uub_2 = uub[2];
+
+        varl = VarList;
+        int k = 0;
+        while (varl) {
+          double SoAh[3];
+          if (sst_val == 2 || sst_val == 3) {
+            SoAh[0] = varl->data->SoA[1]; SoAh[1] = varl->data->SoA[2]; SoAh[2] = 0.0;
+          } else if (sst_val == 4 || sst_val == 5) {
+            SoAh[0] = varl->data->SoA[0]; SoAh[1] = varl->data->SoA[2]; SoAh[2] = 0.0;
+          } else {
+            SoAh[0] = varl->data->SoA[0]; SoAh[1] = varl->data->SoA[1]; SoAh[2] = (sst_val == -1) ? varl->data->SoA[2] : 0.0;
+          }
+
+          gpu_batch_interp_ss_launch(
+              BP->stream,
+              NN, dim, sst_val,
+              d_lx, d_ly, d_lz,
+              shape_0, shape_1, shape_2,
+              pshape_0, pshape_1, pshape_2,
+              BP->d_X[0], BP->d_X[1], BP->d_X[2],
+              BP->d_fgfs[varl->data->sgfn],
+              llb_0, llb_1, llb_2, uub_0, uub_1, uub_2,
+              ordn, SoAh[0], SoAh[1], SoAh[2],
+              Symmetry, k, num_var,
+              d_local_shellf, d_local_weight
+          );
+          varl = varl->next;
+          k++;
+        }
+      }
+      if (Bp == sPp->data->ble) break;
+      Bp = Bp->next;
+    }
+    sPp = sPp->next;
+  }
+
+  GPUManager::getInstance().synchronize_all();
+
+#if MPI_CUDA_AWARE
+  MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(d_local_weight, d_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+#else
+  double *h_local_shellf = new double[NN * num_var];
+  int *h_local_weight = new int[NN];
+  GPUManager::getInstance().sync_to_cpu(h_local_shellf, d_local_shellf, NN * num_var);
+  GPUManager::getInstance().sync_to_cpu(h_local_weight, d_local_weight, NN);
+
+  double *h_global_shellf = new double[NN * num_var];
+  int *h_global_weight = new int[NN];
+  GPUManager::getInstance().synchronize_memory();
+
+  MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(h_local_weight, h_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+
+  GPUManager::getInstance().sync_to_gpu(h_global_shellf, d_Shellf, NN * num_var, stream);
+  GPUManager::getInstance().sync_to_gpu(h_global_weight, d_global_weight, NN, stream);
+
+  delete[] h_local_shellf; delete[] h_local_weight;
+  delete[] h_global_shellf; delete[] h_global_weight;
+#endif
+
+  // Normalize
+  int *d_err_flag = GPUManager::getInstance().allocate_device_memory<int>(1, stream);
+  GPUManager::getInstance().memset_device_memory(d_err_flag, 1, stream);
+  gpu_normalize_shellf_launch(stream, NN, num_var, d_Shellf, d_global_weight, d_err_flag);
+
+  int h_err_flag = 0;
+  GPUManager::getInstance().sync_to_cpu(&h_err_flag, d_err_flag, 1, stream);
+  GPUManager::synchronize_stream(stream);
+
+  if (h_err_flag > 0) {
+    if (myrank == 0) {
+      int *h_temp_weight = new int[NN];
+      GPUManager::getInstance().sync_to_cpu(h_temp_weight, d_global_weight, NN);
+      GPUManager::synchronize_stream(stream);
+
+      double *h_XX[3];
+      for (int i = 0; i < dim; i++) {
+        h_XX[i] = new double[NN];
+        GPUManager::getInstance().sync_to_cpu(h_XX[i], d_XX[i], NN);
+      }
+      GPUManager::synchronize_stream(stream);
+
+      for (int i = 0; i < NN; i++) {
+        if (h_temp_weight[i] > 1) {
+          cout << "WARNING: ShellPatch::Interp_Points_GPU meets multiple weight at point " << i << endl;
+        } else if (h_temp_weight[i] == 0) {
+          cout << "ERROR: ShellPatch::Interp_Points_GPU fails to find point (";
+          for (int j = 0; j < dim; j++) {
+            cout << h_XX[j][i];
+            if (j < dim - 1) cout << ",";
+            else cout << ")" << endl;
+          }
+        }
+      }
+      delete[] h_temp_weight;
+      for (int i = 0; i < dim; i++) delete[] h_XX[i];
+    }
+    MPI_Abort(MPI_COMM_WORLD, 1);
+  }
+
+  delete[] DH;
+  GPUManager::getInstance().free_device_memory(d_lx, NN, stream);
+  GPUManager::getInstance().free_device_memory(d_ly, NN, stream);
+  GPUManager::getInstance().free_device_memory(d_lz, NN, stream);
+  GPUManager::getInstance().free_device_memory(d_local_shellf, NN * num_var);
+  GPUManager::getInstance().free_device_memory(d_local_weight, NN);
+  GPUManager::getInstance().free_device_memory(d_global_weight, NN, stream);
+  GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
+  GPUManager::synchronize_stream(stream);
 }
 
 bool ShellPatch::Interp_One_Point(MyList<var> *VarList,

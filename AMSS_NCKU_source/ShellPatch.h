@@ -3,6 +3,7 @@
 #define SHELLPATCH_H
 
 #include <mpi.h>
+#include <cuda_runtime.h>
 #include "MyList.h"
 #include "Block.h"
 #include "Parallel.h"
@@ -192,6 +193,12 @@ public:
    void Interp_Points(MyList<var> *VarList,
                       int NN, double **XX, /*input global Cartesian coordinate*/
                       double *Shellf, int Symmetry);
+   void Interp_Points_GPU(
+       cudaStream_t stream,
+       MyList<var> *VarList,
+       int NN, double **d_XX,
+       double *d_Shellf, int Symmetry
+   );
    bool Interp_One_Point(MyList<var> *VarList,
                          double *XX, /*input global Cartesian coordinate*/
                          double *Shellf, int Symmetry);
