@@ -417,8 +417,7 @@ call initial_null_paramter(beta0,C1,C2,nu,m)
       x = y*tgrho
       z = y*tgsigma
     case default
-      write(*,*) "get_initial_null: not recognized sst = ",sst
-      return
+      cycle
     end select
     gt = dacos(z/gr)
     gp = datan2(y,x)
@@ -445,6 +444,11 @@ call initial_null_paramter(beta0,C1,C2,nu,m)
   enddo
   enddo
   !$OMP END PARALLEL DO
+
+  if (sst < 0 .or. sst > 5) then
+    write(*,*) "get_initial_null: not recognized sst = ",sst
+    return
+  endif
 
 return
 
@@ -523,7 +527,7 @@ call initial_null_paramter(beta0,C1,C2,nu,m)
       x = y*tgrho
       z = y*tgsigma
     case default
-      write(*,*) "get_initial_null: not recognized sst = ",sst
+      write(*,*) "get_null_boundary: not recognized sst = ",sst
       return
     end select
     gt = dacos(z/hgr)
@@ -885,8 +889,7 @@ call initial_null_paramter(beta0,C1,C2,nu,m)
       x = y*tgrho
       z = y*tgsigma
     case default
-      write(*,*) "get_exact_null: not recognized sst = ",sst
-      return
+      cycle
     end select
     gt = dacos(z/hgr)
     gp = datan2(y,x)
@@ -912,6 +915,11 @@ call initial_null_paramter(beta0,C1,C2,nu,m)
   enddo
   enddo
   !$OMP END PARALLEL DO
+
+  if (sst < 0 .or. sst > 5) then
+    write(*,*) "get_exact_null: not recognized sst = ",sst
+    return
+  endif
 
 return
 
@@ -1188,8 +1196,7 @@ T=0.25d0
       x = y*tgrho
       z = y*tgsigma
     case default
-      write(*,*) "get_null_boundary: not recognized sst = ",sst
-      return
+      cycle
     end select
     gt = dacos(z/hgr)
     gp = datan2(y,x)
@@ -1243,6 +1250,11 @@ T=0.25d0
   enddo
   enddo
   !$OMP END PARALLEL DO
+
+  if (sst < 0 .or. sst > 5) then
+    write(*,*) "get_null_boundary: not recognized sst = ",sst
+    return
+  endif
 
   return
 
