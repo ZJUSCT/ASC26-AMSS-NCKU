@@ -602,6 +602,149 @@ __device__ __forceinline__ double d_symmetry_bd_1b_pad(
     return f_at_1b_pad(func, extc, pextc, ii, jj, kk) * factor;
 }
 
+// global_interp_ss_device — shell patch version with sst parameter
+// sst modifies SoA permutation and stencil bounds (cmin/cmax)
+__device__ __forceinline__ void global_interp_ss_device(
+    const int* ex, const int* pex,
+    const double* X, const double* Y, const double* Z,
+    const double* f, double* f_int,
+    double x1, double y1, double z1,
+    int ORDN, const double* SoA, int symmetry, int sst
+) {
+    if (ORDN <= 0 || ORDN > MAX_ORDN) { f_int[0] = NAN; gpu_stop(); return; }
+
+    double dX = X_at_1b(X, 2) - X_at_1b(X, 1);
+    double dY = X_at_1b(Y, 2) - X_at_1b(Y, 1);
+    double dZ = X_at_1b(Z, 2) - X_at_1b(Z, 1);
+
+    int cxI[3];
+    cxI[0] = (int)((x1 - X_at_1b(X, 1)) / dX + 0.4) + 1;
+    cxI[1] = (int)((y1 - X_at_1b(Y, 1)) / dY + 0.4) + 1;
+    cxI[2] = (int)((z1 - X_at_1b(Z, 1)) / dZ + 0.4) + 1;
+
+    int cxB[3], cxT[3], cmin[3], cmax[3];
+    for (int m = 0; m < 3; ++m) {
+        cxB[m] = cxI[m] - ORDN / 2 + 1;
+        cxT[m] = cxB[m] + ORDN - 1;
+        cmin[m] = 1;
+        cmax[m] = ex[m];
+    }
+
+    // sst-dependent bounds and SoA (SoA is pre-computed as SoAh by caller)
+    if (sst == -1) {
+        cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1; cmin[2] = -ORDN + 1;
+        cmax[0] = ex[0]; cmax[1] = ex[1]; cmax[2] = ex[2];
+    } else if (sst == 0 || sst == 1) {
+        cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1;
+        cmax[0] = ex[0] + ORDN; cmax[1] = ex[1] + ORDN;
+    } else if (sst == 2 || sst == 3) {
+        cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1;
+        cmax[0] = ex[0] + ORDN; cmax[1] = ex[1] + ORDN;
+    } else if (sst == 4 || sst == 5) {
+        cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1;
+        cmax[0] = ex[0] + ORDN; cmax[1] = ex[1] + ORDN;
+    }
+
+    for (int m = 0; m < 3; ++m) {
+        if (cxB[m] < cmin[m]) { cxB[m] = cmin[m]; cxT[m] = cxB[m] + ORDN - 1; }
+        if (cxT[m] > cmax[m]) { cxT[m] = cmax[m]; cxB[m] = cxT[m] + 1 - ORDN; }
+    }
+
+    double cx[3];
+    cx[0] = (cxB[0] > 0) ? (x1 - X_at_1b(X, cxB[0])) / dX : (x1 + X_at_1b(X, 1 - cxB[0])) / dX;
+    cx[1] = (cxB[1] > 0) ? (y1 - X_at_1b(Y, cxB[1])) / dY : (y1 + X_at_1b(Y, 1 - cxB[1])) / dY;
+    cx[2] = (cxB[2] > 0) ? (z1 - X_at_1b(Z, cxB[2])) / dZ : (z1 + X_at_1b(Z, 1 - cxB[2])) / dZ;
+
+    double wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
+    compute_lagrange_weights(cx[0], ORDN, wx);
+    compute_lagrange_weights(cx[1], ORDN, wy);
+    compute_lagrange_weights(cx[2], ORDN, wz);
+
+    double val = 0.0;
+    for (int k = 0; k < ORDN; ++k) {
+        int gz = cxB[2] + k;
+        for (int j = 0; j < ORDN; ++j) {
+            int gy = cxB[1] + j;
+            for (int i = 0; i < ORDN; ++i) {
+                int gx = cxB[0] + i;
+                double f_val = fetch_f_sym_pad(f, ex, pex, gx, gy, gz, SoA);
+                if (isnan(f_val)) {
+                    f_int[0] = NAN;
+                    gpu_stop();
+                    return;
+                }
+                val += wx[i] * wy[j] * wz[k] * f_val;
+            }
+        }
+    }
+
+    f_int[0] = val;
+}
+
+// 2D shell interpolation device function (for NullShellPatch Interp_Points_2D)
+// Interpolates at fixed z-index indZ (1-based), only varies in x,y
+__device__ __forceinline__ void global_interp_ss_2d_device(
+    const int* ex, const int* pex,
+    const double* X, const double* Y,
+    const double* f, double* f_int,
+    double x1, double y1,
+    int ORDN, const double* SoA, int symmetry, int sst, int indZ
+) {
+    if (ORDN <= 0 || ORDN > MAX_ORDN) { f_int[0] = NAN; gpu_stop(); return; }
+
+    double dX = X_at_1b(X, 2) - X_at_1b(X, 1);
+    double dY = X_at_1b(Y, 2) - X_at_1b(Y, 1);
+
+    int cxI[2];
+    cxI[0] = (int)((x1 - X_at_1b(X, 1)) / dX + 0.4) + 1;
+    cxI[1] = (int)((y1 - X_at_1b(Y, 1)) / dY + 0.4) + 1;
+
+    int cxB[2], cxT[2], cmin[2], cmax[2];
+    for (int m = 0; m < 2; ++m) {
+        cxB[m] = cxI[m] - ORDN / 2 + 1;
+        cxT[m] = cxB[m] + ORDN - 1;
+        cmin[m] = 1;
+        cmax[m] = ex[m];
+    }
+
+    if (sst == -1) {
+        cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1;
+    } else if (sst == 0 || sst == 1 || sst == 2 || sst == 3 || sst == 4 || sst == 5) {
+        cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1;
+        cmax[0] = ex[0] + ORDN; cmax[1] = ex[1] + ORDN;
+    }
+
+    for (int m = 0; m < 2; ++m) {
+        if (cxB[m] < cmin[m]) { cxB[m] = cmin[m]; cxT[m] = cxB[m] + ORDN - 1; }
+        if (cxT[m] > cmax[m]) { cxT[m] = cmax[m]; cxB[m] = cxT[m] + 1 - ORDN; }
+    }
+
+    double cx[2];
+    cx[0] = (cxB[0] > 0) ? (x1 - X_at_1b(X, cxB[0])) / dX : (x1 + X_at_1b(X, 1 - cxB[0])) / dX;
+    cx[1] = (cxB[1] > 0) ? (y1 - X_at_1b(Y, cxB[1])) / dY : (y1 + X_at_1b(Y, 1 - cxB[1])) / dY;
+
+    double wx[MAX_ORDN], wy[MAX_ORDN];
+    compute_lagrange_weights(cx[0], ORDN, wx);
+    compute_lagrange_weights(cx[1], ORDN, wy);
+
+    double val = 0.0;
+    for (int j = 0; j < ORDN; ++j) {
+        int gy = cxB[1] + j;
+        for (int i = 0; i < ORDN; ++i) {
+            int gx = cxB[0] + i;
+            double f_val = fetch_f_sym_pad(f, ex, pex, gx, gy, indZ, SoA);
+            if (isnan(f_val)) {
+                f_int[0] = NAN;
+                gpu_stop();
+                return;
+            }
+            val += wx[i] * wy[j] * f_val;
+        }
+    }
+
+    f_int[0] = val;
+}
+
 __device__ __forceinline__ double warpReduceSum(double val) {
     for (int offset = warpSize / 2; offset > 0; offset /= 2) {
         val += __shfl_down_sync(0xffffffff, val, offset);
