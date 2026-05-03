@@ -137,6 +137,83 @@ public:
 		int spinw, int maxl, int NN, double *RP, double *IP,
 		monitor *Monitor
 	);
+
+	// Tier 1: MPI variants of cgh-based GPU functions (#1 and #3)
+	void gpu_surf_Wave(
+		double rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
+		int spinw, int maxl, int NN, double *RP, double *IP,
+		monitor *Monitor, MPI_Comm Comm_here
+	);
+	void gpu_surf_MassPAng(
+		double rex, int lev, cgh *GH, var *chi, var *trK,
+		var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
+		var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
+		var *Gmx, var *Gmy, var *Gmz,
+		var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs,
+		double *Rout, monitor *Monitor, MPI_Comm Comm_here
+	);
+
+	// Tier 1: ShellPatch variants (#2 and #4)
+	void gpu_surf_Wave(
+		double rex, int lev, ShellPatch *GH, var *Rpsi4, var *Ipsi4,
+		int spinw, int maxl, int NN, double *RP, double *IP,
+		monitor *Monitor
+	);
+	void gpu_surf_MassPAng(
+		double rex, int lev, ShellPatch *GH, var *chi, var *trK,
+		var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
+		var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
+		var *Gmx, var *Gmy, var *Gmz,
+		var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs,
+		double *Rout, monitor *Monitor
+	);
+
+	// Tier 1: NullShellPatch and NullShellPatch2 variants (#5 and #6)
+	void gpu_surf_Wave(
+		double rex, int lev, NullShellPatch *GH, var *Rpsi4, var *Ipsi4,
+		int spinw, int maxl, int NN, double *RP, double *IP,
+		monitor *Monitor
+	);
+	void gpu_surf_Wave(
+		double rex, int lev, NullShellPatch2 *GH, var *Rpsi4, var *Ipsi4,
+		int spinw, int maxl, int NN, double *RP, double *IP,
+		monitor *Monitor
+	);
+
+	// Tier 2: EM ShellPatch without funcs (#7) — always uses f_getnpem2_point / Phi2
+	void gpu_surf_Wave(
+		double rex, int lev, ShellPatch *GH,
+		var *Ex, var *Ey, var *Ez, var *Bx, var *By, var *Bz,
+		var *chi, var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
+		int spinw, int maxl, int NN, double *RP, double *IP,
+		monitor *Monitor
+	);
+
+	// Tier 2: EM ShellPatch with funcs (#8)
+	void gpu_surf_Wave(
+		double rex, int lev, ShellPatch *GH,
+		var *Ex, var *Ey, var *Ez, var *Bx, var *By, var *Bz,
+		var *chi, var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
+		int spinw, int maxl, int NN, double *RP, double *IP,
+		monitor *Monitor,
+		void (*funcs)(double &, double &, double &,
+					  double &, double &, double &, double &, double &, double &, double &,
+					  double &, double &, double &, double &, double &, double &,
+					  double &, double &)
+	);
+
+	// Tier 2: EM cgh with funcs (#9)
+	void gpu_surf_Wave(
+		double rex, int lev, cgh *GH,
+		var *Ex, var *Ey, var *Ez, var *Bx, var *By, var *Bz,
+		var *chi, var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
+		int spinw, int maxl, int NN, double *RP, double *IP,
+		monitor *Monitor,
+		void (*funcs)(double &, double &, double &,
+					  double &, double &, double &, double &, double &, double &, double &,
+					  double &, double &, double &, double &, double &, double &,
+					  double &, double &)
+	);
 };
 
 #endif /* SURFACE_INTEGRAL_H */
