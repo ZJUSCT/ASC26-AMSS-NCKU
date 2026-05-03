@@ -262,6 +262,7 @@ extern "C"
 	void f_d2dump(int &, double *, double *, int *, double *, double *, int &, double *);
 }
 
+#ifdef USE_GPU
 #include <cuda_runtime.h>
 #include "MPatch.h"
 #include "MyList.h"
@@ -551,5 +552,7 @@ void gpu_fused_global_interp_amr_launch(
     int base_var_idx, int total_num_var,
     double* d_shellf
 );
+
+#endif /* USE_GPU */
 
 #endif /* FMISC_H */

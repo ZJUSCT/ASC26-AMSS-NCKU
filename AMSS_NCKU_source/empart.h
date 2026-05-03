@@ -42,8 +42,7 @@ extern "C"
                                 double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
                                 int &, int &, double &, int &);
 }
-#ifdef newc
-#include <cuda_runtime.h>
+#ifdef USE_GPU
 
 void gpu_compute_rhs_empart_launch(
     cudaStream_t &stream,
@@ -83,6 +82,6 @@ void gpu_compute_rhs_empart_ss_launch(
     double* Syy, double* Syz, double* Szz,
     int symmetry, int lev, double eps, int sst
 );
-#endif /* newc */
+#endif /* USE_GPU */
 
 #endif /* EMPART_H */

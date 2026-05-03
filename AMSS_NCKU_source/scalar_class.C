@@ -35,6 +35,7 @@ static bool scalar_rhs_has_nonfinite(Block *cg, int gfn)
   return false;
 }
 
+#ifdef USE_GPU
 static int gpu_compute_scalar_rhs_block(Block *cg, double T,
                                         int sphi_gfn, int spi_gfn,
                                         int sphi_rhs_gfn, int spi_rhs_gfn,
@@ -61,7 +62,9 @@ static int gpu_compute_scalar_rhs_block(Block *cg, double T,
 
   return scalar_rhs_has_nonfinite(cg, sphi_rhs_gfn) || scalar_rhs_has_nonfinite(cg, spi_rhs_gfn);
 }
+#endif
 
+#ifdef USE_GPU
 static int gpu_compute_scalar_rhs_shell_block(Block *cg, double T, int fngfs,
                                               int sphi_gfn, int spi_gfn,
                                               int sphi_rhs_gfn, int spi_rhs_gfn,
@@ -134,6 +137,7 @@ static int gpu_compute_scalar_rhs_shell_block(Block *cg, double T, int fngfs,
 
   return scalar_rhs_has_nonfinite(cg, sphi_rhs_gfn) || scalar_rhs_has_nonfinite(cg, spi_rhs_gfn);
 }
+#endif
 
 scalar_class::scalar_class(double Couranti, double StartTimei, double TotalTimei, double DumpTimei, double CheckTimei, double AnasTimei,
                            int Symmetryi, int checkruni, char *checkfilenamei, double numepssi, double numepsbi,
@@ -514,9 +518,16 @@ void scalar_class::Step(int lev, int YN)
       Block *cg = BP->data;
       if (myrank == cg->rank)
       {
+#ifdef USE_GPU
         if (gpu_compute_scalar_rhs_block(cg, TRK4, Sphi0->sgfn, Spi0->sgfn,
                                          Sphi_rhs->sgfn, Spi_rhs->sgfn,
                                          Symmetry, lev, ndeps))
+#else
+        if (f_compute_rhs_scalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
+                                 cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
+                                 cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
+                                 Symmetry, lev, ndeps))
+#endif
         {
           cout << "find NaN in domain: (" << cg->bbox[0] << ":" << cg->bbox[3] << "," << cg->bbox[1] << ":" << cg->bbox[4] << ","
                << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -687,9 +698,16 @@ void scalar_class::Step(int lev, int YN)
         Block *cg = BP->data;
         if (myrank == cg->rank)
         {
+#ifdef USE_GPU
           if (gpu_compute_scalar_rhs_block(cg, TRK4, Sphi->sgfn, Spi->sgfn,
                                            Sphi1->sgfn, Spi1->sgfn,
                                            Symmetry, lev, ndeps))
+#else
+          if (f_compute_rhs_scalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
+                                   cg->fgfs[Sphi->sgfn], cg->fgfs[Spi->sgfn],
+                                   cg->fgfs[Sphi1->sgfn], cg->fgfs[Spi1->sgfn],
+                                   Symmetry, lev, ndeps))
+#endif
           {
             cout << "find NaN in domain: (" << cg->bbox[0] << ":" << cg->bbox[3] << "," << cg->bbox[1] << ":" << cg->bbox[4] << ","
                  << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -954,9 +972,16 @@ void scalar_class::Step(int lev, int YN)
       Block *cg = BP->data;
       if (myrank == cg->rank)
       {
+#ifdef USE_GPU
         if (gpu_compute_scalar_rhs_block(cg, TRK4, Sphi0->sgfn, Spi0->sgfn,
                                          Sphi_rhs->sgfn, Spi_rhs->sgfn,
                                          Symmetry, lev, ndeps))
+#else
+        if (f_compute_rhs_scalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
+                                 cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
+                                 cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
+                                 Symmetry, lev, ndeps))
+#endif
         {
           cout << "find NaN in domain: (" << cg->bbox[0] << ":" << cg->bbox[3] << "," << cg->bbox[1] << ":" << cg->bbox[4] << ","
                << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;

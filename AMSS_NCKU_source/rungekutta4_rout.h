@@ -54,6 +54,7 @@ extern "C"
 					 double *, double *, double *);
 }
 
+#ifdef USE_GPU
 void gpu_rungekutta4_rout_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3], double dT,
@@ -79,5 +80,6 @@ void gpu_euler_rout_launch(
     int ex[3], int pex[3], double dT,
     const double* d_f0, double* d_f1, const double* d_f_rhs
 );
+#endif /* USE_GPU */
 
 #endif /* RUNGEKUTTA4_H */

@@ -58,6 +58,7 @@ extern "C"
 							double *, double *, double *, double *, double *, double *);
 }
 
+#ifdef USE_GPU
 void gpu_admmass_bssn_launch(
     cudaStream_t stream, const int ext[3], const int pext[3],
     const double* d_X, const double* d_Y, const double* d_Z,
@@ -81,5 +82,6 @@ void gpu_admmomentum_bssn_launch(
     double* pxx, double* pxy, double* pxz,
     double* pyy, double* pyz, double* pzz
 );
+#endif /* USE_GPU */
 
 #endif /* FADMQUANTITES_H */

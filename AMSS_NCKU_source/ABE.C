@@ -18,7 +18,11 @@ using namespace std;
 #endif
 
 #if (ABEtype == 0)
+#ifdef USE_GPU
 #include "bssn_gpu_class.h"
+#else
+#include "bssn_class.h"
+#endif
 #elif (ABEtype == 1)
 #include "bssnEScalar_class.h"
 #elif (ABEtype == 2)
@@ -46,10 +50,12 @@ int main(int argc, char *argv[])
       MPI_Comm_size(MPI_COMM_WORLD, &nprocs);
       MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
+#ifdef USE_GPU
       int device_count = 0;
       cudaGetDeviceCount(&device_count);
       cudaSetDevice(myrank % device_count);
       cout << "Process " << myrank << " is using GPU " << myrank % device_count << endl;
+#endif
 
       double Begin_clock, End_clock;
       if (myrank == 0)
@@ -428,7 +434,9 @@ int main(int argc, char *argv[])
             MPI_Abort(MPI_COMM_WORLD, 1);
       }
 
+#ifdef USE_GPU
       ADM->move_to_gpu();
+#endif
 
       End_clock = MPI_Wtime();
       if (myrank == 0)

@@ -1,7 +1,7 @@
 #ifndef BSSN_CONSTRAINT_H
 #define BSSN_CONSTRAINT_H
 
-#include <cuda_runtime.h>
+#ifdef USE_GPU
 
 void gpu_constraint_bssn_launch(
     cudaStream_t stream, int ex[3], int pex[3], double* X, double* Y, double* Z,
@@ -52,4 +52,5 @@ void gpu_constraint_bssn_ss_launch(
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, int sst);
 
+#endif /* USE_GPU */
 #endif

@@ -2,7 +2,9 @@
 #ifndef CPBC_H
 #define CPBC_H
 
+#ifdef USE_GPU
 #include <cuda_runtime.h>
+#endif
 
 #ifdef fortran1
 #define f_david_milton_extroplate_ss david_milton_extroplate_ss
@@ -27,6 +29,7 @@ extern "C"
 									 double &, double &);
 } // zmin,zmax
 
+#ifdef USE_GPU
 // GPU launch functions
 void gpu_david_milton_cpbc_ss_launch(
     cudaStream_t &stream,
@@ -80,6 +83,7 @@ void gpu_david_milton_extroplate_ss_launch(
     double *dtSfx, double *dtSfy, double *dtSfz,
     double zmin, double zmax,
     bool has_outer);
+#endif /* USE_GPU */
 
 extern "C"
 {

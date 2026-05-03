@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "sommerfeld_rout.h"
 #include <cuda_runtime.h>
 #include <math.h>

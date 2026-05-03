@@ -2,8 +2,6 @@
 #ifndef SCALAR_RHS_H
 #define SCALAR_RHS_H
 
-#include <cuda_runtime_api.h>
-
 #ifdef fortran1
 #define f_compute_rhs_scalar compute_rhs_scalar
 #define f_compute_rhs_scalar_ss compute_rhs_scalar_ss
@@ -39,6 +37,9 @@ extern "C"
 								int &, int &, double &, int &);
 }
 
+#ifdef USE_GPU
+#include <cuda_runtime_api.h>
+
 void gpu_compute_rhs_scalar_launch(cudaStream_t& stream, int* ex, int* pex, double T,
 								   double* X, double* Y, double* Z,
 								   double* Sphi, double* Spi,
@@ -60,4 +61,6 @@ void gpu_compute_rhs_scalar_ss_launch(cudaStream_t& stream, int* ex, int* pex, d
 									  double* Sphi, double* Spi,
 									  double* Sphi_rhs, double* Spi_rhs,
 									  int symmetry, int lev, double eps, int sst);
+#endif /* USE_GPU */
+
 #endif /* SCALAR_RHS_H */

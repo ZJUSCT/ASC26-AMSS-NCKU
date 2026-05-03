@@ -1,3 +1,4 @@
+#include "macrodef.h"
 // =========================================================================
 // cpbc_gpu.cu -- CUDA kernels and host launch functions for the
 //               compactified periodic boundary condition (CPBC) module.

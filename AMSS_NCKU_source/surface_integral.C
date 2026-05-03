@@ -113,10 +113,12 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
     wtcostheta = new double[N_theta];
 #endif
 
+#ifdef USE_GPU
     stream = GPUManager::getInstance().get_stream();
 
     d_arcostheta = GPUManager::getInstance().allocate_device_memory<double>(N_theta);
     d_wtcostheta = GPUManager::getInstance().allocate_device_memory<double>(N_theta);
+#endif
 
 #ifdef GaussInt
     // note: theta in [0,pi/2], upper half sphere, corresponds to 1 < costheta < 0
@@ -124,8 +126,10 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
     // due to symmetry, I need first half array corresponds to upper sphere, note these two arrays must match each other
     misc::inversearray(arcostheta, N_theta);
     misc::inversearray(wtcostheta, N_theta);
+#ifdef USE_GPU
     GPUManager::getInstance().sync_to_gpu(arcostheta, d_arcostheta, N_theta);
     GPUManager::getInstance().sync_to_gpu(wtcostheta, d_wtcostheta, N_theta);
+#endif
 #endif
 
     if (Symmetry == 2)
@@ -163,9 +167,11 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
     nx_g = new double[n_tot];
     ny_g = new double[n_tot];
     nz_g = new double[n_tot];
+#ifdef USE_GPU
     d_nx_g = GPUManager::getInstance().allocate_device_memory<double>(n_tot);
     d_ny_g = GPUManager::getInstance().allocate_device_memory<double>(n_tot);
     d_nz_g = GPUManager::getInstance().allocate_device_memory<double>(n_tot);
+#endif
 
     int n = 0;
     double costheta, sintheta, ph;
@@ -186,10 +192,12 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
             n++;
         }
     }
+#ifdef USE_GPU
     GPUManager::getInstance().sync_to_gpu(nx_g, d_nx_g, n_tot);
     GPUManager::getInstance().sync_to_gpu(ny_g, d_ny_g, n_tot);
     GPUManager::getInstance().sync_to_gpu(nz_g, d_nz_g, n_tot);
     GPUManager::getInstance().synchronize_memory();
+#endif
 }
 
 //|============================================================================
@@ -203,11 +211,13 @@ surface_integral::~surface_integral() {
 #ifdef GaussInt
     delete[] wtcostheta;
 #endif
+#ifdef USE_GPU
     GPUManager::getInstance().free_device_memory(d_arcostheta, N_theta);
     GPUManager::getInstance().free_device_memory(d_wtcostheta, N_theta);
     GPUManager::getInstance().free_device_memory(d_nx_g, n_tot);
     GPUManager::getInstance().free_device_memory(d_ny_g, n_tot);
     GPUManager::getInstance().free_device_memory(d_nz_g, n_tot);
+#endif
 }
 //|----------------------------------------------------------------
 //  spin weighted spinw component of psi4, general routine
@@ -243,7 +253,9 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
     double *shellf;
     shellf = new double[n_tot * InList];
 
+#ifdef USE_GPU
     Helper::move_to_gpu_whole(GH->PatL[lev], myrank, DG_List);
+#endif
     GH->PatL[lev]->data->Interp_Points(DG_List, n_tot, pox, shellf, Symmetry);
 
     int mp, Lp, Nmin, Nmax;

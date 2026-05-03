@@ -46,6 +46,7 @@ public:
                                  double *Shellf, int Symmetry, MPI_Comm Comm_here);
     void Find_Maximum(MyList<var> *VarList, double *XX,
                             double *Shellf, MPI_Comm Comm_here);
+#ifdef USE_GPU
     void Interp_Points_GPU(
         cudaStream_t stream,
         MyList<var> *VarList,
@@ -80,8 +81,10 @@ public:
         int NN, double *d_XX_0, double *d_XX_1, double *d_XX_2,
         double *d_shellf, int *d_weight, int Symmetry
     );
+#endif /* USE_GPU */
 };
 
+#ifdef USE_GPU
 void gpu_normalize_shellf_launch(
     cudaStream_t stream,
     int NN, int num_var,
@@ -99,5 +102,6 @@ void gpu_find_maximum_launch(
     int llb_0, int llb_1, int llb_2,
     int uub_0, int uub_1, int uub_2,
     double* d_max_val, double* d_max_pos_x, double* d_max_pos_y, double* d_max_pos_z);
+#endif /* USE_GPU */
 
 #endif /* PATCH_H */

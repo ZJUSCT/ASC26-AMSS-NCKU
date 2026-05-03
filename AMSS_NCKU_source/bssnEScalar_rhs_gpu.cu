@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "bssn_rhs.h"
 #include "scalar_rhs.h"
 #include "bssnEScalar_rhs_gpu.cuh"

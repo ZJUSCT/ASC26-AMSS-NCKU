@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "bssn_rhs.h"
 #include "fmisc_gpu.cuh"
 #include "point_diff_new_sh_gpu.cuh"

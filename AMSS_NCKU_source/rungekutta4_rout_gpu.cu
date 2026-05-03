@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "rungekutta4_rout.h"
 #include "gpu_common.cuh"
 #include <cuda_runtime.h>

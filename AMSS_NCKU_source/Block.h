@@ -7,7 +7,9 @@
 #include "var.h"
 #include "MyList.h"
 
+#ifdef USE_GPU
 #include "gpu_manager.h"
+#endif
 
 class Block
 {
@@ -22,6 +24,7 @@ public:
    int *(*igfs);
    double *(*fgfs); // fine grid functions
 
+#ifdef USE_GPU
    // GPU Shadow pointers and valid flags
    int shape_pad[dim]; // shape with ghost zones for GPU memory allocation
    double *d_X[dim];
@@ -30,6 +33,7 @@ public:
    bool *cpu_valid;
    bool *gpu_valid;
    cudaStream_t stream;
+#endif
 
 public:
    Block() {};
@@ -42,6 +46,7 @@ public:
    double getdX(int dir);
    void swapList(MyList<var> *VarList1, MyList<var> *VarList2, int myrank);
 
+#ifdef USE_GPU
    void require_on_gpu(int var_index);
    void require_on_cpu(int var_index);
    void mark_gpu_modified(int var_index);
@@ -49,6 +54,7 @@ public:
 
    void move_to_gpu(MyList<var> *VarList);
    void move_to_cpu(MyList<var> *VarList);
+#endif
 };
 
 #endif /* BLOCK_H */
