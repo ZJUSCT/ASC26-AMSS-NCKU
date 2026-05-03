@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "adm_ricci_gamma_gpu.cuh"
 #include "gpu_common.cuh"
 #include "macrodef.fh"

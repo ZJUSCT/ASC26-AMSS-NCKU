@@ -1,7 +1,7 @@
 #ifndef Z4C_RHS_H
 #define Z4C_RHS_H
 
-#include <cuda_runtime_api.h>
+#ifdef USE_GPU
 
 void gpu_compute_rhs_z4c_launch(
     cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
@@ -89,4 +89,5 @@ void gpu_compute_rhs_z4cnot_launch(
     int symmetry, int lev, double eps, int co, double chitiny = 0.0
 );
 
+#endif /* USE_GPU */
 #endif /* Z4C_RHS_H */

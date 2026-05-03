@@ -177,6 +177,7 @@ extern "C"
                                double *, double *, int &, int &);
 }
 
+#ifdef USE_GPU
 // GPU launch function (backward-compatible: GW=3, tetradtype=2)
 void gpu_getnp4_launch(
     cudaStream_t stream,
@@ -290,5 +291,6 @@ void gpu_bssn2adm_ricci_launch(
     double* d_temp_adm_dyy, double* d_temp_adm_gyz, double* d_temp_adm_dzz,
     int symmetry
 );
+#endif /* USE_GPU */
 
 #endif /* GETNP4_H */

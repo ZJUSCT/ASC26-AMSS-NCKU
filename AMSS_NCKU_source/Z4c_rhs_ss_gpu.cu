@@ -1,3 +1,4 @@
+#include "macrodef.h"
 // Z4c shell-coordinate RHS GPU implementation (Issue #20)
 // Translates compute_rhs_z4c_ss from Z4c_rhs_ss.f90 to CUDA.
 // Uses existing shell derivative device functions from point_diff_new_sh_gpu.cuh

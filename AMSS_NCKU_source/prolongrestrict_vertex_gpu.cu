@@ -1,3 +1,4 @@
+#include "macrodef.h"
 // =====================================================================
 //  prolongrestrict_vertex_gpu.cu
 //

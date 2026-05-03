@@ -5,6 +5,7 @@
 #include "gpu_manager.h"
 #include "gpu_common.cuh"
 #include "fmisc_gpu.cuh"
+#include "gpu_fusion.h"
 #include "fmisc.h"
 #include "macrodef.h"
 #include "MyList.h"
