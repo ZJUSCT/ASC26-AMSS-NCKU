@@ -22,7 +22,7 @@ __device__ __forceinline__ double misc::wigner_d_device(int l, int m, int s, dou
     double cosht = sqrt((1.0 + costheta) / 2.0);
     
     for (int t = C1; t <= C2; t++) {
-        double sign = ((t - C1) % 2 == 0) ? 1.0 : -1.0;
+        double sign = (t % 2 == 0) ? 1.0 : -1.0;
         
         double denom = d_fact[l + m - t] * d_fact[l - s - t] * d_fact[t] * d_fact[t + s - m];
         
