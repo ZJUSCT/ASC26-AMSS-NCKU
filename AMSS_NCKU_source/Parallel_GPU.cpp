@@ -83,9 +83,15 @@ int Parallel::gpu_data_packer(
 
                         switch (type) {
                         case 1: { // COPY (PACK)
+#ifdef Vertex
+                            double dx = (src->data->Bg->bbox[3] - src->data->Bg->bbox[0]) / (src->data->Bg->shape[0] - 1);
+                            double dy = (src->data->Bg->bbox[4] - src->data->Bg->bbox[1]) / (src->data->Bg->shape[1] - 1);
+                            double dz = (src->data->Bg->bbox[5] - src->data->Bg->bbox[2]) / (src->data->Bg->shape[2] - 1);
+#else
                             double dx = (src->data->Bg->bbox[3] - src->data->Bg->bbox[0]) / src->data->Bg->shape[0];
                             double dy = (src->data->Bg->bbox[4] - src->data->Bg->bbox[1]) / src->data->Bg->shape[1];
                             double dz = (src->data->Bg->bbox[5] - src->data->Bg->bbox[2]) / src->data->Bg->shape[2];
+#endif
 
                             int off_x = (int)std::trunc((dst->data->llb[0] - src->data->Bg->bbox[0]) / dx + 0.4);
                             int off_y = (int)std::trunc((dst->data->llb[1] - src->data->Bg->bbox[1]) / dy + 0.4);
@@ -142,9 +148,15 @@ int Parallel::gpu_data_packer(
                     if (dir == UNPACK) {
                         double* d_src_ptr = d_data + size_out;
 
+#ifdef Vertex
+                        double dx = (dst->data->Bg->bbox[3] - dst->data->Bg->bbox[0]) / (dst->data->Bg->shape[0] - 1);
+                        double dy = (dst->data->Bg->bbox[4] - dst->data->Bg->bbox[1]) / (dst->data->Bg->shape[1] - 1);
+                        double dz = (dst->data->Bg->bbox[5] - dst->data->Bg->bbox[2]) / (dst->data->Bg->shape[2] - 1);
+#else
                         double dx = (dst->data->Bg->bbox[3] - dst->data->Bg->bbox[0]) / dst->data->Bg->shape[0];
                         double dy = (dst->data->Bg->bbox[4] - dst->data->Bg->bbox[1]) / dst->data->Bg->shape[1];
                         double dz = (dst->data->Bg->bbox[5] - dst->data->Bg->bbox[2]) / dst->data->Bg->shape[2];
+#endif
 
                         int off_x = (int)std::trunc((dst->data->llb[0] - dst->data->Bg->bbox[0]) / dx + 0.4);
                         int off_y = (int)std::trunc((dst->data->llb[1] - dst->data->Bg->bbox[1]) / dy + 0.4);
