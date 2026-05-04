@@ -1344,9 +1344,19 @@ __global__ void apply_symmetry_bd_kernel(
     bool i_neg = (i < 0);
     bool j_neg = (j < 0);
     bool k_neg = (k < 0);
+#ifdef Vertex
+    // Vertex: symmetry plane is ON a grid point (i=0 at x=0).
+    // Ghost point i=-1 reflects to i=1, i=-2 to i=2, etc.
+    int ri = i_neg ? (-i) : i;
+    int rj = j_neg ? (-j) : j;
+    int rk = k_neg ? (-k) : k;
+#else
+    // Cell: symmetry plane is BETWEEN grid points.
+    // Ghost point i=-1 reflects to i=0, i=-2 to i=1, etc.
     int ri = i_neg ? (-i - 1) : i;
     int rj = j_neg ? (-j - 1) : j;
     int rk = k_neg ? (-k - 1) : k;
+#endif
     int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
 
     double factor = (i_neg ? SYM0 : 1.0)
@@ -1386,9 +1396,19 @@ __global__ void apply_symmetry_bd_fused_kernel(
     bool i_neg = (i < 0);
     bool j_neg = (j < 0);
     bool k_neg = (k < 0);
+#ifdef Vertex
+    // Vertex: symmetry plane is ON a grid point (i=0 at x=0).
+    // Ghost point i=-1 reflects to i=1, i=-2 to i=2, etc.
+    int ri = i_neg ? (-i) : i;
+    int rj = j_neg ? (-j) : j;
+    int rk = k_neg ? (-k) : k;
+#else
+    // Cell: symmetry plane is BETWEEN grid points.
+    // Ghost point i=-1 reflects to i=0, i=-2 to i=1, etc.
     int ri = i_neg ? (-i - 1) : i;
     int rj = j_neg ? (-j - 1) : j;
     int rk = k_neg ? (-k - 1) : k;
+#endif
     int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
 
     // 各轴 ANTI 因子：轴为负时取 -1，否则取 1（SYM 轴始终贡献 1，无需单独存储）
@@ -1809,9 +1829,19 @@ __global__ void apply_symmetry_bd_fused_vars_kernel(
     bool i_neg = (i < 0);
     bool j_neg = (j < 0);
     bool k_neg = (k < 0);
+#ifdef Vertex
+    // Vertex: symmetry plane is ON a grid point (i=0 at x=0).
+    // Ghost point i=-1 reflects to i=1, i=-2 to i=2, etc.
+    int ri = i_neg ? (-i) : i;
+    int rj = j_neg ? (-j) : j;
+    int rk = k_neg ? (-k) : k;
+#else
+    // Cell: symmetry plane is BETWEEN grid points.
+    // Ghost point i=-1 reflects to i=0, i=-2 to i=1, etc.
     int ri = i_neg ? (-i - 1) : i;
     int rj = j_neg ? (-j - 1) : j;
     int rk = k_neg ? (-k - 1) : k;
+#endif
     int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
 
     for (int v = 0; v < vars.num_vars; ++v) {

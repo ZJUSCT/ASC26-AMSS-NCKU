@@ -101,20 +101,28 @@ __device__ __forceinline__ void get_lagrange_weights(double x, double* w) {
 }
 
 __device__ __forceinline__ double fetch_f_sym_0b(
-    const double* __restrict__ f, const int ex[3], 
-    int gx, int gy, int gz, 
+    const double* __restrict__ f, const int ex[3],
+    int gx, int gy, int gz,
     const double SoA[3]
 ) {
     double sign = 1.0;
-    
+
+#ifdef Vertex
+    // Vertex: symmetry plane at index 0. Ghost -1 reflects to 1, -2 to 2, etc.
+    if (gx < 0) { gx = -gx; sign *= SoA[0]; }
+    if (gy < 0) { gy = -gy; sign *= SoA[1]; }
+    if (gz < 0) { gz = -gz; sign *= SoA[2]; }
+#else
+    // Cell: symmetry plane between indices. Ghost -1 reflects to 0, -2 to 1, etc.
     if (gx < 0) { gx = -gx - 1; sign *= SoA[0]; }
     if (gy < 0) { gy = -gy - 1; sign *= SoA[1]; }
     if (gz < 0) { gz = -gz - 1; sign *= SoA[2]; }
-    
+#endif
+
     if (gx >= ex[0] || gy >= ex[1] || gz >= ex[2]) {
-        return 0.0; 
+        return 0.0;
     }
-    
+
     return sign * f[(gz * ex[1] + gy) * ex[0] + gx];
 }
 
@@ -123,29 +131,45 @@ __device__ __forceinline__ double fetch_f_sym_0b_pad(
     int gx, int gy, int gz, const double SoA[3]
 ) {
     double sign = 1.0;
+#ifdef Vertex
+    // Vertex: symmetry plane at index 0. Ghost -1 reflects to 1, -2 to 2, etc.
+    if (gx < 0) { gx = -gx; sign *= SoA[0]; }
+    if (gy < 0) { gy = -gy; sign *= SoA[1]; }
+    if (gz < 0) { gz = -gz; sign *= SoA[2]; }
+#else
+    // Cell: symmetry plane between indices. Ghost -1 reflects to 0, -2 to 1, etc.
     if (gx < 0) { gx = -gx - 1; sign *= SoA[0]; }
     if (gy < 0) { gy = -gy - 1; sign *= SoA[1]; }
     if (gz < 0) { gz = -gz - 1; sign *= SoA[2]; }
+#endif
 
     if (gx >= ex[0] || gy >= ex[1] || gz >= ex[2]) return 0.0;
     return sign * f[(gz * pex[1] + gy) * pex[0] + gx];
 }
 
 __device__ __forceinline__ double fetch_f_sym(
-    const double* f, const int ex[3], 
-    int gx, int gy, int gz, 
-    const double SoA[3]) 
+    const double* f, const int ex[3],
+    int gx, int gy, int gz,
+    const double SoA[3])
 {
     double sign = 1.0;
-    
+
+#ifdef Vertex
+    // Vertex (1-based): symmetry plane at index 1. Ghost 0 reflects to 2, -1 to 3, etc.
+    if (gx < 1) { gx = 2 - gx; sign *= SoA[0]; }
+    if (gy < 1) { gy = 2 - gy; sign *= SoA[1]; }
+    if (gz < 1) { gz = 2 - gz; sign *= SoA[2]; }
+#else
+    // Cell (1-based): symmetry plane between index 0 and 1. Ghost 0 reflects to 1, -1 to 2, etc.
     if (gx < 1) { gx = 1 - gx; sign *= SoA[0]; }
     if (gy < 1) { gy = 1 - gy; sign *= SoA[1]; }
     if (gz < 1) { gz = 1 - gz; sign *= SoA[2]; }
-    
+#endif
+
     if (gx > ex[0] || gy > ex[1] || gz > ex[2]) {
-        return NAN; 
+        return NAN;
     }
-    
+
     return sign * f_at_1b(f, ex, gx, gy, gz);
 }
 
@@ -156,9 +180,17 @@ __device__ __forceinline__ double fetch_f_sym_pad(
 ) {
     double sign = 1.0;
 
+#ifdef Vertex
+    // Vertex (1-based): symmetry plane at index 1. Ghost 0 reflects to 2, -1 to 3, etc.
+    if (gx < 1) { gx = 2 - gx; sign *= SoA[0]; }
+    if (gy < 1) { gy = 2 - gy; sign *= SoA[1]; }
+    if (gz < 1) { gz = 2 - gz; sign *= SoA[2]; }
+#else
+    // Cell (1-based): symmetry plane between index 0 and 1. Ghost 0 reflects to 1, -1 to 2, etc.
     if (gx < 1) { gx = 1 - gx; sign *= SoA[0]; }
     if (gy < 1) { gy = 1 - gy; sign *= SoA[1]; }
     if (gz < 1) { gz = 1 - gz; sign *= SoA[2]; }
+#endif
 
     if (gx > ex[0] || gy > ex[1] || gz > ex[2]) {
         return NAN;
