@@ -1,5 +1,6 @@
 #include "bssn_rhs.h"
 #include "bssn_rhs_gpu.cuh"
+#include <cstdio>
 
 #include "fmisc_gpu.cuh"
 #include "diff_new_gpu.cuh"
@@ -8,6 +9,7 @@
 #include "gpu_manager.h"
 
 #include <cuda_runtime.h>
+#include <mpi.h>
 #include <math.h>
 #include <device_launch_parameters.h>
 #include <iostream>
@@ -689,9 +691,10 @@ __global__ void bssn_advection_dissipation_kernel(
     double* __restrict__ betax_rhs, double* __restrict__ betay_rhs, double* __restrict__ betaz_rhs,
     double* __restrict__ dtSfx_rhs, double* __restrict__ dtSfy_rhs, double* __restrict__ dtSfz_rhs
 ) {
-    constexpr int ORD = GW - 1;
-    constexpr int WSIZE = 2 * GW + 3;
-    constexpr int WCTR = GW + 1;
+    // 核心修复 1：根据实际差分逻辑，GW=4和5的高阶迎风最多会越过5个格点
+    constexpr int MAX_DIST = (GW <= 3) ? GW : 5;
+    constexpr int WSIZE = 2 * MAX_DIST + 1;
+    constexpr int WCTR = MAX_DIST;
 
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
     const int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -709,6 +712,7 @@ __global__ void bssn_advection_dissipation_kernel(
     const double dY = Y[1] - Y[0];
     const double dZ = Z[1] - Z[0];
 
+    // 核心修复 2：对称边界缓冲深度必须是完整的 GW，否则平流降阶且耗散被误关
     int imin = 0, jmin = 0, kmin = 0;
     if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -GW;
     if (symmetry > 1 && fabs(X[0]) < dX) imin = -GW;
@@ -718,19 +722,15 @@ __global__ void bssn_advection_dissipation_kernel(
     const double vy = __ldg(&betay[idx]);
     const double vz = __ldg(&betaz[idx]);
 
-    // =========================================================================
-    // Stencil selection + weight assembly
-    // =========================================================================
+    // 此时 Wx, Wy, Wz 绝对安全，不会再被 GW=4/5 的长 Stencil 越界覆写
     double Wx[WSIZE] = {0};
     double Wy[WSIZE] = {0};
     double Wz[WSIZE] = {0};
 
-    // ---- Advection weights via if constexpr ----
-    // Each GW value has its own stencil selection logic and upwind coefficients
-    // These mirror lopsidediff_gpu.cuh which mirrors Fortran lopsidediff.f90
-
+    // =========================================================================
+    // Stencil selection + weight assembly
+    // =========================================================================
     if constexpr (GW == 3) {
-        // IDENTICAL to the original GW=3 code - zero regression
         const double d12dx = 1.0 / (12.0 * dX);
         const double d12dy = 1.0 / (12.0 * dY);
         const double d12dz = 1.0 / (12.0 * dZ);
@@ -742,8 +742,10 @@ __global__ void bssn_advection_dissipation_kernel(
         int sx = 0, sy = 0, sz = 0;
         if (vx > 0.0) { if (i + 3 <= imax) sx = 3; else if (i + 2 <= imax) sx = 2; else if (i + 1 <= imax) sx = 1; }
         else if (vx < 0.0) { if (i - 3 >= imin) sx = -3; else if (i - 2 >= imin) sx = -2; else if (i - 1 >= imin) sx = -1; }
+        
         if (vy > 0.0) { if (j + 3 <= jmax) sy = 3; else if (j + 2 <= jmax) sy = 2; else if (j + 1 <= jmax) sy = 1; }
         else if (vy < 0.0) { if (j - 3 >= jmin) sy = -3; else if (j - 2 >= jmin) sy = -2; else if (j - 1 >= jmin) sy = -1; }
+        
         if (vz > 0.0) { if (k + 3 <= kmax) sz = 3; else if (k + 2 <= kmax) sz = 2; else if (k + 1 <= kmax) sz = 1; }
         else if (vz < 0.0) { if (k - 3 >= kmin) sz = -3; else if (k - 2 >= kmin) sz = -2; else if (k - 1 >= kmin) sz = -1; }
 
@@ -770,7 +772,6 @@ __global__ void bssn_advection_dissipation_kernel(
         }
 
     } else if constexpr (GW == 2) {
-        // 2nd order upwind advection (from lopsidediff_gpu.cuh GW=2)
         const double d2dx = 0.5 / dX;
         const double d2dy = 0.5 / dY;
         const double d2dz = 0.5 / dZ;
@@ -779,25 +780,18 @@ __global__ void bssn_advection_dissipation_kernel(
         const double v_dy = vy * d2dy;
         const double v_dz = vz * d2dz;
 
-        // X direction
         if (vx > 0.0 && i + 2 <= imax) {
-            Wx[WCTR] += v_dx * (-3.0);
-            Wx[WCTR+1] += v_dx * 4.0;
-            Wx[WCTR+2] += v_dx * (-1.0);
+            Wx[WCTR] += v_dx * (-3.0); Wx[WCTR+1] += v_dx * 4.0; Wx[WCTR+2] += v_dx * (-1.0);
         } else if (vx > 0.0 && i + 1 <= imax) {
-            Wx[WCTR] += v_dx * (-1.0);
-            Wx[WCTR+1] += v_dx * 1.0;
+            Wx[WCTR] += v_dx * (-1.0); Wx[WCTR+1] += v_dx * 1.0;
         }
         if (vx < 0.0 && i - 2 >= imin) {
             double nv_dx = -v_dx;
-            Wx[WCTR] += nv_dx * (-3.0);
-            Wx[WCTR-1] += nv_dx * 4.0;
-            Wx[WCTR-2] += nv_dx * (-1.0);
+            Wx[WCTR] += nv_dx * (-3.0); Wx[WCTR-1] += nv_dx * 4.0; Wx[WCTR-2] += nv_dx * (-1.0);
         } else if (vx < 0.0 && i - 1 >= imin) {
-            Wx[WCTR] += (-v_dx) * (-1.0);
-            Wx[WCTR-1] += (-v_dx) * 1.0;
+            Wx[WCTR] += (-v_dx) * (-1.0); Wx[WCTR-1] += (-v_dx) * 1.0;
         }
-        // Y direction
+        
         if (vy > 0.0 && j + 2 <= jmax) {
             Wy[WCTR] += v_dy * (-3.0); Wy[WCTR+1] += v_dy * 4.0; Wy[WCTR+2] += v_dy * (-1.0);
         } else if (vy > 0.0 && j + 1 <= jmax) {
@@ -809,7 +803,7 @@ __global__ void bssn_advection_dissipation_kernel(
         } else if (vy < 0.0 && j - 1 >= jmin) {
             Wy[WCTR] += (-v_dy) * (-1.0); Wy[WCTR-1] += (-v_dy) * 1.0;
         }
-        // Z direction
+
         if (vz > 0.0 && k + 2 <= kmax) {
             Wz[WCTR] += v_dz * (-3.0); Wz[WCTR+1] += v_dz * 4.0; Wz[WCTR+2] += v_dz * (-1.0);
         } else if (vz > 0.0 && k + 1 <= kmax) {
@@ -823,18 +817,10 @@ __global__ void bssn_advection_dissipation_kernel(
         }
 
     } else if constexpr (GW == 4) {
-        // 6th order upwind advection (from lopsidediff_gpu.cuh GW=4)
-        const double d60dx = 1.0 / 60.0 / dX;
-        const double d60dy = 1.0 / 60.0 / dY;
-        const double d60dz = 1.0 / 60.0 / dZ;
-        const double d12dx_local = 1.0 / 12.0 / dX;
-        const double d12dy_local = 1.0 / 12.0 / dY;
-        const double d12dz_local = 1.0 / 12.0 / dZ;
-        const double d2dx_local = 0.5 / dX;
-        const double d2dy_local = 0.5 / dY;
-        const double d2dz_local = 0.5 / dZ;
+        const double d60dx = 1.0 / 60.0 / dX; const double d60dy = 1.0 / 60.0 / dY; const double d60dz = 1.0 / 60.0 / dZ;
+        const double d12dx_local = 1.0 / 12.0 / dX; const double d12dy_local = 1.0 / 12.0 / dY; const double d12dz_local = 1.0 / 12.0 / dZ;
+        const double d2dx_local = 0.5 / dX; const double d2dy_local = 0.5 / dY; const double d2dz_local = 0.5 / dZ;
 
-        // X direction - primary upwind (vx >= 0)
         if (vx >= 0.0 && i + 4 <= imax && i - 2 >= imin) {
             double c = vx * d60dx;
             Wx[WCTR-2] += c * 2.0; Wx[WCTR-1] += c * -24.0; Wx[WCTR] += c * -35.0;
@@ -857,14 +843,11 @@ __global__ void bssn_advection_dissipation_kernel(
             Wx[WCTR+1] += c * 45.0; Wx[WCTR+2] += c * -9.0; Wx[WCTR+3] += c * 1.0;
         } else if (i + 2 <= imax && i - 2 >= imin) {
             double c = vx * d12dx_local;
-            Wx[WCTR-2] += c * 1.0; Wx[WCTR-1] += c * -8.0;
-            Wx[WCTR+1] += c * 8.0; Wx[WCTR+2] += c * -1.0;
+            Wx[WCTR-2] += c * 1.0; Wx[WCTR-1] += c * -8.0; Wx[WCTR+1] += c * 8.0; Wx[WCTR+2] += c * -1.0;
         } else if (i + 1 <= imax && i - 1 >= imin) {
-            double c = vx * d2dx_local;
-            Wx[WCTR-1] += c * -1.0; Wx[WCTR+1] += c * 1.0;
+            double c = vx * d2dx_local; Wx[WCTR-1] += c * -1.0; Wx[WCTR+1] += c * 1.0;
         }
 
-        // Y direction - same pattern
         if (vy >= 0.0 && j + 4 <= jmax && j - 2 >= jmin) {
             double c = vy * d60dy;
             Wy[WCTR-2] += c * 2.0; Wy[WCTR-1] += c * -24.0; Wy[WCTR] += c * -35.0;
@@ -887,14 +870,11 @@ __global__ void bssn_advection_dissipation_kernel(
             Wy[WCTR+1] += c * 45.0; Wy[WCTR+2] += c * -9.0; Wy[WCTR+3] += c * 1.0;
         } else if (j + 2 <= jmax && j - 2 >= jmin) {
             double c = vy * d12dy_local;
-            Wy[WCTR-2] += c * 1.0; Wy[WCTR-1] += c * -8.0;
-            Wy[WCTR+1] += c * 8.0; Wy[WCTR+2] += c * -1.0;
+            Wy[WCTR-2] += c * 1.0; Wy[WCTR-1] += c * -8.0; Wy[WCTR+1] += c * 8.0; Wy[WCTR+2] += c * -1.0;
         } else if (j + 1 <= jmax && j - 1 >= jmin) {
-            double c = vy * d2dy_local;
-            Wy[WCTR-1] += c * -1.0; Wy[WCTR+1] += c * 1.0;
+            double c = vy * d2dy_local; Wy[WCTR-1] += c * -1.0; Wy[WCTR+1] += c * 1.0;
         }
 
-        // Z direction - same pattern
         if (vz >= 0.0 && k + 4 <= kmax && k - 2 >= kmin) {
             double c = vz * d60dz;
             Wz[WCTR-2] += c * 2.0; Wz[WCTR-1] += c * -24.0; Wz[WCTR] += c * -35.0;
@@ -917,110 +897,78 @@ __global__ void bssn_advection_dissipation_kernel(
             Wz[WCTR+1] += c * 45.0; Wz[WCTR+2] += c * -9.0; Wz[WCTR+3] += c * 1.0;
         } else if (k + 2 <= kmax && k - 2 >= kmin) {
             double c = vz * d12dz_local;
-            Wz[WCTR-2] += c * 1.0; Wz[WCTR-1] += c * -8.0;
-            Wz[WCTR+1] += c * 8.0; Wz[WCTR+2] += c * -1.0;
+            Wz[WCTR-2] += c * 1.0; Wz[WCTR-1] += c * -8.0; Wz[WCTR+1] += c * 8.0; Wz[WCTR+2] += c * -1.0;
         } else if (k + 1 <= kmax && k - 1 >= kmin) {
-            double c = vz * d2dz_local;
-            Wz[WCTR-1] += c * -1.0; Wz[WCTR+1] += c * 1.0;
+            double c = vz * d2dz_local; Wz[WCTR-1] += c * -1.0; Wz[WCTR+1] += c * 1.0;
         }
 
     } else if constexpr (GW == 5) {
-        // 8th order upwind advection (from lopsidediff_gpu.cuh GW=5)
-        const double d840dx = 1.0 / 840.0 / dX;
-        const double d840dy = 1.0 / 840.0 / dY;
-        const double d840dz = 1.0 / 840.0 / dZ;
-        const double d60dx_local = 1.0 / 60.0 / dX;
-        const double d60dy_local = 1.0 / 60.0 / dY;
-        const double d60dz_local = 1.0 / 60.0 / dZ;
-        const double d12dx_local = 1.0 / 12.0 / dX;
-        const double d12dy_local = 1.0 / 12.0 / dY;
-        const double d12dz_local = 1.0 / 12.0 / dZ;
-        const double d2dx_local = 0.5 / dX;
-        const double d2dy_local = 0.5 / dY;
-        const double d2dz_local = 0.5 / dZ;
+        const double d840dx = 1.0 / 840.0 / dX; const double d840dy = 1.0 / 840.0 / dY; const double d840dz = 1.0 / 840.0 / dZ;
+        const double d60dx_local = 1.0 / 60.0 / dX; const double d60dy_local = 1.0 / 60.0 / dY; const double d60dz_local = 1.0 / 60.0 / dZ;
+        const double d12dx_local = 1.0 / 12.0 / dX; const double d12dy_local = 1.0 / 12.0 / dY; const double d12dz_local = 1.0 / 12.0 / dZ;
+        const double d2dx_local = 0.5 / dX; const double d2dy_local = 0.5 / dY; const double d2dz_local = 0.5 / dZ;
 
-        // X direction - primary upwind (vx >= 0)
         if (vx >= 0.0 && i + 5 <= imax && i - 3 >= imin) {
             double c = vx * d840dx;
             Wx[WCTR-3] += c * -5.0; Wx[WCTR-2] += c * 60.0; Wx[WCTR-1] += c * -420.0; Wx[WCTR] += c * -378.0;
-            Wx[WCTR+1] += c * 1050.0; Wx[WCTR+2] += c * -420.0; Wx[WCTR+3] += c * 140.0;
-            Wx[WCTR+4] += c * -30.0; Wx[WCTR+5] += c * 3.0;
+            Wx[WCTR+1] += c * 1050.0; Wx[WCTR+2] += c * -420.0; Wx[WCTR+3] += c * 140.0; Wx[WCTR+4] += c * -30.0; Wx[WCTR+5] += c * 3.0;
         } else if (vx <= 0.0 && i - 5 >= imin && i + 3 <= imax) {
             double c = -vx * d840dx;
             Wx[WCTR+3] += c * -5.0; Wx[WCTR+2] += c * 60.0; Wx[WCTR+1] += c * -420.0; Wx[WCTR] += c * -378.0;
-            Wx[WCTR-1] += c * 1050.0; Wx[WCTR-2] += c * -420.0; Wx[WCTR-3] += c * 140.0;
-            Wx[WCTR-4] += c * -30.0; Wx[WCTR-5] += c * 3.0;
+            Wx[WCTR-1] += c * 1050.0; Wx[WCTR-2] += c * -420.0; Wx[WCTR-3] += c * 140.0; Wx[WCTR-4] += c * -30.0; Wx[WCTR-5] += c * 3.0;
         } else if (i + 4 <= imax && i - 4 >= imin) {
             double c = vx * d840dx;
             Wx[WCTR-4] += c * 3.0; Wx[WCTR-3] += c * -32.0; Wx[WCTR-2] += c * 168.0; Wx[WCTR-1] += c * -672.0;
             Wx[WCTR+1] += c * 672.0; Wx[WCTR+2] += c * -168.0; Wx[WCTR+3] += c * 32.0; Wx[WCTR+4] += c * -3.0;
         } else if (i + 3 <= imax && i - 3 >= imin) {
             double c = vx * d60dx_local;
-            Wx[WCTR-3] += c * -1.0; Wx[WCTR-2] += c * 9.0; Wx[WCTR-1] += c * -45.0;
-            Wx[WCTR+1] += c * 45.0; Wx[WCTR+2] += c * -9.0; Wx[WCTR+3] += c * 1.0;
+            Wx[WCTR-3] += c * -1.0; Wx[WCTR-2] += c * 9.0; Wx[WCTR-1] += c * -45.0; Wx[WCTR+1] += c * 45.0; Wx[WCTR+2] += c * -9.0; Wx[WCTR+3] += c * 1.0;
         } else if (i + 2 <= imax && i - 2 >= imin) {
-            double c = vx * d12dx_local;
-            Wx[WCTR-2] += c * 1.0; Wx[WCTR-1] += c * -8.0;
-            Wx[WCTR+1] += c * 8.0; Wx[WCTR+2] += c * -1.0;
+            double c = vx * d12dx_local; Wx[WCTR-2] += c * 1.0; Wx[WCTR-1] += c * -8.0; Wx[WCTR+1] += c * 8.0; Wx[WCTR+2] += c * -1.0;
         } else if (i + 1 <= imax && i - 1 >= imin) {
-            double c = vx * d2dx_local;
-            Wx[WCTR-1] += c * -1.0; Wx[WCTR+1] += c * 1.0;
+            double c = vx * d2dx_local; Wx[WCTR-1] += c * -1.0; Wx[WCTR+1] += c * 1.0;
         }
 
-        // Y direction - same pattern
         if (vy >= 0.0 && j + 5 <= jmax && j - 3 >= jmin) {
             double c = vy * d840dy;
             Wy[WCTR-3] += c * -5.0; Wy[WCTR-2] += c * 60.0; Wy[WCTR-1] += c * -420.0; Wy[WCTR] += c * -378.0;
-            Wy[WCTR+1] += c * 1050.0; Wy[WCTR+2] += c * -420.0; Wy[WCTR+3] += c * 140.0;
-            Wy[WCTR+4] += c * -30.0; Wy[WCTR+5] += c * 3.0;
+            Wy[WCTR+1] += c * 1050.0; Wy[WCTR+2] += c * -420.0; Wy[WCTR+3] += c * 140.0; Wy[WCTR+4] += c * -30.0; Wy[WCTR+5] += c * 3.0;
         } else if (vy <= 0.0 && j - 5 >= jmin && j + 3 <= jmax) {
             double c = -vy * d840dy;
             Wy[WCTR+3] += c * -5.0; Wy[WCTR+2] += c * 60.0; Wy[WCTR+1] += c * -420.0; Wy[WCTR] += c * -378.0;
-            Wy[WCTR-1] += c * 1050.0; Wy[WCTR-2] += c * -420.0; Wy[WCTR-3] += c * 140.0;
-            Wy[WCTR-4] += c * -30.0; Wy[WCTR-5] += c * 3.0;
+            Wy[WCTR-1] += c * 1050.0; Wy[WCTR-2] += c * -420.0; Wy[WCTR-3] += c * 140.0; Wy[WCTR-4] += c * -30.0; Wy[WCTR-5] += c * 3.0;
         } else if (j + 4 <= jmax && j - 4 >= jmin) {
             double c = vy * d840dy;
             Wy[WCTR-4] += c * 3.0; Wy[WCTR-3] += c * -32.0; Wy[WCTR-2] += c * 168.0; Wy[WCTR-1] += c * -672.0;
             Wy[WCTR+1] += c * 672.0; Wy[WCTR+2] += c * -168.0; Wy[WCTR+3] += c * 32.0; Wy[WCTR+4] += c * -3.0;
         } else if (j + 3 <= jmax && j - 3 >= jmin) {
             double c = vy * d60dy_local;
-            Wy[WCTR-3] += c * -1.0; Wy[WCTR-2] += c * 9.0; Wy[WCTR-1] += c * -45.0;
-            Wy[WCTR+1] += c * 45.0; Wy[WCTR+2] += c * -9.0; Wy[WCTR+3] += c * 1.0;
+            Wy[WCTR-3] += c * -1.0; Wy[WCTR-2] += c * 9.0; Wy[WCTR-1] += c * -45.0; Wy[WCTR+1] += c * 45.0; Wy[WCTR+2] += c * -9.0; Wy[WCTR+3] += c * 1.0;
         } else if (j + 2 <= jmax && j - 2 >= jmin) {
-            double c = vy * d12dy_local;
-            Wy[WCTR-2] += c * 1.0; Wy[WCTR-1] += c * -8.0;
-            Wy[WCTR+1] += c * 8.0; Wy[WCTR+2] += c * -1.0;
+            double c = vy * d12dy_local; Wy[WCTR-2] += c * 1.0; Wy[WCTR-1] += c * -8.0; Wy[WCTR+1] += c * 8.0; Wy[WCTR+2] += c * -1.0;
         } else if (j + 1 <= jmax && j - 1 >= jmin) {
-            double c = vy * d2dy_local;
-            Wy[WCTR-1] += c * -1.0; Wy[WCTR+1] += c * 1.0;
+            double c = vy * d2dy_local; Wy[WCTR-1] += c * -1.0; Wy[WCTR+1] += c * 1.0;
         }
 
-        // Z direction - same pattern
         if (vz >= 0.0 && k + 5 <= kmax && k - 3 >= kmin) {
             double c = vz * d840dz;
             Wz[WCTR-3] += c * -5.0; Wz[WCTR-2] += c * 60.0; Wz[WCTR-1] += c * -420.0; Wz[WCTR] += c * -378.0;
-            Wz[WCTR+1] += c * 1050.0; Wz[WCTR+2] += c * -420.0; Wz[WCTR+3] += c * 140.0;
-            Wz[WCTR+4] += c * -30.0; Wz[WCTR+5] += c * 3.0;
+            Wz[WCTR+1] += c * 1050.0; Wz[WCTR+2] += c * -420.0; Wz[WCTR+3] += c * 140.0; Wz[WCTR+4] += c * -30.0; Wz[WCTR+5] += c * 3.0;
         } else if (vz <= 0.0 && k - 5 >= kmin && k + 3 <= kmax) {
             double c = -vz * d840dz;
             Wz[WCTR+3] += c * -5.0; Wz[WCTR+2] += c * 60.0; Wz[WCTR+1] += c * -420.0; Wz[WCTR] += c * -378.0;
-            Wz[WCTR-1] += c * 1050.0; Wz[WCTR-2] += c * -420.0; Wz[WCTR-3] += c * 140.0;
-            Wz[WCTR-4] += c * -30.0; Wz[WCTR-5] += c * 3.0;
+            Wz[WCTR-1] += c * 1050.0; Wz[WCTR-2] += c * -420.0; Wz[WCTR-3] += c * 140.0; Wz[WCTR-4] += c * -30.0; Wz[WCTR-5] += c * 3.0;
         } else if (k + 4 <= kmax && k - 4 >= kmin) {
             double c = vz * d840dz;
             Wz[WCTR-4] += c * 3.0; Wz[WCTR-3] += c * -32.0; Wz[WCTR-2] += c * 168.0; Wz[WCTR-1] += c * -672.0;
             Wz[WCTR+1] += c * 672.0; Wz[WCTR+2] += c * -168.0; Wz[WCTR+3] += c * 32.0; Wz[WCTR+4] += c * -3.0;
         } else if (k + 3 <= kmax && k - 3 >= kmin) {
             double c = vz * d60dz_local;
-            Wz[WCTR-3] += c * -1.0; Wz[WCTR-2] += c * 9.0; Wz[WCTR-1] += c * -45.0;
-            Wz[WCTR+1] += c * 45.0; Wz[WCTR+2] += c * -9.0; Wz[WCTR+3] += c * 1.0;
+            Wz[WCTR-3] += c * -1.0; Wz[WCTR-2] += c * 9.0; Wz[WCTR-1] += c * -45.0; Wz[WCTR+1] += c * 45.0; Wz[WCTR+2] += c * -9.0; Wz[WCTR+3] += c * 1.0;
         } else if (k + 2 <= kmax && k - 2 >= kmin) {
-            double c = vz * d12dz_local;
-            Wz[WCTR-2] += c * 1.0; Wz[WCTR-1] += c * -8.0;
-            Wz[WCTR+1] += c * 8.0; Wz[WCTR+2] += c * -1.0;
+            double c = vz * d12dz_local; Wz[WCTR-2] += c * 1.0; Wz[WCTR-1] += c * -8.0; Wz[WCTR+1] += c * 8.0; Wz[WCTR+2] += c * -1.0;
         } else if (k + 1 <= kmax && k - 1 >= kmin) {
-            double c = vz * d2dz_local;
-            Wz[WCTR-1] += c * -1.0; Wz[WCTR+1] += c * 1.0;
+            double c = vz * d2dz_local; Wz[WCTR-1] += c * -1.0; Wz[WCTR+1] += c * 1.0;
         }
     }
 
@@ -1037,7 +985,6 @@ __global__ void bssn_advection_dissipation_kernel(
         const double edy = sign * eps / (cof * dY);
         const double edz = sign * eps / (cof * dZ);
 
-        // Binomial KO coefficients: (-1)^k * C(2*GW, k)
         if constexpr (GW == 2) {
             constexpr double c[5] = {1, -4, 6, -4, 1};
             #pragma unroll
@@ -1071,7 +1018,6 @@ __global__ void bssn_advection_dissipation_kernel(
 
     #pragma unroll 1
     for (int step = 0; step < 24; ++step) {
-        // GAUGE 1/4/5: dtSf does not participate in advection/dissipation (steps 21-23)
 #if (GAUGE == 1 || GAUGE == 4 || GAUGE == 5)
         if (step >= 21) continue;
 #endif
@@ -1080,8 +1026,9 @@ __global__ void bssn_advection_dissipation_kernel(
         double center_val = __ldg(&f[idx]);
         double res = center_weight * center_val;
 
+        // 核心修复 3：统一按照 MAX_DIST 收集数据。如果 GW < 3，多余的步长权重本身是 0.0，不影响物理意义
         #pragma unroll
-        for (int d = 1; d <= GW + 1; ++d) {
+        for (int d = 1; d <= MAX_DIST; ++d) {
             res += Wx[WCTR-d] * __ldg(&f[idx - d * dx]) + Wx[WCTR+d] * __ldg(&f[idx + d * dx]);
             res += Wy[WCTR-d] * __ldg(&f[idx - d * dy]) + Wy[WCTR+d] * __ldg(&f[idx + d * dy]);
             res += Wz[WCTR-d] * __ldg(&f[idx - d * dz]) + Wz[WCTR+d] * __ldg(&f[idx + d * dz]);
@@ -1332,6 +1279,7 @@ void gpu_compute_rhs_bssn_launch(
         Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz,
         Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
     );
+    { cudaError_t e=cudaGetLastError(); if(e!=cudaSuccess){fprintf(stderr,"LAUNCH FAIL [ricci]: %s (%s:%d)\n",cudaGetErrorString(e),__FILE__,__LINE__);MPI_Abort(MPI_COMM_WORLD,1);}}
 
     // 2. 物理演化引擎
     bssn_rhs_eval_kernel<ghost_width, GAUGE><<<grid_legacy, block_legacy, smem_size, stream>>>(
@@ -1351,6 +1299,7 @@ void gpu_compute_rhs_bssn_launch(
         Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs, betax_rhs, betay_rhs, betaz_rhs,
         dtSfx_rhs, dtSfy_rhs, dtSfz_rhs
     );
+    { cudaError_t e=cudaGetLastError(); if(e!=cudaSuccess){fprintf(stderr,"LAUNCH FAIL [eval]: %s (%s:%d)\n",cudaGetErrorString(e),__FILE__,__LINE__);MPI_Abort(MPI_COMM_WORLD,1);}}
 
     // 3. 耗散与平流 (纯 L1 Cache 版本)
     // 强制 Warp 沿 X 轴对齐，彻底解决 75% 的 GM Uncoalesced
@@ -1370,6 +1319,7 @@ void gpu_compute_rhs_bssn_launch(
         chi_rhs, trK_rhs, Gamx_rhs, Gamy_rhs, Gamz_rhs, Lap_rhs,
         betax_rhs, betay_rhs, betaz_rhs, dtSfx_rhs, dtSfy_rhs, dtSfz_rhs
     );
+    { cudaError_t e=cudaGetLastError(); if(e!=cudaSuccess){fprintf(stderr,"LAUNCH FAIL [advection]: %s (%s:%d)\n",cudaGetErrorString(e),__FILE__,__LINE__);MPI_Abort(MPI_COMM_WORLD,1);}}
 
     // 4. 诊断系统
     if (co == 0) {
@@ -1384,6 +1334,7 @@ void gpu_compute_rhs_bssn_launch(
             ham_Res, movx_Res, movy_Res, movz_Res,
             Gmx_Res, Gmy_Res, Gmz_Res
         );
+        { cudaError_t e=cudaGetLastError(); if(e!=cudaSuccess){fprintf(stderr,"LAUNCH FAIL [constraints]: %s (%s:%d)\n",cudaGetErrorString(e),__FILE__,__LINE__);MPI_Abort(MPI_COMM_WORLD,1);}}
     }
 }
 

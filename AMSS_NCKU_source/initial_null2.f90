@@ -124,8 +124,7 @@ PI = dacos(-1.d0)
       x = y*tgrho
       z = y*tgsigma
     case default
-      write(*,*) "get_initial_null2: not recognized sst = ",sst
-      return
+      cycle
     end select
     gt = dacos(z/gr)
     gp = datan2(y,x)
@@ -136,6 +135,11 @@ PI = dacos(-1.d0)
   enddo
   enddo
 !$OMP END PARALLEL DO
+
+  if (sst < 0 .or. sst > 5) then
+    write(*,*) "get_initial_null2: not recognized sst = ",sst
+    return
+  endif
 
   g22 = g22/P**2
   g23 = g23/P**2
@@ -962,8 +966,7 @@ PI = dacos(-1.d0)
       x = y*tgrho
       z = y*tgsigma
     case default
-      write(*,*) "get_initial_null2: not recognized sst = ",sst
-      return
+      cycle
     end select
     gt = dacos(z/gr)
     gp = datan2(y,x)
@@ -1004,6 +1007,11 @@ PI = dacos(-1.d0)
   enddo
   enddo
 !$OMP END PARALLEL DO
+
+  if (sst < 0 .or. sst > 5) then
+    write(*,*) "get_initial_null2: not recognized sst = ",sst
+    return
+  endif
 
 return
 
@@ -1087,8 +1095,7 @@ PI = dacos(-1.d0)
       x = y*tgrho
       z = y*tgsigma
     case default
-      write(*,*) "get_g00_with_t: not recognized sst = ",sst
-      return
+      cycle
     end select
     gt = dacos(z/gr)
     gp = datan2(y,x)
@@ -1129,6 +1136,11 @@ PI = dacos(-1.d0)
   enddo
   enddo
 !$OMP END PARALLEL DO
+
+  if (sst < 0 .or. sst > 5) then
+    write(*,*) "get_g00_with_t: not recognized sst = ",sst
+    return
+  endif
 
 !if(sst==0 .and. crho(1) <-0.9 .and. sigma(1) <-0.9 .and. XX(1)<0.18182)write(*,*)"time = ",time,g00(1,1,1)
 
@@ -1223,8 +1235,7 @@ PI = dacos(-1.d0)
       x = y*tgrho
       z = y*tgsigma
     case default
-      write(*,*) "get_null_boundary3: not recognized sst = ",sst
-      return
+      cycle
     end select
     gt = dacos(z/gr)
     gp = datan2(y,x)
@@ -1334,6 +1345,11 @@ PI = dacos(-1.d0)
   enddo
   enddo
 !$OMP END PARALLEL DO
+
+  if (sst < 0 .or. sst > 5) then
+    write(*,*) "get_null_boundary3: not recognized sst = ",sst
+    return
+  endif
 
 return
 
