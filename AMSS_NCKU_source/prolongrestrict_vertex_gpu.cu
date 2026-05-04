@@ -271,7 +271,7 @@ __global__ void prolong_kernel(
             int c_idx = (step_x < GW) ? step_x : (STENCIL - 1 - step_x);
             coeff_x = C_V[c_idx];
         } else {
-            coeff_x = (step_x == GW) ? 1.0 : 0.0;
+            coeff_x = (step_x == GW - 1) ? 1.0 : 0.0;
         }
         int cur_i = smem_i_base + step_x;
 
@@ -283,7 +283,7 @@ __global__ void prolong_kernel(
                 int c_idx = (step_y < GW) ? step_y : (STENCIL - 1 - step_y);
                 coeff_y = C_V[c_idx];
             } else {
-                coeff_y = (step_y == GW) ? 1.0 : 0.0;
+                coeff_y = (step_y == GW - 1) ? 1.0 : 0.0;
             }
             int cur_j = smem_j_base + step_y;
 
@@ -295,7 +295,7 @@ __global__ void prolong_kernel(
                     int c_idx = (step_z < GW) ? step_z : (STENCIL - 1 - step_z);
                     coeff_z = C_V[c_idx];
                 } else {
-                    coeff_z = (step_z == GW) ? 1.0 : 0.0;
+                    coeff_z = (step_z == GW - 1) ? 1.0 : 0.0;
                 }
                 val_z += coeff_z * smem[smem_k_base + step_z][cur_j][cur_i];
             }
@@ -788,7 +788,7 @@ __global__ void fused_prolong_kernel(
                     int c_idx = (step_x < GW) ? step_x : (STENCIL - 1 - step_x);
                     coeff_x = C_V[c_idx];
                 } else {
-                    coeff_x = (step_x == GW) ? 1.0 : 0.0;
+                    coeff_x = (step_x == GW - 1) ? 1.0 : 0.0;
                 }
                 int cur_i = smem_i_base + step_x;
 
@@ -800,7 +800,7 @@ __global__ void fused_prolong_kernel(
                         int c_idx = (step_y < GW) ? step_y : (STENCIL - 1 - step_y);
                         coeff_y = C_V[c_idx];
                     } else {
-                        coeff_y = (step_y == GW) ? 1.0 : 0.0;
+                        coeff_y = (step_y == GW - 1) ? 1.0 : 0.0;
                     }
                     int cur_j = smem_j_base + step_y;
 
@@ -812,7 +812,7 @@ __global__ void fused_prolong_kernel(
                             int c_idx = (step_z < GW) ? step_z : (STENCIL - 1 - step_z);
                             coeff_z = C_V[c_idx];
                         } else {
-                            coeff_z = (step_z == GW) ? 1.0 : 0.0;
+                            coeff_z = (step_z == GW - 1) ? 1.0 : 0.0;
                         }
                         val_z += coeff_z * smem[smem_k_base + step_z][cur_j][cur_i];
                     }
