@@ -1938,19 +1938,26 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
             double lx, ly, lz;
             bool flag = false;
             getlocalpox(x, y, z, sst, lx, ly, lz);
-            for (int i = 0; i < cpusize; i++)
+            // Skip points whose radius is outside the Shell's radial range.
+            // This happens at the corners of the Cartesian box where the
+            // Cartesian coordinate exceeds the inner boundary threshold
+            // but the radial distance is still below the Shell's inner radius.
+            if (lz >= Rrange[0] - 0.0001 * DH[2] && lz <= Rrange[1] + 0.0001 * DH[2])
             {
-              flag = prolongpointstru(csatc_src[i], true, -1, PatL, DH, CPatL, CDH, x, y, z, Symmetry, i);
-              if (flag)
-                break;
-            }
-            if (!flag)
-            {
-              if (myrank == 0)
+              for (int i = 0; i < cpusize; i++)
               {
-                cout << "ShellPatch::prolongpointstru fail to find shell source point for" << endl;
-                cout << "sst = -1, x,y,z = " << x << "," << y << "," << z << endl;
-                MPI_Abort(MPI_COMM_WORLD, 1);
+                flag = prolongpointstru(csatc_src[i], true, -1, PatL, DH, CPatL, CDH, x, y, z, Symmetry, i);
+                if (flag)
+                  break;
+              }
+              if (!flag)
+              {
+                if (myrank == 0)
+                {
+                  cout << "ShellPatch::prolongpointstru fail to find shell source point for" << endl;
+                  cout << "sst = -1, x,y,z = " << x << "," << y << "," << z << endl;
+                  MPI_Abort(MPI_COMM_WORLD, 1);
+                }
               }
             }
           }
