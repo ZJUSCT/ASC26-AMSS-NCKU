@@ -232,9 +232,15 @@ __global__ void pointcopy_cell_kernel(
     double uub0, double uub1, double uub2,
     double xx, double yy, double zz, double dv
 ) {
+#ifdef Vertex
+    double h0 = (uub0 - llb0) / (double)(ext0 - 1);
+    double h1 = (uub1 - llb1) / (double)(ext1 - 1);
+    double h2 = (uub2 - llb2) / (double)(ext2 - 1);
+#else
     double h0 = (uub0 - llb0) / (double)ext0;
     double h1 = (uub1 - llb1) / (double)ext1;
     double h2 = (uub2 - llb2) / (double)ext2;
+#endif
     int i = (int)((xx - llb0) / h0 + 0.4);
     int j = (int)((yy - llb1) / h1 + 0.4);
     int k = (int)((zz - llb2) / h2 + 0.4);
@@ -273,12 +279,21 @@ __global__ void copy_cell_kernel(
     double lcopy0, double lcopy1, double lcopy2,
     double ucopy0, double ucopy1, double ucopy2
 ) {
+#ifdef Vertex
+    double ho0 = (uubo0 - llbo0) / (double)(out0 - 1);
+    double ho1 = (uubo1 - llbo1) / (double)(out1 - 1);
+    double ho2 = (uubo2 - llbo2) / (double)(out2 - 1);
+    double hi0 = (uubi0 - llbi0) / (double)(in0 - 1);
+    double hi1 = (uubi1 - llbi1) / (double)(in1 - 1);
+    double hi2 = (uubi2 - llbi2) / (double)(in2 - 1);
+#else
     double ho0 = (uubo0 - llbo0) / (double)out0;
     double ho1 = (uubo1 - llbo1) / (double)out1;
     double ho2 = (uubo2 - llbo2) / (double)out2;
     double hi0 = (uubi0 - llbi0) / (double)in0;
     double hi1 = (uubi1 - llbi1) / (double)in1;
     double hi2 = (uubi2 - llbi2) / (double)in2;
+#endif
 
     int illo0 = (int)((lcopy0 - llbo0) / ho0 + 0.4);
     int illo1 = (int)((lcopy1 - llbo1) / ho1 + 0.4);
@@ -317,9 +332,16 @@ void gpu_copy_cell_launch(
     const double llbin[3], const double uubin[3],
     const double lcopy[3], const double ucopy[3]
 ) {
+#ifdef Vertex
+    int n0 = (int)((ucopy[0] - lcopy[0]) / ((uubout[0] - llbout[0]) / (double)(ext_out[0] - 1)) + 1.4);
+    int n1 = (int)((ucopy[1] - lcopy[1]) / ((uubout[1] - llbout[1]) / (double)(ext_out[1] - 1)) + 1.4);
+    int n2 = (int)((ucopy[2] - lcopy[2]) / ((uubout[2] - llbout[2]) / (double)(ext_out[2] - 1)) + 1.4);
+#else
     int n0 = (int)((ucopy[0] - lcopy[0]) / ((uubout[0] - llbout[0]) / (double)ext_out[0]) + 1.4);
     int n1 = (int)((ucopy[1] - lcopy[1]) / ((uubout[1] - llbout[1]) / (double)ext_out[1]) + 1.4);
     int n2 = (int)((ucopy[2] - lcopy[2]) / ((uubout[2] - llbout[2]) / (double)ext_out[2]) + 1.4);
+#endif
+    
     int total = n0 * n1 * n2;
     if (total <= 0) return;
     dim3 block(256);
@@ -529,26 +551,46 @@ __global__ void d2dump_kernel(
     if (tid >= ex0 * ex1) return;
     int i = tid % ex0;
     int j = tid / ex0;
+#ifdef Vertex
+    double dZ = (uub2 - llb2) / (double)(ex2 - 1);
+#else
     double dZ = (uub2 - llb2) / (double)ex2;
+#endif
     int k = (int)((0.0 - llb2) / dZ + 0.4);
     if (k < 0) return;
 
     auto at = [&](int kk) {
         int rk = kk;
         double factor = 1.0;
+#ifdef Vertex
         if (kk < 0) {
-            rk = -kk - 1;
+            rk = -kk;
+            factor = SoA2;
+        }
+        if (kk >= ex2) {
+            rk = 2 * ex2 - kk - 2;
+            factor = SoA2;
+        }
+#else
+        if (kk < 0) {
+            rk = -kk - 1; // Cell 边界穿透映射
             factor = SoA2;
         }
         if (kk >= ex2) {
             rk = 2 * ex2 - kk - 1;
             factor = SoA2;
         }
+#endif
         if (rk < 0 || rk >= ex2) return 0.0;
         return factor * data_in[(rk * pex1 + j) * pex0 + i];
     };
 
     double out = 0.0;
+#ifdef Vertex
+    // Vertex 模式下，网格点直接落在边界上，无需权重插值
+    out = at(k);
+#else
+    // Cell 模式下，通过周围点插值到物理边界
     if (gord == 2) {
         out = 0.5625 * (at(k) + at(k - 1)) - 0.0625 * (at(k + 1) + at(k - 2));
     } else if (gord == 3) {
@@ -569,6 +611,7 @@ __global__ void d2dump_kernel(
     } else {
         out = at(k);
     }
+#endif
     data_out[j * ex0 + i] = out;
 }
 
@@ -841,47 +884,8 @@ __global__ void global_interp_ss_kernel(
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
     const double SoA[3] = {SoA0, SoA1, SoA2};
-    double SoAh[3];
-    shell_soa3(sst, SoA, SoAh);
-
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    double dZ = Z[1] - Z[0];
-    int cxI[3] = {
-        (int)((x1 - X[0]) / dX + 0.4),
-        (int)((y1 - Y[0]) / dY + 0.4),
-        (int)((z1 - Z[0]) / dZ + 0.4)
-    };
-    int cxB[3] = {cxI[0] - ordn / 2 + 1, cxI[1] - ordn / 2 + 1, cxI[2] - ordn / 2 + 1};
-    int cxT[3] = {cxB[0] + ordn - 1, cxB[1] + ordn - 1, cxB[2] + ordn - 1};
-    int cmin[3] = {0, 0, 0};
-    int cmax[3] = {ex0 - 1, ex1 - 1, ex2 - 1};
-
-    if (sst == -1) {
-        cmin[0] = cmin[1] = cmin[2] = -ordn;
-    } else {
-        cmin[0] = cmin[1] = -ordn;
-        cmax[0] = ex0 + ordn - 1;
-        cmax[1] = ex1 + ordn - 1;
-    }
-
-    for (int m = 0; m < 3; ++m) {
-        if (cxB[m] < cmin[m]) { cxB[m] = cmin[m]; cxT[m] = cxB[m] + ordn - 1; }
-        if (cxT[m] > cmax[m]) { cxT[m] = cmax[m]; cxB[m] = cxT[m] + 1 - ordn; }
-    }
-
-    double wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
-    compute_lagrange_weights((x1 - X[0]) / dX - cxB[0], ordn, wx);
-    compute_lagrange_weights((y1 - Y[0]) / dY - cxB[1], ordn, wy);
-    compute_lagrange_weights((z1 - Z[0]) / dZ - cxB[2], ordn, wz);
-
-    double val = 0.0;
-    for (int k = 0; k < ordn; ++k)
-        for (int j = 0; j < ordn; ++j)
-            for (int i = 0; i < ordn; ++i)
-                val += wx[i] * wy[j] * wz[k] *
-                       fetch_f_tbd_0b_pad(f, ex, pex, cxB[0] + i, cxB[1] + j, cxB[2] + k, SoAh);
-    *f_int = val;
+    // 直接调用已完美修复的双模 Device 函数
+    global_interp_ss_device(ex, pex, X, Y, Z, f, f_int, x1, y1, z1, ordn, SoA, 0, sst);
 }
 
 void gpu_global_interp_ss_launch(
@@ -908,49 +912,11 @@ __global__ void global_interp_ss_2d_kernel(
     int ordn, double SoA0, double SoA1, double SoA2, int sst
 ) {
     if (threadIdx.x || blockIdx.x) return;
-    if (ordn <= 0 || ordn > MAX_ORDN) {
-        *f_int = NAN;
-        gpu_stop();
-        return;
-    }
-    if (indZ < 0 || indZ >= ex2) { *f_int = NAN; return; }
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
     const double SoA[3] = {SoA0, SoA1, SoA2};
-    double SoAh[3];
-    shell_soa3(sst, SoA, SoAh);
-
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    int cxI[2] = {
-        (int)((x1 - X[0]) / dX + 0.4),
-        (int)((y1 - Y[0]) / dY + 0.4)
-    };
-    int cxB[2] = {cxI[0] - ordn / 2 + 1, cxI[1] - ordn / 2 + 1};
-    int cxT[2] = {cxB[0] + ordn - 1, cxB[1] + ordn - 1};
-    int cmin[2] = {0, 0};
-    int cmax[2] = {ex0 - 1, ex1 - 1};
-    if (sst == -1) {
-        cmin[0] = cmin[1] = -ordn;
-    } else {
-        cmin[0] = cmin[1] = -ordn;
-        cmax[0] = ex0 + ordn - 1;
-        cmax[1] = ex1 + ordn - 1;
-    }
-    for (int m = 0; m < 2; ++m) {
-        if (cxB[m] < cmin[m]) { cxB[m] = cmin[m]; cxT[m] = cxB[m] + ordn - 1; }
-        if (cxT[m] > cmax[m]) { cxT[m] = cmax[m]; cxB[m] = cxT[m] + 1 - ordn; }
-    }
-
-    double wx[MAX_ORDN], wy[MAX_ORDN];
-    compute_lagrange_weights((x1 - X[0]) / dX - cxB[0], ordn, wx);
-    compute_lagrange_weights((y1 - Y[0]) / dY - cxB[1], ordn, wy);
-
-    double val = 0.0;
-    for (int j = 0; j < ordn; ++j)
-        for (int i = 0; i < ordn; ++i)
-            val += wx[i] * wy[j] * fetch_f_tbd_0b_pad(f, ex, pex, cxB[0] + i, cxB[1] + j, indZ, SoAh);
-    *f_int = val;
+    // 直接调用已完美修复的双模 Device 函数
+    global_interp_ss_2d_device(ex, pex, X, Y, f, f_int, x1, y1, ordn, SoA, 0, sst, indZ);
 }
 
 void gpu_global_interp_ss_2d_launch(
@@ -1640,12 +1606,12 @@ void gpu_apply_symmetry_bd_fused_launch(
 }
 
 // ==========================================
-// Fused Pack Kernel (from main_merge)
+// Fused Pack Kernel (Corrected Padding)
 // ==========================================
 __global__ void gpu_fused_pack_kernel(
     FusedVars vars,
     double* __restrict__ dst_1d,
-    int src_nx, int src_ny,
+    int src_pnx, int src_pny,  // 必须传入物理维度的跨度
     int dst_nx, int dst_ny, int dst_nz,
     int off_x, int off_y, int off_z
 ) {
@@ -1657,7 +1623,8 @@ __global__ void gpu_fused_pack_kernel(
     int j = (idx / dst_nx) % dst_ny;
     int k = idx / (dst_nx * dst_ny);
 
-    int src_idx = (k + off_z) * (src_nx * src_ny) + (j + off_y) * src_nx + (i + off_x);
+    // 使用 pnx 和 pny 计算源地址偏移
+    int src_idx = (i + off_x) + src_pnx * ((j + off_y) + src_pny * (k + off_z));
 
     for (int v = 0; v < vars.num_vars; ++v) {
         dst_1d[v * total_per_var + idx] = vars.ptrs[v][src_idx];
@@ -1667,7 +1634,7 @@ __global__ void gpu_fused_pack_kernel(
 void gpu_fused_pack_launch(
     cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
-    int src_nx, int src_ny,
+    int src_pnx, int src_pny, // 修复 Launch 签名
     int dst_nx, int dst_ny, int dst_nz,
     int off_x, int off_y, int off_z
 ) {
@@ -1677,18 +1644,18 @@ void gpu_fused_pack_launch(
     int grid = (n + block - 1) / block;
     gpu_fused_pack_kernel<<<grid, block, 0, stream>>>(
         vars, d_dst_1d,
-        src_nx, src_ny, dst_nx, dst_ny, dst_nz,
+        src_pnx, src_pny, dst_nx, dst_ny, dst_nz,
         off_x, off_y, off_z
     );
 }
 
 // ==========================================
-// Fused Unpack Kernel (from main_merge)
+// Fused Unpack Kernel (Corrected Padding)
 // ==========================================
 __global__ void gpu_fused_unpack_kernel(
     const double* __restrict__ src_1d,
     FusedVars vars,
-    int dst_nx, int dst_ny,
+    int dst_pnx, int dst_pny, // 必须传入物理维度的跨度
     int src_nx, int src_ny, int src_nz,
     int off_x, int off_y, int off_z
 ) {
@@ -1700,7 +1667,8 @@ __global__ void gpu_fused_unpack_kernel(
     int j = (idx / src_nx) % src_ny;
     int k = idx / (src_nx * src_ny);
 
-    int dst_idx = (k + off_z) * (dst_nx * dst_ny) + (j + off_y) * dst_nx + (i + off_x);
+    // 使用 pnx 和 pny 计算目标地址偏移
+    int dst_idx = (i + off_x) + dst_pnx * ((j + off_y) + dst_pny * (k + off_z));
 
     for (int v = 0; v < vars.num_vars; ++v) {
         vars.ptrs[v][dst_idx] = src_1d[v * total_per_var + idx];
@@ -1710,7 +1678,7 @@ __global__ void gpu_fused_unpack_kernel(
 void gpu_fused_unpack_launch(
     cudaStream_t stream,
     const double* d_src_1d, FusedVars vars,
-    int dst_nx, int dst_ny,
+    int dst_pnx, int dst_pny, // 修复 Launch 签名
     int src_nx, int src_ny, int src_nz,
     int off_x, int off_y, int off_z
 ) {
@@ -1720,7 +1688,7 @@ void gpu_fused_unpack_launch(
     int grid = (n + block - 1) / block;
     gpu_fused_unpack_kernel<<<grid, block, 0, stream>>>(
         d_src_1d, vars,
-        dst_nx, dst_ny, src_nx, src_ny, src_nz,
+        dst_pnx, dst_pny, src_nx, src_ny, src_nz,
         off_x, off_y, off_z
     );
 }
