@@ -1935,6 +1935,7 @@ void bssn_class::Evolve(int Steps)
   double prev_clock, curr_clock = MPI_Wtime();
   double LastDump = 0.0, LastCheck = 0.0, Last2dDump = 0.0;
   LastAnas = 0;
+  LastConsOut = 0;
 
   double beg_time;
   beg_time = MPI_Wtime();
