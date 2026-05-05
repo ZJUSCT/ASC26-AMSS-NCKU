@@ -834,7 +834,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 		clock_t prev_clock, curr_clock;
 		if (myrank == 0)
 			curr_clock = clock();
-		SH->CS_Inter(SynchList_cor, Symmetry);
+		SH->CS_Inter_GPU(SynchList_cor, Symmetry);
 		if (myrank == 0)
 		{
 			prev_clock = curr_clock;
