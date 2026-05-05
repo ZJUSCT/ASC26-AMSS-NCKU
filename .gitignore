@@ -14,3 +14,6 @@ CLAUDE.md
 *.o
 *golden*
 *.log
+AMSS_NCKU_source/ABEGPU
+AMSS_NCKU_source/ABE
+AMSS_NCKU_source/TwoPunctureABE
