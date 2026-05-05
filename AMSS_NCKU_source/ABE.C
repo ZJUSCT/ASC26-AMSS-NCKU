@@ -10,6 +10,10 @@ using namespace std;
 
 #include <mpi.h>
 
+#ifdef USE_GPU
+#include <cuda_runtime.h>
+#endif
+
 #include "misc.h"
 #include "macrodef.h"
 
@@ -52,7 +56,12 @@ int main(int argc, char *argv[])
 
 #ifdef USE_GPU
       int device_count = 0;
-      cudaGetDeviceCount(&device_count);
+      cudaError_t err = cudaGetDeviceCount(&device_count);
+      if (err != cudaSuccess || device_count == 0) {
+        cerr << "ERROR: No CUDA devices available (cudaGetDeviceCount returned "
+             << device_count << ", err=" << cudaGetErrorString(err) << ")" << endl;
+        MPI_Abort(MPI_COMM_WORLD, 1);
+      }
       cudaSetDevice(myrank % device_count);
       cout << "Process " << myrank << " is using GPU " << myrank % device_count << endl;
 #endif

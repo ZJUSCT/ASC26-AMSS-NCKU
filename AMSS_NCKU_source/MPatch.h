@@ -8,6 +8,10 @@
 #include "var.h"
 #include "macrodef.h" //need dim here; Vertex or Cell; ghost_width
 
+#ifdef USE_GPU
+#include <cuda_runtime.h>
+#endif
+
 class Patch
 {
 
@@ -102,14 +106,6 @@ void gpu_find_maximum_launch(
     int llb_0, int llb_1, int llb_2,
     int uub_0, int uub_1, int uub_2,
     double* d_max_val, double* d_max_pos_x, double* d_max_pos_y, double* d_max_pos_z
-);
-
-void gpu_normalize_shellf_launch(
-    cudaStream_t stream,
-    int NN, int num_var,
-    double* d_Shellf,
-    const int* d_Weight,
-    int* d_err_flag
 );
 
 #endif /* USE_GPU */
