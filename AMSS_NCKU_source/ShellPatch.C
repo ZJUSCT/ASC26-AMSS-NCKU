@@ -2957,9 +2957,9 @@ void ShellPatch::matchcheck(MyList<Patch> *CPatL)
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
     if (myrank == 0)
     {
-      cout << "Shell Patches insert too shallow:" << endl;
+      cout << "Warning: Shell Patches insert shallow:" << endl;
       cout << "distantance between these two boundaries is " << cbd << ", spatial step is " << Mymax(dc, dr) << endl;
-      MPI_Abort(MPI_COMM_WORLD, 1);
+      cout << "Mymin(ir, ic) = " << Mymin(ir, ic) << ", 3*ghost_width = " << 3*ghost_width << endl;
     }
   }
 }

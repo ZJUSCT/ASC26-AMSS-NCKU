@@ -5335,14 +5335,39 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev) {
         RoutMAP = new double[7];
         double Rex = maxrex;
         for (int i = 0; i < decn; i++) {
+#ifdef WithShell
+            if (lev > 0 || Rex < GH->bbox[0][0][3])
+            {
+                Waveshell->gpu_surf_Wave(Rex, lev, GH, Rpsi4, Ipsi4, 2, maxl, NN, RP, IP, ErrorMonitor);
+                Waveshell->gpu_surf_MassPAng(
+                    Rex, lev, GH, phi0, trK0,
+                    gxx0, gxy0, gxz0, gyy0, gyz0, gzz0,
+                    Axx0, Axy0, Axz0, Ayy0, Ayz0, Azz0,
+                    Gmx0, Gmy0, Gmz0, Sfx1, Sfy1, Sfz1,
+                    RoutMAP, ErrorMonitor
+                );
+            }
+            else
+            {
+                Waveshell->gpu_surf_Wave(Rex, lev, SH, Rpsi4, Ipsi4, 2, maxl, NN, RP, IP, ErrorMonitor);
+                Waveshell->gpu_surf_MassPAng(
+                    Rex, lev, SH, phi0, trK0,
+                    gxx0, gxy0, gxz0, gyy0, gyz0, gzz0,
+                    Axx0, Axy0, Axz0, Ayy0, Ayz0, Azz0,
+                    Gmx0, Gmy0, Gmz0, Sfx1, Sfy1, Sfz1,
+                    RoutMAP, ErrorMonitor
+                );
+            }
+#else
             Waveshell->gpu_surf_Wave(Rex, lev, GH, Rpsi4, Ipsi4, 2, maxl, NN, RP, IP, ErrorMonitor);
             Waveshell->gpu_surf_MassPAng(
                 Rex, lev, GH, phi0, trK0,
                 gxx0, gxy0, gxz0, gyy0, gyz0, gzz0,
                 Axx0, Axy0, Axz0, Ayy0, Ayz0, Azz0,
-                Gmx0, Gmy0, Gmz0, Sfx1, Sfy1, Sfz1, // here we can not touch rhs variables, but 1 variables
+                Gmx0, Gmy0, Gmz0, Sfx1, Sfy1, Sfz1,
                 RoutMAP, ErrorMonitor
             );
+#endif
             if (i == 0) {
                 ADMMass = RoutMAP[0];
             }
