@@ -4906,6 +4906,53 @@ void bssn_class::Compute_Psi4(int lev)
     }
     Parallel::Sync_GPU(GH->PatL[lev], DG_List, Symmetry);
 
+#ifdef WithShell
+    // ShellPatch part: compute psi4 on Shell blocks
+    if (lev == 0)
+    {
+        MyList<ss_patch> *sPp = SH->PatL;
+        while (sPp)
+        {
+            MyList<Block> *BL = sPp->data->blb;
+            int fngfs = sPp->data->fngfs;
+            while (BL)
+            {
+                Block *cg = BL->data;
+                if (myrank == cg->rank)
+                {
+                    gpu_getnp4_ss_launch(
+                        cg->stream,
+                        cg->shape, cg->shape_pad,
+                        cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                        cg->d_fgfs[fngfs + ShellPatch::drhodx], cg->d_fgfs[fngfs + ShellPatch::drhody], cg->d_fgfs[fngfs + ShellPatch::drhodz],
+                        cg->d_fgfs[fngfs + ShellPatch::dsigmadx], cg->d_fgfs[fngfs + ShellPatch::dsigmady], cg->d_fgfs[fngfs + ShellPatch::dsigmadz],
+                        cg->d_fgfs[fngfs + ShellPatch::dRdx], cg->d_fgfs[fngfs + ShellPatch::dRdy], cg->d_fgfs[fngfs + ShellPatch::dRdz],
+                        cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+                        cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+                        cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+                        cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+                        cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+                        cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
+                        cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
+                        cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
+                        cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
+                        cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
+                        cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
+                        cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
+                        cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
+                        cg->d_fgfs[Rpsi4->sgfn], cg->d_fgfs[Ipsi4->sgfn],
+                        Symmetry, sPp->data->sst
+                    );
+                }
+                if (BL == sPp->data->ble)
+                    break;
+                BL = BL->next;
+            }
+            sPp = sPp->next;
+        }
+    }
+#endif
+
     DG_List->clearList();
 }
 
