@@ -171,6 +171,10 @@ void bssn_class::Step_GPU(int lev, int YN) {
 				while (varl0) {
                     FusedRK4Vars rk4_vars; rk4_vars.num_vars = 0;
                     FusedSommerfeldVars somm_vars; somm_vars.num_vars = 0;
+#if (SommerType == 1)
+                    double *shib_f_out[MAX_FUSED_VARS];
+                    int shib_count = 0;
+#endif
 
                     while (varl0 && rk4_vars.num_vars < MAX_FUSED_VARS) {
                         rk4_vars.f0[rk4_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
@@ -183,6 +187,9 @@ void bssn_class::Step_GPU(int lev, int YN) {
                         somm_vars.SoA0[somm_vars.num_vars] = varl0->data->SoA[0];
                         somm_vars.SoA1[somm_vars.num_vars] = varl0->data->SoA[1];
                         somm_vars.SoA2[somm_vars.num_vars] = varl0->data->SoA[2];
+#if (SommerType == 1)
+                        shib_f_out[shib_count++] = cg->d_fgfs[varl->data->sgfn]; // SynchList_pre for Shibata
+#endif
 
                         rk4_vars.num_vars++;
                         somm_vars.num_vars++;
@@ -218,7 +225,26 @@ void bssn_class::Step_GPU(int lev, int YN) {
 #endif
 
 #if (SommerType == 1)
-#warning "SommerType=1 (Shibata) predictor outer-boundary path not migrated to fused GPU kernels; see master AMSS_NCKU_source/bssn_step_gpu.C lines 137-145"
+                    // Shibata type: additional sommerfeld call for lev==0 with pre
+                    // f0 = varl0 (StateList), f_out = varl (SynchList_pre)
+                    if (lev == 0) {
+                        FusedSommerfeldVars somm_vars_shib;
+                        somm_vars_shib.num_vars = somm_vars.num_vars;
+                        for (int iv = 0; iv < somm_vars.num_vars; iv++) {
+                            somm_vars_shib.f0[iv] = somm_vars.f0[iv]; // varl0 (StateList)
+                            somm_vars_shib.f_out[iv] = shib_f_out[iv]; // varl (SynchList_pre)
+                            somm_vars_shib.propspeed[iv] = somm_vars.propspeed[iv];
+                            somm_vars_shib.SoA0[iv] = somm_vars.SoA0[iv];
+                            somm_vars_shib.SoA1[iv] = somm_vars.SoA1[iv];
+                            somm_vars_shib.SoA2[iv] = somm_vars.SoA2[iv];
+                        }
+                        gpu_fused_sommerfeld_rout_launch(
+                            cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                            Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+                            dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
+                            somm_vars_shib, Symmetry, pre
+                        );
+                    }
 #endif
                 }
 
@@ -507,6 +533,10 @@ void bssn_class::Step_GPU(int lev, int YN) {
                         rk4_vars.num_vars = 0;
                         FusedSommerfeldVars somm_vars;
                         somm_vars.num_vars = 0;
+#if (SommerType == 1)
+                        double *shib_f0[MAX_FUSED_VARS];
+                        int shib_count = 0;
+#endif
 
                         while (varl0 && rk4_vars.num_vars < MAX_FUSED_VARS) {
                             rk4_vars.f0[rk4_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
@@ -514,17 +544,20 @@ void bssn_class::Step_GPU(int lev, int YN) {
                             rk4_vars.f_rhs[rk4_vars.num_vars] = cg->d_fgfs[varlrhs->data->sgfn];
 
                             if (lev == 0) {
-                                somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl->data->sgfn];   // 原代码：varl
-                                somm_vars.f_out[somm_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn]; // 原代码：varl1
+                                somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl->data->sgfn];   // varl (SynchList_pre)
+                                somm_vars.f_out[somm_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn]; // varl1 (SynchList_cor)
                             } else {
-                                somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];  // 原代码：varl0
-                                somm_vars.f_out[somm_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn]; // 原代码：varl1
+                                somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];  // varl0 (StateList)
+                                somm_vars.f_out[somm_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn]; // varl1 (SynchList_cor)
                             }
 
                             somm_vars.propspeed[somm_vars.num_vars] = varl0->data->propspeed;
                             somm_vars.SoA0[somm_vars.num_vars] = varl0->data->SoA[0];
                             somm_vars.SoA1[somm_vars.num_vars] = varl0->data->SoA[1];
                             somm_vars.SoA2[somm_vars.num_vars] = varl0->data->SoA[2];
+#if (SommerType == 1)
+                            shib_f0[shib_count++] = cg->d_fgfs[varl->data->sgfn]; // SynchList_pre for Shibata
+#endif
 
                             rk4_vars.num_vars++;
                             somm_vars.num_vars++;
@@ -566,7 +599,26 @@ void bssn_class::Step_GPU(int lev, int YN) {
 #endif
 
 #if (SommerType == 1)
-#warning "SommerType=1 (Shibata) corrector outer-boundary path not migrated to fused GPU kernels; see master AMSS_NCKU_source/bssn_step_gpu.C lines 379-386"
+                        // Shibata type: additional sommerfeld call for lev==1 with cor
+                        // f0 = varl (SynchList_pre), f_out = varl1 (SynchList_cor)
+                        if (lev == 1) {
+                            FusedSommerfeldVars somm_vars_shib;
+                            somm_vars_shib.num_vars = somm_vars.num_vars;
+                            for (int iv = 0; iv < somm_vars.num_vars; iv++) {
+                                somm_vars_shib.f0[iv] = shib_f0[iv]; // varl (SynchList_pre)
+                                somm_vars_shib.f_out[iv] = somm_vars.f_out[iv]; // varl1 (SynchList_cor)
+                                somm_vars_shib.propspeed[iv] = somm_vars.propspeed[iv];
+                                somm_vars_shib.SoA0[iv] = somm_vars.SoA0[iv];
+                                somm_vars_shib.SoA1[iv] = somm_vars.SoA1[iv];
+                                somm_vars_shib.SoA2[iv] = somm_vars.SoA2[iv];
+                            }
+                            gpu_fused_sommerfeld_rout_launch(
+                                cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                                Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
+                                dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
+                                somm_vars_shib, Symmetry, cor
+                            );
+                        }
 #endif
                     }
 
