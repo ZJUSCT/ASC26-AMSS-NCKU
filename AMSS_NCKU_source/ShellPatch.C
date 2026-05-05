@@ -17,6 +17,7 @@ using namespace std;
 #include "parameters.h"
 #include "gpu_manager.h"
 #include "gpu_info.h"
+#include "MPatch.h"
 
 #define PI M_PI
 
@@ -3172,6 +3173,7 @@ void ShellPatch::Interp_Points(MyList<var> *VarList,
   delete[] uub;
 }
 
+#ifdef USE_GPU
 void ShellPatch::Interp_Points_GPU(
     cudaStream_t stream,
     MyList<var> *VarList,
@@ -3379,6 +3381,7 @@ void ShellPatch::Interp_Points_GPU(
   GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
   GPUManager::synchronize_stream(stream);
 }
+#endif /* USE_GPU */
 
 bool ShellPatch::Interp_One_Point(MyList<var> *VarList,
                                   double *XX, /*input global Cartesian coordinate*/
