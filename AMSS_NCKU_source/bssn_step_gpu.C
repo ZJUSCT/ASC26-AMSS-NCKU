@@ -327,6 +327,16 @@ void bssn_class::Step_GPU(int lev, int YN) {
 						Symmetry, lev, numepsh, sPp->data->sst, pre
 					);
 					cudaError_t err = cudaGetLastError();
+
+						// Mark Gamma/Ricci as GPU-modified
+						cg->mark_gpu_modified(Gamxxx->sgfn); cg->mark_gpu_modified(Gamxxy->sgfn); cg->mark_gpu_modified(Gamxxz->sgfn);
+						cg->mark_gpu_modified(Gamxyy->sgfn); cg->mark_gpu_modified(Gamxyz->sgfn); cg->mark_gpu_modified(Gamxzz->sgfn);
+						cg->mark_gpu_modified(Gamyxx->sgfn); cg->mark_gpu_modified(Gamyxy->sgfn); cg->mark_gpu_modified(Gamyxz->sgfn);
+						cg->mark_gpu_modified(Gamyyy->sgfn); cg->mark_gpu_modified(Gamyyz->sgfn); cg->mark_gpu_modified(Gamyzz->sgfn);
+						cg->mark_gpu_modified(Gamzxx->sgfn); cg->mark_gpu_modified(Gamzxy->sgfn); cg->mark_gpu_modified(Gamzxz->sgfn);
+						cg->mark_gpu_modified(Gamzyy->sgfn); cg->mark_gpu_modified(Gamzyz->sgfn); cg->mark_gpu_modified(Gamzzz->sgfn);
+						cg->mark_gpu_modified(Rxx->sgfn); cg->mark_gpu_modified(Rxy->sgfn); cg->mark_gpu_modified(Rxz->sgfn);
+						cg->mark_gpu_modified(Ryy->sgfn); cg->mark_gpu_modified(Ryz->sgfn); cg->mark_gpu_modified(Rzz->sgfn);
 					if (err != cudaSuccess) {
 						cout << "GPU SS RHS error: " << cudaGetErrorString(err) << " sst=" << sPp->data->sst << endl;
 						ERROR = 1;

@@ -1182,6 +1182,23 @@ void bssn_class::Setup_Initial_Data_Lousto()
       }
       Pp = Pp->next;
     }
+    // Move Shell initial data from CPU to GPU
+    {
+      MyList<ss_patch> *sPp2 = SH->PatL;
+      while (sPp2) {
+        MyList<Block> *BL2 = sPp2->data->blb;
+        while (BL2) {
+          Block *cg = BL2->data;
+          if (myrank == cg->rank) {
+            MyList<var> *vl = StateList;
+            while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+          }
+          if (BL2 == sPp2->data->ble) break;
+          BL2 = BL2->next;
+        }
+        sPp2 = sPp2->next;
+      }
+    }
     // dump read_in initial data
     SH->Dump_Data(StateList, 0, PhysTime, dT);
 #endif
@@ -1380,6 +1397,23 @@ void bssn_class::Setup_Initial_Data_Cao()
         BL = BL->next;
       }
       Pp = Pp->next;
+    }
+    // Move Shell initial data from CPU to GPU
+    {
+      MyList<ss_patch> *sPp2 = SH->PatL;
+      while (sPp2) {
+        MyList<Block> *BL2 = sPp2->data->blb;
+        while (BL2) {
+          Block *cg = BL2->data;
+          if (myrank == cg->rank) {
+            MyList<var> *vl = StateList;
+            while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+          }
+          if (BL2 == sPp2->data->ble) break;
+          BL2 = BL2->next;
+        }
+        sPp2 = sPp2->next;
+      }
     }
     // dump read_in initial data
     SH->Dump_Data(StateList, 0, PhysTime, dT);
@@ -1894,6 +1928,25 @@ void bssn_class::Read_Ansorg()
     delete[] Spin_here;
 
     Compute_Constraint();
+    // Sync Shell initial data to GPU before dumping
+#ifdef WithShell
+    {
+      MyList<ss_patch> *sPp = SH->PatL;
+      while (sPp) {
+        MyList<Block> *BL = sPp->data->blb;
+        while (BL) {
+          Block *cg = BL->data;
+          if (myrank == cg->rank) {
+            MyList<var> *vl = StateList;
+            while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+          }
+          if (BL == sPp->data->ble) break;
+          BL = BL->next;
+        }
+        sPp = sPp->next;
+      }
+    }
+#endif
     // dump read_in initial data
     for (int lev = 0; lev < GH->levels; lev++)
       Parallel::Dump_Data(GH->PatL[lev], DumpList, 0, PhysTime, dT);
@@ -1913,7 +1966,30 @@ void bssn_class::move_to_gpu() {
     Helper::move_to_gpu_whole(GH, myrank, SynchList_pre);
     Helper::move_to_gpu_whole(GH, myrank, SynchList_cor);
     Helper::move_to_gpu_whole(GH, myrank, ConstraintList);
-    Helper::move_to_gpu_whole(GH, myrank, DGList);       
+    Helper::move_to_gpu_whole(GH, myrank, DGList);
+#ifdef WithShell
+    // Move Shell block data from CPU to GPU
+    {
+      MyList<ss_patch> *sPp = SH->PatL;
+      while (sPp) {
+        MyList<Block> *BL = sPp->data->blb;
+        while (BL) {
+          Block *cg = BL->data;
+          if (myrank == cg->rank) {
+            MyList<var> *vl = StateList; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+            vl = RHSList; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+            vl = MiscList; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+            vl = SynchList_pre; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+            vl = SynchList_cor; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+            vl = ConstraintList; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+          }
+          if (BL == sPp->data->ble) break;
+          BL = BL->next;
+        }
+        sPp = sPp->next;
+      }
+    }
+#endif
 }
 
 void bssn_class::move_to_cpu() {
@@ -4913,14 +4989,74 @@ void bssn_class::Compute_Psi4(int lev)
     Parallel::Sync_GPU(GH->PatL[lev], DG_List, Symmetry);
 
 #ifdef WithShell
-    // ShellPatch part: copy Cartesian Rpsi4/Ipsi4 to Shell blocks
+    // ShellPatch part: compute psi4 on Shell blocks
     if (lev == 0)
     {
-        // Sync Rpsi4/Ipsi4 from Cartesian to Shell blocks
-        MyList<var> *Psi4SyncList = new MyList<var>(Rpsi4);
-        Psi4SyncList->insert(Ipsi4);
-        SH->CS_Inter_GPU(Psi4SyncList, Symmetry);
-        delete Psi4SyncList;  // destructor handles cleanup
+        // DEBUG: check if Shell block Gamma data is non-zero
+        if (myrank == 0) {
+            MyList<ss_patch> *sPdbg = SH->PatL;
+            double mv = 0;
+            while (sPdbg) {
+                MyList<Block> *bdbg = sPdbg->data->blb;
+                while (bdbg) {
+                    Block *cg = bdbg->data;
+                    if (myrank == cg->rank) {
+                        double *hd = new double[cg->shape[0]*cg->shape[1]*cg->shape[2]];
+                        GPUManager::getInstance().sync_to_cpu(hd, cg->d_fgfs[Gamxxx->sgfn],
+                            cg->shape[0]*cg->shape[1]*cg->shape[2], cg->stream);
+                        cudaStreamSynchronize(cg->stream);
+                        for (int ii = 0; ii < cg->shape[0]*cg->shape[1]*cg->shape[2]; ii++)
+                            if (fabs(hd[ii]) > mv) mv = fabs(hd[ii]);
+                        delete[] hd;
+                    }
+                    if (bdbg == sPdbg->data->ble) break;
+                    bdbg = bdbg->next;
+                }
+                sPdbg = sPdbg->next;
+            }
+            cout << "DEBUG Shell Gamma: max|Gamxxx|=" << mv << " sgfn=" << Gamxxx->sgfn << endl;
+        }
+
+        MyList<ss_patch> *sPp = SH->PatL;
+        while (sPp)
+        {
+            MyList<Block> *BL = sPp->data->blb;
+            int fngfs = sPp->data->fngfs;
+            while (BL)
+            {
+                Block *cg = BL->data;
+                if (myrank == cg->rank)
+                {
+                    gpu_getnp4_ss_launch(
+                        cg->stream,
+                        cg->shape, cg->shape_pad,
+                        cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                        cg->d_fgfs[fngfs + ShellPatch::drhodx], cg->d_fgfs[fngfs + ShellPatch::drhody], cg->d_fgfs[fngfs + ShellPatch::drhodz],
+                        cg->d_fgfs[fngfs + ShellPatch::dsigmadx], cg->d_fgfs[fngfs + ShellPatch::dsigmady], cg->d_fgfs[fngfs + ShellPatch::dsigmadz],
+                        cg->d_fgfs[fngfs + ShellPatch::dRdx], cg->d_fgfs[fngfs + ShellPatch::dRdy], cg->d_fgfs[fngfs + ShellPatch::dRdz],
+                        cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+                        cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+                        cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+                        cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+                        cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+                        cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
+                        cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
+                        cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
+                        cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
+                        cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
+                        cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
+                        cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
+                        cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
+                        cg->d_fgfs[Rpsi4->sgfn], cg->d_fgfs[Ipsi4->sgfn],
+                        Symmetry, sPp->data->sst
+                    );
+                }
+                if (BL == sPp->data->ble)
+                    break;
+                BL = BL->next;
+            }
+            sPp = sPp->next;
+        }
     }
 #endif
 
@@ -5353,6 +5489,7 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev) {
         RoutMAP = new double[7];
         double Rex = maxrex;
         for (int i = 0; i < decn; i++) {
+#ifdef WithShell
 #ifdef WithShell
             if (lev > 0 || Rex < GH->bbox[0][0][3])
             {
