@@ -12,36 +12,33 @@
 #ifdef USE_GPU
 
 // Forward declarations of GPU launch functions from fmisc_gpu.cu
-extern void gpu_global_interpind_launch(
+extern void gpu_batched_interpind_pack_launch(
     cudaStream_t stream,
-    const int ex[3], const int pex[3],
-    const double* d_f, double* d_f_int,
-    int ordn, const double SoA[3],
-    const int* d_inds, const double* d_coef, int sst
+    int num_active, int num_vars,
+    const int *d_active_indices,
+    const double *d_coef, const int *d_sind,
+    const int *d_dumyd, const int *d_ssst,
+    const int *d_src_block_idx,
+    int max_coef,
+    const unsigned long long *d_block_fgfs,
+    const int *d_block_shape, const int *d_block_shape_pad,
+    int ordn, int fngfs_pitch,
+    const double *d_SoA, const int *d_var_fgfs,
+    double *d_out
 );
 
-extern void gpu_global_interpind2d_launch(
+extern void gpu_batched_pointcopy_unpack_launch(
     cudaStream_t stream,
-    const int ex[3], const int pex[3],
-    const double* d_f, double* d_f_int,
-    int ordn, const double SoA[3],
-    const int* d_inds, const double* d_coef, int sst
-);
-
-extern void gpu_global_interpind1d_launch(
-    cudaStream_t stream,
-    const int ex[3], const int pex[3],
-    const double* d_f, double* d_f_int,
-    int ordn, const double SoA[3],
-    const int* d_inds, const double* d_coef, int sst, int dumyd
-);
-
-extern void gpu_pointcopy_cell_launch(
-    cudaStream_t stream,
-    const int ext_out[3], const int pext_out[3],
-    double* d_data_out,
-    const double llbout[3], const double uubout[3],
-    double xx, double yy, double zz, double dv
+    int num_active, int num_vars,
+    const int *d_active_indices,
+    const double *d_dst_lpox,
+    const int *d_dst_block_idx,
+    const unsigned long long *d_block_fgfs,
+    const int *d_block_shape, const int *d_block_shape_pad,
+    const double *d_block_bbox,
+    int fngfs_pitch,
+    const int *d_var_fgfs,
+    const double *d_src_buf
 );
 
 // ---------------------------------------------------------------------------
@@ -156,10 +153,11 @@ void ss_patch::Sync_GPU(MyList<var> *VarList, int Symmetry) {
 //              Used for bulk D2H in UNPACK path.
 // ---------------------------------------------------------------------------
 int ShellPatch::interdata_packer_GPU(
+    gpu_ps_cache &cache,
     double *d_data,
     int buf_size,
     MyList<pointstru> *src, MyList<pointstru> *dst,
-    int rank_in, int dir,
+    int list_rank, int rank_in, int dir,
     MyList<var> *VarLists, MyList<var> *VarListd,
     int Symmetry
 ) {
@@ -174,15 +172,20 @@ int ShellPatch::interdata_packer_GPU(
     }
 
     int size_out = 0;
-    if (!src || !dst) return size_out;
+    if (!src || !dst || cache.num_points == 0) return size_out;
 
     // Verify VarList lengths match
     MyList<var> *varls = VarLists, *varld = VarListd;
-    while (varls && varld) { varls = varls->next; varld = varld->next; }
+    int num_vars = 0;
+    while (varls && varld) { num_vars++; varls = varls->next; varld = varld->next; }
     if (varls || varld) {
         cout << "error in interdata_packer_GPU, var lists does not match." << endl;
         MPI_Abort(MPI_COMM_WORLD, 1);
     }
+    if (num_vars == 0) return 0;
+
+    // Rank base offset from cache
+    int rank_base = cache.h_rank_offsets ? cache.h_rank_offsets[list_rank] : 0;
 
     // -----------------------------------------------------------------------
     // Size-calc pass (d_data == nullptr): just count points, no GPU work.
@@ -192,13 +195,7 @@ int ShellPatch::interdata_packer_GPU(
             if ((dir == PACK && dst->data->Bg->rank == rank_in && src->data->Bg->rank == myrank) ||
                 (dir == UNPACK && src->data->Bg->rank == rank_in && dst->data->Bg->rank == myrank))
             {
-                varls = VarLists;
-                varld = VarListd;
-                while (varls && varld) {
-                    size_out += 1;
-                    varls = varls->next;
-                    varld = varld->next;
-                }
+                size_out += num_vars;
             }
             dst = dst->next;
             src = src->next;
@@ -207,173 +204,109 @@ int ShellPatch::interdata_packer_GPU(
     }
 
     // -----------------------------------------------------------------------
-    // PACK path: interpolation from source d_fgfs -> d_data buffer
+    // Phase A: Build active_indices list and variable metadata on host
+    // -----------------------------------------------------------------------
+
+    // Count matching points first
+    int num_active = 0;
+    {
+        MyList<pointstru> *s = src, *d = dst;
+        while (s && d) {
+            if ((dir == PACK && d->data->Bg->rank == rank_in && s->data->Bg->rank == myrank) ||
+                (dir == UNPACK && s->data->Bg->rank == rank_in && d->data->Bg->rank == myrank))
+                num_active++;
+            s = s->next; d = d->next;
+        }
+    }
+    if (num_active == 0) return 0;
+
+    // Build active_indices: cache_idx = rank_base + position_in_sublist
+    int *h_active = new int[num_active];
+    {
+        int idx = 0;
+        int pos = 0;
+        MyList<pointstru> *s = src, *d = dst;
+        while (s && d) {
+            if ((dir == PACK && d->data->Bg->rank == rank_in && s->data->Bg->rank == myrank) ||
+                (dir == UNPACK && s->data->Bg->rank == rank_in && d->data->Bg->rank == myrank))
+            {
+                h_active[idx++] = rank_base + pos;
+            }
+            pos++;
+            s = s->next; d = d->next;
+        }
+    }
+
+    // Upload active indices
+    int *d_active = GPUManager::getInstance().allocate_device_memory<int>(num_active);
+    GPUManager::getInstance().sync_to_gpu(h_active, d_active, num_active);
+
+    // Build variable metadata arrays
+    double *h_SoA = new double[num_vars * 3];
+    int    *h_var_fgfs = new int[num_vars];
+    {
+        varls = VarLists; varld = VarListd;
+        for (int v = 0; v < num_vars; v++) {
+            h_SoA[v * 3 + 0] = varls->data->SoA[0];
+            h_SoA[v * 3 + 1] = varls->data->SoA[1];
+            h_SoA[v * 3 + 2] = varls->data->SoA[2];
+            h_var_fgfs[v] = varls->data->sgfn;
+            varls = varls->next; varld = varld->next;
+        }
+    }
+
+    double *d_SoA = GPUManager::getInstance().allocate_device_memory<double>(num_vars * 3);
+    int    *d_var_fgfs = GPUManager::getInstance().allocate_device_memory<int>(num_vars);
+    GPUManager::getInstance().sync_to_gpu(h_SoA, d_SoA, num_vars * 3);
+    GPUManager::getInstance().sync_to_gpu(h_var_fgfs, d_var_fgfs, num_vars);
+
+    // -----------------------------------------------------------------------
+    // Phase B: Launch batched kernel
     // -----------------------------------------------------------------------
     if (dir == PACK) {
-        // Pre-allocate persistent device buffers for sind and coef.
-        // Max sizes: sind = dim ints, coef = ordn * dim doubles (3D case).
-        int *d_sind = GPUManager::getInstance().allocate_device_memory<int>(dim);
-        int coef_max = ordn * dim;
-        double *d_coef = GPUManager::getInstance().allocate_device_memory<double>(coef_max);
-
-        // Temporary host buffer for sind with 0-based conversion
-        int h_sind[dim];
-
-        while (src && dst) {
-            if (dst->data->Bg->rank == rank_in && src->data->Bg->rank == myrank) {
-                // Ensure coef/sind are computed on host for this pointstru
-                ensure_interp_coeffs(src->data);
-
-                int DIMh = (src->data->dumyd == -1) ? dim : 1;
-                Block *sBg = src->data->Bg;
-
-                // Upload sind (convert 1-based -> 0-based for GPU kernels)
-                for (int d = 0; d < dim; d++) h_sind[d] = src->data->sind[d] - 1;
-                int coef_count = ordn * DIMh;
-
-                cudaStream_t stream = sBg->stream;
-
-                GPUManager::getInstance().sync_to_gpu(h_sind, d_sind, dim, stream);
-                GPUManager::getInstance().sync_to_gpu(src->data->coef, d_coef, coef_count, stream);
-
-                // Track which streams we used so we can sync them later.
-                // We must sync this stream before reusing d_sind/d_coef
-                // for a different pointstru that may use a different stream.
-                // Within the same pointstru, all var kernels safely share
-                // d_sind/d_coef since they all run on the same stream.
-                bool need_stream_sync = false;
-
-                varls = VarLists;
-                varld = VarListd;
-                while (varls && varld) {
-                    double SoA[3] = {
-                        varls->data->SoA[0],
-                        varls->data->SoA[1],
-                        varls->data->SoA[2]
-                    };
-
-                    const double *d_src_f = sBg->d_fgfs[varls->data->sgfn];
-                    double *d_dst_val = d_data + size_out;
-
-                    switch (DIMh) {
-                    case 3:
-                        gpu_global_interpind_launch(
-                            stream,
-                            sBg->shape, sBg->shape_pad,
-                            d_src_f, d_dst_val,
-                            ordn, SoA, d_sind, d_coef, src->data->ssst
-                        );
-                        break;
-                    case 2:
-                        gpu_global_interpind2d_launch(
-                            stream,
-                            sBg->shape, sBg->shape_pad,
-                            d_src_f, d_dst_val,
-                            ordn, SoA, d_sind, d_coef, src->data->ssst
-                        );
-                        break;
-                    case 1:
-                        gpu_global_interpind1d_launch(
-                            stream,
-                            sBg->shape, sBg->shape_pad,
-                            d_src_f, d_dst_val,
-                            ordn, SoA, d_sind, d_coef, src->data->ssst, src->data->dumyd
-                        );
-                        break;
-                    default:
-                        cout << "ShellPatch::interdata_packer_GPU: not recognized DIMh = " << DIMh << endl;
-                        MPI_Abort(MPI_COMM_WORLD, 1);
-                    }
-
-                    need_stream_sync = true;
-                    size_out += 1;
-                    varls = varls->next;
-                    varld = varld->next;
-                }
-
-                // Sync this stream after all vars for this pointstru are launched.
-                // This ensures d_sind/d_coef are no longer in use before we upload
-                // new values for the next pointstru (which may use a different stream).
-                if (need_stream_sync) {
-                    GPUManager::synchronize_stream(stream);
-                }
-            } else {
-                // This pair doesn't match; just advance size_out by var count
-                varls = VarLists;
-                varld = VarListd;
-                while (varls && varld) {
-                    size_out += 1;
-                    varls = varls->next;
-                    varld = varld->next;
-                }
-            }
-            dst = dst->next;
-            src = src->next;
-        }
-
-        // One final sync per stream is done by the caller (intertransfer_GPU
-        // calls synchronize_all before MPI). No per-point sync needed here.
-
-        GPUManager::getInstance().free_device_memory(d_sind, dim);
-        GPUManager::getInstance().free_device_memory(d_coef, coef_max);
-
-        return size_out;
+        gpu_batched_interpind_pack_launch(
+            0, // use default stream
+            num_active, num_vars,
+            d_active,
+            cache.d_coef, cache.d_sind,
+            cache.d_dumyd, cache.d_ssst,
+            cache.d_src_block_idx,
+            cache.max_coef,
+            d_gpu_block_fgfs,
+            d_gpu_block_shape, d_gpu_block_shape_pad,
+            ordn, fngfs,
+            d_SoA, d_var_fgfs,
+            d_data + size_out
+        );
+    } else {
+        // UNPACK: write directly from GPU buffer to d_fgfs — no D2H!
+        gpu_batched_pointcopy_unpack_launch(
+            0,
+            num_active, num_vars,
+            d_active,
+            cache.d_dst_lpox,
+            cache.d_dst_block_idx,
+            d_gpu_block_fgfs,
+            d_gpu_block_shape, d_gpu_block_shape_pad,
+            d_gpu_block_bbox,
+            fngfs,
+            d_var_fgfs,
+            d_data + size_out
+        );
     }
 
-    // -----------------------------------------------------------------------
-    // UNPACK path: d_data buffer -> destination d_fgfs
-    //
-    // Optimization: bulk D2H copy of the entire buffer once, then iterate
-    // using host values with gpu_pointcopy_cell_launch. This avoids one
-    // D2H memcpy + stream sync per point (was ~57s, now ~0.1s for bulk).
-    // -----------------------------------------------------------------------
-    if (dir == UNPACK) {
-        // Bulk D2H copy of entire buffer
-        double *h_data = new double[buf_size];
-        // Use default stream (0) for bulk copy to ensure all prior GPU
-        // work (MPI receive, H2D for non-CUDA-aware) is complete.
-        GPUManager::getInstance().sync_to_cpu(h_data, d_data, buf_size);
+    size_out = num_active * num_vars;
 
-        while (src && dst) {
-            if (src->data->Bg->rank == rank_in && dst->data->Bg->rank == myrank) {
-                Block *dBg = dst->data->Bg;
-                cudaStream_t stream = dBg->stream;
+    // Cleanup
+    GPUManager::getInstance().free_device_memory(d_active);
+    GPUManager::getInstance().free_device_memory(d_SoA);
+    GPUManager::getInstance().free_device_memory(d_var_fgfs);
+    delete[] h_active;
+    delete[] h_SoA;
+    delete[] h_var_fgfs;
 
-                varls = VarLists;
-                varld = VarListd;
-                while (varls && varld) {
-                    double h_val = h_data[size_out];
-
-                    gpu_pointcopy_cell_launch(
-                        stream,
-                        dBg->shape, dBg->shape_pad,
-                        dBg->d_fgfs[varld->data->sgfn],
-                        dBg->bbox, dBg->bbox + dim,
-                        dst->data->lpox[0], dst->data->lpox[1], dst->data->lpox[2],
-                        h_val
-                    );
-
-                    size_out += 1;
-                    varls = varls->next;
-                    varld = varld->next;
-                }
-            } else {
-                // This pair doesn't match; advance size_out by var count
-                varls = VarLists;
-                varld = VarListd;
-                while (varls && varld) {
-                    size_out += 1;
-                    varls = varls->next;
-                    varld = varld->next;
-                }
-            }
-            dst = dst->next;
-            src = src->next;
-        }
-
-        delete[] h_data;
-        return size_out;
-    }
+    // Sync default stream so the caller's synchronize_all catches this work
+    cudaStreamSynchronize(0);
 
     return size_out;
 }
@@ -392,6 +325,10 @@ void ShellPatch::intertransfer_GPU(
     int myrank, cpusize;
     MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
+
+    // Determine which GPU cache to use based on src array
+    gpu_ps_cache &cache = (src == ss_src) ? gpu_ss_cache :
+                          (src == csatc_src) ? gpu_csatc_cache : gpu_csats_cache;
 
     MPI_Request *reqs = new MPI_Request[2 * cpusize];
     MPI_Status *stats = new MPI_Status[2 * cpusize];
@@ -420,12 +357,12 @@ void ShellPatch::intertransfer_GPU(
 
         if (node == myrank) {
             // Self-copy: PACK reads from src[myrank], UNPACK writes to dst[myrank]
-            recv_len[node] = interdata_packer_GPU(nullptr, 0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+            recv_len[node] = interdata_packer_GPU(cache, nullptr, 0, src[myrank], dst[myrank], myrank, node, PACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0)
                 rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
         } else {
             // Send: PACK from our src to send buffer
-            send_len[node] = interdata_packer_GPU(nullptr, 0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+            send_len[node] = interdata_packer_GPU(cache, nullptr, 0, src[myrank], dst[myrank], myrank, node, PACK, VarList1, VarList2, Symmetry);
             if (send_len[node] > 0) {
                 send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(send_len[node]);
 #if !MPI_CUDA_AWARE
@@ -434,7 +371,7 @@ void ShellPatch::intertransfer_GPU(
             }
 
             // Receive: UNPACK from rec buffer to our dst
-            recv_len[node] = interdata_packer_GPU(nullptr, 0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+            recv_len[node] = interdata_packer_GPU(cache, nullptr, 0, src[node], dst[node], node, node, UNPACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0) {
                 rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
 #if !MPI_CUDA_AWARE
@@ -451,10 +388,10 @@ void ShellPatch::intertransfer_GPU(
     for (int node = 0; node < cpusize; node++) {
         if (node == myrank) {
             if (recv_len[node] > 0)
-                interdata_packer_GPU(rec_data_d[node], recv_len[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+                interdata_packer_GPU(cache, rec_data_d[node], recv_len[node], src[myrank], dst[myrank], myrank, node, PACK, VarList1, VarList2, Symmetry);
         } else {
             if (send_len[node] > 0)
-                interdata_packer_GPU(send_data_d[node], send_len[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
+                interdata_packer_GPU(cache, send_data_d[node], send_len[node], src[myrank], dst[myrank], myrank, node, PACK, VarList1, VarList2, Symmetry);
         }
     }
 
@@ -502,7 +439,7 @@ void ShellPatch::intertransfer_GPU(
     // Phase 6: All UNPACK
     for (int node = 0; node < cpusize; node++) {
         if (rec_data_d[node])
-            interdata_packer_GPU(rec_data_d[node], recv_len[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+            interdata_packer_GPU(cache, rec_data_d[node], recv_len[node], src[node], dst[node], node, node, UNPACK, VarList1, VarList2, Symmetry);
     }
 
     // Phase 7: Sync + cleanup
@@ -557,6 +494,233 @@ void ShellPatch::CS_Inter_GPU(MyList<var> *VarList, int Symmetry) {
     intertransfer_GPU(csats_src, csats_dst, VarList, VarList, Symmetry);
     // Fill box then
     intertransfer_GPU(csatc_src, csatc_dst, VarList, VarList, Symmetry);
+}
+
+// ---------------------------------------------------------------------------
+// ShellPatch::build_gpu_block_table
+// Builds a GPU-resident block metadata table that maps block indices to
+// device-side d_fgfs pointers, shape, shape_pad, and bbox.
+// Called once during init. Shared by all pointstru caches.
+// ---------------------------------------------------------------------------
+void ShellPatch::build_gpu_block_table(MyList<Patch> *CPatL) {
+    int max_blocks = 0;
+    MyList<Patch> *Pp = CPatL;
+    while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { max_blocks++; b = b->next; } Pp = Pp->next; }
+    MyList<ss_patch> *sPp = PatL;
+    while (sPp) { MyList<Block> *b = sPp->data->blb; while (b) { max_blocks++; b = b->next; } sPp = sPp->next; }
+
+    Block **h_blocks = new Block *[max_blocks];
+    int *h_shape = new int[max_blocks * 3];
+    int *h_shape_pad = new int[max_blocks * 3];
+    double *h_bbox = new double[max_blocks * 6];
+    int num_blocks = 0;
+
+    auto add_block = [&](Block *b) {
+        h_blocks[num_blocks] = b;
+        for (int d = 0; d < 3; d++) {
+            h_shape[num_blocks * 3 + d] = b->shape[d];
+            h_shape_pad[num_blocks * 3 + d] = b->shape_pad[d];
+        }
+        for (int d = 0; d < 6; d++)
+            h_bbox[num_blocks * 6 + d] = b->bbox[d];
+        num_blocks++;
+    };
+
+    Pp = CPatL;
+    while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { add_block(b->data); b = b->next; } Pp = Pp->next; }
+    sPp = PatL;
+    while (sPp) { MyList<Block> *b = sPp->data->blb; while (b) { add_block(b->data); b = b->next; } sPp = sPp->next; }
+
+    gpu_num_blocks = num_blocks;
+
+    d_gpu_block_shape = GPUManager::getInstance().allocate_device_memory<int>(num_blocks * 3);
+    d_gpu_block_shape_pad = GPUManager::getInstance().allocate_device_memory<int>(num_blocks * 3);
+    d_gpu_block_bbox = GPUManager::getInstance().allocate_device_memory<double>(num_blocks * 6);
+    d_gpu_block_fgfs = GPUManager::getInstance().allocate_device_memory<unsigned long long>(num_blocks * fngfs);
+
+    GPUManager::getInstance().sync_to_gpu(h_shape, d_gpu_block_shape, num_blocks * 3);
+    GPUManager::getInstance().sync_to_gpu(h_shape_pad, d_gpu_block_shape_pad, num_blocks * 3);
+    GPUManager::getInstance().sync_to_gpu(h_bbox, d_gpu_block_bbox, num_blocks * 6);
+
+    unsigned long long *h_fgfs = new unsigned long long[num_blocks * fngfs];
+    for (int b = 0; b < num_blocks; b++)
+        for (int v = 0; v < fngfs; v++)
+            h_fgfs[b * fngfs + v] = reinterpret_cast<unsigned long long>(h_blocks[b]->d_fgfs[v]);
+    GPUManager::getInstance().sync_to_gpu(h_fgfs, d_gpu_block_fgfs, num_blocks * fngfs);
+    GPUManager::getInstance().synchronize_memory();
+
+    delete[] h_fgfs;
+    delete[] h_shape;
+    delete[] h_shape_pad;
+    delete[] h_bbox;
+    delete[] h_blocks;
+
+    if (myrank == 0)
+        cout << " ShellPatch:: GPU block table built: " << num_blocks << " blocks" << endl;
+}
+
+void ShellPatch::free_gpu_block_table() {
+    if (d_gpu_block_shape)     { GPUManager::getInstance().free_device_memory(d_gpu_block_shape); d_gpu_block_shape = nullptr; }
+    if (d_gpu_block_shape_pad) { GPUManager::getInstance().free_device_memory(d_gpu_block_shape_pad); d_gpu_block_shape_pad = nullptr; }
+    if (d_gpu_block_bbox)      { GPUManager::getInstance().free_device_memory(d_gpu_block_bbox); d_gpu_block_bbox = nullptr; }
+    if (d_gpu_block_fgfs)      { GPUManager::getInstance().free_device_memory(d_gpu_block_fgfs); d_gpu_block_fgfs = nullptr; }
+    gpu_num_blocks = 0;
+}
+
+// Helper: find block index in the block list (linear search — blocks are few)
+static int find_block_index(Block *target, Block **blocks, int num_blocks) {
+    for (int i = 0; i < num_blocks; i++)
+        if (blocks[i] == target) return i;
+    return -1; // should not happen
+}
+
+// ---------------------------------------------------------------------------
+// ShellPatch::build_gpu_pointstru_cache
+// Build persistent GPU cache for a set of pointstru lists (ss, csatc, csats).
+// Pre-computes all coef/sind, uploads them once to GPU.
+// Called once during init, after setupintintstuff.
+// ---------------------------------------------------------------------------
+void ShellPatch::build_gpu_pointstru_cache(
+    gpu_ps_cache &cache,
+    MyList<pointstru> **src_lists,
+    MyList<pointstru> **dst_lists,
+    int cpusize,
+    MyList<Patch> *CPatL)
+{
+    int ordn = 2 * ghost_width;
+    cache.ordn = ordn;
+    cache.max_coef = ordn * dim;
+
+    // Build block array for index lookup (same order as build_gpu_block_table)
+    int max_blocks = 0;
+    MyList<Patch> *Pp = CPatL;
+    while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { max_blocks++; b = b->next; } Pp = Pp->next; }
+    MyList<ss_patch> *sPp = PatL;
+    while (sPp) { MyList<Block> *b = sPp->data->blb; while (b) { max_blocks++; b = b->next; } sPp = sPp->next; }
+
+    Block **block_list = new Block *[max_blocks];
+    int block_count = 0;
+    Pp = CPatL;
+    while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { block_list[block_count++] = b->data; b = b->next; } Pp = Pp->next; }
+    sPp = PatL;
+    while (sPp) { MyList<Block> *b = sPp->data->blb; while (b) { block_list[block_count++] = b->data; b = b->next; } sPp = sPp->next; }
+
+    // Phase 1: Count total points per rank
+    int *h_rank_counts = new int[cpusize + 1];
+    h_rank_counts[0] = 0;
+    for (int r = 0; r < cpusize; r++) {
+        int cnt = 0;
+        MyList<pointstru> *ps = src_lists[r];
+        while (ps) { cnt++; ps = ps->next; }
+        h_rank_counts[r + 1] = cnt;
+    }
+    for (int r = 0; r < cpusize; r++)
+        h_rank_counts[r + 1] += h_rank_counts[r];
+    int total_points = h_rank_counts[cpusize];
+    cache.num_points = total_points;
+
+    if (total_points == 0) {
+        delete[] h_rank_counts;
+        delete[] block_list;
+        return;
+    }
+
+    // Phase 2: Allocate host arrays
+    int coef_total = total_points * cache.max_coef;
+    double *h_coef  = new double[coef_total]();
+    int    *h_sind  = new int[total_points * 3];
+    int    *h_dumyd = new int[total_points];
+    int    *h_ssst  = new int[total_points];
+    double *h_dst_lpox = new double[total_points * 3];
+    int    *h_src_block_idx = new int[total_points];
+    int    *h_dst_block_idx = new int[total_points];
+
+    // Phase 3: Fill host arrays
+    for (int r = 0; r < cpusize; r++) {
+        int base = h_rank_counts[r];
+        int idx = 0;
+        MyList<pointstru> *ps_src = src_lists[r];
+        MyList<pointstru> *ps_dst = dst_lists[r];
+        while (ps_src && ps_dst) {
+            pointstru *src = ps_src->data;
+            pointstru *dst = ps_dst->data;
+
+            ensure_interp_coeffs(src);
+
+            int DIMh = (src->dumyd == -1) ? dim : 1;
+            int coef_len = ordn * DIMh;
+
+            for (int c = 0; c < coef_len; c++)
+                h_coef[(base + idx) * cache.max_coef + c] = src->coef[c];
+
+            h_sind[(base + idx) * 3 + 0] = src->sind[0] - 1;
+            h_sind[(base + idx) * 3 + 1] = src->sind[1] - 1;
+            h_sind[(base + idx) * 3 + 2] = src->sind[2] - 1;
+
+            h_dumyd[base + idx] = src->dumyd;
+            h_ssst[base + idx]  = src->ssst;
+
+            h_dst_lpox[(base + idx) * 3 + 0] = dst->lpox[0];
+            h_dst_lpox[(base + idx) * 3 + 1] = dst->lpox[1];
+            h_dst_lpox[(base + idx) * 3 + 2] = dst->lpox[2];
+
+            // Resolve block indices
+            h_src_block_idx[base + idx] = find_block_index(src->Bg, block_list, block_count);
+            h_dst_block_idx[base + idx] = find_block_index(dst->Bg, block_list, block_count);
+
+            idx++;
+            ps_src = ps_src->next;
+            ps_dst = ps_dst->next;
+        }
+    }
+
+    // Phase 4: Upload to GPU
+    cache.d_coef = GPUManager::getInstance().allocate_device_memory<double>(coef_total);
+    cache.d_sind = GPUManager::getInstance().allocate_device_memory<int>(total_points * 3);
+    cache.d_dumyd = GPUManager::getInstance().allocate_device_memory<int>(total_points);
+    cache.d_ssst = GPUManager::getInstance().allocate_device_memory<int>(total_points);
+    cache.d_dst_lpox = GPUManager::getInstance().allocate_device_memory<double>(total_points * 3);
+    cache.d_src_block_idx = GPUManager::getInstance().allocate_device_memory<int>(total_points);
+    cache.d_dst_block_idx = GPUManager::getInstance().allocate_device_memory<int>(total_points);
+    cache.d_rank_offsets = GPUManager::getInstance().allocate_device_memory<int>(cpusize + 1);
+    cache.h_rank_offsets = h_rank_counts; // keep host copy (h_rank_counts already has the data)
+
+    GPUManager::getInstance().sync_to_gpu(h_coef, cache.d_coef, coef_total);
+    GPUManager::getInstance().sync_to_gpu(h_sind, cache.d_sind, total_points * 3);
+    GPUManager::getInstance().sync_to_gpu(h_dumyd, cache.d_dumyd, total_points);
+    GPUManager::getInstance().sync_to_gpu(h_ssst, cache.d_ssst, total_points);
+    GPUManager::getInstance().sync_to_gpu(h_dst_lpox, cache.d_dst_lpox, total_points * 3);
+    GPUManager::getInstance().sync_to_gpu(h_src_block_idx, cache.d_src_block_idx, total_points);
+    GPUManager::getInstance().sync_to_gpu(h_dst_block_idx, cache.d_dst_block_idx, total_points);
+    GPUManager::getInstance().sync_to_gpu(h_rank_counts, cache.d_rank_offsets, cpusize + 1);
+    GPUManager::getInstance().synchronize_memory();
+
+    delete[] block_list;
+    // h_rank_counts is stored as cache.h_rank_offsets — do NOT delete
+    delete[] h_coef;
+    delete[] h_sind;
+    delete[] h_dumyd;
+    delete[] h_ssst;
+    delete[] h_dst_lpox;
+    delete[] h_src_block_idx;
+    delete[] h_dst_block_idx;
+
+    if (myrank == 0)
+        cout << " ShellPatch:: GPU pointstru cache built: " << total_points
+             << " points across " << cpusize << " ranks" << endl;
+}
+
+void ShellPatch::free_gpu_pointstru_cache(gpu_ps_cache &cache) {
+    if (cache.d_coef)          { GPUManager::getInstance().free_device_memory(cache.d_coef); cache.d_coef = nullptr; }
+    if (cache.d_sind)          { GPUManager::getInstance().free_device_memory(cache.d_sind); cache.d_sind = nullptr; }
+    if (cache.d_dumyd)         { GPUManager::getInstance().free_device_memory(cache.d_dumyd); cache.d_dumyd = nullptr; }
+    if (cache.d_ssst)          { GPUManager::getInstance().free_device_memory(cache.d_ssst); cache.d_ssst = nullptr; }
+    if (cache.d_dst_lpox)      { GPUManager::getInstance().free_device_memory(cache.d_dst_lpox); cache.d_dst_lpox = nullptr; }
+    if (cache.d_src_block_idx) { GPUManager::getInstance().free_device_memory(cache.d_src_block_idx); cache.d_src_block_idx = nullptr; }
+    if (cache.d_dst_block_idx) { GPUManager::getInstance().free_device_memory(cache.d_dst_block_idx); cache.d_dst_block_idx = nullptr; }
+    if (cache.d_rank_offsets)  { GPUManager::getInstance().free_device_memory(cache.d_rank_offsets); cache.d_rank_offsets = nullptr; }
+    if (cache.h_rank_offsets)  { delete[] cache.h_rank_offsets; cache.h_rank_offsets = nullptr; }
+    cache.num_points = 0;
 }
 
 #endif // USE_GPU

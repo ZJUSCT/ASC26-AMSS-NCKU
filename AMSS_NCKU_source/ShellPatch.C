@@ -570,6 +570,13 @@ ShellPatch::~ShellPatch()
   delete[] csats_src;
   delete[] csats_dst;
 
+#ifdef USE_GPU
+  free_gpu_pointstru_cache(gpu_ss_cache);
+  free_gpu_pointstru_cache(gpu_csatc_cache);
+  free_gpu_pointstru_cache(gpu_csats_cache);
+  free_gpu_block_table();
+#endif
+
   while (PatL)
   {
     ss_patch *sPp = PatL->data;
@@ -1808,6 +1815,183 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
     DH[i] = getdX(i);
   }
 
+  // Build spatial hash for fast Cartesian block lookup.
+  // Maps (x,y,z) -> list of Cartesian blocks that cover that region.
+  // Uses a uniform 3D grid.
+  const int GRID_RES = 32;
+  // Count total Cartesian blocks
+  int total_cart_blocks = 0;
+  Pp = CPatL;
+  while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { total_cart_blocks++; b = b->next; } Pp = Pp->next; }
+  // Collect blocks, their patches, and compute global bounding box
+  Block **cart_blocks = new Block *[total_cart_blocks];
+  Patch **cart_patches = new Patch *[total_cart_blocks];
+  double gmin[3] = {1e100, 1e100, 1e100};
+  double gmax[3] = {-1e100, -1e100, -1e100};
+  int cb_idx = 0;
+  Pp = CPatL;
+  while (Pp) {
+      MyList<Block> *b = Pp->data->blb;
+      while (b) {
+          cart_blocks[cb_idx] = b->data;
+          cart_patches[cb_idx] = Pp->data;
+          for (int d = 0; d < 3; d++) {
+              double lo = b->data->bbox[d];
+              double hi = b->data->bbox[dim + d];
+              if (lo < gmin[d]) gmin[d] = lo;
+              if (hi > gmax[d]) gmax[d] = hi;
+          }
+          cb_idx++;
+          b = b->next;
+      }
+      Pp = Pp->next;
+  }
+  // Build uniform 3D grid hash
+  double gsize[3];
+  for (int d = 0; d < 3; d++) {
+      gsize[d] = (gmax[d] - gmin[d]) / GRID_RES;
+      if (gsize[d] < 1e-10) gsize[d] = 1.0;
+  }
+  // For each grid cell, store list of block indices
+  int max_blocks_per_cell = total_cart_blocks / (GRID_RES * GRID_RES) * 8 + 8;
+  int *cell_counts = new int[GRID_RES * GRID_RES * GRID_RES]();
+  int **cell_blocks = new int *[GRID_RES * GRID_RES * GRID_RES];
+  for (int i = 0; i < GRID_RES * GRID_RES * GRID_RES; i++)
+      cell_blocks[i] = new int[max_blocks_per_cell];
+  // Assign blocks to cells
+  for (int bi = 0; bi < total_cart_blocks; bi++) {
+      Block *b = cart_blocks[bi];
+      int ci0 = (int)((b->bbox[0] - gmin[0]) / gsize[0]);
+      int cj0 = (int)((b->bbox[1] - gmin[1]) / gsize[1]);
+      int ck0 = (int)((b->bbox[2] - gmin[2]) / gsize[2]);
+      int ci1 = (int)((b->bbox[dim + 0] - gmin[0]) / gsize[0]);
+      int cj1 = (int)((b->bbox[dim + 1] - gmin[1]) / gsize[1]);
+      int ck1 = (int)((b->bbox[dim + 2] - gmin[2]) / gsize[2]);
+      if (ci0 < 0) ci0 = 0; if (ci1 >= GRID_RES) ci1 = GRID_RES - 1;
+      if (cj0 < 0) cj0 = 0; if (cj1 >= GRID_RES) cj1 = GRID_RES - 1;
+      if (ck0 < 0) ck0 = 0; if (ck1 >= GRID_RES) ck1 = GRID_RES - 1;
+      for (int ck = ck0; ck <= ck1; ck++)
+      for (int cj = cj0; cj <= cj1; cj++)
+      for (int ci = ci0; ci <= ci1; ci++) {
+          int cell = (ck * GRID_RES + cj) * GRID_RES + ci;
+          if (cell_counts[cell] < max_blocks_per_cell)
+              cell_blocks[cell][cell_counts[cell]++] = bi;
+      }
+  }
+  if (myrank == 0)
+      cout << " ShellPatch:: spatial hash built: " << total_cart_blocks << " blocks in " << GRID_RES << "^3 grid" << endl;
+
+  // Lambda: fast Cartesian block lookup using spatial hash + pre-stored patches.
+  auto find_cart_block = [&](MyList<pointstru> *&psul, int tsst, int rank_in, double px, double py, double pz) -> bool {
+      int ci = (int)((px - gmin[0]) / gsize[0]);
+      int cj = (int)((py - gmin[1]) / gsize[1]);
+      int ck = (int)((pz - gmin[2]) / gsize[2]);
+      if (ci < 0 || ci >= GRID_RES || cj < 0 || cj >= GRID_RES || ck < 0 || ck >= GRID_RES) return false;
+      int cell = (ck * GRID_RES + cj) * GRID_RES + ci;
+      for (int nb = 0; nb < cell_counts[cell]; nb++) {
+          int bi = cell_blocks[cell][nb];
+          Block *Bg = cart_blocks[bi];
+          Patch *ownerPatch = cart_patches[bi];
+          if (Bg->rank != rank_in) continue;
+          double llb[3], uub[3];
+          for (int j = 0; j < dim; j++) {
+              if (feq(Bg->bbox[j], ownerPatch->bbox[j], CDH[j] / 2))
+                  llb[j] = Bg->bbox[j];
+              else
+#ifdef Vertex
+                  llb[j] = Bg->bbox[j] + (ghost_width - 1) * CDH[j];
+#else
+                  llb[j] = Bg->bbox[j] + ghost_width * CDH[j];
+#endif
+              if (feq(Bg->bbox[dim + j], ownerPatch->bbox[dim + j], CDH[j] / 2))
+                  uub[j] = Bg->bbox[dim + j];
+              else
+                  uub[j] = Bg->bbox[dim + j] - ghost_width * CDH[j];
+          }
+          if (px > llb[0] - 0.0001 * CDH[0] && px < uub[0] + 0.0001 * CDH[0] &&
+              py > llb[1] - 0.0001 * CDH[1] && py < uub[1] + 0.0001 * CDH[1] &&
+              pz > llb[2] - 0.0001 * CDH[2] && pz < uub[2] + 0.0001 * CDH[2]) {
+              MyList<pointstru> *ps = new MyList<pointstru>;
+              ps->data = new pointstru;
+              ps->data->Bg = Bg;
+              ps->data->gpox[0] = px; ps->data->gpox[1] = py; ps->data->gpox[2] = pz;
+              ps->data->lpox[0] = px; ps->data->lpox[1] = py; ps->data->lpox[2] = pz;
+              ps->data->ssst = -1;
+              ps->data->tsst = tsst;
+              ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
+              ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
+              if (psul) psul->catList(ps); else psul = ps;
+              return true;
+          }
+      }
+      return false;
+  };
+
+  // Lambda: shell patch lookup (ssyn=true, uses original prolongpointstru logic)
+  // This is fast since there are only 6 shell patches.
+  auto find_shell_block = [&](MyList<pointstru> *&psul, int tsst, int rank_in, double px, double py, double pz) -> bool {
+      int sst;
+      double lx, ly, lz;
+      getlocalpox(px, py, pz, sst, lx, ly, lz);
+      MyList<ss_patch> *sPp_local = PatL;
+      while (sPp_local) {
+          if (sPp_local->data->sst == sst) {
+              MyList<Block> *Bgl = sPp_local->data->blb;
+              while (Bgl) {
+                  Block *Bg = Bgl->data;
+                  if (Bg->rank == rank_in) {
+                      double llb[3], uub[3];
+                      for (int j = 0; j < 2; j++) {
+                          if (feq(Bg->bbox[j], -PI / 4 - overghost * DH[j], DH[j] / 2))
+                              llb[j] = -PI / 4;
+                          else if (feq(Bg->bbox[j], sPp_local->data->bbox[j], DH[j] / 2))
+                              llb[j] = Bg->bbox[j];
+#ifdef Vertex
+                          else llb[j] = Bg->bbox[j] + (ghost_width - 1) * DH[j];
+#else
+                          else llb[j] = Bg->bbox[j] + ghost_width * DH[j];
+#endif
+                          if (feq(Bg->bbox[dim + j], PI / 4 + overghost * DH[j], DH[j] / 2))
+                              uub[j] = PI / 4;
+                          else if (feq(Bg->bbox[dim + j], sPp_local->data->bbox[dim + j], DH[j] / 2))
+                              uub[j] = Bg->bbox[dim + j];
+                          else uub[j] = Bg->bbox[dim + j] - ghost_width * DH[j];
+                      }
+                      if (feq(Bg->bbox[2], sPp_local->data->bbox[2], DH[2] / 2))
+                          llb[2] = Bg->bbox[2];
+#ifdef Vertex
+                      else llb[2] = Bg->bbox[2] + (ghost_width - 1) * DH[2];
+#else
+                      else llb[2] = Bg->bbox[2] + ghost_width * DH[2];
+#endif
+                      if (feq(Bg->bbox[dim + 2], sPp_local->data->bbox[dim + 2], DH[2] / 2))
+                          uub[2] = Bg->bbox[dim + 2];
+                      else uub[2] = Bg->bbox[dim + 2] - ghost_width * DH[2];
+                      if (lx > llb[0] - 0.0001 * DH[0] && lx < uub[0] + 0.0001 * DH[0] &&
+                          ly > llb[1] - 0.0001 * DH[1] && ly < uub[1] + 0.0001 * DH[1] &&
+                          lz > llb[2] - 0.0001 * DH[2] && lz < uub[2] + 0.0001 * DH[2]) {
+                          MyList<pointstru> *ps = new MyList<pointstru>;
+                          ps->data = new pointstru;
+                          ps->data->Bg = Bg;
+                          ps->data->gpox[0] = px; ps->data->gpox[1] = py; ps->data->gpox[2] = pz;
+                          ps->data->lpox[0] = lx; ps->data->lpox[1] = ly; ps->data->lpox[2] = lz;
+                          ps->data->ssst = sPp_local->data->sst;
+                          ps->data->tsst = tsst;
+                          ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
+                          ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
+                          if (psul) psul->catList(ps); else psul = ps;
+                          return true;
+                      }
+                  }
+                  if (Bgl == sPp_local->data->ble) break;
+                  Bgl = Bgl->next;
+              }
+          }
+          sPp_local = sPp_local->next;
+      }
+      return false;
+  };
+
   for (int i = 0; i < cpusize; i++)
   {
     ss_src[i] = 0;
@@ -1821,34 +2005,41 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
   sPp = PatL;
   while (sPp)
   {
-    for (int iz = 0; iz < sPp->data->shape[2]; iz++)
-      for (int is = 0; is < sPp->data->shape[1]; is++)
-        for (int ir = 0; ir < sPp->data->shape[0]; ir++)
+    int sh0 = sPp->data->shape[0];
+    int sh1 = sPp->data->shape[1];
+    int sh2 = sPp->data->shape[2];
+    double bbox0 = sPp->data->bbox[0];
+    double bbox1 = sPp->data->bbox[1];
+    double bbox2 = sPp->data->bbox[2];
+    int sst = sPp->data->sst;
+    double DH0 = DH[0], DH1 = DH[1], DH2 = DH[2];
+    double limit_z = bbox2 + (SC_width + 0.0001) * DH2;
+    double ang_lim_x = PI / 4 + (overghost - ghost_width - 0.0001) * DH0;
+    double ang_lim_y = PI / 4 + (overghost - ghost_width - 0.0001) * DH1;
+
+#pragma omp parallel for schedule(static)
+    for (int iz = 0; iz < sh2; iz++)
+      for (int is = 0; is < sh1; is++)
+        for (int ir = 0; ir < sh0; ir++)
         {
+          double x, y, z;
 #ifdef Vertex
-#ifdef Cell
-#error Both Cell and Vertex are defined
-#endif
-          x = sPp->data->bbox[0] + ir * DH[0];
-          y = sPp->data->bbox[1] + is * DH[1];
-          z = sPp->data->bbox[2] + iz * DH[2];
+          x = bbox0 + ir * DH0;
+          y = bbox1 + is * DH1;
+          z = bbox2 + iz * DH2;
 #else
-#ifdef Cell
-          x = sPp->data->bbox[0] + (ir + 0.5) * DH[0];
-          y = sPp->data->bbox[1] + (is + 0.5) * DH[1];
-          z = sPp->data->bbox[2] + (iz + 0.5) * DH[2];
-#else
-#error Not define Vertex nor Cell
+          x = bbox0 + (ir + 0.5) * DH0;
+          y = bbox1 + (is + 0.5) * DH1;
+          z = bbox2 + (iz + 0.5) * DH2;
 #endif
-#endif
-          if (z < sPp->data->bbox[2] + (SC_width + 0.0001) * DH[2])
+          if (z < limit_z)
           {
             double gx, gy, gz;
-            getglobalpox(gx, gy, gz, sPp->data->sst, x, y, z);
+            getglobalpox(gx, gy, gz, sst, x, y, z);
             bool flag = false;
             for (int i = 0; i < cpusize; i++)
             {
-              flag = prolongpointstru(csats_src[i], false, sPp->data->sst, PatL, DH, CPatL, CDH, gx, gy, gz, Symmetry, i);
+              flag = find_cart_block(csats_src[i], sst, i, gx, gy, gz);
               if (flag)
                 break;
             }
@@ -1858,23 +2049,21 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
               if (myrank == 0)
               {
                 cout << "ShellPatch::prolongpointstru fail to find cardisian source point for" << endl;
-                cout << "sst = " << sPp->data->sst << " lx,ly,lz = " << x << "," << y << "," << z << endl;
+                cout << "sst = " << sst << " lx,ly,lz = " << x << "," << y << "," << z << endl;
                 cout << "x,y,z = " << gx << "," << gy << "," << gz << endl;
                 MPI_Abort(MPI_COMM_WORLD, 1);
               }
             }
           }
-          //	       else if(x<-PI/4-(overghost-ghost_width-0.0001)*DH[0] || x>PI/4+(overghost-ghost_width-0.0001)*DH[0] ||
-          //	               y<-PI/4-(overghost-ghost_width-0.0001)*DH[1] || y>PI/4+(overghost-ghost_width-0.0001)*DH[1]   ) //0.0001 is for vertex center
-          if (x < -PI / 4 - (overghost - ghost_width - 0.0001) * DH[0] || x > PI / 4 + (overghost - ghost_width - 0.0001) * DH[0] ||
-              y < -PI / 4 - (overghost - ghost_width - 0.0001) * DH[1] || y > PI / 4 + (overghost - ghost_width - 0.0001) * DH[1])
+          if (x < -ang_lim_x || x > ang_lim_x ||
+              y < -ang_lim_y || y > ang_lim_y)
           {
             double gx, gy, gz;
-            getglobalpox(gx, gy, gz, sPp->data->sst, x, y, z);
+            getglobalpox(gx, gy, gz, sst, x, y, z);
             bool flag = false;
             for (int i = 0; i < cpusize; i++)
             {
-              flag = prolongpointstru(ss_src[i], true, sPp->data->sst, PatL, DH, CPatL, CDH, gx, gy, gz, Symmetry, i);
+              flag = find_shell_block(ss_src[i], sst, i, gx, gy, gz);
               if (flag)
                 break;
             }
@@ -1883,8 +2072,8 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
               if (myrank == 0)
               {
                 cout << "ShellPatch::prolongpointstru fail to find shell source point for" << endl;
-                cout << "sst = " << sPp->data->sst << " lx,ly,lz = " << x << "," << y << "," << z << endl;
-                if (sPp->data->sst == -1)
+                cout << "sst = " << sst << " lx,ly,lz = " << x << "," << y << "," << z << endl;
+                if (sst == -1)
                   cout << "your angular resolution for shell is too coarse?" << endl;
                 MPI_Abort(MPI_COMM_WORLD, 1);
               }
@@ -1913,58 +2102,89 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
         llb[j] = Pp->data->bbox[j] + (CS_width + 0.0001) * CDH[j];
       uub[j] = Pp->data->bbox[dim + j] - (CS_width + 0.0001) * CDH[j];
     }
-    for (int iz = 0; iz < Pp->data->shape[2]; iz++)
-      for (int iy = 0; iy < Pp->data->shape[1]; iy++)
-        for (int ix = 0; ix < Pp->data->shape[0]; ix++)
-        {
+    // Iterate only boundary layers (CS_width thick) instead of all grid points.
+    // This reduces iteration count by ~50% for typical AMR blocks.
+    int sx = Pp->data->shape[0];
+    int sy = Pp->data->shape[1];
+    int sz = Pp->data->shape[2];
+
+    // Pre-compute boundary index ranges for each dimension
+    int x_lo = 0, x_hi = sx;
+    int y_lo = 0, y_hi = sy;
+    int z_lo = 0, z_hi = sz;
+
+    // Convert llb/uub back to zero-based index ranges
+    // For Cell: x = bbox + (i+0.5)*h, boundary when x < llb or x > uub
+    // llb = bbox + CS_width*h → boundary i < CS_width
+    // uub = bbox_end - CS_width*h → boundary i >= sx - CS_width
 #ifdef Vertex
-#ifdef Cell
-#error Both Cell and Vertex are defined
-#endif
-          x = Pp->data->bbox[0] + ix * CDH[0];
-          y = Pp->data->bbox[1] + iy * CDH[1];
-          z = Pp->data->bbox[2] + iz * CDH[2];
+    x_lo = (int)((llb[0] - Pp->data->bbox[0]) / CDH[0] + 0.5);
+    x_hi = (int)((uub[0] - Pp->data->bbox[0]) / CDH[0] + 0.5) + 1;
+    y_lo = (int)((llb[1] - Pp->data->bbox[1]) / CDH[1] + 0.5);
+    y_hi = (int)((uub[1] - Pp->data->bbox[1]) / CDH[1] + 0.5) + 1;
+    z_lo = (int)((llb[2] - Pp->data->bbox[2]) / CDH[2] + 0.5);
+    z_hi = (int)((uub[2] - Pp->data->bbox[2]) / CDH[2] + 0.5) + 1;
 #else
-#ifdef Cell
-          x = Pp->data->bbox[0] + (ix + 0.5) * CDH[0];
-          y = Pp->data->bbox[1] + (iy + 0.5) * CDH[1];
-          z = Pp->data->bbox[2] + (iz + 0.5) * CDH[2];
+    x_lo = CS_width;
+    x_hi = sx - CS_width;
+    y_lo = CS_width;
+    y_hi = sy - CS_width;
+    z_lo = CS_width;
+    z_hi = sz - CS_width;
+#endif
+    if (x_lo < 0) x_lo = 0; if (x_hi > sx) x_hi = sx;
+    if (y_lo < 0) y_lo = 0; if (y_hi > sy) y_hi = sy;
+    if (z_lo < 0) z_lo = 0; if (z_hi > sz) z_hi = sz;
+
+    // Helper lambda to process one boundary point
+    auto process_boundary_point = [&](int ix, int iy, int iz) {
+#ifdef Vertex
+          double x = Pp->data->bbox[0] + ix * CDH[0];
+          double y = Pp->data->bbox[1] + iy * CDH[1];
+          double z = Pp->data->bbox[2] + iz * CDH[2];
 #else
-#error Not define Vertex nor Cell
+          double x = Pp->data->bbox[0] + (ix + 0.5) * CDH[0];
+          double y = Pp->data->bbox[1] + (iy + 0.5) * CDH[1];
+          double z = Pp->data->bbox[2] + (iz + 0.5) * CDH[2];
 #endif
-#endif
-          if (x < llb[0] || x > uub[0] ||
-              y < llb[1] || y > uub[1] ||
-              z < llb[2] || z > uub[2])
+          int sst;
+          double lx, ly, lz;
+          bool flag = false;
+          getlocalpox(x, y, z, sst, lx, ly, lz);
+          if (lz >= Rrange[0] - 0.0001 * DH[2] && lz <= Rrange[1] + 0.0001 * DH[2])
           {
-            int sst;
-            double lx, ly, lz;
-            bool flag = false;
-            getlocalpox(x, y, z, sst, lx, ly, lz);
-            // Skip points whose radius is outside the Shell's radial range.
-            // This happens at the corners of the Cartesian box where the
-            // Cartesian coordinate exceeds the inner boundary threshold
-            // but the radial distance is still below the Shell's inner radius.
-            if (lz >= Rrange[0] - 0.0001 * DH[2] && lz <= Rrange[1] + 0.0001 * DH[2])
+            for (int i = 0; i < cpusize; i++)
             {
-              for (int i = 0; i < cpusize; i++)
-              {
-                flag = prolongpointstru(csatc_src[i], true, -1, PatL, DH, CPatL, CDH, x, y, z, Symmetry, i);
-                if (flag)
-                  break;
-              }
-              if (!flag)
-              {
-                if (myrank == 0)
-                {
-                  cout << "ShellPatch::prolongpointstru fail to find shell source point for" << endl;
-                  cout << "sst = -1, x,y,z = " << x << "," << y << "," << z << endl;
-                  MPI_Abort(MPI_COMM_WORLD, 1);
-                }
+              flag = prolongpointstru(csatc_src[i], true, -1, PatL, DH, CPatL, CDH, x, y, z, Symmetry, i);
+              if (flag) break;
+            }
+            if (!flag) {
+              if (myrank == 0) {
+                cout << "ShellPatch::prolongpointstru fail to find shell source point for" << endl;
+                MPI_Abort(MPI_COMM_WORLD, 1);
               }
             }
           }
-        }
+    };
+
+    // X-face boundaries: ix in [0,x_lo) or [x_hi,sx)
+    for (int iz = z_lo; iz < z_hi; iz++)
+      for (int iy = y_lo; iy < y_hi; iy++) {
+        for (int ix = 0; ix < x_lo; ix++) process_boundary_point(ix, iy, iz);
+        for (int ix = x_hi; ix < sx; ix++) process_boundary_point(ix, iy, iz);
+      }
+    // Y-face boundaries (excluding x-face overlaps): iy in [0,y_lo) or [y_hi,sy)
+    for (int iz = z_lo; iz < z_hi; iz++)
+      for (int ix = x_lo; ix < x_hi; ix++) {
+        for (int iy = 0; iy < y_lo; iy++) process_boundary_point(ix, iy, iz);
+        for (int iy = y_hi; iy < sy; iy++) process_boundary_point(ix, iy, iz);
+      }
+    // Z-face boundaries (excluding x,y-face overlaps): iz in [0,z_lo) or [z_hi,sz)
+    for (int iy = y_lo; iy < y_hi; iy++)
+      for (int ix = x_lo; ix < x_hi; ix++) {
+        for (int iz = 0; iz < z_lo; iz++) process_boundary_point(ix, iy, iz);
+        for (int iz = z_hi; iz < sz; iz++) process_boundary_point(ix, iy, iz);
+      }
     Pp = Pp->next;
   }
   if (myrank == 0)
@@ -1984,7 +2204,41 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
     while (ps)
     {
       ts = ps->next;
-      prolongpointstru(csatc_dst[i], PatL, DH, CPatL, CDH, ps); // ps may be insterted more here
+      // Use hash for Cartesian destination lookup (fast O(1) instead of O(N_blocks))
+      {
+        double gx = ps->data->gpox[0], gy = ps->data->gpox[1], gz = ps->data->gpox[2];
+        int ci = (int)((gx - gmin[0]) / gsize[0]);
+        int cj = (int)((gy - gmin[1]) / gsize[1]);
+        int ck = (int)((gz - gmin[2]) / gsize[2]);
+        if (ci >= 0 && ci < GRID_RES && cj >= 0 && cj < GRID_RES && ck >= 0 && ck < GRID_RES) {
+            int cell = (ck * GRID_RES + cj) * GRID_RES + ci;
+            for (int nb = 0; nb < cell_counts[cell]; nb++) {
+                int bi = cell_blocks[cell][nb];
+                Block *Bg = cart_blocks[bi];
+                double llb[3], uub[3];
+                for (int d = 0; d < dim; d++) {
+                    llb[d] = Bg->bbox[d];
+                    uub[d] = Bg->bbox[dim + d];
+                }
+                if (gx > llb[0] - 0.1 * CDH[0] && gx < uub[0] + 0.1 * CDH[0] &&
+                    gy > llb[1] - 0.1 * CDH[1] && gy < uub[1] + 0.1 * CDH[1] &&
+                    gz > llb[2] - 0.1 * CDH[2] && gz < uub[2] + 0.1 * CDH[2]) {
+                    MyList<pointstru> *psd = new MyList<pointstru>;
+                    psd->data = new pointstru;
+                    psd->next = 0;
+                    for (int d = 0; d < dim; d++) psd->data->gpox[d] = ps->data->gpox[d];
+                    psd->data->lpox[0] = gx; psd->data->lpox[1] = gy; psd->data->lpox[2] = gz;
+                    psd->data->ssst = ps->data->ssst;
+                    psd->data->tsst = -1;
+                    psd->data->dumyd = getdumydimension(psd->data->tsst, psd->data->ssst);
+                    psd->data->Bg = Bg;
+                    psd->data->coef = 0; psd->data->sind = 0;
+                    if (csatc_dst[i]) csatc_dst[i]->catList(psd); else csatc_dst[i] = psd;
+                    break; // only first matching block (same as original prolongpointstru)
+                }
+            }
+        }
+      }
       ps = ts;
     }
     ps = csats_src[i];

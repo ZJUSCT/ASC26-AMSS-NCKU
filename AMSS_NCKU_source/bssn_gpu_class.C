@@ -683,6 +683,12 @@ void bssn_class::Initialize()
   SH->Dump_xyz(0, 0, 1);
   SH->setupintintstuff(nprocs, GH->PatL[0], Symmetry);
 
+  // Build persistent GPU caches for batched interpolation
+  SH->build_gpu_block_table(GH->PatL[0]);
+  SH->build_gpu_pointstru_cache(SH->gpu_ss_cache, SH->ss_src, SH->ss_dst, nprocs, GH->PatL[0]);
+  SH->build_gpu_pointstru_cache(SH->gpu_csatc_cache, SH->csatc_src, SH->csatc_dst, nprocs, GH->PatL[0]);
+  SH->build_gpu_pointstru_cache(SH->gpu_csats_cache, SH->csats_src, SH->csats_dst, nprocs, GH->PatL[0]);
+
   if (checkrun)
     CheckPoint->readcheck_sh(SH, myrank);
 #else
