@@ -1882,6 +1882,25 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
   if (myrank == 0)
       cout << " ShellPatch:: spatial hash built: " << total_cart_blocks << " blocks in " << GRID_RES << "^3 grid" << endl;
 
+  // Build flat arrays for shell patch blocks (fast Phase 3 destination search)
+  int total_shell_blocks = 0;
+  sPp = PatL;
+  while (sPp) { MyList<Block> *b = sPp->data->blb; while (b) { total_shell_blocks++; b = b->next; } sPp = sPp->next; }
+  Block **shell_blocks = new Block *[total_shell_blocks];
+  int    *shell_block_sst = new int[total_shell_blocks];
+  int sb_idx = 0;
+  sPp = PatL;
+  while (sPp) {
+      MyList<Block> *b = sPp->data->blb;
+      while (b) {
+          shell_blocks[sb_idx] = b->data;
+          shell_block_sst[sb_idx] = sPp->data->sst;
+          sb_idx++;
+          b = b->next;
+      }
+      sPp = sPp->next;
+  }
+
   // Lambda: fast Cartesian block lookup using spatial hash + pre-stored patches.
   auto find_cart_block = [&](MyList<pointstru> *&psul, int tsst, int rank_in, double px, double py, double pz) -> bool {
       int ci = (int)((px - gmin[0]) / gsize[0]);
@@ -1921,7 +1940,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
               ps->data->tsst = tsst;
               ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
               ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
-              if (psul) psul->catList(ps); else psul = ps;
+              if (psul) { ps->next = psul; psul = ps; } else psul = ps;  // O(1) prepend
               return true;
           }
       }
@@ -1980,7 +1999,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
                           ps->data->tsst = tsst;
                           ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
                           ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
-                          if (psul) psul->catList(ps); else psul = ps;
+                          if (psul) { ps->next = psul; psul = ps; } else psul = ps;  // O(1) prepend
                           return true;
                       }
                   }
@@ -2084,7 +2103,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
     sPp = sPp->next;
   }
   if (myrank == 0)
-    cout << " ShellPatch::setup interpatch interpolation stuffs ss_src completes" << endl;
+    cout << " ShellPatch::setup interpatch interpolation stuffs ss_src completes [" << MPI_Wtime()-t_start << "s]" << endl;
 
 #ifdef USE_GPU
   // GPU-accelerated Phase 2: Cartesian boundary point processing
@@ -2194,59 +2213,89 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
   }
 #endif // USE_GPU else branch for Phase 2
   if (myrank == 0)
-    cout << " ShellPatch::setup interpatch interpolation stuffs csatc_src and csats_src completes" << endl;
+    cout << " ShellPatch::setup interpatch interpolation stuffs csatc_src and csats_src completes [" << MPI_Wtime()-t_start << "s]" << endl;
 
   for (int i = 0; i < cpusize; i++)
   {
+    // Build ss_dst[i] using O(1) tail-pointer append (catList is O(N²)!)
+    MyList<pointstru> *ss_new_head = 0, *ss_new_tail = 0;
     ps = ss_src[i];
     while (ps)
     {
       ts = ps->next;
-      prolongpointstru(ss_dst[i], PatL, DH, CPatL, CDH, ps); // ps may be insterted more here
-      ps = ts;
-    }
-
-    ps = csatc_src[i];
-    while (ps)
-    {
-      ts = ps->next;
-      // Use hash for Cartesian destination lookup (fast O(1) instead of O(N_blocks))
-      {
-        double gx = ps->data->gpox[0], gy = ps->data->gpox[1], gz = ps->data->gpox[2];
-        int ci = (int)((gx - gmin[0]) / gsize[0]);
-        int cj = (int)((gy - gmin[1]) / gsize[1]);
-        int ck = (int)((gz - gmin[2]) / gsize[2]);
-        if (ci >= 0 && ci < GRID_RES && cj >= 0 && cj < GRID_RES && ck >= 0 && ck < GRID_RES) {
-            int cell = (ck * GRID_RES + cj) * GRID_RES + ci;
-            for (int nb = 0; nb < cell_counts[cell]; nb++) {
-                int bi = cell_blocks[cell][nb];
-                Block *Bg = cart_blocks[bi];
-                double llb[3], uub[3];
-                for (int d = 0; d < dim; d++) {
-                    llb[d] = Bg->bbox[d];
-                    uub[d] = Bg->bbox[dim + d];
-                }
-                if (gx > llb[0] - 0.1 * CDH[0] && gx < uub[0] + 0.1 * CDH[0] &&
-                    gy > llb[1] - 0.1 * CDH[1] && gy < uub[1] + 0.1 * CDH[1] &&
-                    gz > llb[2] - 0.1 * CDH[2] && gz < uub[2] + 0.1 * CDH[2]) {
-                    MyList<pointstru> *psd = new MyList<pointstru>;
-                    psd->data = new pointstru;
-                    psd->next = 0;
-                    for (int d = 0; d < dim; d++) psd->data->gpox[d] = ps->data->gpox[d];
-                    psd->data->lpox[0] = gx; psd->data->lpox[1] = gy; psd->data->lpox[2] = gz;
-                    psd->data->ssst = ps->data->ssst;
-                    psd->data->tsst = -1;
-                    psd->data->dumyd = getdumydimension(psd->data->tsst, psd->data->ssst);
-                    psd->data->Bg = Bg;
-                    psd->data->coef = 0; psd->data->sind = 0;
-                    if (csatc_dst[i]) csatc_dst[i]->catList(psd); else csatc_dst[i] = psd;
-                    break; // only first matching block (same as original prolongpointstru)
-                }
-            }
+      double lx, ly, lz;
+      getlocalpoxsst(ps->data->gpox[0], ps->data->gpox[1], ps->data->gpox[2],
+                     ps->data->tsst, lx, ly, lz);
+      for (int sb = 0; sb < total_shell_blocks; sb++) {
+        if (shell_block_sst[sb] == ps->data->tsst) {
+          Block *Bg = shell_blocks[sb];
+          if (lx > Bg->bbox[0] - 0.1 * DH[0] && lx < Bg->bbox[3] + 0.1 * DH[0] &&
+              ly > Bg->bbox[1] - 0.1 * DH[1] && ly < Bg->bbox[4] + 0.1 * DH[1] &&
+              lz > Bg->bbox[2] - 0.1 * DH[2] && lz < Bg->bbox[5] + 0.1 * DH[2]) {
+            MyList<pointstru> *psd = new MyList<pointstru>;
+            psd->data = new pointstru;
+            psd->next = 0;
+            for (int d = 0; d < dim; d++) psd->data->gpox[d] = ps->data->gpox[d];
+            psd->data->lpox[0] = lx; psd->data->lpox[1] = ly; psd->data->lpox[2] = lz;
+            psd->data->ssst = ps->data->ssst;
+            psd->data->tsst = shell_block_sst[sb];
+            psd->data->dumyd = getdumydimension(psd->data->tsst, psd->data->ssst);
+            psd->data->Bg = Bg;
+            psd->data->coef = 0; psd->data->sind = 0;
+            if (ss_new_tail) ss_new_tail->next = psd; else ss_new_head = psd;
+            ss_new_tail = psd;
+            break;
+          }
         }
       }
       ps = ts;
     }
+    if (ss_new_head) {
+      if (ss_dst[i]) ss_dst[i]->catList(ss_new_head);
+      else ss_dst[i] = ss_new_head;
+    }
+
+    // Build csatc_dst[i] with O(1) append
+    MyList<pointstru> *csatc_new_head = 0, *csatc_new_tail = 0;
+    ps = csatc_src[i];
+    while (ps)
+    {
+      ts = ps->next;
+      double gx = ps->data->gpox[0], gy = ps->data->gpox[1], gz = ps->data->gpox[2];
+      int ci = (int)((gx - gmin[0]) / gsize[0]);
+      int cj = (int)((gy - gmin[1]) / gsize[1]);
+      int ck = (int)((gz - gmin[2]) / gsize[2]);
+      if (ci >= 0 && ci < GRID_RES && cj >= 0 && cj < GRID_RES && ck >= 0 && ck < GRID_RES) {
+          int cell = (ck * GRID_RES + cj) * GRID_RES + ci;
+          for (int nb = 0; nb < cell_counts[cell]; nb++) {
+              int bi = cell_blocks[cell][nb];
+              Block *Bg = cart_blocks[bi];
+              if (gx > Bg->bbox[0] - 0.1 * CDH[0] && gx < Bg->bbox[3] + 0.1 * CDH[0] &&
+                  gy > Bg->bbox[1] - 0.1 * CDH[1] && gy < Bg->bbox[4] + 0.1 * CDH[1] &&
+                  gz > Bg->bbox[2] - 0.1 * CDH[2] && gz < Bg->bbox[5] + 0.1 * CDH[2]) {
+                  MyList<pointstru> *psd = new MyList<pointstru>;
+                  psd->data = new pointstru;
+                  psd->next = 0;
+                  for (int d = 0; d < dim; d++) psd->data->gpox[d] = ps->data->gpox[d];
+                  psd->data->lpox[0] = gx; psd->data->lpox[1] = gy; psd->data->lpox[2] = gz;
+                  psd->data->ssst = ps->data->ssst;
+                  psd->data->tsst = -1;
+                  psd->data->dumyd = getdumydimension(psd->data->tsst, psd->data->ssst);
+                  psd->data->Bg = Bg;
+                  psd->data->coef = 0; psd->data->sind = 0;
+                  if (csatc_new_tail) csatc_new_tail->next = psd; else csatc_new_head = psd;
+                  csatc_new_tail = psd;
+                  break;
+              }
+          }
+      }
+      ps = ts;
+    }
+    if (csatc_new_head) {
+      if (csatc_dst[i]) csatc_dst[i]->catList(csatc_new_head);
+      else csatc_dst[i] = csatc_new_head;
+    }
+
     ps = csats_src[i];
     while (ps)
     {
@@ -2256,7 +2305,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
     }
   }
   if (myrank == 0)
-    cout << " ShellPatch::ssetup interpatch interpolation stuffs ss_dst and csatc_dst, csats_dst complete" << endl;
+    cout << " ShellPatch::ssetup interpatch interpolation stuffs ss_dst and csatc_dst, csats_dst complete [" << MPI_Wtime()-t_start << "s]" << endl;
 
   /*
     for(int i=0;i<cpusize;i++)

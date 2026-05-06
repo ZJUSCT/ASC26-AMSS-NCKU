@@ -854,58 +854,54 @@ void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetr
     GPUManager::getInstance().sync_to_cpu(h_lpox, d_lpox, h_count * 3);
     GPUManager::getInstance().sync_to_cpu(h_sst, d_sst, h_count);
 
-    // Phase E: Build linked lists — shell patch search for each boundary point
-    // (same logic as CPU Phase 2 prolongpointstru call)
+    // Phase E: Build linked lists using flat-array shell block search + O(1) prepend
+    // Pre-build flat arrays for shell blocks
+    int num_sh_blocks = 0;
+    MyList<ss_patch> *sPt = PatL;
+    while (sPt) { MyList<Block> *b = sPt->data->blb; while (b) { num_sh_blocks++; b = b->next; } sPt = sPt->next; }
+    Block **sh_blks = new Block *[num_sh_blocks];
+    int    *sh_sst  = new int[num_sh_blocks];
+    { int si = 0; sPt = PatL;
+      while (sPt) { MyList<Block> *b = sPt->data->blb; while (b) { sh_blks[si] = b->data; sh_sst[si] = sPt->data->sst; si++; b = b->next; } sPt = sPt->next; } }
+
     double DH[dim];
     for (int d = 0; d < dim; d++) DH[d] = getdX(d);
 
+    MyList<pointstru> *csatc_head = csatc_src[myrank];
+    MyList<pointstru> *csatc_tail = csatc_head;
+    while (csatc_tail && csatc_tail->next) csatc_tail = csatc_tail->next;
+
     for (int p = 0; p < h_count; p++) {
-        double gx = h_gpox[p * 3 + 0];
-        double gy = h_gpox[p * 3 + 1];
-        double gz = h_gpox[p * 3 + 2];
-        double lx = h_lpox[p * 3 + 0];
-        double ly = h_lpox[p * 3 + 1];
-        double lz = h_lpox[p * 3 + 2];
+        double gx = h_gpox[p * 3 + 0], gy = h_gpox[p * 3 + 1], gz = h_gpox[p * 3 + 2];
+        double lx = h_lpox[p * 3 + 0], ly = h_lpox[p * 3 + 1], lz = h_lpox[p * 3 + 2];
         int sst = h_sst[p];
 
-        // Search shell patches for the destination shell block
-        MyList<ss_patch> *sPp = PatL;
-        bool found = false;
-        while (sPp && !found) {
-            if (sPp->data->sst == sst) {
-                MyList<Block> *Bgl = sPp->data->blb;
-                while (Bgl && !found) {
-                    Block *Bg = Bgl->data;
-                    double llb[3], uub[3];
-                    for (int j = 0; j < dim; j++) {
-                        llb[j] = Bg->bbox[j];
-                        uub[j] = Bg->bbox[dim + j];
-                    }
-                    if (lx > llb[0] - 0.1 * DH[0] && lx < uub[0] + 0.1 * DH[0] &&
-                        ly > llb[1] - 0.1 * DH[1] && ly < uub[1] + 0.1 * DH[1] &&
-                        lz > llb[2] - 0.1 * DH[2] && lz < uub[2] + 0.1 * DH[2] &&
-                        Bg->rank == myrank) {  // only blocks owned by this rank
-                        // Append to csatc_src[myrank]
-                        MyList<pointstru> *ps = new MyList<pointstru>;
-                        ps->data = new pointstru;
-                        ps->data->Bg = Bg;
-                        ps->data->gpox[0] = gx; ps->data->gpox[1] = gy; ps->data->gpox[2] = gz;
-                        ps->data->lpox[0] = lx; ps->data->lpox[1] = ly; ps->data->lpox[2] = lz;
-                        ps->data->ssst = sst;
-                        ps->data->tsst = -1;
-                        ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
-                        ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
-                        if (csatc_src[myrank]) csatc_src[myrank]->catList(ps);
-                        else csatc_src[myrank] = ps;
-                        found = true;
-                    }
-                    if (Bgl == sPp->data->ble) break;
-                    Bgl = Bgl->next;
+        // Flat-array shell block search (no linked-list traversal)
+        for (int sb = 0; sb < num_sh_blocks; sb++) {
+            if (sh_sst[sb] == sst) {
+                Block *Bg = sh_blks[sb];
+                if (Bg->rank == myrank &&
+                    lx > Bg->bbox[0] - 0.1 * DH[0] && lx < Bg->bbox[3] + 0.1 * DH[0] &&
+                    ly > Bg->bbox[1] - 0.1 * DH[1] && ly < Bg->bbox[4] + 0.1 * DH[1] &&
+                    lz > Bg->bbox[2] - 0.1 * DH[2] && lz < Bg->bbox[5] + 0.1 * DH[2]) {
+                    MyList<pointstru> *ps = new MyList<pointstru>;
+                    ps->data = new pointstru;
+                    ps->data->Bg = Bg;
+                    ps->data->gpox[0] = gx; ps->data->gpox[1] = gy; ps->data->gpox[2] = gz;
+                    ps->data->lpox[0] = lx; ps->data->lpox[1] = ly; ps->data->lpox[2] = lz;
+                    ps->data->ssst = sst;
+                    ps->data->tsst = -1;
+                    ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
+                    ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
+                    if (csatc_tail) { csatc_tail->next = ps; csatc_tail = ps; }
+                    else { csatc_head = csatc_tail = ps; }
+                    break;
                 }
             }
-            sPp = sPp->next;
         }
     }
+    csatc_src[myrank] = csatc_head;
+    delete[] sh_blks; delete[] sh_sst;
 
     // Cleanup
     delete[] h_gpox; delete[] h_lpox; delete[] h_sst;
