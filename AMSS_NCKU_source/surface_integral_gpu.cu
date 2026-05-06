@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "surface_integral.h"
 
 #include <cuda_runtime.h>

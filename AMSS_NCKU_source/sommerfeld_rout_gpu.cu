@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "sommerfeld_rout.h"
 #include <cuda_runtime.h>
 #include <math.h>
@@ -113,19 +114,31 @@ __global__ void sommerfeld_rout_kernel(
 
     for (int m = 0; m < MAX_ORDN; ++m) {
         int g = cxB_0b[0] + m; double sign = 1.0;
+#ifdef Vertex
+        if (g < 0) { g = -g; sign *= SoA[0]; }
+#else
         if (g < 0) { g = -g - 1; sign *= SoA[0]; }
+#endif
         if (g >= ex0) { g = 0; sign = 0.0; }
         idx_x[m] = g; wx[m] = raw_wx[m] * sign;
     }
     for (int m = 0; m < MAX_ORDN; ++m) {
         int g = cxB_0b[1] + m; double sign = 1.0;
+#ifdef Vertex
+        if (g < 0) { g = -g; sign *= SoA[1]; }
+#else
         if (g < 0) { g = -g - 1; sign *= SoA[1]; }
+#endif
         if (g >= ex1) { g = 0; sign = 0.0; }
         idx_y[m] = g; wy[m] = raw_wy[m] * sign;
     }
     for (int m = 0; m < MAX_ORDN; ++m) {
         int g = cxB_0b[2] + m; double sign = 1.0;
+#ifdef Vertex
+        if (g < 0) { g = -g; sign *= SoA[2]; }
+#else
         if (g < 0) { g = -g - 1; sign *= SoA[2]; }
+#endif
         if (g >= ex2) { g = 0; sign = 0.0; }
         idx_z[m] = g; wz[m] = raw_wz[m] * sign;
     }
@@ -421,20 +434,32 @@ __global__ void fused_sommerfeld_rout_kernel(
 
         for (int m = 0; m < MAX_ORDN; ++m) {
             int g = cxB_0b[0] + m; double sign = 1.0;
+#ifdef Vertex
+            if (g < 0) { g = -g; sign *= SoA[0]; }
+#else
             if (g < 0) { g = -g - 1; sign *= SoA[0]; }
-            if (g >= ex0) { g = 0; sign = 0.0; } 
+#endif
+            if (g >= ex0) { g = 0; sign = 0.0; }
             idx_x[m] = g; wx[m] = raw_wx[m] * sign;
         }
         for (int m = 0; m < MAX_ORDN; ++m) {
             int g = cxB_0b[1] + m; double sign = 1.0;
+#ifdef Vertex
+            if (g < 0) { g = -g; sign *= SoA[1]; }
+#else
             if (g < 0) { g = -g - 1; sign *= SoA[1]; }
-            if (g >= ex1) { g = 0; sign = 0.0; } 
+#endif
+            if (g >= ex1) { g = 0; sign = 0.0; }
             idx_y[m] = g; wy[m] = raw_wy[m] * sign;
         }
         for (int m = 0; m < MAX_ORDN; ++m) {
             int g = cxB_0b[2] + m; double sign = 1.0;
+#ifdef Vertex
+            if (g < 0) { g = -g; sign *= SoA[2]; }
+#else
             if (g < 0) { g = -g - 1; sign *= SoA[2]; }
-            if (g >= ex2) { g = 0; sign = 0.0; } 
+#endif
+            if (g >= ex2) { g = 0; sign = 0.0; }
             idx_z[m] = g; wz[m] = raw_wz[m] * sign;
         }
 

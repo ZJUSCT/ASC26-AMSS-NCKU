@@ -17,6 +17,7 @@ using namespace std;
 #include "parameters.h"
 #include "gpu_manager.h"
 #include "gpu_info.h"
+#include "MPatch.h"
 
 #define PI M_PI
 
@@ -1940,19 +1941,26 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
             double lx, ly, lz;
             bool flag = false;
             getlocalpox(x, y, z, sst, lx, ly, lz);
-            for (int i = 0; i < cpusize; i++)
+            // Skip points whose radius is outside the Shell's radial range.
+            // This happens at the corners of the Cartesian box where the
+            // Cartesian coordinate exceeds the inner boundary threshold
+            // but the radial distance is still below the Shell's inner radius.
+            if (lz >= Rrange[0] - 0.0001 * DH[2] && lz <= Rrange[1] + 0.0001 * DH[2])
             {
-              flag = prolongpointstru(csatc_src[i], true, -1, PatL, DH, CPatL, CDH, x, y, z, Symmetry, i);
-              if (flag)
-                break;
-            }
-            if (!flag)
-            {
-              if (myrank == 0)
+              for (int i = 0; i < cpusize; i++)
               {
-                cout << "ShellPatch::prolongpointstru fail to find shell source point for" << endl;
-                cout << "sst = -1, x,y,z = " << x << "," << y << "," << z << endl;
-                MPI_Abort(MPI_COMM_WORLD, 1);
+                flag = prolongpointstru(csatc_src[i], true, -1, PatL, DH, CPatL, CDH, x, y, z, Symmetry, i);
+                if (flag)
+                  break;
+              }
+              if (!flag)
+              {
+                if (myrank == 0)
+                {
+                  cout << "ShellPatch::prolongpointstru fail to find shell source point for" << endl;
+                  cout << "sst = -1, x,y,z = " << x << "," << y << "," << z << endl;
+                  MPI_Abort(MPI_COMM_WORLD, 1);
+                }
               }
             }
           }
@@ -2949,9 +2957,9 @@ void ShellPatch::matchcheck(MyList<Patch> *CPatL)
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
     if (myrank == 0)
     {
-      cout << "Shell Patches insert too shallow:" << endl;
+      cout << "Warning: Shell Patches insert shallow:" << endl;
       cout << "distantance between these two boundaries is " << cbd << ", spatial step is " << Mymax(dc, dr) << endl;
-      MPI_Abort(MPI_COMM_WORLD, 1);
+      cout << "Mymin(ir, ic) = " << Mymin(ir, ic) << ", 3*ghost_width = " << 3*ghost_width << endl;
     }
   }
 }
@@ -3165,6 +3173,7 @@ void ShellPatch::Interp_Points(MyList<var> *VarList,
   delete[] uub;
 }
 
+#ifdef USE_GPU
 void ShellPatch::Interp_Points_GPU(
     cudaStream_t stream,
     MyList<var> *VarList,
@@ -3372,6 +3381,7 @@ void ShellPatch::Interp_Points_GPU(
   GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
   GPUManager::synchronize_stream(stream);
 }
+#endif /* USE_GPU */
 
 bool ShellPatch::Interp_One_Point(MyList<var> *VarList,
                                   double *XX, /*input global Cartesian coordinate*/

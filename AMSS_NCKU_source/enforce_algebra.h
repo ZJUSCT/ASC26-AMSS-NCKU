@@ -28,6 +28,7 @@ extern "C"
 					  double *, double *, double *, double *, double *, double *);
 }
 
+#ifdef USE_GPU
 void gpu_enforce_ga_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
@@ -45,5 +46,6 @@ void gpu_enforce_ag_launch(
     double* d_Axx, double* d_Axy, double* d_Axz,
     double* d_Ayy, double* d_Ayz, double* d_Azz
 );
+#endif /* USE_GPU */
 
 #endif /* ENFORCE_ALGEBRA_H */

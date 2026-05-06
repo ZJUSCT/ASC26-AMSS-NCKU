@@ -172,7 +172,9 @@ void checkpoint::writecheck_cgh(double time, cgh *GH)
 	for (int lev = 0; lev < GH->levels; lev++)
 	{
 		MyList<Patch> *PL = GH->PatL[lev];
+#ifdef USE_GPU
 		Helper::move_to_cpu_whole(PL, myrank, CheckList);
+#endif
 		while (PL)
 		{
 			Patch *PP = PL->data;

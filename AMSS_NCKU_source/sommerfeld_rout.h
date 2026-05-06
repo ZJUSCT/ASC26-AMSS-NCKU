@@ -50,6 +50,7 @@ extern "C"
 					  int &, double *, int &);
 }
 
+#ifdef USE_GPU
 #include <cuda_runtime.h>
 
 void gpu_sommerfeld_rout_launch(
@@ -113,5 +114,6 @@ void gpu_fused_sommerfeld_routbam_ss_launch(
     double xmax, double ymax, double zmax,
     FusedSommerfeldVars vars, int Symmetry
 );
+#endif /* USE_GPU */
 
 #endif /* SOMMERFELD_ROUT_H */

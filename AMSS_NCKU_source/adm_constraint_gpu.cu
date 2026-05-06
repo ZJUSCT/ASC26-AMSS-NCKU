@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "adm_ricci_gamma_gpu.cuh"
 #include "bssn_constraint_gpu.cuh"
 #include "diff_new_gpu.cuh"

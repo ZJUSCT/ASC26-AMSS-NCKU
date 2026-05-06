@@ -262,6 +262,7 @@ extern "C"
 	void f_d2dump(int &, double *, double *, int *, double *, double *, int &, double *);
 }
 
+#ifdef USE_GPU
 #include <cuda_runtime.h>
 #include "MPatch.h"
 #include "MyList.h"
@@ -504,9 +505,9 @@ void gpu_apply_symmetry_bd_vars_launch(
 );
 
 void gpu_fused_pack_launch(
-    cudaStream_t stream, 
+    cudaStream_t stream,
     FusedVars vars, double* d_dst_1d,
-    int src_nx, int src_ny, 
+    int src_pnx, int src_pny,
     int dst_nx, int dst_ny, int dst_nz,
     int off_x, int off_y, int off_z
 );
@@ -514,7 +515,7 @@ void gpu_fused_pack_launch(
 void gpu_fused_unpack_launch(
     cudaStream_t stream, 
     const double* d_src_1d, FusedVars vars,
-    int dst_nx, int dst_ny, 
+    int dst_pnx, int dst_pny,
     int src_nx, int src_ny, int src_nz,
     int off_x, int off_y, int off_z
 );
@@ -551,5 +552,22 @@ void gpu_fused_global_interp_amr_launch(
     int base_var_idx, int total_num_var,
     double* d_shellf
 );
+
+void gpu_batch_interp_ss_launch(
+    cudaStream_t stream,
+    int NN, int DIM, int sst,
+    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    int shape_0, int shape_1, int shape_2,
+    int pshape_0, int pshape_1, int pshape_2,
+    double* d_X_0, double* d_X_1, double* d_X_2,
+    double* d_field,
+    double llb_0, double llb_1, double llb_2,
+    double uub_0, double uub_1, double uub_2,
+    int ordn, double SoA_0, double SoA_1, double SoA_2,
+    int Symmetry, int var_idx, int num_var,
+    double* d_shellf, int* d_weight
+);
+
+#endif /* USE_GPU */
 
 #endif /* FMISC_H */

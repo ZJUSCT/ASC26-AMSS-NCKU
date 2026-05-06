@@ -1,3 +1,4 @@
+#include "macrodef.h"
 // =====================================================================
 //  prolongrestrict_vertex_gpu.cu
 //
@@ -209,9 +210,9 @@ __global__ void prolong_kernel(
     int block_k_start = k_start + blockIdx.z * blockDim.z;
 
     // Base coarse-grid index for this block (includes -(GW-1) ghost offset)
-    int base_c_i = (block_i_start + lbf0) / 2 - lbc0 - (GW - 1);
-    int base_c_j = (block_j_start + lbf1) / 2 - lbc1 - (GW - 1);
-    int base_c_k = (block_k_start + lbf2) / 2 - lbc2 - (GW - 1);
+    int base_c_i = (block_i_start + 1 + lbf0) / 2 - lbc0 - (GW - 1);
+    int base_c_j = (block_j_start + 1 + lbf1) / 2 - lbc1 - (GW - 1);
+    int base_c_k = (block_k_start + 1 + lbf2) / 2 - lbc2 - (GW - 1);
 
     // Cooperative load into shared memory
     for (int idx = tid; idx < SMEM_TOTAL; idx += 256) {
@@ -242,10 +243,10 @@ __global__ void prolong_kernel(
     int jj = j + lbf1;
     int kk = k + lbf2;
 
-    // Coarse index (shared with cell formula)
-    int cxI_i_0b = ii / 2 - lbc0;
-    int cxI_j_0b = jj / 2 - lbc1;
-    int cxI_k_0b = kk / 2 - lbc2;
+    // Coarse index: emulate Fortran's (i_1based + lbf) / 2
+    int cxI_i_0b = (i + 1 + lbf0) / 2 - lbc0;
+    int cxI_j_0b = (j + 1 + lbf1) / 2 - lbc1;
+    int cxI_k_0b = (k + 1 + lbf2) / 2 - lbc2;
 
     // Parity checks
     bool i_even = ((ii / 2) * 2 == ii);
@@ -270,7 +271,7 @@ __global__ void prolong_kernel(
             int c_idx = (step_x < GW) ? step_x : (STENCIL - 1 - step_x);
             coeff_x = C_V[c_idx];
         } else {
-            coeff_x = (step_x == GW) ? 1.0 : 0.0;
+            coeff_x = (step_x == GW - 1) ? 1.0 : 0.0;
         }
         int cur_i = smem_i_base + step_x;
 
@@ -282,7 +283,7 @@ __global__ void prolong_kernel(
                 int c_idx = (step_y < GW) ? step_y : (STENCIL - 1 - step_y);
                 coeff_y = C_V[c_idx];
             } else {
-                coeff_y = (step_y == GW) ? 1.0 : 0.0;
+                coeff_y = (step_y == GW - 1) ? 1.0 : 0.0;
             }
             int cur_j = smem_j_base + step_y;
 
@@ -294,7 +295,7 @@ __global__ void prolong_kernel(
                     int c_idx = (step_z < GW) ? step_z : (STENCIL - 1 - step_z);
                     coeff_z = C_V[c_idx];
                 } else {
-                    coeff_z = (step_z == GW) ? 1.0 : 0.0;
+                    coeff_z = (step_z == GW - 1) ? 1.0 : 0.0;
                 }
                 val_z += coeff_z * smem[smem_k_base + step_z][cur_j][cur_i];
             }
@@ -720,9 +721,9 @@ __global__ void fused_prolong_kernel(
     int block_j_start = j_start + blockIdx.y * blockDim.y;
     int block_k_start = k_start + blockIdx.z * blockDim.z;
 
-    int base_c_i = (block_i_start + lbf0) / 2 - lbc0 - (GW - 1);
-    int base_c_j = (block_j_start + lbf1) / 2 - lbc1 - (GW - 1);
-    int base_c_k = (block_k_start + lbf2) / 2 - lbc2 - (GW - 1);
+    int base_c_i = (block_i_start + 1 + lbf0) / 2 - lbc0 - (GW - 1);
+    int base_c_j = (block_j_start + 1 + lbf1) / 2 - lbc1 - (GW - 1);
+    int base_c_k = (block_k_start + 1 + lbf2) / 2 - lbc2 - (GW - 1);
 
     int i_local = blockIdx.x * blockDim.x + threadIdx.x;
     int j_local = blockIdx.y * blockDim.y + threadIdx.y;
@@ -745,9 +746,9 @@ __global__ void fused_prolong_kernel(
         int jj = j + lbf1;
         int kk = k + lbf2;
 
-        int cxI_i_0b = ii / 2 - lbc0;
-        int cxI_j_0b = jj / 2 - lbc1;
-        int cxI_k_0b = kk / 2 - lbc2;
+        int cxI_i_0b = (i + 1 + lbf0) / 2 - lbc0;
+        int cxI_j_0b = (j + 1 + lbf1) / 2 - lbc1;
+        int cxI_k_0b = (k + 1 + lbf2) / 2 - lbc2;
 
         k_even = ((kk / 2) * 2 == kk);
         j_even = ((jj / 2) * 2 == jj);
@@ -787,7 +788,7 @@ __global__ void fused_prolong_kernel(
                     int c_idx = (step_x < GW) ? step_x : (STENCIL - 1 - step_x);
                     coeff_x = C_V[c_idx];
                 } else {
-                    coeff_x = (step_x == GW) ? 1.0 : 0.0;
+                    coeff_x = (step_x == GW - 1) ? 1.0 : 0.0;
                 }
                 int cur_i = smem_i_base + step_x;
 
@@ -799,7 +800,7 @@ __global__ void fused_prolong_kernel(
                         int c_idx = (step_y < GW) ? step_y : (STENCIL - 1 - step_y);
                         coeff_y = C_V[c_idx];
                     } else {
-                        coeff_y = (step_y == GW) ? 1.0 : 0.0;
+                        coeff_y = (step_y == GW - 1) ? 1.0 : 0.0;
                     }
                     int cur_j = smem_j_base + step_y;
 
@@ -811,7 +812,7 @@ __global__ void fused_prolong_kernel(
                             int c_idx = (step_z < GW) ? step_z : (STENCIL - 1 - step_z);
                             coeff_z = C_V[c_idx];
                         } else {
-                            coeff_z = (step_z == GW) ? 1.0 : 0.0;
+                            coeff_z = (step_z == GW - 1) ? 1.0 : 0.0;
                         }
                         val_z += coeff_z * smem[smem_k_base + step_z][cur_j][cur_i];
                     }

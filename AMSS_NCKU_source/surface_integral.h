@@ -37,10 +37,12 @@ private:
 	double *nx_g, *ny_g, *nz_g; // global list of unit normals
 	int myrank, cpusize;
 
+#ifdef USE_GPU
 	// Shadow variables for surface integral (GPU)
 	cudaStream_t stream;
 	double *d_arcostheta, *d_wtcostheta;
 	double *d_nx_g, *d_ny_g, *d_nz_g;
+#endif /* USE_GPU */
 
 public:
 	surface_integral(int iSymmetry);
@@ -49,7 +51,7 @@ public:
 	void surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
 				   int spinw, int maxl, int NN, double *RP, double *IP,
 				   monitor *Monitor); // NN is the length of RP and IP
-										  // this routine can only deal with the symmetry of Psi4
+											  // this routine can only deal with the symmetry of Psi4
 	void surf_Wave(double rex, int lev, ShellPatch *GH, var *Rpsi4, var *Ipsi4,
 				   int spinw, int maxl, int NN, double *RP, double *IP,
 				   monitor *Monitor);
@@ -124,6 +126,7 @@ public:
 	void surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
 				   int spinw, int maxl, int NN, double *RP, double *IP,
 				   monitor *Monitor, MPI_Comm Comm_here);
+#ifdef USE_GPU
 	void gpu_surf_MassPAng(
 		double rex, int lev, cgh *GH, var *chi, var *trK,
 		var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
@@ -222,6 +225,7 @@ public:
 			int spinw, int maxl, int NN, double *RP, double *IP,
 			monitor *Monitor
 		);
+#endif /* USE_GPU */
 };
 
 #endif /* SURFACE_INTEGRAL_H */
