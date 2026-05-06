@@ -1887,6 +1887,8 @@ void bssn_class::Read_Ansorg()
                                cg->fgfs[Sfx0->sgfn], cg->fgfs[Sfy0->sgfn], cg->fgfs[Sfz0->sgfn],
                                cg->fgfs[dtSfx0->sgfn], cg->fgfs[dtSfy0->sgfn], cg->fgfs[dtSfz0->sgfn],
                                Mass_here, Porg_here, Pmom_here, Spin_here, BH_NM);
+          Enforce_algcon(0, 0);
+          for (int fi = 0; fi < Pp->data->fngfs + 30; fi++) cg->require_on_gpu(fi);
           // Enforce algebraic constraints and sync to GPU
           Enforce_algcon(0, 0);
           for (int fi = 0; fi < Pp->data->fngfs + 30; fi++)
@@ -1972,6 +1974,9 @@ void bssn_class::move_to_gpu() {
     Helper::move_to_gpu_whole(GH, myrank, SynchList_cor);
     Helper::move_to_gpu_whole(GH, myrank, ConstraintList);
     Helper::move_to_gpu_whole(GH, myrank, DGList);
+#ifdef WithShell
+    { MyList<ss_patch> *sPp = SH->PatL; while (sPp) { MyList<Block> *BL = sPp->data->blb; while (BL) { Block *cg = BL->data; if (myrank == cg->rank) { for (int fi = 0; fi < sPp->data->fngfs + 30; fi++) cg->require_on_gpu(fi); } if (BL == sPp->data->ble) break; BL = BL->next; } sPp = sPp->next; } }
+#endif
 #ifdef WithShell
     // Move Shell block data from CPU to GPU
     {
