@@ -12,11 +12,15 @@ using namespace std;
 #include "Block.h"
 #include "misc.h"
 
+#ifdef USE_GPU
 #include "gpu_manager.h"
 #include "gpu_info.h"
+#endif
 #include "fmisc.h"
 
+#ifdef USE_GPU
 constexpr int pad_x_left = (ghost_width + GPU_ALIGNMENT_DOUBLE - 1) / GPU_ALIGNMENT_DOUBLE * GPU_ALIGNMENT_DOUBLE;
+#endif
 
 Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fngfsi, int levi, const int cgpui) : rank(ranki), ingfs(ingfsi), fngfs(fngfsi), lev(levi), cgpu(cgpui)
 {
@@ -36,12 +40,14 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 			flag = true;
 		bbox[i] = bboxi[i];
 		bbox[dim + i] = bboxi[dim + i];
-	} 
+	}
+#ifdef USE_GPU
 	int raw_shape_pad_x = pad_x_left + shape[0] + ghost_width /* + GPU_DIM_X - 1 */;
 	shape_pad[0] = (raw_shape_pad_x + GPU_ALIGNMENT_ASYNC_DOUBLE - 1) / GPU_ALIGNMENT_ASYNC_DOUBLE * GPU_ALIGNMENT_ASYNC_DOUBLE;
 	shape_pad[1] = shape[1] + 2 * ghost_width + GPU_DIM_Y - 1;
 	shape_pad[2] = shape[2] + 2 * ghost_width + GPU_DIM_Z - 1;
 	// cout << "shape_pad: (" << shape_pad[0] << "," << shape_pad[1] << "," << shape_pad[2] << ")" << endl;
+#endif
 
 	int myrank;
 	MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -58,18 +64,34 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 	{
 		for (int i = 0; i < dim; i++)
 		{
-			X[i] = new double[shape[i]];
-			double h = (bbox[dim + i] - bbox[i]) / shape[i];
-			for (int j = 0; j < shape[i]; j++)
-				X[i][j] = bbox[i] + (j + 0.5) * h;
+				X[i] = new double[shape[i]];
+#ifdef Vertex
+#ifdef Cell
+#error "Both Cell and Vertex are defined"
+#endif
+				double h = (bbox[dim + i] - bbox[i]) / (shape[i] - 1);
+				for (int j = 0; j < shape[i]; j++)
+					X[i][j] = bbox[i] + j * h;
+#else
+#ifdef Cell
+				double h = (bbox[dim + i] - bbox[i]) / shape[i];
+				for (int j = 0; j < shape[i]; j++)
+					X[i][j] = bbox[i] + (j + 0.5) * h;
+#else
+#error "Not define Vertex nor Cell"
+#endif
+#endif
+#ifdef USE_GPU
             d_X[i] = GPUManager::getInstance().allocate_device_memory<double>(shape[i], 0, false);
             GPUManager::getInstance().sync_to_gpu(X[i], d_X[i], shape[i]);
+#endif
 		}
 
 		int nn = shape[0] * shape[1] * shape[2];
-		int nn_pad = shape_pad[0] * shape_pad[1] * shape_pad[2] + GPU_DIM_X - 1;
 		fgfs = new double *[fngfs];
-		
+#ifdef USE_GPU
+		int nn_pad = shape_pad[0] * shape_pad[1] * shape_pad[2] + GPU_DIM_X - 1;
+
 		// initialize GPU shadow pointers and valid flags
 		d_fgfs = new double *[fngfs];
 		d_fgfs_base = new double *[fngfs];
@@ -78,6 +100,7 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 
 		int offset = (ghost_width * shape_pad[1] + ghost_width) * shape_pad[0] + pad_x_left;
 		d_fgfs_transfer_buffer = GPUManager::getInstance().allocate_device_memory<double>(nn, 0, false);
+#endif
 
 		for (int i = 0; i < fngfs; i++) {
 			fgfs[i] = (double *)malloc(sizeof(double) * nn);
@@ -87,13 +110,14 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 				MPI_Abort(MPI_COMM_WORLD, 1);
 			}
 			memset(fgfs[i], 0, sizeof(double) * nn);
-            
+#ifdef USE_GPU
             d_fgfs_base[i] = GPUManager::getInstance().allocate_device_memory<double>(nn_pad, 0, false);
 			d_fgfs[i] = d_fgfs_base[i] + offset; // point to the start of the actual data region, skipping ghost zones
 			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs[i]) % 32 == 0);
 			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs_base[i]) % 128 == 0);
             cpu_valid[i] = true;
             gpu_valid[i] = false;
+#endif
 		}
 
 		igfs = new int *[ingfs];
@@ -109,42 +133,58 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 		}
 	}
 
+#ifdef USE_GPU
 	stream = GPUManager::getInstance().get_stream();
 	GPUManager::getInstance().synchronize_memory();
+#endif
 }
 Block::~Block()
 {
 	int myrank;
 	MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 	if (myrank == rank) {
-        int nn = shape[0] * shape[1] * shape[2];
+		int nn = shape[0] * shape[1] * shape[2];
+#ifdef USE_GPU
 		int nn_pad = shape_pad[0] * shape_pad[1] * shape_pad[2];
+#endif
 		for (int i = 0; i < dim; i ++) {
-            GPUManager::getInstance().free_device_memory(d_X[i], shape[i], 0, false);
-            delete[] X[i];
-        }
+#ifdef USE_GPU
+			GPUManager::getInstance().free_device_memory(d_X[i], shape[i], 0, false);
+#endif
+			delete[] X[i];
+		}
 		for (int i = 0; i < ingfs; i++)
 			free(igfs[i]);
 		delete[] igfs;
 		for (int i = 0; i < fngfs; i ++) {
-            free(fgfs[i]);
+			free(fgfs[i]);
+#ifdef USE_GPU
 			GPUManager::getInstance().free_device_memory(d_fgfs_base[i], nn_pad, 0, false);
-        }
+#endif
+		}
+#ifdef USE_GPU
 		GPUManager::getInstance().free_device_memory(d_fgfs_transfer_buffer, nn, 0, false);
+#endif
 		delete[] fgfs;
-        delete[] d_fgfs;
+#ifdef USE_GPU
+		delete[] d_fgfs;
 		delete[] d_fgfs_base;
-        delete[] cpu_valid;
-        delete[] gpu_valid;
+		delete[] cpu_valid;
+		delete[] gpu_valid;
+#endif
 		X[0] = X[1] = X[2] = 0;
 		igfs = 0;
 		fgfs = 0;
-        d_fgfs = 0;
+#ifdef USE_GPU
+		d_fgfs = 0;
 		d_fgfs_base = 0;
 		cpu_valid = 0;
 		gpu_valid = 0;
+#endif
 	}
+#ifdef USE_GPU
 	GPUManager::getInstance().synchronize_memory();
+#endif
 }
 void Block::checkBlock()
 {
@@ -192,7 +232,23 @@ double Block::getdX(int dir)
 		MPI_Abort(MPI_COMM_WORLD, 1);
 	}
 	double h;
+#ifdef Vertex
+#ifdef Cell
+#error "Both Cell and Vertex are defined"
+#endif
+	if (shape[dir] == 1)
+	{
+		cout << "Block::getdX: for direction " << dir << ", this Block has only one point. Can not determine dX for vertex center grid." << endl;
+		MPI_Abort(MPI_COMM_WORLD, 1);
+	}
+	h = (bbox[dim + dir] - bbox[dir]) / (shape[dir] - 1);
+#else
+#ifdef Cell
 	h = (bbox[dim + dir] - bbox[dir]) / shape[dir];
+#else
+#error "Not define Vertex nor Cell"
+#endif
+#endif
 	return h;
 }
 void Block::swapList(MyList<var> *VarList1, MyList<var> *VarList2, int myrank)
@@ -203,10 +259,12 @@ void Block::swapList(MyList<var> *VarList1, MyList<var> *VarList2, int myrank)
 		while (varl1 && varl2)
 		{
 			misc::swap<double *>(fgfs[varl1->data->sgfn], fgfs[varl2->data->sgfn]);
+#ifdef USE_GPU
 			misc::swap<double *>(d_fgfs[varl1->data->sgfn], d_fgfs[varl2->data->sgfn]);
 			misc::swap<double *>(d_fgfs_base[varl1->data->sgfn], d_fgfs_base[varl2->data->sgfn]);
 			misc::swap<bool>(cpu_valid[varl1->data->sgfn], cpu_valid[varl2->data->sgfn]);
 			misc::swap<bool>(gpu_valid[varl1->data->sgfn], gpu_valid[varl2->data->sgfn]);
+#endif
 			varl1 = varl1->next;
 			varl2 = varl2->next;
 		}
@@ -219,6 +277,7 @@ void Block::swapList(MyList<var> *VarList1, MyList<var> *VarList2, int myrank)
 }
 
 
+#ifdef USE_GPU
 void Block::require_on_gpu(int var_index) {
     if (!gpu_valid[var_index] && cpu_valid[var_index]) {
         int nn = shape[0] * shape[1] * shape[2];
@@ -266,3 +325,4 @@ void Block::move_to_cpu(MyList<var> *VarList) {
 		iter = iter->next;
 	}
 }
+#endif

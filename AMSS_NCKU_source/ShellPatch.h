@@ -33,6 +33,9 @@ public:
 
    virtual void setupcordtrans() {};
    void Sync(MyList<var> *VarList, int Symmetry);
+#ifdef USE_GPU
+   void Sync_GPU(MyList<var> *VarList, int Symmetry);
+#endif
    MyList<Parallel::gridseg> *build_bulk_gsl(Block *bp);
    MyList<Parallel::gridseg> *build_ghost_gsl();
    MyList<Parallel::gridseg> *build_owned_gsl0(int rank_in);
@@ -186,6 +189,18 @@ public:
                         int Symmetry);
    void Synch(MyList<var> *VarList, int Symmetry);
    void CS_Inter(MyList<var> *VarList, int Symmetry);
+#ifdef USE_GPU
+   void intertransfer_GPU(MyList<pointstru> **src, MyList<pointstru> **dst,
+                           MyList<var> *VarList1, MyList<var> *VarList2,
+                           int Symmetry);
+   int interdata_packer_GPU(double *d_data, int buf_size,
+                            MyList<pointstru> *src, MyList<pointstru> *dst,
+                            int rank_in, int dir,
+                            MyList<var> *VarLists, MyList<var> *VarListd,
+                            int Symmetry);
+   void Synch_GPU(MyList<var> *VarList, int Symmetry);
+   void CS_Inter_GPU(MyList<var> *VarList, int Symmetry);
+#endif
    void destroypsuList(MyList<pointstru> *ct);
    int getdumydimension(int acsst, int posst); // -1 means no dumy dimension
    void matchcheck(MyList<Patch> *CPatL);

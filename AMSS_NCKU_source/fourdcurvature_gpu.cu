@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "bssn_constraint_gpu.cuh"
 #include "gpu_common.cuh"
 

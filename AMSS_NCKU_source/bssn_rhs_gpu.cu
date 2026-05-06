@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "bssn_rhs.h"
 #include "bssn_rhs_gpu.cuh"
 #include <cstdio>
@@ -712,7 +713,6 @@ __global__ void bssn_advection_dissipation_kernel(
     const double dY = Y[1] - Y[0];
     const double dZ = Z[1] - Z[0];
 
-    // 核心修复 2：对称边界缓冲深度必须是完整的 GW，否则平流降阶且耗散被误关
     int imin = 0, jmin = 0, kmin = 0;
     if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -GW;
     if (symmetry > 1 && fabs(X[0]) < dX) imin = -GW;

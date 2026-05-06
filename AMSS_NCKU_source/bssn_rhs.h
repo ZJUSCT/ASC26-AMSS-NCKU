@@ -2,7 +2,9 @@
 #ifndef BSSN_H
 #define BSSN_H
 
+#ifdef USE_GPU
 #include <cuda_runtime_api.h>
+#endif
 
 #ifdef fortran1
 #define f_compute_rhs_bssn compute_rhs_bssn
@@ -140,6 +142,7 @@ extern "C"
                                           int &, int &, double &, int &, int &);
 }
 
+#ifdef USE_GPU
 void gpu_compute_rhs_bssn_escalar_launch(
     cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
     double* chi, double* trK,
@@ -202,6 +205,7 @@ void gpu_compute_rhs_bssn_escalar_ss_launch(
     double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int sst, int co);
+#endif /* USE_GPU */
 
 extern "C"
 {
@@ -293,6 +297,7 @@ extern "C"
                                      double *);
 } // FR_cons
 
+#ifdef USE_GPU
 void gpu_compute_rhs_bssn_launch(
     cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
     double* chi, double* trK,
@@ -428,5 +433,6 @@ void gpu_compute_constraints_only_launch(
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int co
 );
+#endif /* USE_GPU */
 
 #endif /* BSSN_H */

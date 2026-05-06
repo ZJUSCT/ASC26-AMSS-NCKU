@@ -71,18 +71,22 @@ namespace Parallel
     void build_gstl(MyList<gridseg> *srci, MyList<gridseg> *dsti, MyList<gridseg> **out_src, MyList<gridseg> **out_dst);
     int data_packer(double *data, MyList<gridseg> *src, MyList<gridseg> *dst, int rank_in, int dir,
                                     MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry);
+#ifdef USE_GPU
     int gpu_data_packer(
         double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
         MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry
     );
+#endif /* USE_GPU */
     void transfer(MyList<gridseg> **src, MyList<gridseg> **dst,
                                 MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /*target */,
                                 int Symmetry);
+#ifdef USE_GPU
     void gpu_transfer(
         MyList<gridseg> **src, MyList<gridseg> **dst,
         MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /*target */,
         int Symmetry
     );
+#endif /* USE_GPU */
     int data_packermix(double *data, MyList<gridseg> *src, MyList<gridseg> *dst, int rank_in, int dir,
                                          MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry);
     void transfermix(MyList<gridseg> **src, MyList<gridseg> **dst,
@@ -90,16 +94,20 @@ namespace Parallel
                                      int Symmetry);
     void Sync(Patch *Pat, MyList<var> *VarList, int Symmetry);
     void Sync(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry);
+#ifdef USE_GPU
     void Sync_GPU(Patch *Pat, MyList<var> *VarList, int Symmetry);
     void Sync_GPU(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry);
+#endif /* USE_GPU */
     void OutBdLow2Hi(Patch *Patc, Patch *Patf,
                                      MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /* target */,
                                      int Symmetry);
+#ifdef USE_GPU
     void OutBdLow2Hi_GPU(
         Patch *Patc, Patch *Patf,
         MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /* target */,
         int Symmetry
     );
+#endif /* USE_GPU */
     void OutBdLow2Hi(MyList<Patch> *PatcL, MyList<Patch> *PatfL,
                                      MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /* target */,
                                      int Symmetry);
@@ -118,11 +126,13 @@ namespace Parallel
     void Restrict(MyList<Patch> *PatcL, MyList<Patch> *PatfL,
                                 MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /* target */,
                                 int Symmetry);
+#ifdef USE_GPU
     void Restrict_GPU(
         MyList<Patch> *PatcL, MyList<Patch> *PatfL,
         MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /* target */,
         int Symmetry
     );
+#endif /* USE_GPU */
     void Restrict_after(MyList<Patch> *PatcL, MyList<Patch> *PatfL,
                                             MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /* target */,
                                             int Symmetry); // for -ghost - BDghost
@@ -149,19 +159,23 @@ namespace Parallel
     void prepare_inter_time_level(Patch *Pat,
                                                                 MyList<var> *VarList1 /* source (t+dt) */, MyList<var> *VarList2 /* source (t) */,
                                                                 MyList<var> *VarList3 /* target (t+a*dt) */, int tindex);
+#ifdef USE_GPU
     void gpu_prepare_inter_time_level(
         Patch *Pat,
         MyList<var> *VarList1 /* source (t+dt) */, MyList<var> *VarList2 /* source (t) */,
         MyList<var> *VarList3 /* target (t+a*dt) */, int tindex
     );
+#endif /* USE_GPU */
     void prepare_inter_time_level(Patch *Pat,
                                                                 MyList<var> *VarList1 /* source (t+dt) */, MyList<var> *VarList2 /* source (t) */,
                                                                 MyList<var> *VarList3 /* source (t-dt) */, MyList<var> *VarList4 /* target (t+a*dt) */, int tindex);
+#ifdef USE_GPU
     void gpu_prepare_inter_time_level(
         Patch *Pat,
         MyList<var> *VarList1 /* source (t+dt) */, MyList<var> *VarList2 /* source (t) */,
         MyList<var> *VarList3 /* source (t-dt) */, MyList<var> *VarList4 /* target (t+a*dt) */, int tindex
     );
+#endif /* USE_GPU */
     void prepare_inter_time_level(MyList<Patch> *PatL,
                                                                 MyList<var> *VarList1 /* source (t+dt) */, MyList<var> *VarList2 /* source (t) */,
                                                                 MyList<var> *VarList3 /* target (t+a*dt) */, int tindex);
@@ -182,13 +196,15 @@ namespace Parallel
     bool PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
                                                          int NN, double **XX,
                                                          double *Shellf, int Symmetry);
+#ifdef USE_GPU
     bool PatList_Interp_Points_GPU(
         cudaStream_t stream,
         MyList<Patch> *PatL, MyList<var> *VarList,
-        int NN, double *d_XX[3], 
+        int NN, double *d_XX[3],
         double *d_Shellf,
         int Symmetry
     );
+#endif /* USE_GPU */
     void aligncheck(double *bbox0, double *bboxl, int lev, double *DH0, int *shape);
     bool point_locat_gsl(double *pox, MyList<Parallel::gridseg> *gsl);
     void checkpatchlist(MyList<Patch> *PatL, bool buflog);
@@ -197,6 +213,7 @@ namespace Parallel
     bool PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
                                                          int NN, double **XX,
                                                          double *Shellf, int Symmetry, MPI_Comm Comm_here);
+#ifdef USE_GPU
     void gpu_fill_level_data(
         MyList<Patch> *PatLd, MyList<Patch> *PatLs, MyList<Patch> *PatcL,
         MyList<var> *OldList, MyList<var> *StateList, MyList<var> *FutureList,
@@ -215,6 +232,7 @@ namespace Parallel
     double L2Norm_GPU(Patch *Pat, var *vf);
     void Dump_Data_GPU(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, double time, double dT);
     void d2Dump_Data_GPU(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, double time, double dT);
+#endif /* USE_GPU */
 #if (PSTR == 1 || PSTR == 2 || PSTR == 3)
     MyList<Block> *distribute(MyList<Patch> *PatchLIST, int cpusize, int ingfsi, int fngfsi,
                                                         bool periodic, int start_rank, int end_rank, int nodes = 0);

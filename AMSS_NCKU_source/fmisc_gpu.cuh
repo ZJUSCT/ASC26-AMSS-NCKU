@@ -29,9 +29,15 @@ __device__ __forceinline__ double d_symmetry_bd_0b(
 
     double factor = 1.0;
 
+#ifdef Vertex
+    if (i < 0) { i = -i; factor *= SoA0; }
+    if (j < 0) { j = -j; factor *= SoA1; }
+    if (k < 0) { k = -k; factor *= SoA2; }
+#else
     if (i < 0) { i = -i - 1; factor *= SoA0; }
     if (j < 0) { j = -j - 1; factor *= SoA1; }
     if (k < 0) { k = -k - 1; factor *= SoA2; }
+#endif
 
     if (i >= extc0 || j >= extc1 || k >= extc2) return 0.0;
 
@@ -52,12 +58,21 @@ __device__ __forceinline__ double d_symmetry_bd_0b_pad(
 
     double factor = 1.0;
 
+#ifdef Vertex
+    factor *= (i < 0) ? SoA0 : 1.0;
+    i = (i < 0) ? (-i) : i;
+    factor *= (j < 0) ? SoA1 : 1.0;
+    j = (j < 0) ? (-j) : j;
+    factor *= (k < 0) ? SoA2 : 1.0;
+    k = (k < 0) ? (-k) : k;
+#else
     factor *= (i < 0) ? SoA0 : 1.0;
     i = (i < 0) ? (-i - 1) : i;
     factor *= (j < 0) ? SoA1 : 1.0;
     j = (j < 0) ? (-j - 1) : j;
     factor *= (k < 0) ? SoA2 : 1.0;
     k = (k < 0) ? (-k - 1) : k;
+#endif
 
     return func[(k * pextc1 + j) * pextc0 + i] * factor;
 }
@@ -101,20 +116,28 @@ __device__ __forceinline__ void get_lagrange_weights(double x, double* w) {
 }
 
 __device__ __forceinline__ double fetch_f_sym_0b(
-    const double* __restrict__ f, const int ex[3], 
-    int gx, int gy, int gz, 
+    const double* __restrict__ f, const int ex[3],
+    int gx, int gy, int gz,
     const double SoA[3]
 ) {
     double sign = 1.0;
-    
+
+#ifdef Vertex
+    // Vertex: symmetry plane at index 0. Ghost -1 reflects to 1, -2 to 2, etc.
+    if (gx < 0) { gx = -gx; sign *= SoA[0]; }
+    if (gy < 0) { gy = -gy; sign *= SoA[1]; }
+    if (gz < 0) { gz = -gz; sign *= SoA[2]; }
+#else
+    // Cell: symmetry plane between indices. Ghost -1 reflects to 0, -2 to 1, etc.
     if (gx < 0) { gx = -gx - 1; sign *= SoA[0]; }
     if (gy < 0) { gy = -gy - 1; sign *= SoA[1]; }
     if (gz < 0) { gz = -gz - 1; sign *= SoA[2]; }
-    
+#endif
+
     if (gx >= ex[0] || gy >= ex[1] || gz >= ex[2]) {
-        return 0.0; 
+        return 0.0;
     }
-    
+
     return sign * f[(gz * ex[1] + gy) * ex[0] + gx];
 }
 
@@ -123,29 +146,45 @@ __device__ __forceinline__ double fetch_f_sym_0b_pad(
     int gx, int gy, int gz, const double SoA[3]
 ) {
     double sign = 1.0;
+#ifdef Vertex
+    // Vertex: symmetry plane at index 0. Ghost -1 reflects to 1, -2 to 2, etc.
+    if (gx < 0) { gx = -gx; sign *= SoA[0]; }
+    if (gy < 0) { gy = -gy; sign *= SoA[1]; }
+    if (gz < 0) { gz = -gz; sign *= SoA[2]; }
+#else
+    // Cell: symmetry plane between indices. Ghost -1 reflects to 0, -2 to 1, etc.
     if (gx < 0) { gx = -gx - 1; sign *= SoA[0]; }
     if (gy < 0) { gy = -gy - 1; sign *= SoA[1]; }
     if (gz < 0) { gz = -gz - 1; sign *= SoA[2]; }
+#endif
 
     if (gx >= ex[0] || gy >= ex[1] || gz >= ex[2]) return 0.0;
     return sign * f[(gz * pex[1] + gy) * pex[0] + gx];
 }
 
 __device__ __forceinline__ double fetch_f_sym(
-    const double* f, const int ex[3], 
-    int gx, int gy, int gz, 
-    const double SoA[3]) 
+    const double* f, const int ex[3],
+    int gx, int gy, int gz,
+    const double SoA[3])
 {
     double sign = 1.0;
-    
+
+#ifdef Vertex
+    // Vertex (1-based): symmetry plane at index 1. Ghost 0 reflects to 2, -1 to 3, etc.
+    if (gx < 1) { gx = 2 - gx; sign *= SoA[0]; }
+    if (gy < 1) { gy = 2 - gy; sign *= SoA[1]; }
+    if (gz < 1) { gz = 2 - gz; sign *= SoA[2]; }
+#else
+    // Cell (1-based): symmetry plane between index 0 and 1. Ghost 0 reflects to 1, -1 to 2, etc.
     if (gx < 1) { gx = 1 - gx; sign *= SoA[0]; }
     if (gy < 1) { gy = 1 - gy; sign *= SoA[1]; }
     if (gz < 1) { gz = 1 - gz; sign *= SoA[2]; }
-    
+#endif
+
     if (gx > ex[0] || gy > ex[1] || gz > ex[2]) {
-        return NAN; 
+        return NAN;
     }
-    
+
     return sign * f_at_1b(f, ex, gx, gy, gz);
 }
 
@@ -156,9 +195,17 @@ __device__ __forceinline__ double fetch_f_sym_pad(
 ) {
     double sign = 1.0;
 
+#ifdef Vertex
+    // Vertex (1-based): symmetry plane at index 1. Ghost 0 reflects to 2, -1 to 3, etc.
+    if (gx < 1) { gx = 2 - gx; sign *= SoA[0]; }
+    if (gy < 1) { gy = 2 - gy; sign *= SoA[1]; }
+    if (gz < 1) { gz = 2 - gz; sign *= SoA[2]; }
+#else
+    // Cell (1-based): symmetry plane between index 0 and 1. Ghost 0 reflects to 1, -1 to 2, etc.
     if (gx < 1) { gx = 1 - gx; sign *= SoA[0]; }
     if (gy < 1) { gy = 1 - gy; sign *= SoA[1]; }
     if (gz < 1) { gz = 1 - gz; sign *= SoA[2]; }
+#endif
 
     if (gx > ex[0] || gy > ex[1] || gz > ex[2]) {
         return NAN;
@@ -330,11 +377,19 @@ __device__ __forceinline__ double f_at_0b_pad(
 __device__ __forceinline__ int reflect_cell_index(int idx, int n, double* factor, double soa) {
     if (idx < 0) {
         *factor *= soa;
+#ifdef Vertex
+        return -idx;
+#else
         return -idx - 1;
+#endif
     }
     if (idx >= n) {
         *factor *= soa;
+#ifdef Vertex
+        return 2 * n - idx - 2;
+#else
         return 2 * n - idx - 1;
+#endif
     }
     return idx;
 }
@@ -505,19 +560,31 @@ __device__ __forceinline__ void global_interp_device(
         cmax[m] = ex[m];
     }
 
-    if (symmetry == OCTANT && fabs(X_at_1b(X, 1)) < dX) cmin[0] = -ORDN / 2 + 1;
-    if (symmetry == OCTANT && fabs(X_at_1b(Y, 1)) < dY) cmin[1] = -ORDN / 2 + 1;
-    if (symmetry != NO_SYMM && fabs(X_at_1b(Z, 1)) < dZ) cmin[2] = -ORDN / 2 + 1;
+#ifdef Vertex
+    int sym_shift = -ORDN / 2 + 2;
+#else
+    int sym_shift = -ORDN / 2 + 1;
+#endif
+
+    if (symmetry == OCTANT && fabs(X_at_1b(X, 1)) < dX) cmin[0] = sym_shift;
+    if (symmetry == OCTANT && fabs(X_at_1b(Y, 1)) < dY) cmin[1] = sym_shift;
+    if (symmetry != NO_SYMM && fabs(X_at_1b(Z, 1)) < dZ) cmin[2] = sym_shift;
 
     for (int m = 0; m < 3; ++m) {
         if (cxB[m] < cmin[m]) { cxB[m] = cmin[m]; cxT[m] = cxB[m] + ORDN - 1; }
         if (cxT[m] > cmax[m]) { cxT[m] = cmax[m]; cxB[m] = cxT[m] + 1 - ORDN; }
     }
 
+#ifdef Vertex
+    int ref_shift = 2;
+#else
+    int ref_shift = 1;
+#endif
+
     double cx[3];
-    cx[0] = (cxB[0] > 0) ? (x1 - X_at_1b(X, cxB[0])) / dX : (x1 + X_at_1b(X, 1 - cxB[0])) / dX;
-    cx[1] = (cxB[1] > 0) ? (y1 - X_at_1b(Y, cxB[1])) / dY : (y1 + X_at_1b(Y, 1 - cxB[1])) / dY;
-    cx[2] = (cxB[2] > 0) ? (z1 - X_at_1b(Z, cxB[2])) / dZ : (z1 + X_at_1b(Z, 1 - cxB[2])) / dZ;
+    cx[0] = (cxB[0] > 0) ? (x1 - X_at_1b(X, cxB[0])) / dX : (x1 + X_at_1b(X, ref_shift - cxB[0])) / dX;
+    cx[1] = (cxB[1] > 0) ? (y1 - X_at_1b(Y, cxB[1])) / dY : (y1 + X_at_1b(Y, ref_shift - cxB[1])) / dY;
+    cx[2] = (cxB[2] > 0) ? (z1 - X_at_1b(Z, cxB[2])) / dZ : (z1 + X_at_1b(Z, ref_shift - cxB[2])) / dZ;
 
     double wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
     compute_lagrange_weights(cx[0], ORDN, wx);
@@ -564,26 +631,33 @@ __device__ __forceinline__ void global_interp_device(
 }
 
 __device__ __forceinline__ double d_symmetry_bd_1b(
-	int ord, const int extc[3], const double* func,
-	int i1b, int j1b, int k1b, const double SoA[3]
+    int ord, const int extc[3], const double* func,
+    int i1b, int j1b, int k1b, const double SoA[3]
 ) {
-	if (i1b < -ord + 1 || i1b > extc[0]) return 0.0;
-	if (j1b < -ord + 1 || j1b > extc[1]) return 0.0;
-	if (k1b < -ord + 1 || k1b > extc[2]) return 0.0;
+    if (i1b < -ord + 1 || i1b > extc[0]) return 0.0;
+    if (j1b < -ord + 1 || j1b > extc[1]) return 0.0;
+    if (k1b < -ord + 1 || k1b > extc[2]) return 0.0;
 
-	int ii = i1b, jj = j1b, kk = k1b;
-	double factor = 1.0;
+    int ii = i1b, jj = j1b, kk = k1b;
+    double factor = 1.0;
 
-	// apply symmetry in x, then y, then z (same order as Fortran)
-	if (ii <= 0) { ii = 1 - ii; factor *= SoA[0]; }
-	if (jj <= 0) { jj = 1 - jj; factor *= SoA[1]; }
-	if (kk <= 0) { kk = 1 - kk; factor *= SoA[2]; }
+#ifdef Vertex
+    // Vertex: symmetry plane is ON a grid point (index 1). Ghost 0 reflects to 2, -1 to 3.
+    if (ii <= 0) { ii = 2 - ii; factor *= SoA[0]; }
+    if (jj <= 0) { jj = 2 - jj; factor *= SoA[1]; }
+    if (kk <= 0) { kk = 2 - kk; factor *= SoA[2]; }
+#else
+    // Cell: symmetry plane is BETWEEN grid points (0 and 1). Ghost 0 reflects to 1, -1 to 2.
+    if (ii <= 0) { ii = 1 - ii; factor *= SoA[0]; }
+    if (jj <= 0) { jj = 1 - jj; factor *= SoA[1]; }
+    if (kk <= 0) { kk = 1 - kk; factor *= SoA[2]; }
+#endif
 
-	if (ii < 1 || ii > extc[0]) return 0.0;
-	if (jj < 1 || jj > extc[1]) return 0.0;
-	if (kk < 1 || kk > extc[2]) return 0.0;
+    if (ii < 1 || ii > extc[0]) return 0.0;
+    if (jj < 1 || jj > extc[1]) return 0.0;
+    if (kk < 1 || kk > extc[2]) return 0.0;
 
-	return f_at_1b(func, extc, ii, jj, kk) * factor;
+    return f_at_1b(func, extc, ii, jj, kk) * factor;
 }
 
 __device__ __forceinline__ double d_symmetry_bd_1b_pad(
@@ -596,9 +670,18 @@ __device__ __forceinline__ double d_symmetry_bd_1b_pad(
 
     int ii = i1b, jj = j1b, kk = k1b;
     double factor = 1.0;
+
+#ifdef Vertex
+    // Vertex: symmetry plane is ON a grid point (index 1). Ghost 0 reflects to 2, -1 to 3.
+    if (ii <= 0) { ii = 2 - ii; factor *= SoA[0]; }
+    if (jj <= 0) { jj = 2 - jj; factor *= SoA[1]; }
+    if (kk <= 0) { kk = 2 - kk; factor *= SoA[2]; }
+#else
+    // Cell: symmetry plane is BETWEEN grid points (0 and 1). Ghost 0 reflects to 1, -1 to 2.
     if (ii <= 0) { ii = 1 - ii; factor *= SoA[0]; }
     if (jj <= 0) { jj = 1 - jj; factor *= SoA[1]; }
     if (kk <= 0) { kk = 1 - kk; factor *= SoA[2]; }
+#endif
 
     if (ii < 1 || ii > extc[0]) return 0.0;
     if (jj < 1 || jj > extc[1]) return 0.0;
@@ -635,17 +718,14 @@ __device__ __forceinline__ void global_interp_ss_device(
         cmax[m] = ex[m];
     }
 
-    // sst-dependent bounds and SoA (SoA is pre-computed as SoAh by caller)
+    // [修复点 1]：必须根据 sst 生成 SoAh
+    double SoAh[3];
+    shell_soa3(sst, SoA, SoAh);
+
     if (sst == -1) {
         cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1; cmin[2] = -ORDN + 1;
         cmax[0] = ex[0]; cmax[1] = ex[1]; cmax[2] = ex[2];
-    } else if (sst == 0 || sst == 1) {
-        cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1;
-        cmax[0] = ex[0] + ORDN; cmax[1] = ex[1] + ORDN;
-    } else if (sst == 2 || sst == 3) {
-        cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1;
-        cmax[0] = ex[0] + ORDN; cmax[1] = ex[1] + ORDN;
-    } else if (sst == 4 || sst == 5) {
+    } else if (sst == 0 || sst == 1 || sst == 2 || sst == 3 || sst == 4 || sst == 5) {
         cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1;
         cmax[0] = ex[0] + ORDN; cmax[1] = ex[1] + ORDN;
     }
@@ -655,10 +735,11 @@ __device__ __forceinline__ void global_interp_ss_device(
         if (cxT[m] > cmax[m]) { cxT[m] = cmax[m]; cxB[m] = cxT[m] + 1 - ORDN; }
     }
 
+    // [修复点 2]：忠于 Fortran，直接代数平移计算 cx，不能带 if 条件
     double cx[3];
-    cx[0] = (cxB[0] > 0) ? (x1 - X_at_1b(X, cxB[0])) / dX : (x1 + X_at_1b(X, 1 - cxB[0])) / dX;
-    cx[1] = (cxB[1] > 0) ? (y1 - X_at_1b(Y, cxB[1])) / dY : (y1 + X_at_1b(Y, 1 - cxB[1])) / dY;
-    cx[2] = (cxB[2] > 0) ? (z1 - X_at_1b(Z, cxB[2])) / dZ : (z1 + X_at_1b(Z, 1 - cxB[2])) / dZ;
+    cx[0] = (x1 - X_at_1b(X, 1)) / dX - cxB[0] + 1.0;
+    cx[1] = (y1 - X_at_1b(Y, 1)) / dY - cxB[1] + 1.0;
+    cx[2] = (z1 - X_at_1b(Z, 1)) / dZ - cxB[2] + 1.0;
 
     double wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
     compute_lagrange_weights(cx[0], ORDN, wx);
@@ -667,12 +748,15 @@ __device__ __forceinline__ void global_interp_ss_device(
 
     double val = 0.0;
     for (int k = 0; k < ORDN; ++k) {
-        int gz = cxB[2] + k;
+        int gz = cxB[2] + k; // 1-based index
         for (int j = 0; j < ORDN; ++j) {
-            int gy = cxB[1] + j;
+            int gy = cxB[1] + j; // 1-based index
             for (int i = 0; i < ORDN; ++i) {
-                int gx = cxB[0] + i;
-                double f_val = fetch_f_sym_pad(f, ex, pex, gx, gy, gz, SoA);
+                int gx = cxB[0] + i; // 1-based index
+                
+                // [修复点 3]：必须使用支持双侧边界的 fetch_f_tbd_0b_pad 函数，并传入转化为 0-based 的坐标
+                double f_val = fetch_f_tbd_0b_pad(f, ex, pex, gx - 1, gy - 1, gz - 1, SoAh);
+                
                 if (isnan(f_val)) {
                     f_int[0] = NAN;
                     gpu_stop();
@@ -712,6 +796,10 @@ __device__ __forceinline__ void global_interp_ss_2d_device(
         cmax[m] = ex[m];
     }
 
+    // [修复点] 同样的 SoAh 变换
+    double SoAh[3];
+    shell_soa3(sst, SoA, SoAh);
+
     if (sst == -1) {
         cmin[0] = -ORDN + 1; cmin[1] = -ORDN + 1;
     } else if (sst == 0 || sst == 1 || sst == 2 || sst == 3 || sst == 4 || sst == 5) {
@@ -724,9 +812,10 @@ __device__ __forceinline__ void global_interp_ss_2d_device(
         if (cxT[m] > cmax[m]) { cxT[m] = cmax[m]; cxB[m] = cxT[m] + 1 - ORDN; }
     }
 
+    // [修复点] 拉平坐标计算
     double cx[2];
-    cx[0] = (cxB[0] > 0) ? (x1 - X_at_1b(X, cxB[0])) / dX : (x1 + X_at_1b(X, 1 - cxB[0])) / dX;
-    cx[1] = (cxB[1] > 0) ? (y1 - X_at_1b(Y, cxB[1])) / dY : (y1 + X_at_1b(Y, 1 - cxB[1])) / dY;
+    cx[0] = (x1 - X_at_1b(X, 1)) / dX - cxB[0] + 1.0;
+    cx[1] = (y1 - X_at_1b(Y, 1)) / dY - cxB[1] + 1.0;
 
     double wx[MAX_ORDN], wy[MAX_ORDN];
     compute_lagrange_weights(cx[0], ORDN, wx);
@@ -734,10 +823,13 @@ __device__ __forceinline__ void global_interp_ss_2d_device(
 
     double val = 0.0;
     for (int j = 0; j < ORDN; ++j) {
-        int gy = cxB[1] + j;
+        int gy = cxB[1] + j; // 1-based
         for (int i = 0; i < ORDN; ++i) {
-            int gx = cxB[0] + i;
-            double f_val = fetch_f_sym_pad(f, ex, pex, gx, gy, indZ, SoA);
+            int gx = cxB[0] + i; // 1-based
+            
+            // [修复点] 必须用 tbd 的 0-based 获取函数
+            double f_val = fetch_f_tbd_0b_pad(f, ex, pex, gx - 1, gy - 1, indZ - 1, SoAh);
+            
             if (isnan(f_val)) {
                 f_int[0] = NAN;
                 gpu_stop();

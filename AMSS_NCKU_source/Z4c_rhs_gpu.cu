@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "Z4c_rhs.h"
 #include "bssn_constraint.h"
 #include "bssn_constraint_gpu.cuh"

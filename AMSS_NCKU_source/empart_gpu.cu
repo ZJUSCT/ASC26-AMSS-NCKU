@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "empart.h"
 #include "diff_new_gpu.cuh"
 #include "point_diff_new_sh_gpu.cuh"
