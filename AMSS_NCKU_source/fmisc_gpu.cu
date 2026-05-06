@@ -1979,10 +1979,9 @@ void gpu_apply_symmetry_bd_vars_launch(
 
 // ============================================================================
 // GPU kernel: Cartesian boundary point → shell patch lookup (Phase 2 accel)
-// Each thread processes one Cartesian boundary point in parallel.
+// 1 thread per Cartesian grid point. Does coord compute + getlocalpox + output.
+// CPU then does fast shell patch search for each output point.
 // ============================================================================
-
-#undef CS_width  // avoid macro conflict with kernel parameter names
 
 // Device-side getlocalpox: converts global Cartesian → local shell coordinates
 __device__ void dev_getlocalpox(
@@ -1990,7 +1989,7 @@ __device__ void dev_getlocalpox(
     int *sst, double *lx, double *ly, double *lz)
 {
     double R = sqrt(gx*gx + gy*gy + gz*gz);
-    *lz = R;  // simplified: assuming identity radial mapping
+    *lz = R;
     double ax = fabs(gx), ay = fabs(gy), az = fabs(gz);
     if (az >= ax && az >= ay) {
         if (gz > 0) { *sst = 0; *lx = atan2(gx, gz); *ly = atan2(gy, gz); }
@@ -2004,34 +2003,42 @@ __device__ void dev_getlocalpox(
     }
 }
 
+// 1 thread per Cartesian grid point — massive parallelism
 __global__ void setup_phase2_gpu_kernel(
-    int num_cart_blocks,
-    const int    *d_block_shape,    // [num_cart_blocks * 3]
-    const double *d_block_bbox,     // [num_cart_blocks * 6]
-    const double *d_block_CDH,      // [num_cart_blocks * 3]
-    int cs_w,                       // CS_width (boundary layer count)
-    int sym_flag,                   // Symmetry flag
-    double Rmin, double Rmax,       // Shell radial range
-    int *d_boundary_counts,         // [num_cart_blocks] output: count per block
-    double *d_boundary_gpox,        // output: global coords of boundary points
-    double *d_boundary_lpox,        // output: local coords of boundary points
-    int    *d_boundary_sst,         // output: sst of boundary points
-    int max_boundary_per_block      // max output per block
+    int total_points,               // sum of all block shapes
+    const int    *d_block_offsets,   // [num_blocks+1] prefix sum of block sizes
+    const int    *d_block_shape,     // [num_blocks * 3]
+    const double *d_block_bbox,      // [num_blocks * 6]
+    const double *d_block_CDH,       // [num_blocks * 3]
+    int cs_w, double Rmin, double Rmax,
+    int *d_out_count,                // [1] total output count
+    double *d_out_gpox,              // output: global coords
+    double *d_out_lpox,              // output: local coords
+    int    *d_out_sst,               // output: sst
+    int max_output                   // max output buffer size
 ) {
-    int bid = blockIdx.x;  // cartesian block index
-    if (bid >= num_cart_blocks) return;
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= total_points) return;
 
+    // Binary search to find which block this tid belongs to
+    int lo = 0, hi = 0; // will be set below
+    // Actually, we use prefix sums: find block where offset[bid] <= tid < offset[bid+1]
+    // Simplified: linear scan (blocks are few, <20 typically)
+    int bid = 0;
+    while (bid < 1024 && tid >= d_block_offsets[bid + 1]) bid++;
+    if (d_block_offsets[bid + 1] == 0) return; // invalid
+
+    int local_tid = tid - d_block_offsets[bid];
     int sh0 = d_block_shape[bid * 3 + 0];
     int sh1 = d_block_shape[bid * 3 + 1];
     int sh2 = d_block_shape[bid * 3 + 2];
-    double bb0 = d_block_bbox[bid * 6 + 0];
-    double bb1 = d_block_bbox[bid * 6 + 1];
-    double bb2 = d_block_bbox[bid * 6 + 2];
-    double h0 = d_block_CDH[bid * 3 + 0];
-    double h1 = d_block_CDH[bid * 3 + 1];
-    double h2 = d_block_CDH[bid * 3 + 2];
+    if (sh0 <= 0 || sh1 <= 0 || sh2 <= 0) return;
 
-    // Boundary ranges
+    int ix = local_tid % sh0;
+    int iy = (local_tid / sh0) % sh1;
+    int iz = local_tid / (sh0 * sh1);
+
+    // Boundary check: skip interior points
     int x_lo = cs_w, x_hi = sh0 - cs_w;
     int y_lo = cs_w, y_hi = sh1 - cs_w;
     int z_lo = cs_w, z_hi = sh2 - cs_w;
@@ -2039,75 +2046,55 @@ __global__ void setup_phase2_gpu_kernel(
     if (y_lo < 0) y_lo = 0; if (y_hi > sh1) y_hi = sh1;
     if (z_lo < 0) z_lo = 0; if (z_hi > sh2) z_hi = sh2;
 
-    // X-face boundaries
-    for (int tz = z_lo; tz < z_hi; tz++) {
-      for (int ty = y_lo; ty < y_hi; ty++) {
-        for (int tx = threadIdx.x; tx < x_lo; tx += blockDim.x) {
+    bool boundary = (ix < x_lo || ix >= x_hi || iy < y_lo || iy >= y_hi || iz < z_lo || iz >= z_hi);
+    if (!boundary) return;
+
+    double bb0 = d_block_bbox[bid * 6 + 0];
+    double bb1 = d_block_bbox[bid * 6 + 1];
+    double bb2 = d_block_bbox[bid * 6 + 2];
+    double h0 = d_block_CDH[bid * 3 + 0];
+    double h1 = d_block_CDH[bid * 3 + 1];
+    double h2 = d_block_CDH[bid * 3 + 2];
+
 #ifdef Vertex
-            double x = bb0 + tx * h0;
-            double y = bb1 + ty * h1;
-            double z = bb2 + tz * h2;
+    double x = bb0 + ix * h0;
+    double y = bb1 + iy * h1;
+    double z = bb2 + iz * h2;
 #else
-            double x = bb0 + (tx + 0.5) * h0;
-            double y = bb1 + (ty + 0.5) * h1;
-            double z = bb2 + (tz + 0.5) * h2;
+    double x = bb0 + (ix + 0.5) * h0;
+    double y = bb1 + (iy + 0.5) * h1;
+    double z = bb2 + (iz + 0.5) * h2;
 #endif
-            int sst; double lx, ly, lz;
-            dev_getlocalpox(x, y, z, &sst, &lx, &ly, &lz);
-            if (lz >= Rmin && lz <= Rmax) {
-                int idx = atomicAdd(&d_boundary_counts[bid], 1);
-                if (idx < max_boundary_per_block) {
-                    int off = bid * max_boundary_per_block + idx;
-                    d_boundary_gpox[off*3+0] = x; d_boundary_gpox[off*3+1] = y; d_boundary_gpox[off*3+2] = z;
-                    d_boundary_lpox[off*3+0] = lx; d_boundary_lpox[off*3+1] = ly; d_boundary_lpox[off*3+2] = lz;
-                    d_boundary_sst[off] = sst;
-                }
-            }
+
+    int sst; double lx, ly, lz;
+    dev_getlocalpox(x, y, z, &sst, &lx, &ly, &lz);
+    if (lz >= Rmin && lz <= Rmax) {
+        int idx = atomicAdd(d_out_count, 1);
+        if (idx < max_output) {
+            d_out_gpox[idx * 3 + 0] = x; d_out_gpox[idx * 3 + 1] = y; d_out_gpox[idx * 3 + 2] = z;
+            d_out_lpox[idx * 3 + 0] = lx; d_out_lpox[idx * 3 + 1] = ly; d_out_lpox[idx * 3 + 2] = lz;
+            d_out_sst[idx] = sst;
         }
-        for (int tx = x_hi + threadIdx.x; tx < sh0; tx += blockDim.x) {
-            // same as above but for upper x-face
-#ifdef Vertex
-            double x = bb0 + tx * h0;
-            double y = bb1 + ty * h1;
-            double z = bb2 + tz * h2;
-#else
-            double x = bb0 + (tx + 0.5) * h0;
-            double y = bb1 + (ty + 0.5) * h1;
-            double z = bb2 + (tz + 0.5) * h2;
-#endif
-            int sst; double lx, ly, lz;
-            dev_getlocalpox(x, y, z, &sst, &lx, &ly, &lz);
-            if (lz >= Rmin && lz <= Rmax) {
-                int idx = atomicAdd(&d_boundary_counts[bid], 1);
-                if (idx < max_boundary_per_block) {
-                    int off = bid * max_boundary_per_block + idx;
-                    d_boundary_gpox[off*3+0] = x; d_boundary_gpox[off*3+1] = y; d_boundary_gpox[off*3+2] = z;
-                    d_boundary_lpox[off*3+0] = lx; d_boundary_lpox[off*3+1] = ly; d_boundary_lpox[off*3+2] = lz;
-                    d_boundary_sst[off] = sst;
-                }
-            }
-        }
-      }
     }
-    // Y-face and Z-face boundaries omitted for brevity — same pattern
-    // In production, add the y-face and z-face boundary loops here
 }
 
 void gpu_setup_phase2_launch(
     cudaStream_t stream,
-    int num_cart_blocks,
-    const int *d_block_shape, const double *d_block_bbox, const double *d_block_CDH,
-    int cs_w, int sym_flag, double Rmin, double Rmax,
-    int *d_boundary_counts, double *d_boundary_gpox, double *d_boundary_lpox, int *d_boundary_sst,
-    int max_boundary_per_block
+    int total_points,
+    const int *d_block_offsets, const int *d_block_shape,
+    const double *d_block_bbox, const double *d_block_CDH,
+    int cs_w, double Rmin, double Rmax,
+    int *d_out_count, double *d_out_gpox, double *d_out_lpox, int *d_out_sst,
+    int max_output
 ) {
-    if (num_cart_blocks == 0) return;
-    cudaMemsetAsync(d_boundary_counts, 0, num_cart_blocks * sizeof(int), stream);
-    setup_phase2_gpu_kernel<<<num_cart_blocks, 64, 0, stream>>>(
-        num_cart_blocks, d_block_shape, d_block_bbox, d_block_CDH,
-        cs_w, sym_flag, Rmin, Rmax,
-        d_boundary_counts, d_boundary_gpox, d_boundary_lpox, d_boundary_sst,
-        max_boundary_per_block
+    if (total_points == 0) return;
+    cudaMemsetAsync(d_out_count, 0, sizeof(int), stream);
+    int blockSize = 256;
+    int gridSize = (total_points + blockSize - 1) / blockSize;
+    setup_phase2_gpu_kernel<<<gridSize, blockSize, 0, stream>>>(
+        total_points, d_block_offsets, d_block_shape, d_block_bbox, d_block_CDH,
+        cs_w, Rmin, Rmax,
+        d_out_count, d_out_gpox, d_out_lpox, d_out_sst, max_output
     );
 }
 

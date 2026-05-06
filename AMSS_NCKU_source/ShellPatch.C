@@ -2085,6 +2085,10 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
   if (myrank == 0)
     cout << " ShellPatch::setup interpatch interpolation stuffs ss_src completes" << endl;
 
+#ifdef USE_GPU
+  // GPU-accelerated Phase 2: Cartesian boundary point processing
+  gpu_setup_phase2(cpusize, CPatL, Symmetry, Rrange, DH[2]);
+#else
   Pp = CPatL;
   while (Pp)
   {
@@ -2187,6 +2191,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
       }
     Pp = Pp->next;
   }
+#endif // USE_GPU else branch for Phase 2
   if (myrank == 0)
     cout << " ShellPatch::setup interpatch interpolation stuffs csatc_src and csats_src completes" << endl;
 

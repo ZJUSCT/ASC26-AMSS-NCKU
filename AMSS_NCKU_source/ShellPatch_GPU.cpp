@@ -12,6 +12,16 @@
 #ifdef USE_GPU
 
 // Forward declarations of GPU launch functions from fmisc_gpu.cu
+extern void gpu_setup_phase2_launch(
+    cudaStream_t stream,
+    int total_points,
+    const int *d_block_offsets, const int *d_block_shape,
+    const double *d_block_bbox, const double *d_block_CDH,
+    int cs_w, double Rmin, double Rmax,
+    int *d_out_count, double *d_out_gpox, double *d_out_lpox, int *d_out_sst,
+    int max_output
+);
+
 extern void gpu_batched_interpind_pack_launch(
     cudaStream_t stream,
     int num_active, int num_vars,
@@ -645,17 +655,50 @@ void ShellPatch::build_gpu_pointstru_cache(
             pointstru *src = ps_src->data;
             pointstru *dst = ps_dst->data;
 
-            ensure_interp_coeffs(src);
-
+            // Compute coef/sind directly into flat arrays (avoids per-point malloc/free)
             int DIMh = (src->dumyd == -1) ? dim : 1;
-            int coef_len = ordn * DIMh;
+            double *my_coef = &h_coef[(base + idx) * cache.max_coef];
+            int    *my_sind = &h_sind[(base + idx) * 3];
 
-            for (int c = 0; c < coef_len; c++)
-                h_coef[(base + idx) * cache.max_coef + c] = src->coef[c];
-
-            h_sind[(base + idx) * 3 + 0] = src->sind[0] - 1;
-            h_sind[(base + idx) * 3 + 1] = src->sind[1] - 1;
-            h_sind[(base + idx) * 3 + 2] = src->sind[2] - 1;
+            if (DIMh == 3) {
+                for (int d = 0; d < dim; d++) {
+                    double dd = src->Bg->getdX(d);
+                    my_sind[d] = int((src->lpox[d] - src->Bg->X[d][0]) / dd) - ordn / 2 + 1;
+                    for (int j = 0; j < ordn; j++) {
+                        double h1 = src->Bg->X[d][0] + (my_sind[d] + j) * dd;
+                        my_coef[d * ordn + j] = 1.0;
+                        for (int k = 0; k < j; k++) {
+                            double h2 = src->Bg->X[d][0] + (my_sind[d] + k) * dd;
+                            my_coef[d * ordn + j] *= (src->lpox[d] - h2) / (h1 - h2);
+                        }
+                        for (int k = j + 1; k < ordn; k++) {
+                            double h2 = src->Bg->X[d][0] + (my_sind[d] + k) * dd;
+                            my_coef[d * ordn + j] *= (src->lpox[d] - h2) / (h1 - h2);
+                        }
+                    }
+                    my_sind[d]--; // convert 1-based to 0-based
+                }
+            } else {
+                // DIMh == 1
+                int actd = 1 - src->dumyd;
+                double dd = src->Bg->getdX(actd);
+                my_sind[0] = int((src->lpox[actd] - src->Bg->X[actd][0]) / dd) - ordn / 2 + 1;
+                for (int j = 0; j < ordn; j++) {
+                    double h1 = src->Bg->X[actd][0] + (my_sind[0] + j) * dd;
+                    my_coef[j] = 1.0;
+                    for (int k = 0; k < j; k++) {
+                        double h2 = src->Bg->X[actd][0] + (my_sind[0] + k) * dd;
+                        my_coef[j] *= (src->lpox[actd] - h2) / (h1 - h2);
+                    }
+                    for (int k = j + 1; k < ordn; k++) {
+                        double h2 = src->Bg->X[actd][0] + (my_sind[0] + k) * dd;
+                        my_coef[j] *= (src->lpox[actd] - h2) / (h1 - h2);
+                    }
+                }
+                my_sind[0]--; // 1-based → 0-based
+                my_sind[2] = int((src->lpox[2] - src->Bg->X[2][0]) / src->Bg->getdX(2) + 0.001) - 1;
+                my_sind[1] = int((src->lpox[src->dumyd] - src->Bg->X[src->dumyd][0]) / src->Bg->getdX(src->dumyd) + 0.001) - 1;
+            }
 
             h_dumyd[base + idx] = src->dumyd;
             h_ssst[base + idx]  = src->ssst;
@@ -721,6 +764,160 @@ void ShellPatch::free_gpu_pointstru_cache(gpu_ps_cache &cache) {
     if (cache.d_rank_offsets)  { GPUManager::getInstance().free_device_memory(cache.d_rank_offsets); cache.d_rank_offsets = nullptr; }
     if (cache.h_rank_offsets)  { delete[] cache.h_rank_offsets; cache.h_rank_offsets = nullptr; }
     cache.num_points = 0;
+}
+
+// ---------------------------------------------------------------------------
+// ShellPatch::gpu_setup_phase2 — GPU-accelerated Cartesian boundary processing
+// Replaces the CPU Phase 2 loop in setupintintstuff.
+// 1. Uploads Cartesian block metadata to GPU
+// 2. Launches kernel: 1 thread per grid point, computes coords + getlocalpox
+// 3. Downloads results: [gpox, lpox, sst] for radial-filtered boundary points
+// 4. CPU builds linked lists by calling prolongpointstru for shell patch search
+// ---------------------------------------------------------------------------
+void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetry,
+                                  double Rrange[2], double DH_radial) {
+    int myrank;
+    MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
+
+    // Phase A: Collect Cartesian block metadata
+    int num_blocks = 0;
+    MyList<Patch> *Pp = CPatL;
+    while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { num_blocks++; b = b->next; } Pp = Pp->next; }
+    if (num_blocks == 0) return;
+
+    int *h_shape = new int[num_blocks * 3];
+    double *h_bbox = new double[num_blocks * 6];
+    double *h_CDH  = new double[num_blocks * 3];
+    int *h_offsets = new int[num_blocks + 1];
+    int total_pts = 0;
+    h_offsets[0] = 0;
+    int bi = 0;
+    Pp = CPatL;
+    while (Pp) {
+        MyList<Block> *b = Pp->data->blb;
+        while (b) {
+            Block *Bg = b->data;
+            for (int d = 0; d < 3; d++) {
+                h_shape[bi * 3 + d] = Bg->shape[d];
+                h_bbox[bi * 6 + d] = Bg->bbox[d];
+                h_bbox[bi * 6 + 3 + d] = Bg->bbox[dim + d];
+            }
+            // CDH from Patch-level grid spacing
+            h_CDH[bi * 3 + 0] = Pp->data->getdX(0);
+            h_CDH[bi * 3 + 1] = Pp->data->getdX(1);
+            h_CDH[bi * 3 + 2] = Pp->data->getdX(2);
+            total_pts += Bg->shape[0] * Bg->shape[1] * Bg->shape[2];
+            bi++;
+            h_offsets[bi] = total_pts;
+            b = b->next;
+        }
+        Pp = Pp->next;
+    }
+
+    // Phase B: Upload to GPU
+    int *d_offsets = GPUManager::getInstance().allocate_device_memory<int>(num_blocks + 1);
+    int *d_shape   = GPUManager::getInstance().allocate_device_memory<int>(num_blocks * 3);
+    double *d_bbox = GPUManager::getInstance().allocate_device_memory<double>(num_blocks * 6);
+    double *d_CDH  = GPUManager::getInstance().allocate_device_memory<double>(num_blocks * 3);
+    GPUManager::getInstance().sync_to_gpu(h_offsets, d_offsets, num_blocks + 1);
+    GPUManager::getInstance().sync_to_gpu(h_shape, d_shape, num_blocks * 3);
+    GPUManager::getInstance().sync_to_gpu(h_bbox, d_bbox, num_blocks * 6);
+    GPUManager::getInstance().sync_to_gpu(h_CDH, d_CDH, num_blocks * 3);
+
+    // Output buffer: estimate max boundary points (conservative)
+    int max_output = total_pts / 2; // at most 50% are boundary
+    int *d_count   = GPUManager::getInstance().allocate_device_memory<int>(1);
+    double *d_gpox = GPUManager::getInstance().allocate_device_memory<double>(max_output * 3);
+    double *d_lpox = GPUManager::getInstance().allocate_device_memory<double>(max_output * 3);
+    int    *d_sst  = GPUManager::getInstance().allocate_device_memory<int>(max_output);
+
+    // Phase C: Launch GPU kernel
+    gpu_setup_phase2_launch(
+        0, // default stream
+        total_pts, d_offsets, d_shape, d_bbox, d_CDH,
+        CS_width, Rrange[0], Rrange[1],
+        d_count, d_gpox, d_lpox, d_sst, max_output
+    );
+    GPUManager::getInstance().synchronize_all();
+
+    // Phase D: Download results
+    int h_count = 0;
+    GPUManager::getInstance().sync_to_cpu(&h_count, d_count, 1);
+    if (h_count > max_output) h_count = max_output;
+    if (myrank == 0)
+        cout << " ShellPatch:: GPU Phase 2 found " << h_count << " boundary points" << endl;
+
+    double *h_gpox = new double[h_count * 3];
+    double *h_lpox = new double[h_count * 3];
+    int    *h_sst  = new int[h_count];
+    GPUManager::getInstance().sync_to_cpu(h_gpox, d_gpox, h_count * 3);
+    GPUManager::getInstance().sync_to_cpu(h_lpox, d_lpox, h_count * 3);
+    GPUManager::getInstance().sync_to_cpu(h_sst, d_sst, h_count);
+
+    // Phase E: Build linked lists — shell patch search for each boundary point
+    // (same logic as CPU Phase 2 prolongpointstru call)
+    double DH[dim];
+    for (int d = 0; d < dim; d++) DH[d] = getdX(d);
+
+    for (int p = 0; p < h_count; p++) {
+        double gx = h_gpox[p * 3 + 0];
+        double gy = h_gpox[p * 3 + 1];
+        double gz = h_gpox[p * 3 + 2];
+        double lx = h_lpox[p * 3 + 0];
+        double ly = h_lpox[p * 3 + 1];
+        double lz = h_lpox[p * 3 + 2];
+        int sst = h_sst[p];
+
+        // Search shell patches for the destination shell block
+        MyList<ss_patch> *sPp = PatL;
+        bool found = false;
+        while (sPp && !found) {
+            if (sPp->data->sst == sst) {
+                MyList<Block> *Bgl = sPp->data->blb;
+                while (Bgl && !found) {
+                    Block *Bg = Bgl->data;
+                    double llb[3], uub[3];
+                    for (int j = 0; j < dim; j++) {
+                        llb[j] = Bg->bbox[j];
+                        uub[j] = Bg->bbox[dim + j];
+                    }
+                    if (lx > llb[0] - 0.1 * DH[0] && lx < uub[0] + 0.1 * DH[0] &&
+                        ly > llb[1] - 0.1 * DH[1] && ly < uub[1] + 0.1 * DH[1] &&
+                        lz > llb[2] - 0.1 * DH[2] && lz < uub[2] + 0.1 * DH[2] &&
+                        Bg->rank == myrank) {  // only blocks owned by this rank
+                        // Append to csatc_src[myrank]
+                        MyList<pointstru> *ps = new MyList<pointstru>;
+                        ps->data = new pointstru;
+                        ps->data->Bg = Bg;
+                        ps->data->gpox[0] = gx; ps->data->gpox[1] = gy; ps->data->gpox[2] = gz;
+                        ps->data->lpox[0] = lx; ps->data->lpox[1] = ly; ps->data->lpox[2] = lz;
+                        ps->data->ssst = sst;
+                        ps->data->tsst = -1;
+                        ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
+                        ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
+                        if (csatc_src[myrank]) csatc_src[myrank]->catList(ps);
+                        else csatc_src[myrank] = ps;
+                        found = true;
+                    }
+                    if (Bgl == sPp->data->ble) break;
+                    Bgl = Bgl->next;
+                }
+            }
+            sPp = sPp->next;
+        }
+    }
+
+    // Cleanup
+    delete[] h_gpox; delete[] h_lpox; delete[] h_sst;
+    delete[] h_shape; delete[] h_bbox; delete[] h_CDH; delete[] h_offsets;
+    GPUManager::getInstance().free_device_memory(d_offsets);
+    GPUManager::getInstance().free_device_memory(d_shape);
+    GPUManager::getInstance().free_device_memory(d_bbox);
+    GPUManager::getInstance().free_device_memory(d_CDH);
+    GPUManager::getInstance().free_device_memory(d_count);
+    GPUManager::getInstance().free_device_memory(d_gpox);
+    GPUManager::getInstance().free_device_memory(d_lpox);
+    GPUManager::getInstance().free_device_memory(d_sst);
 }
 
 #endif // USE_GPU

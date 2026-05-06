@@ -256,6 +256,9 @@ public:
                             int Symmetry);
    void Synch_GPU(MyList<var> *VarList, int Symmetry);
    void CS_Inter_GPU(MyList<var> *VarList, int Symmetry);
+   // GPU-accelerated Phase 2: Cartesian boundary point processing
+   void gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetry,
+                         double Rrange[2], double DH_radial);
 #endif
    void destroypsuList(MyList<pointstru> *ct);
    int getdumydimension(int acsst, int posst); // -1 means no dumy dimension
