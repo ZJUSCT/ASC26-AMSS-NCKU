@@ -1887,6 +1887,9 @@ void bssn_class::Read_Ansorg()
                                cg->fgfs[Sfx0->sgfn], cg->fgfs[Sfy0->sgfn], cg->fgfs[Sfz0->sgfn],
                                cg->fgfs[dtSfx0->sgfn], cg->fgfs[dtSfy0->sgfn], cg->fgfs[dtSfz0->sgfn],
                                Mass_here, Porg_here, Pmom_here, Spin_here, BH_NM);
+          // Immediately sync Shell data to GPU
+          for (int fi = 0; fi < Pp->data->fngfs + 30; fi++)
+            cg->require_on_gpu(fi);
 #if 0
 // for check fderivs_sh
             f_fderivs_sh(cg->shape,cg->fgfs[Ayz0->sgfn],
@@ -1937,8 +1940,9 @@ void bssn_class::Read_Ansorg()
         while (BL) {
           Block *cg = BL->data;
           if (myrank == cg->rank) {
-            MyList<var> *vl = StateList;
-            while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+            // Sync ALL Shell grid functions from CPU to GPU
+            for (int fi = 0; fi < sPp->data->fngfs + 30; fi++)
+              cg->require_on_gpu(fi);
           }
           if (BL == sPp->data->ble) break;
           BL = BL->next;
@@ -1976,12 +1980,9 @@ void bssn_class::move_to_gpu() {
         while (BL) {
           Block *cg = BL->data;
           if (myrank == cg->rank) {
-            MyList<var> *vl = StateList; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
-            vl = RHSList; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
-            vl = MiscList; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
-            vl = SynchList_pre; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
-            vl = SynchList_cor; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
-            vl = ConstraintList; while (vl) { cg->require_on_gpu(vl->data->sgfn); vl = vl->next; }
+            // Sync ALL Shell grid functions from CPU to GPU
+            for (int fi = 0; fi < sPp->data->fngfs + 30; fi++)
+              cg->require_on_gpu(fi);
           }
           if (BL == sPp->data->ble) break;
           BL = BL->next;
@@ -5489,7 +5490,6 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev) {
         RoutMAP = new double[7];
         double Rex = maxrex;
         for (int i = 0; i < decn; i++) {
-#ifdef WithShell
 #ifdef WithShell
             if (lev > 0 || Rex < GH->bbox[0][0][3])
             {
