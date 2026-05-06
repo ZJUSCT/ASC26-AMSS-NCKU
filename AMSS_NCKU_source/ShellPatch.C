@@ -1789,6 +1789,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
 {
   int myrank = 0;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
+  double t_start = MPI_Wtime();
   if (myrank == 0) {
     cout << endl;
     cout << " ShellPatch::setup interpatch interpolation stuffs begines..." << endl;
