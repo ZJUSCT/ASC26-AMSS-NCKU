@@ -6,6 +6,7 @@
 #include "kodiss_gpu.cuh"
 #include "kodiss_sh_gpu.cuh"
 #include "gpu_manager.h"
+#include "gpu_common.cuh"
 #include "macrodef.fh"
 #include <cuda_runtime.h>
 #include <math_constants.h>
@@ -1134,6 +1135,85 @@ void gpu_compute_rhs_empart_ss_launch(
         rho, Sx, Sy, Sz,
         Sxx, Sxy, Sxz,
         Syy, Syz, Szz
+    );
+
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// ============================================================================
+// Fused symmetry boundary condition kernel for EM fields
+// ============================================================================
+__global__ void empart_apply_symmetry_bd_kernel(
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* __restrict__ Ex,   double* __restrict__ Ey,   double* __restrict__ Ez,
+    double* __restrict__ Bx,   double* __restrict__ By,   double* __restrict__ Bz,
+    double* __restrict__ Kpsi, double* __restrict__ Kphi
+) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= pextc0 * pextc1 * pextc2) return;
+    int i_pad, j_pad, k_pad;
+    linear_to_ijk(tid, pextc0, pextc1, i_pad, j_pad, k_pad);
+
+    int i = i_pad - ghost_width;
+    int j = j_pad - ghost_width;
+    int k = k_pad - ghost_width;
+
+    if (i >= 0 && j >= 0 && k >= 0) return;
+    if (i >= extc0 || j >= extc1 || k >= extc2) return;
+    if (i + extc0 <= 0 || j + extc1 <= 0 || k + extc2 <= 0) return;
+
+    int out_idx = (k_pad * pextc1 + j_pad) * pextc0 + i_pad;
+
+    bool i_neg = (i < 0);
+    bool j_neg = (j < 0);
+    bool k_neg = (k < 0);
+#ifdef Vertex
+    int ri = i_neg ? (-i) : i;
+    int rj = j_neg ? (-j) : j;
+    int rk = k_neg ? (-k) : k;
+#else
+    int ri = i_neg ? (-i - 1) : i;
+    int rj = j_neg ? (-j - 1) : j;
+    int rk = k_neg ? (-k - 1) : k;
+#endif
+    int r_pad_i = ri + ghost_width;
+    int r_pad_j = rj + ghost_width;
+    int r_pad_k = rk + ghost_width;
+    int src_idx = (r_pad_k * pextc1 + r_pad_j) * pextc0 + r_pad_i;
+
+    double fi = i_neg ? -1.0 : 1.0;
+    double fj = j_neg ? -1.0 : 1.0;
+    double fk = k_neg ? -1.0 : 1.0;
+
+    // Ex: ANTI,SYM,SYM; Ey: SYM,ANTI,SYM; Ez: SYM,SYM,ANTI
+    // Bx: SYM,ANTI,ANTI; By: ANTI,SYM,ANTI; Bz: ANTI,ANTI,SYM
+    // Kpsi: SYM,SYM,SYM; Kphi: SYM,SYM,SYM
+    Ex[out_idx]   = Ex[src_idx]   * fi;
+    Ey[out_idx]   = Ey[src_idx]   * fj;
+    Ez[out_idx]   = Ez[src_idx]   * fk;
+    Bx[out_idx]   = Bx[src_idx]   * fj * fk;
+    By[out_idx]   = By[src_idx]   * fi * fk;
+    Bz[out_idx]   = Bz[src_idx]   * fi * fj;
+    Kpsi[out_idx] = Kpsi[src_idx];
+    Kphi[out_idx] = Kphi[src_idx];
+}
+
+void gpu_apply_symmetry_bd_empart_launch(
+    cudaStream_t stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* Ex,  double* Ey,  double* Ez,
+    double* Bx,  double* By,  double* Bz,
+    double* Kpsi, double* Kphi
+) {
+    int total = pextc0 * pextc1 * pextc2;
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
+
+    empart_apply_symmetry_bd_kernel<<<grid, block, 0, stream>>>(
+        extc0, extc1, extc2, pextc0, pextc1, pextc2,
+        Ex, Ey, Ez, Bx, By, Bz, Kpsi, Kphi
     );
 
     CUDA_CHECK(cudaGetLastError());
