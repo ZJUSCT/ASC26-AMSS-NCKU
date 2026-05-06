@@ -11,45 +11,8 @@
 
 #ifdef USE_GPU
 
-// Forward declarations of GPU launch functions from fmisc_gpu.cu
-extern void gpu_setup_phase2_launch(
-    cudaStream_t stream,
-    int total_points,
-    const int *d_block_offsets, const int *d_block_shape,
-    const double *d_block_bbox, const double *d_block_CDH,
-    int cs_w, double Rmin, double Rmax,
-    int *d_out_count, double *d_out_gpox, double *d_out_lpox, int *d_out_sst,
-    int max_output
-);
-
-extern void gpu_batched_interpind_pack_launch(
-    cudaStream_t stream,
-    int num_active, int num_vars,
-    const int *d_active_indices,
-    const double *d_coef, const int *d_sind,
-    const int *d_dumyd, const int *d_ssst,
-    const int *d_src_block_idx,
-    int max_coef,
-    const unsigned long long *d_block_fgfs,
-    const int *d_block_shape, const int *d_block_shape_pad,
-    int ordn, int fngfs_pitch,
-    const double *d_SoA, const int *d_var_fgfs,
-    double *d_out
-);
-
-extern void gpu_batched_pointcopy_unpack_launch(
-    cudaStream_t stream,
-    int num_active, int num_vars,
-    const int *d_active_indices,
-    const double *d_dst_lpox,
-    const int *d_dst_block_idx,
-    const unsigned long long *d_block_fgfs,
-    const int *d_block_shape, const int *d_block_shape_pad,
-    const double *d_block_bbox,
-    int fngfs_pitch,
-    const int *d_var_fgfs,
-    const double *d_src_buf
-);
+// GPU kernel declarations (implemented in ShellPatch_gpu.cu)
+#include "ShellPatch_gpu.cuh"
 
 // ---------------------------------------------------------------------------
 // Helper: ensure coef/sind are computed for a pointstru (lazy init)

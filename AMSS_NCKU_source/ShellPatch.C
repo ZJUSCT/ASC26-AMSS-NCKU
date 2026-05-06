@@ -1789,7 +1789,6 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
 {
   int myrank = 0;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
-  double t_start = MPI_Wtime();
   if (myrank == 0) {
     cout << endl;
     cout << " ShellPatch::setup interpatch interpolation stuffs begines..." << endl;
@@ -2103,7 +2102,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
     sPp = sPp->next;
   }
   if (myrank == 0)
-    cout << " ShellPatch::setup interpatch interpolation stuffs ss_src completes [" << MPI_Wtime()-t_start << "s]" << endl;
+    cout << " ShellPatch::setup interpatch interpolation stuffs ss_src completes" << endl;
 
 #ifdef USE_GPU
   // GPU-accelerated Phase 2: Cartesian boundary point processing
@@ -2213,7 +2212,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
   }
 #endif // USE_GPU else branch for Phase 2
   if (myrank == 0)
-    cout << " ShellPatch::setup interpatch interpolation stuffs csatc_src and csats_src completes [" << MPI_Wtime()-t_start << "s]" << endl;
+    cout << " ShellPatch::setup interpatch interpolation stuffs csatc_src and csats_src completes" << endl;
 
   for (int i = 0; i < cpusize; i++)
   {
@@ -2305,7 +2304,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
     }
   }
   if (myrank == 0)
-    cout << " ShellPatch::ssetup interpatch interpolation stuffs ss_dst and csatc_dst, csats_dst complete [" << MPI_Wtime()-t_start << "s]" << endl;
+    cout << " ShellPatch::ssetup interpatch interpolation stuffs ss_dst and csatc_dst, csats_dst complete" << endl;
 
   /*
     for(int i=0;i<cpusize;i++)
