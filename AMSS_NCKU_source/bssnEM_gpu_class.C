@@ -405,8 +405,7 @@ void bssnEM_gpu_class::Step_GPU(int lev, int YN)
         MyList<Patch> *Pp = GH->PatL[lev];
         while (Pp) { MyList<Block> *BP = Pp->data->blb;
             while (BP) { Block *cg = BP->data; if (myrank == cg->rank) {
-                // TEMP: skip EM symmetry BD to isolate NaN source
-                if (0) gpu_apply_symmetry_bd_empart_launch(cg->stream,
+                gpu_apply_symmetry_bd_empart_launch(cg->stream,
                     cg->shape[0],cg->shape[1],cg->shape[2],cg->shape_pad[0],cg->shape_pad[1],cg->shape_pad[2],
                     cg->d_fgfs[Ex0->sgfn],cg->d_fgfs[Ey0->sgfn],cg->d_fgfs[Ez0->sgfn],
                     cg->d_fgfs[Bx0->sgfn],cg->d_fgfs[By0->sgfn],cg->d_fgfs[Bz0->sgfn],
