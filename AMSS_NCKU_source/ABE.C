@@ -32,7 +32,11 @@ using namespace std;
 #elif (ABEtype == 2)
 #include "Z4c_class.h"
 #elif (ABEtype == 3)
-#include "bssnEM_class.h"
+  #ifdef USE_GPU
+    #include "bssnEM_gpu_class.h"
+  #else
+    #include "bssnEM_class.h"
+  #endif
 #else
 #error "not recognized ABEtype"
 #endif
@@ -404,9 +408,15 @@ int main(int argc, char *argv[])
                           Symmetry, checkrun, checkfilename, numepss, numepsb, numepsh,
                           a_lev, maxl, decn, maxrex, drex);
 #elif (ABEtype == 3)
+  #ifdef USE_GPU
+      ADM = new bssnEM_gpu_class(Courant, StartTime, TotalTime, DumpTime, d2DumpTime, CheckTime, AnasTime,
+                                 Symmetry, checkrun, checkfilename, numepss, numepsb, numepsh,
+                                 a_lev, maxl, decn, maxrex, drex);
+  #else
       ADM = new bssnEM_class(Courant, StartTime, TotalTime, DumpTime, d2DumpTime, CheckTime, AnasTime,
                              Symmetry, checkrun, checkfilename, numepss, numepsb, numepsh,
                              a_lev, maxl, decn, maxrex, drex);
+  #endif
 #endif
 
       ADM->Initialize();
