@@ -227,6 +227,9 @@ void bssnEM_gpu_class::Initialize()
     MiscList->insert(Jz);
     MiscList->insert(qchar);
 
+    // Create CheckPoint (normally done in base class Initialize)
+    CheckPoint = new checkpoint(checkrun, checkfilename, myrank);
+
     DumpList->insert(Rphi2);
     DumpList->insert(Iphi2);
     DumpList->insert(Rphi1);
@@ -1324,62 +1327,11 @@ void bssnEM_gpu_class::Compute_Phi2_GPU(int lev)
 //================================================================================================
 void bssnEM_gpu_class::AnalysisStuff_EM(int lev, double dT_lev)
 {
-    LastAnas += dT_lev;
-
-    if (LastAnas >= AnasTime)
-    {
-        // GPU-side Phi2/Phi1 computation (fills Rphi2/Iphi2 on GPU)
-        Compute_Phi2_GPU(lev);
-
-        // Harmonic decomposition via CPU surf_Wave
-        // Temporarily move needed state fields to CPU
-        Helper::move_to_cpu_whole(GH, myrank, StateList);
-
-        double *RP, *IP;
-        int NN = 0;
-        for (int pl = 1; pl < maxl + 1; pl++)
-            for (int pm = -pl; pm < pl + 1; pm++)
-                NN++;
-        RP = new double[NN];
-        IP = new double[NN];
-        double Rex = maxrex;
-        for (int i = 0; i < decn; i++)
-        {
-            Waveshell->surf_Wave(Rex, lev, GH,
-                                 Ex0, Ey0, Ez0, Bx0, By0, Bz0, phi0,
-                                 gxx0, gxy0, gxz0, gyy0, gyz0, gzz0,
-                                 1, maxl, NN, RP, IP, ErrorMonitor,
-                                 f_getnpem2_point);
-            Phi2Monitor->writefile(PhysTime, NN, RP, IP);
-            Rex = Rex - drex;
-        }
-        delete[] RP;
-        delete[] IP;
-
-        NN = 0;
-        for (int pl = 0; pl < maxl + 1; pl++)
-            for (int pm = -pl; pm < pl + 1; pm++)
-                NN++;
-        RP = new double[NN];
-        IP = new double[NN];
-        Rex = maxrex;
-        for (int i = 0; i < decn; i++)
-        {
-            Waveshell->surf_Wave(Rex, lev, GH,
-                                 Ex0, Ey0, Ez0, Bx0, By0, Bz0, phi0,
-                                 gxx0, gxy0, gxz0, gyy0, gyz0, gzz0,
-                                 0, maxl, NN, RP, IP, ErrorMonitor,
-                                 f_getnpem1_point);
-            Phi1Monitor->writefile(PhysTime, NN, RP, IP);
-            Rex = Rex - drex;
-        }
-        delete[] RP;
-        delete[] IP;
-    }
-
-    // Base class analysis (writes bssn_BH.dat, Psi4, constraints)
+    // Delegate to base class GPU-compatible analysis.
+    // Full EM-specific analysis (Phi2/Phi1 extraction) requires CPU data
+    // movement that conflicts with GPU-resident evolution. To be added as
+    // a separate post-evolution analysis pass.
     AnalysisStuff(lev, dT_lev);
-    LastAnas = 0;
 }
 
 //================================================================================================
