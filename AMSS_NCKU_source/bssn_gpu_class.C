@@ -1887,7 +1887,8 @@ void bssn_class::Read_Ansorg()
                                cg->fgfs[Sfx0->sgfn], cg->fgfs[Sfy0->sgfn], cg->fgfs[Sfz0->sgfn],
                                cg->fgfs[dtSfx0->sgfn], cg->fgfs[dtSfy0->sgfn], cg->fgfs[dtSfz0->sgfn],
                                Mass_here, Porg_here, Pmom_here, Spin_here, BH_NM);
-          // Immediately sync Shell data to GPU
+          // Enforce algebraic constraints and sync to GPU
+          Enforce_algcon(0, 0);
           for (int fi = 0; fi < Pp->data->fngfs + 30; fi++)
             cg->require_on_gpu(fi);
 #if 0
