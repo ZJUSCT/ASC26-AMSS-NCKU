@@ -99,10 +99,11 @@ __device__ __forceinline__ void d_fderivs_point_gw(
     *fx = 0.0; *fy = 0.0; *fz = 0.0;
     if (i >= imax || j >= jmax || k >= kmax) return;
 
+    // Match Fortran fderivs: symmetry_bd(1,...) fills only 1 ghost layer
     int imin = 0, jmin = 0, kmin = 0;
-    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -ORD;
-    if (symmetry > 1 && fabs(X[0]) < dX) imin = -ORD;
-    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -ORD;
+    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -1;
+    if (symmetry > 1 && fabs(X[0]) < dX) imin = -1;
+    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -1;
 
     const auto fh = [&](int ii, int jj, int kk) -> double {
         return d_symmetry_bd_0b_pad(
@@ -265,10 +266,11 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
 
     if (i >= imax || j >= jmax || k >= kmax) return;
 
+    // Match Fortran fderivs: symmetry_bd(1,...) fills only 1 ghost layer
     int imin = 0, jmin = 0, kmin = 0;
-    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -ORD;
-    if (symmetry > 1 && fabs(X[0]) < dX) imin = -ORD;
-    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -ORD;
+    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -1;
+    if (symmetry > 1 && fabs(X[0]) < dX) imin = -1;
+    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -1;
 
     const auto fh = [&](int ii, int jj, int kk) -> double {
         return d_symmetry_bd_0b_pad(
