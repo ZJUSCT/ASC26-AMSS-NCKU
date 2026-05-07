@@ -5038,6 +5038,7 @@ void bssn_class::Compute_Psi4(int lev)
                         cg->stream,
                         cg->shape, cg->shape_pad,
                         cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                        cg->d_fgfs[fngfs + ShellPatch::gx], cg->d_fgfs[fngfs + ShellPatch::gy], cg->d_fgfs[fngfs + ShellPatch::gz],
                         cg->d_fgfs[fngfs + ShellPatch::drhodx], cg->d_fgfs[fngfs + ShellPatch::drhody], cg->d_fgfs[fngfs + ShellPatch::drhodz],
                         cg->d_fgfs[fngfs + ShellPatch::dsigmadx], cg->d_fgfs[fngfs + ShellPatch::dsigmady], cg->d_fgfs[fngfs + ShellPatch::dsigmadz],
                         cg->d_fgfs[fngfs + ShellPatch::dRdx], cg->d_fgfs[fngfs + ShellPatch::dRdy], cg->d_fgfs[fngfs + ShellPatch::dRdz],

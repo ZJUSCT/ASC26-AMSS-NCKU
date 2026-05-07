@@ -517,6 +517,7 @@ __global__ void getnp4_ss_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
     const double* X, const double* Y, const double* Z,
+    const double* phyx, const double* phyy, const double* phyz,
     const double* drhodx,  const double* drhody,  const double* drhodz,
     const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
     const double* dRdx,    const double* dRdy,    const double* dRdz,
@@ -555,9 +556,9 @@ __global__ void getnp4_ss_kernel(
     const double ANTI = -1.0;
     const double TINYRR = 1e-14;
 
-    double cx = X[i];
-    double cy = Y[j];
-    double cz = Z[k];
+    double cx = phyx[idx];
+    double cy = phyy[idx];
+    double cz = phyz[idx];
 
     // Load physical metric
     double l_gxx = dxx[idx] + ONE;
@@ -838,6 +839,7 @@ void gpu_getnp4_ss_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
+    const double* d_phyx, const double* d_phyy, const double* d_phyz,
     const double* d_drhodx, const double* d_drhody, const double* d_drhodz,
     const double* d_dsigmadx, const double* d_dsigmady, const double* d_dsigmadz,
     const double* d_dRdx, const double* d_dRdy, const double* d_dRdz,
@@ -868,6 +870,7 @@ void gpu_getnp4_ss_launch_impl(
         ex[0], ex[1], ex[2],
         pex[0], pex[1], pex[2],
         d_X, d_Y, d_Z,
+        d_phyx, d_phyy, d_phyz,
         d_drhodx, d_drhody, d_drhodz,
         d_dsigmadx, d_dsigmady, d_dsigmadz,
         d_dRdx, d_dRdy, d_dRdz,
@@ -891,6 +894,7 @@ void gpu_getnp4_ss_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
+    const double* d_phyx, const double* d_phyy, const double* d_phyz,
     const double* d_drhodx, const double* d_drhody, const double* d_drhodz,
     const double* d_dsigmadx, const double* d_dsigmady, const double* d_dsigmadz,
     const double* d_dRdx, const double* d_dRdy, const double* d_dRdz,
@@ -913,6 +917,7 @@ void gpu_getnp4_ss_launch(
     gpu_getnp4_ss_launch_impl<ghost_width, tetradtype>(
         stream, ex, pex,
         d_X, d_Y, d_Z,
+        d_phyx, d_phyy, d_phyz,
         d_drhodx, d_drhody, d_drhodz,
         d_dsigmadx, d_dsigmady, d_dsigmadz,
         d_dRdx, d_dRdy, d_dRdz,
