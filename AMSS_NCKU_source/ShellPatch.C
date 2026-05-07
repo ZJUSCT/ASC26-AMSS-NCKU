@@ -3582,15 +3582,6 @@ void ShellPatch::Interp_Points_GPU(
         varl = VarList;
         int k = 0;
         while (varl) {
-          double SoAh[3];
-          if (sst_val == 2 || sst_val == 3) {
-            SoAh[0] = varl->data->SoA[1]; SoAh[1] = varl->data->SoA[2]; SoAh[2] = 0.0;
-          } else if (sst_val == 4 || sst_val == 5) {
-            SoAh[0] = varl->data->SoA[0]; SoAh[1] = varl->data->SoA[2]; SoAh[2] = 0.0;
-          } else {
-            SoAh[0] = varl->data->SoA[0]; SoAh[1] = varl->data->SoA[1]; SoAh[2] = (sst_val == -1) ? varl->data->SoA[2] : 0.0;
-          }
-
           gpu_batch_interp_ss_launch(
               BP->stream,
               NN, dim, sst_val,
@@ -3600,7 +3591,8 @@ void ShellPatch::Interp_Points_GPU(
               BP->d_X[0], BP->d_X[1], BP->d_X[2],
               BP->d_fgfs[varl->data->sgfn],
               llb_0, llb_1, llb_2, uub_0, uub_1, uub_2,
-              ordn, SoAh[0], SoAh[1], SoAh[2],
+              ordn,
+              varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
               Symmetry, k, num_var,
               d_local_shellf, d_local_weight
           );
