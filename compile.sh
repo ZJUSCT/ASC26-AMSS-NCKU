@@ -102,20 +102,20 @@ cp -u "${INPUT_FILE}" "${WORK_DIR}/"
 # ================= 4. Generate Configurations =================
 echo -e "\n>>> [Step 2] Generating configuration files from ${INPUT_FILE}..."
 
-# 1. Generate macrodef.h
+# 强制生成脚本输出到 GW，避免依赖 AMSS_NCKU_Input.py 里的相对路径目录
+export AMSS_FILE_DIRECTORY="${WORK_DIR}"
+
 python3 -c "import generate_macrodef; generate_macrodef.generate_macrodef_h()"
 if [ $? -ne 0 ]; then 
     echo "Error: Failed to generate macrodef.h"
     exit 1
 fi
 
-# 2. Generate macrodef.fh
 python3 -c "import generate_macrodef; generate_macrodef.generate_macrodef_fh()"
 if [ $? -ne 0 ]; then 
     echo "Warning: Failed to generate macrodef.fh (ignore if not needed)"
 fi
 
-# 3. Generate TwoPuncture input
 python3 -c "import generate_TwoPuncture_input; generate_TwoPuncture_input.generate_AMSSNCKU_TwoPuncture_input()"
 if [ $? -ne 0 ]; then 
     echo "Error: Failed to generate TwoPuncture input"

@@ -155,9 +155,17 @@ elif (input_data.puncture_data_set == "Manually" ):
 
 ## Write the above binary data into the AMSS-NCKU TwoPuncture input file
     
-def generate_AMSSNCKU_TwoPuncture_input(): 
+def _resolve_output_dir():
+    # 优先使用 compile.sh 注入的目录；否则回退到 AMSS_NCKU_Input.py
+    out_dir = os.environ.get("AMSS_FILE_DIRECTORY", "").strip() or input_data.File_directory
+    if not os.path.isabs(out_dir):
+        out_dir = os.path.abspath(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    return out_dir
 
-    file1 = open( os.path.join(input_data.File_directory, "AMSS-NCKU-TwoPuncture.input"), "w") 
+def generate_AMSSNCKU_TwoPuncture_input(): 
+    out_dir = _resolve_output_dir()
+    file1 = open(os.path.join(out_dir, "AMSS-NCKU-TwoPuncture.input"), "w")
 
     print( "#  -----0-----> y",                           file=file1 )
     print( "#   -      +      use Brugmann's convention", file=file1 )
@@ -191,5 +199,5 @@ def generate_AMSSNCKU_TwoPuncture_input():
     return file1
     
 ##################################################################
-    
-    
+
+
