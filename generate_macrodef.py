@@ -1,4 +1,3 @@
-
 ##################################################################
 ##
 ## This file generates the macro definition files required by AMSS-NCKU
@@ -11,6 +10,13 @@
 import os 
 import AMSS_NCKU_Input as input_data          ## import program input file
 
+def _resolve_output_dir():
+    # 优先使用外部指定目录，未指定则回退到 AMSS_NCKU_Input.py
+    out_dir = os.environ.get("AMSS_FILE_DIRECTORY", "").strip() or input_data.File_directory
+    if not os.path.isabs(out_dir):
+        out_dir = os.path.abspath(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    return out_dir
 
 ##################################################################
 
@@ -18,7 +24,8 @@ import AMSS_NCKU_Input as input_data          ## import program input file
     
 def generate_macrodef_h(): 
 
-    file1 = open( os.path.join(input_data.File_directory, "macrodef.h"), "w") 
+    out_dir = _resolve_output_dir()
+    file1 = open(os.path.join(out_dir, "macrodef.h"), "w") 
 
     print(                              file=file1 )
     print( "#ifndef MICRODEF_H",        file=file1 )
@@ -316,7 +323,8 @@ def generate_macrodef_h():
     
 def generate_macrodef_fh(): 
 
-    file1 = open( os.path.join(input_data.File_directory, "macrodef.fh"), "w") 
+    out_dir = _resolve_output_dir()
+    file1 = open(os.path.join(out_dir, "macrodef.fh"), "w") 
 
     print( file=file1 )    
     
@@ -556,4 +564,4 @@ def generate_macrodef_fh():
     
 ##################################################################
 
-    
+
