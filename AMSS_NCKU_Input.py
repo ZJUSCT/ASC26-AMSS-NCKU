@@ -18,8 +18,8 @@ Output_directory = "output_file"                 ## 存放二进制数据的子�
 MPI_processes    = 4                            ## 想要调用的进程数目
 
 GPU_Calculation     = "yes"                          ## 是否开启 GPU 计算，可选 yes 或 no
-CPU_Part         = 0.0
-GPU_Part         = 1.0
+CPU_Part         = 1.0
+GPU_Part         = 0.0
 
 BSSN_Version     = "fortran"                     ## BSSN RHS computation version: choose "fortran" or "c"
                                                  ## "fortran": use Fortran implementation (default, well-tested)

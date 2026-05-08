@@ -24,7 +24,7 @@ __device__ __forceinline__ double d_lopsided_point(
     int i, int j, int k
 ) {
     constexpr int NO_SYMM = 0, EQ_SYMM = 1;
-    constexpr int ORD = GW - 1;
+    constexpr int ORD = GW;
 
     const double dX = X[1] - X[0];
     const double dY = Y[1] - Y[0];
