@@ -369,13 +369,11 @@ void bssn_class::Step_GPU(int lev, int YN) {
 								varl0 = varl0->next; varl = varl->next; varlrhs = varlrhs->next;
 							}
 
-#if (SommerType == 0)
-							gpu_fused_sommerfeld_routbam_ss_launch(
-								cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-								sPp->data->bbox[0], sPp->data->bbox[1], sPp->data->bbox[2], sPp->data->bbox[3], sPp->data->bbox[4], sPp->data->bbox[5],
-								somm_vars, Symmetry
-							);
-#endif
+						gpu_fused_sommerfeld_routbam_ss_launch(
+							cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+							sPp->data->bbox[0], sPp->data->bbox[1], sPp->data->bbox[2], sPp->data->bbox[3], sPp->data->bbox[4], sPp->data->bbox[5],
+							somm_vars, Symmetry
+						);
 
 							gpu_fused_rungekutta4_rout_launch(cg->stream, cg->shape, cg->shape_pad, dT_lev, rk4_vars, iter_count);
 						}
@@ -718,6 +716,15 @@ void bssn_class::Step_GPU(int lev, int YN) {
 							Symmetry, lev, numepsh, sPp->data->sst, cor
 						);
 						cudaError_t err = cudaGetLastError();
+						// Mark Gamma/Ricci as GPU-modified
+						cg->mark_gpu_modified(Gamxxx->sgfn); cg->mark_gpu_modified(Gamxxy->sgfn); cg->mark_gpu_modified(Gamxxz->sgfn);
+						cg->mark_gpu_modified(Gamxyy->sgfn); cg->mark_gpu_modified(Gamxyz->sgfn); cg->mark_gpu_modified(Gamxzz->sgfn);
+						cg->mark_gpu_modified(Gamyxx->sgfn); cg->mark_gpu_modified(Gamyxy->sgfn); cg->mark_gpu_modified(Gamyxz->sgfn);
+						cg->mark_gpu_modified(Gamyyy->sgfn); cg->mark_gpu_modified(Gamyyz->sgfn); cg->mark_gpu_modified(Gamyzz->sgfn);
+						cg->mark_gpu_modified(Gamzxx->sgfn); cg->mark_gpu_modified(Gamzxy->sgfn); cg->mark_gpu_modified(Gamzxz->sgfn);
+						cg->mark_gpu_modified(Gamzyy->sgfn); cg->mark_gpu_modified(Gamzyz->sgfn); cg->mark_gpu_modified(Gamzzz->sgfn);
+						cg->mark_gpu_modified(Rxx->sgfn); cg->mark_gpu_modified(Rxy->sgfn); cg->mark_gpu_modified(Rxz->sgfn);
+						cg->mark_gpu_modified(Ryy->sgfn); cg->mark_gpu_modified(Ryz->sgfn); cg->mark_gpu_modified(Rzz->sgfn);
 						if (err != cudaSuccess) {
 							cout << "GPU SS RHS error: " << cudaGetErrorString(err) << " sst=" << sPp->data->sst << endl;
 							ERROR = 1;

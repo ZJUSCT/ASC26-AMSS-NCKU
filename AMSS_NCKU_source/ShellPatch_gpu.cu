@@ -23,15 +23,21 @@ __device__ void dev_getlocalpox(
     double R = sqrt(gx*gx + gy*gy + gz*gz);
     *lz = R;
     double ax = fabs(gx), ay = fabs(gy), az = fabs(gz);
+    // Use atan (not atan2) to match CPU getlocalpox convention (ShellPatch.C:1235-1280)
+    // For negative-denominator faces (sst=1,3,5), atan2 would give quadrant-corrected
+    // values in [-pi,pi], while CPU atan(x/z) gives values in [-pi/2,pi/2].
     if (az >= ax && az >= ay) {
-        if (gz > 0) { *sst = 0; *lx = atan2(gx, gz); *ly = atan2(gy, gz); }
-        else        { *sst = 1; *lx = atan2(gx, -gz); *ly = atan2(gy, -gz); }
+        *sst = (gz > 0) ? 0 : 1;
+        *lx = atan(gx / gz);
+        *ly = atan(gy / gz);
     } else if (ax >= ay && ax >= az) {
-        if (gx > 0) { *sst = 2; *lx = atan2(gy, gx); *ly = atan2(gz, gx); }
-        else        { *sst = 3; *lx = atan2(gy, -gx); *ly = atan2(gz, -gx); }
+        *sst = (gx > 0) ? 2 : 3;
+        *lx = atan(gy / gx);
+        *ly = atan(gz / gx);
     } else {
-        if (gy > 0) { *sst = 4; *lx = atan2(gx, gy); *ly = atan2(gz, gy); }
-        else        { *sst = 5; *lx = atan2(gx, -gy); *ly = atan2(gz, -gy); }
+        *sst = (gy > 0) ? 4 : 5;
+        *lx = atan(gx / gy);
+        *ly = atan(gz / gy);
     }
 }
 
@@ -48,7 +54,7 @@ __global__ void setup_phase2_gpu_kernel(
     const int    *d_block_shape,
     const double *d_block_bbox,
     const double *d_block_CDH,
-    int cs_w, double Rmin, double Rmax,
+    int cs_w, double Rmin, double Rmax, double DH_radial,
     int    *d_out_count,
     double *d_out_gpox,
     double *d_out_lpox,
@@ -103,7 +109,7 @@ __global__ void setup_phase2_gpu_kernel(
 
     int sst; double lx, ly, lz;
     dev_getlocalpox(x, y, z, &sst, &lx, &ly, &lz);
-    if (lz >= Rmin && lz <= Rmax) {
+    if (lz >= Rmin - 0.0001 * DH_radial && lz <= Rmax + 0.0001 * DH_radial) {
         int idx = atomicAdd(d_out_count, 1);
         if (idx < max_output) {
             d_out_gpox[idx * 3 + 0] = x; d_out_gpox[idx * 3 + 1] = y; d_out_gpox[idx * 3 + 2] = z;
@@ -118,7 +124,7 @@ void gpu_setup_phase2_launch(
     int total_points,
     const int *d_block_offsets, const int *d_block_shape,
     const double *d_block_bbox, const double *d_block_CDH,
-    int cs_w, double Rmin, double Rmax,
+    int cs_w, double Rmin, double Rmax, double DH_radial,
     int *d_out_count, double *d_out_gpox, double *d_out_lpox, int *d_out_sst,
     int max_output
 ) {
@@ -128,7 +134,7 @@ void gpu_setup_phase2_launch(
     int gridSize = (total_points + blockSize - 1) / blockSize;
     setup_phase2_gpu_kernel<<<gridSize, blockSize, 0, stream>>>(
         total_points, d_block_offsets, d_block_shape, d_block_bbox, d_block_CDH,
-        cs_w, Rmin, Rmax,
+        cs_w, Rmin, Rmax, DH_radial,
         d_out_count, d_out_gpox, d_out_lpox, d_out_sst, max_output
     );
 }

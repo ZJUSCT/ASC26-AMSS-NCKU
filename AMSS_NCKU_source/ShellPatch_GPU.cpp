@@ -210,9 +210,13 @@ int ShellPatch::interdata_packer_GPU(
         }
     }
 
+    // Create explicit stream for consistent H2D + kernel launch ordering
+    cudaStream_t local_stream = 0;
+    cudaStreamCreate(&local_stream);
+
     // Upload active indices
     int *d_active = GPUManager::getInstance().allocate_device_memory<int>(num_active);
-    GPUManager::getInstance().sync_to_gpu(h_active, d_active, num_active);
+    GPUManager::getInstance().sync_to_gpu(h_active, d_active, num_active, local_stream);
 
     // Build variable metadata arrays
     double *h_SoA = new double[num_vars * 3];
@@ -230,15 +234,15 @@ int ShellPatch::interdata_packer_GPU(
 
     double *d_SoA = GPUManager::getInstance().allocate_device_memory<double>(num_vars * 3);
     int    *d_var_fgfs = GPUManager::getInstance().allocate_device_memory<int>(num_vars);
-    GPUManager::getInstance().sync_to_gpu(h_SoA, d_SoA, num_vars * 3);
-    GPUManager::getInstance().sync_to_gpu(h_var_fgfs, d_var_fgfs, num_vars);
+    GPUManager::getInstance().sync_to_gpu(h_SoA, d_SoA, num_vars * 3, local_stream);
+    GPUManager::getInstance().sync_to_gpu(h_var_fgfs, d_var_fgfs, num_vars, local_stream);
 
     // -----------------------------------------------------------------------
-    // Phase B: Launch batched kernel
+    // Phase B: Launch batched kernel on same stream as H2D
     // -----------------------------------------------------------------------
     if (dir == PACK) {
         gpu_batched_interpind_pack_launch(
-            0, // use default stream
+            local_stream,
             num_active, num_vars,
             d_active,
             cache.d_coef, cache.d_sind,
@@ -254,7 +258,7 @@ int ShellPatch::interdata_packer_GPU(
     } else {
         // UNPACK: write directly from GPU buffer to d_fgfs — no D2H!
         gpu_batched_pointcopy_unpack_launch(
-            0,
+            local_stream,
             num_active, num_vars,
             d_active,
             cache.d_dst_lpox,
@@ -278,8 +282,9 @@ int ShellPatch::interdata_packer_GPU(
     delete[] h_SoA;
     delete[] h_var_fgfs;
 
-    // Sync default stream so the caller's synchronize_all catches this work
-    cudaStreamSynchronize(0);
+    // Sync explicit stream and destroy
+    cudaStreamSynchronize(local_stream);
+    cudaStreamDestroy(local_stream);
 
     return size_out;
 }
@@ -608,13 +613,21 @@ void ShellPatch::build_gpu_pointstru_cache(
     while (sPp) { MyList<Block> *b = sPp->data->blb; while (b) { Block *blk = b->data; if (blk->rank == myrank) { block_list[block_count++] = blk; } b = b->next; } sPp = sPp->next; }
 
     // Phase 1: Count total points per rank (all points, including non-local)
+    // Validate src and dst lists have matching lengths
     int *h_rank_counts = new int[cpusize + 1];
     h_rank_counts[0] = 0;
     for (int r = 0; r < cpusize; r++) {
-        int cnt = 0;
+        int cnt_src = 0, cnt_dst = 0;
         MyList<pointstru> *ps = src_lists[r];
-        while (ps) { cnt++; ps = ps->next; }
-        h_rank_counts[r + 1] = cnt;
+        while (ps) { cnt_src++; ps = ps->next; }
+        ps = dst_lists[r];
+        while (ps) { cnt_dst++; ps = ps->next; }
+        if (cnt_src != cnt_dst) {
+            if (myrank == 0)
+                fprintf(stderr, "FATAL: build_gpu_pointstru_cache rank %d src=%d dst=%d mismatch\n", r, cnt_src, cnt_dst);
+            MPI_Abort(MPI_COMM_WORLD, 1);
+        }
+        h_rank_counts[r + 1] = cnt_src;
     }
     for (int r = 0; r < cpusize; r++)
         h_rank_counts[r + 1] += h_rank_counts[r];
@@ -671,7 +684,7 @@ void ShellPatch::build_gpu_pointstru_cache(
                                 my_coef[d * ordn + j] *= (src->lpox[d] - h2) / (h1 - h2);
                             }
                         }
-                        my_sind[d]--; // convert 1-based to 0-based
+                        // Keep 1-based to match CPU sind convention (ShellPatch.C:3016)
                     }
                 } else {
                     // DIMh == 1
@@ -690,9 +703,9 @@ void ShellPatch::build_gpu_pointstru_cache(
                             my_coef[j] *= (src->lpox[actd] - h2) / (h1 - h2);
                         }
                     }
-                    my_sind[0]--; // 1-based → 0-based
-                    my_sind[2] = int((src->lpox[2] - src->Bg->X[2][0]) / src->Bg->getdX(2) + 0.001) - 1;
-                    my_sind[1] = int((src->lpox[src->dumyd] - src->Bg->X[src->dumyd][0]) / src->Bg->getdX(src->dumyd) + 0.001) - 1;
+                    // Keep 1-based to match CPU sind convention (ShellPatch.C:3039,3056,3059)
+                    my_sind[2] = int((src->lpox[2] - src->Bg->X[2][0]) / src->Bg->getdX(2) + 0.001);
+                    my_sind[1] = int((src->lpox[src->dumyd] - src->Bg->X[src->dumyd][0]) / src->Bg->getdX(src->dumyd) + 0.001);
                 }
 
                 h_dumyd[global_idx] = src->dumyd;
@@ -702,9 +715,16 @@ void ShellPatch::build_gpu_pointstru_cache(
                 h_dst_lpox[global_idx * 3 + 1] = dst->lpox[1];
                 h_dst_lpox[global_idx * 3 + 2] = dst->lpox[2];
 
-                // Resolve block indices
-                h_src_block_idx[global_idx] = find_block_index(src->Bg, block_list, block_count);
-                h_dst_block_idx[global_idx] = find_block_index(dst->Bg, block_list, block_count);
+                // Resolve block indices (validate against sentinel)
+                int sbi = find_block_index(src->Bg, block_list, block_count);
+                int dbi = find_block_index(dst->Bg, block_list, block_count);
+                if (sbi < 0 || dbi < 0) {
+                    if (myrank == 0)
+                        fprintf(stderr, "FATAL: find_block_index failed for local point idx=%d src=%d dst=%d\n", global_idx, sbi, dbi);
+                    MPI_Abort(MPI_COMM_WORLD, 1);
+                }
+                h_src_block_idx[global_idx] = sbi;
+                h_dst_block_idx[global_idx] = dbi;
             } else {
                 // Non-local point: store sentinel values, CS_Inter_GPU will skip
                 h_dumyd[global_idx] = 0;
@@ -840,7 +860,7 @@ void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetr
     gpu_setup_phase2_launch(
         0, // default stream
         total_pts, d_offsets, d_shape, d_bbox, d_CDH,
-        CS_width, Rrange[0], Rrange[1],
+        CS_width, Rrange[0], Rrange[1], DH_radial,
         d_count, d_gpox, d_lpox, d_sst, max_output
     );
     GPUManager::getInstance().synchronize_all();
@@ -872,23 +892,43 @@ void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetr
     double DH[dim];
     for (int d = 0; d < dim; d++) DH[d] = getdX(d);
 
-    MyList<pointstru> *csatc_head = csatc_src[myrank];
-    MyList<pointstru> *csatc_tail = csatc_head;
-    while (csatc_tail && csatc_tail->next) csatc_tail = csatc_tail->next;
+    // Per-rank head/tail for cross-rank distribution (match CPU Phase 2)
+    MyList<pointstru> **csatc_heads = new MyList<pointstru>*[cpusize];
+    MyList<pointstru> **csatc_tails = new MyList<pointstru>*[cpusize];
+    for (int r = 0; r < cpusize; r++) {
+        csatc_heads[r] = csatc_src[r];
+        csatc_tails[r] = csatc_heads[r];
+        while (csatc_tails[r] && csatc_tails[r]->next) csatc_tails[r] = csatc_tails[r]->next;
+    }
 
     for (int p = 0; p < h_count; p++) {
         double gx = h_gpox[p * 3 + 0], gy = h_gpox[p * 3 + 1], gz = h_gpox[p * 3 + 2];
         double lx = h_lpox[p * 3 + 0], ly = h_lpox[p * 3 + 1], lz = h_lpox[p * 3 + 2];
         int sst = h_sst[p];
 
-        // Flat-array shell block search (no linked-list traversal)
+        // Flat-array shell block search (match CPU prolongpointstru logic)
         for (int sb = 0; sb < num_sh_blocks; sb++) {
             if (sh_sst[sb] == sst) {
                 Block *Bg = sh_blks[sb];
-                if (Bg->rank == myrank &&
-                    lx > Bg->bbox[0] - 0.1 * DH[0] && lx < Bg->bbox[3] + 0.1 * DH[0] &&
-                    ly > Bg->bbox[1] - 0.1 * DH[1] && ly < Bg->bbox[4] + 0.1 * DH[1] &&
-                    lz > Bg->bbox[2] - 0.1 * DH[2] && lz < Bg->bbox[5] + 0.1 * DH[2]) {
+                // Match CPU prolongpointstru bbox check (ShellPatch.C:1634-1683):
+                // ghost-adjusted bounds with 0.0001*DH tolerance
+                double llb[3], uub[3];
+                for (int d = 0; d < 2; d++) {
+                    llb[d] = Bg->bbox[d] + (ghost_width - 1) * DH[d];
+                    uub[d] = Bg->bbox[dim + d] - (ghost_width - 1) * DH[d];
+                }
+                llb[2] = Bg->bbox[2] + (ghost_width - 1) * DH[2];
+                uub[2] = Bg->bbox[dim + 2] - ghost_width * DH[2];
+#ifdef Vertex
+                for (int d = 0; d < 3; d++) {
+                    llb[d] = Bg->bbox[d] + ghost_width * DH[d];
+                    uub[d] = Bg->bbox[dim + d] - ghost_width * DH[d];
+                }
+#endif
+                if (lx > llb[0] - 0.0001 * DH[0] && lx < uub[0] + 0.0001 * DH[0] &&
+                    ly > llb[1] - 0.0001 * DH[1] && ly < uub[1] + 0.0001 * DH[1] &&
+                    lz > llb[2] - 0.0001 * DH[2] && lz < uub[2] + 0.0001 * DH[2]) {
+                    int dst_rank = Bg->rank;
                     MyList<pointstru> *ps = new MyList<pointstru>;
                     ps->data = new pointstru;
                     ps->data->Bg = Bg;
@@ -898,14 +938,19 @@ void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetr
                     ps->data->tsst = -1;
                     ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
                     ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
-                    if (csatc_tail) { csatc_tail->next = ps; csatc_tail = ps; }
-                    else { csatc_head = csatc_tail = ps; }
+                    if (csatc_tails[dst_rank]) {
+                        csatc_tails[dst_rank]->next = ps;
+                        csatc_tails[dst_rank] = ps;
+                    } else {
+                        csatc_heads[dst_rank] = csatc_tails[dst_rank] = ps;
+                    }
                     break;
                 }
             }
         }
     }
-    csatc_src[myrank] = csatc_head;
+    for (int r = 0; r < cpusize; r++) csatc_src[r] = csatc_heads[r];
+    delete[] csatc_heads; delete[] csatc_tails;
     delete[] sh_blks; delete[] sh_sst;
 
     // Cleanup

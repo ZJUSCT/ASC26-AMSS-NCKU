@@ -97,7 +97,7 @@ void gpu_setup_phase2_launch(
     int total_points,
     const int *d_block_offsets, const int *d_block_shape,
     const double *d_block_bbox, const double *d_block_CDH,
-    int cs_w, double Rmin, double Rmax,
+    int cs_w, double Rmin, double Rmax, double DH_radial,
     int *d_out_count, double *d_out_gpox, double *d_out_lpox, int *d_out_sst,
     int max_output
 );
