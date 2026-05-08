@@ -92,6 +92,8 @@ void gpu_batched_pointcopy_unpack_launch(
     const double *d_src_buf
 );
 
+#include <cstdint>
+
 void gpu_setup_phase2_launch(
     cudaStream_t stream,
     int total_points,
@@ -99,6 +101,7 @@ void gpu_setup_phase2_launch(
     const double *d_block_bbox, const double *d_block_CDH,
     int cs_w, double Rmin, double Rmax, double DH_radial,
     int *d_out_count, double *d_out_gpox, double *d_out_lpox, int *d_out_sst,
+    uint64_t *d_out_sort_key,
     int max_output
 );
 

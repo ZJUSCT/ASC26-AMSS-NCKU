@@ -8,11 +8,18 @@
 #include "helper.h"
 #include "gpu_manager.h"
 #include "fmisc.h"
+#include <cstdint>
+#include <algorithm>
+#include <numeric>
 
 #ifdef USE_GPU
 
 // GPU kernel declarations (implemented in ShellPatch_gpu.cu)
 #include "ShellPatch_gpu.cuh"
+#include "macrodef.h"
+#include <numeric>
+
+#define PI M_PI
 
 // ---------------------------------------------------------------------------
 // Helper: ensure coef/sind are computed for a pointstru (lazy init)
@@ -613,21 +620,13 @@ void ShellPatch::build_gpu_pointstru_cache(
     while (sPp) { MyList<Block> *b = sPp->data->blb; while (b) { Block *blk = b->data; if (blk->rank == myrank) { block_list[block_count++] = blk; } b = b->next; } sPp = sPp->next; }
 
     // Phase 1: Count total points per rank (all points, including non-local)
-    // Validate src and dst lists have matching lengths
     int *h_rank_counts = new int[cpusize + 1];
     h_rank_counts[0] = 0;
     for (int r = 0; r < cpusize; r++) {
-        int cnt_src = 0, cnt_dst = 0;
+        int cnt = 0;
         MyList<pointstru> *ps = src_lists[r];
-        while (ps) { cnt_src++; ps = ps->next; }
-        ps = dst_lists[r];
-        while (ps) { cnt_dst++; ps = ps->next; }
-        if (cnt_src != cnt_dst) {
-            if (myrank == 0)
-                fprintf(stderr, "FATAL: build_gpu_pointstru_cache rank %d src=%d dst=%d mismatch\n", r, cnt_src, cnt_dst);
-            MPI_Abort(MPI_COMM_WORLD, 1);
-        }
-        h_rank_counts[r + 1] = cnt_src;
+        while (ps) { cnt++; ps = ps->next; }
+        h_rank_counts[r + 1] = cnt;
     }
     for (int r = 0; r < cpusize; r++)
         h_rank_counts[r + 1] += h_rank_counts[r];
@@ -662,8 +661,9 @@ void ShellPatch::build_gpu_pointstru_cache(
             bool src_local = (src->Bg->rank == myrank);
             bool dst_local = (dst->Bg->rank == myrank);
 
-            if (src_local && dst_local) {
-                // Compute coef/sind directly into flat arrays (avoids per-point malloc/free)
+            // [FIXED] 分离发送端 (Source) 的插值系数计算逻辑
+            if (src_local) {
+                // Compute coef/sind directly into flat arrays
                 int DIMh = (src->dumyd == -1) ? dim : 1;
                 double *my_coef = &h_coef[global_idx * cache.max_coef];
                 int    *my_sind = &h_sind[global_idx * 3];
@@ -684,7 +684,7 @@ void ShellPatch::build_gpu_pointstru_cache(
                                 my_coef[d * ordn + j] *= (src->lpox[d] - h2) / (h1 - h2);
                             }
                         }
-                        // Keep 1-based to match CPU sind convention (ShellPatch.C:3016)
+                        my_sind[d]--; // convert 1-based to 0-based
                     }
                 } else {
                     // DIMh == 1
@@ -703,38 +703,33 @@ void ShellPatch::build_gpu_pointstru_cache(
                             my_coef[j] *= (src->lpox[actd] - h2) / (h1 - h2);
                         }
                     }
-                    // Keep 1-based to match CPU sind convention (ShellPatch.C:3039,3056,3059)
-                    my_sind[2] = int((src->lpox[2] - src->Bg->X[2][0]) / src->Bg->getdX(2) + 0.001);
-                    my_sind[1] = int((src->lpox[src->dumyd] - src->Bg->X[src->dumyd][0]) / src->Bg->getdX(src->dumyd) + 0.001);
+                    my_sind[0]--; // 1-based → 0-based
+                    my_sind[2] = int((src->lpox[2] - src->Bg->X[2][0]) / src->Bg->getdX(2) + 0.001) - 1;
+                    my_sind[1] = int((src->lpox[src->dumyd] - src->Bg->X[src->dumyd][0]) / src->Bg->getdX(src->dumyd) + 0.001) - 1;
                 }
+                // Resolve Source block index
+                h_src_block_idx[global_idx] = find_block_index(src->Bg, block_list, block_count);
+            } else {
+                h_src_block_idx[global_idx] = -1;
+            }
 
-                h_dumyd[global_idx] = src->dumyd;
-                h_ssst[global_idx]  = src->ssst;
-
+            // [FIXED] 分离接收端 (Destination) 的坐标赋值逻辑
+            if (dst_local) {
                 h_dst_lpox[global_idx * 3 + 0] = dst->lpox[0];
                 h_dst_lpox[global_idx * 3 + 1] = dst->lpox[1];
                 h_dst_lpox[global_idx * 3 + 2] = dst->lpox[2];
-
-                // Resolve block indices (validate against sentinel)
-                int sbi = find_block_index(src->Bg, block_list, block_count);
-                int dbi = find_block_index(dst->Bg, block_list, block_count);
-                if (sbi < 0 || dbi < 0) {
-                    if (myrank == 0)
-                        fprintf(stderr, "FATAL: find_block_index failed for local point idx=%d src=%d dst=%d\n", global_idx, sbi, dbi);
-                    MPI_Abort(MPI_COMM_WORLD, 1);
-                }
-                h_src_block_idx[global_idx] = sbi;
-                h_dst_block_idx[global_idx] = dbi;
+                // Resolve Destination block index
+                h_dst_block_idx[global_idx] = find_block_index(dst->Bg, block_list, block_count);
             } else {
-                // Non-local point: store sentinel values, CS_Inter_GPU will skip
-                h_dumyd[global_idx] = 0;
-                h_ssst[global_idx]  = 0;
                 h_dst_lpox[global_idx * 3 + 0] = 0;
                 h_dst_lpox[global_idx * 3 + 1] = 0;
                 h_dst_lpox[global_idx * 3 + 2] = 0;
-                h_src_block_idx[global_idx] = -1;
                 h_dst_block_idx[global_idx] = -1;
             }
+
+            // [FIXED] 共享属性：发包 (PACK) 和收包 (UNPACK) 的内核都需要使用
+            h_dumyd[global_idx] = src->dumyd;
+            h_ssst[global_idx]  = src->ssst;
 
             global_idx++;
             ps_src = ps_src->next;
@@ -791,20 +786,12 @@ void ShellPatch::free_gpu_pointstru_cache(gpu_ps_cache &cache) {
     cache.num_points = 0;
 }
 
-// ---------------------------------------------------------------------------
-// ShellPatch::gpu_setup_phase2 — GPU-accelerated Cartesian boundary processing
-// Replaces the CPU Phase 2 loop in setupintintstuff.
-// 1. Uploads Cartesian block metadata to GPU
-// 2. Launches kernel: 1 thread per grid point, computes coords + getlocalpox
-// 3. Downloads results: [gpox, lpox, sst] for radial-filtered boundary points
-// 4. CPU builds linked lists by calling prolongpointstru for shell patch search
-// ---------------------------------------------------------------------------
 void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetry,
                                   double Rrange[2], double DH_radial) {
     int myrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-    // Phase A: Collect Cartesian block metadata
+    // --- Phase A: 收集 Cartesian block 元数据 ---
     int num_blocks = 0;
     MyList<Patch> *Pp = CPatL;
     while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { num_blocks++; b = b->next; } Pp = Pp->next; }
@@ -827,7 +814,6 @@ void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetr
                 h_bbox[bi * 6 + d] = Bg->bbox[d];
                 h_bbox[bi * 6 + 3 + d] = Bg->bbox[dim + d];
             }
-            // CDH from Patch-level grid spacing
             h_CDH[bi * 3 + 0] = Pp->data->getdX(0);
             h_CDH[bi * 3 + 1] = Pp->data->getdX(1);
             h_CDH[bi * 3 + 2] = Pp->data->getdX(2);
@@ -839,60 +825,127 @@ void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetr
         Pp = Pp->next;
     }
 
-    // Phase B: Upload to GPU
-    int *d_offsets = GPUManager::getInstance().allocate_device_memory<int>(num_blocks + 1);
-    int *d_shape   = GPUManager::getInstance().allocate_device_memory<int>(num_blocks * 3);
-    double *d_bbox = GPUManager::getInstance().allocate_device_memory<double>(num_blocks * 6);
-    double *d_CDH  = GPUManager::getInstance().allocate_device_memory<double>(num_blocks * 3);
-    GPUManager::getInstance().sync_to_gpu(h_offsets, d_offsets, num_blocks + 1);
-    GPUManager::getInstance().sync_to_gpu(h_shape, d_shape, num_blocks * 3);
-    GPUManager::getInstance().sync_to_gpu(h_bbox, d_bbox, num_blocks * 6);
-    GPUManager::getInstance().sync_to_gpu(h_CDH, d_CDH, num_blocks * 3);
+    // --- Phase B: 上传元数据到 GPU ---
+    cudaStream_t local_stream;
+    cudaStreamCreate(&local_stream);
 
-    // Output buffer: estimate max boundary points (conservative)
-    int max_output = total_pts / 2; // at most 50% are boundary
-    int *d_count   = GPUManager::getInstance().allocate_device_memory<int>(1);
-    double *d_gpox = GPUManager::getInstance().allocate_device_memory<double>(max_output * 3);
-    double *d_lpox = GPUManager::getInstance().allocate_device_memory<double>(max_output * 3);
-    int    *d_sst  = GPUManager::getInstance().allocate_device_memory<int>(max_output);
+    // --- Phase B: 分配内存并使用 Local Stream 异步上传 ---
+    int *d_offsets = GPUManager::getInstance().allocate_device_memory<int>(num_blocks + 1, local_stream);
+    int *d_shape   = GPUManager::getInstance().allocate_device_memory<int>(num_blocks * 3, local_stream);
+    double *d_bbox = GPUManager::getInstance().allocate_device_memory<double>(num_blocks * 6, local_stream);
+    double *d_CDH  = GPUManager::getInstance().allocate_device_memory<double>(num_blocks * 3, local_stream);
+    
+    // 【修改】调用带 stream 参数的异步 API，确保与 Kernel 在同一流水线
+    GPUManager::getInstance().sync_to_gpu(h_offsets, d_offsets, num_blocks + 1, local_stream);
+    GPUManager::getInstance().sync_to_gpu(h_shape, d_shape, num_blocks * 3, local_stream);
+    GPUManager::getInstance().sync_to_gpu(h_bbox, d_bbox, num_blocks * 6, local_stream);
+    GPUManager::getInstance().sync_to_gpu(h_CDH, d_CDH, num_blocks * 3, local_stream);
 
-    // Phase C: Launch GPU kernel
+    int max_output = total_pts; 
+    int *d_count   = GPUManager::getInstance().allocate_device_memory<int>(1, local_stream);
+    double *d_gpox = GPUManager::getInstance().allocate_device_memory<double>(max_output * 3, local_stream);
+    double *d_lpox = GPUManager::getInstance().allocate_device_memory<double>(max_output * 3, local_stream);
+    int    *d_sst  = GPUManager::getInstance().allocate_device_memory<int>(max_output, local_stream);
+    uint64_t *d_sort_key = GPUManager::getInstance().allocate_device_memory<uint64_t>(max_output, local_stream);
+
+    // --- Phase C: 启动 GPU 内核，传入 Local Stream ---
     gpu_setup_phase2_launch(
-        0, // default stream
+        local_stream, // 【修复】替换掉导致隐患的 0 (默认流)
         total_pts, d_offsets, d_shape, d_bbox, d_CDH,
         CS_width, Rrange[0], Rrange[1], DH_radial,
-        d_count, d_gpox, d_lpox, d_sst, max_output
+        d_count, d_gpox, d_lpox, d_sst, d_sort_key, max_output 
     );
-    GPUManager::getInstance().synchronize_all();
 
-    // Phase D: Download results
+    // --- Phase D: 异步下载结果并执行局部同步 ---
     int h_count = 0;
-    GPUManager::getInstance().sync_to_cpu(&h_count, d_count, 1);
-    if (h_count > max_output) h_count = max_output;
-    if (myrank == 0)
-        cout << " ShellPatch:: GPU Phase 2 found " << h_count << " boundary points" << endl;
+    // 注意：d_count 需要优先同步下来，因为紧接着 CPU 需要它来判断后续拷贝量
+    // 这里对 count 单独做一次同步是必要的，或者安全起见直接在此处同步整个流
+    GPUManager::getInstance().sync_to_cpu(&h_count, d_count, 1, local_stream);
+    cudaStreamSynchronize(local_stream); // 【修改】细粒度流同步，替代暴力的 synchronize_all()
+
+    if (h_count > max_output) h_count = max_output; 
 
     double *h_gpox = new double[h_count * 3];
     double *h_lpox = new double[h_count * 3];
     int    *h_sst  = new int[h_count];
-    GPUManager::getInstance().sync_to_cpu(h_gpox, d_gpox, h_count * 3);
-    GPUManager::getInstance().sync_to_cpu(h_lpox, d_lpox, h_count * 3);
-    GPUManager::getInstance().sync_to_cpu(h_sst, d_sst, h_count);
+    uint64_t *h_sort_key = new uint64_t[h_count]; 
+    
+    // 【修改】继续使用 local_stream 异步取回主要数据数组
+    GPUManager::getInstance().sync_to_cpu(h_gpox, d_gpox, h_count * 3, local_stream);
+    GPUManager::getInstance().sync_to_cpu(h_lpox, d_lpox, h_count * 3, local_stream);
+    GPUManager::getInstance().sync_to_cpu(h_sst, d_sst, h_count, local_stream);
+    GPUManager::getInstance().sync_to_cpu(h_sort_key, d_sort_key, h_count, local_stream);
 
-    // Phase E: Build linked lists using flat-array shell block search + O(1) prepend
-    // Pre-build flat arrays for shell blocks
+    // 必须等待所有数据回传完毕再进行 CPU 排序
+    cudaStreamSynchronize(local_stream);
+
+    // 销毁局部流，释放资源
+    cudaStreamDestroy(local_stream);
+
+    // --- 强制拓扑排序 ---
+    int *sort_indices = new int[h_count];
+    std::iota(sort_indices, sort_indices + h_count, 0); 
+    std::sort(sort_indices, sort_indices + h_count, [&](int a, int b) {
+        return h_sort_key[a] < h_sort_key[b];
+    });
+
+    double *sorted_gpox = new double[h_count * 3];
+    double *sorted_lpox = new double[h_count * 3];
+    int    *sorted_sst  = new int[h_count];
+    
+    for (int i = 0; i < h_count; i++) {
+        int src_idx = sort_indices[i];
+        sorted_gpox[i * 3 + 0] = h_gpox[src_idx * 3 + 0];
+        sorted_gpox[i * 3 + 1] = h_gpox[src_idx * 3 + 1];
+        sorted_gpox[i * 3 + 2] = h_gpox[src_idx * 3 + 2];
+        sorted_lpox[i * 3 + 0] = h_lpox[src_idx * 3 + 0];
+        sorted_lpox[i * 3 + 1] = h_lpox[src_idx * 3 + 1];
+        sorted_lpox[i * 3 + 2] = h_lpox[src_idx * 3 + 2];
+        sorted_sst[i]          = h_sst[src_idx];
+    }
+
+    delete[] h_gpox; h_gpox = sorted_gpox;
+    delete[] h_lpox; h_lpox = sorted_lpox;
+    delete[] h_sst;  h_sst  = sorted_sst;
+    delete[] sort_indices;
+    delete[] h_sort_key;
+
+    // --- Phase E: 重建链表并进行 Shell Block 搜索 ---
+    // [Step 2] 恢复 `ble` 边界截断，防止脏块进入
     int num_sh_blocks = 0;
     MyList<ss_patch> *sPt = PatL;
-    while (sPt) { MyList<Block> *b = sPt->data->blb; while (b) { num_sh_blocks++; b = b->next; } sPt = sPt->next; }
+    while (sPt) { 
+        MyList<Block> *b = sPt->data->blb; 
+        while (b) { 
+            num_sh_blocks++; 
+            if (b == sPt->data->ble) break; 
+            b = b->next; 
+        } 
+        sPt = sPt->next; 
+    }
+    
     Block **sh_blks = new Block *[num_sh_blocks];
     int    *sh_sst  = new int[num_sh_blocks];
-    { int si = 0; sPt = PatL;
-      while (sPt) { MyList<Block> *b = sPt->data->blb; while (b) { sh_blks[si] = b->data; sh_sst[si] = sPt->data->sst; si++; b = b->next; } sPt = sPt->next; } }
+    double *sh_patch_bbox = new double[num_sh_blocks * 6]; 
+    { 
+        int si = 0; sPt = PatL;
+        while (sPt) { 
+            MyList<Block> *b = sPt->data->blb; 
+            while (b) { 
+                sh_blks[si] = b->data; 
+                sh_sst[si] = sPt->data->sst; 
+                for(int d=0; d<6; d++) sh_patch_bbox[si*6 + d] = sPt->data->bbox[d];
+                si++; 
+                if (b == sPt->data->ble) break; 
+                b = b->next; 
+            } 
+            sPt = sPt->next; 
+        } 
+    }
 
     double DH[dim];
     for (int d = 0; d < dim; d++) DH[d] = getdX(d);
 
-    // Per-rank head/tail for cross-rank distribution (match CPU Phase 2)
     MyList<pointstru> **csatc_heads = new MyList<pointstru>*[cpusize];
     MyList<pointstru> **csatc_tails = new MyList<pointstru>*[cpusize];
     for (int r = 0; r < cpusize; r++) {
@@ -906,54 +959,89 @@ void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetr
         double lx = h_lpox[p * 3 + 0], ly = h_lpox[p * 3 + 1], lz = h_lpox[p * 3 + 2];
         int sst = h_sst[p];
 
-        // Flat-array shell block search (match CPU prolongpointstru logic)
+        // [Step 3] 修复 MPI 归属权优先级，寻找最小的 rank 块
+        int min_rank = cpusize + 1; // 哨兵上限值
+        Block* best_bg = nullptr;
+
         for (int sb = 0; sb < num_sh_blocks; sb++) {
             if (sh_sst[sb] == sst) {
                 Block *Bg = sh_blks[sb];
-                // Match CPU prolongpointstru bbox check (ShellPatch.C:1634-1683):
-                // ghost-adjusted bounds with 0.0001*DH tolerance
+                double *p_bbox = &sh_patch_bbox[sb * 6];
                 double llb[3], uub[3];
+
                 for (int d = 0; d < 2; d++) {
-                    llb[d] = Bg->bbox[d] + (ghost_width - 1) * DH[d];
-                    uub[d] = Bg->bbox[dim + d] - (ghost_width - 1) * DH[d];
-                }
-                llb[2] = Bg->bbox[2] + (ghost_width - 1) * DH[2];
-                uub[2] = Bg->bbox[dim + 2] - ghost_width * DH[2];
+                    if (feq(Bg->bbox[d], -PI / 4 - overghost * DH[d], DH[d] / 2))
+                        llb[d] = -PI / 4;
+                    else if (feq(Bg->bbox[d], p_bbox[d], DH[d] / 2))
+                        llb[d] = Bg->bbox[d];
 #ifdef Vertex
-                for (int d = 0; d < 3; d++) {
-                    llb[d] = Bg->bbox[d] + ghost_width * DH[d];
-                    uub[d] = Bg->bbox[dim + d] - ghost_width * DH[d];
-                }
+                    else llb[d] = Bg->bbox[d] + (ghost_width - 1) * DH[d];
+#else
+                    else llb[d] = Bg->bbox[d] + ghost_width * DH[d];
 #endif
+
+                    if (feq(Bg->bbox[dim + d], PI / 4 + overghost * DH[d], DH[d] / 2))
+                        uub[d] = PI / 4;
+                    else if (feq(Bg->bbox[dim + d], p_bbox[dim + d], DH[d] / 2))
+                        uub[d] = Bg->bbox[dim + d];
+                    else uub[d] = Bg->bbox[dim + d] - ghost_width * DH[d];
+                }
+
+                if (feq(Bg->bbox[2], p_bbox[2], DH[2] / 2))
+                    llb[2] = Bg->bbox[2];
+#ifdef Vertex
+                else llb[2] = Bg->bbox[2] + (ghost_width - 1) * DH[2];
+#else
+                else llb[2] = Bg->bbox[2] + ghost_width * DH[2];
+#endif
+                if (feq(Bg->bbox[5], p_bbox[5], DH[2] / 2))
+                    uub[2] = Bg->bbox[5];
+                else uub[2] = Bg->bbox[5] - ghost_width * DH[2];
+
                 if (lx > llb[0] - 0.0001 * DH[0] && lx < uub[0] + 0.0001 * DH[0] &&
                     ly > llb[1] - 0.0001 * DH[1] && ly < uub[1] + 0.0001 * DH[1] &&
                     lz > llb[2] - 0.0001 * DH[2] && lz < uub[2] + 0.0001 * DH[2]) {
-                    int dst_rank = Bg->rank;
-                    MyList<pointstru> *ps = new MyList<pointstru>;
-                    ps->data = new pointstru;
-                    ps->data->Bg = Bg;
-                    ps->data->gpox[0] = gx; ps->data->gpox[1] = gy; ps->data->gpox[2] = gz;
-                    ps->data->lpox[0] = lx; ps->data->lpox[1] = ly; ps->data->lpox[2] = lz;
-                    ps->data->ssst = sst;
-                    ps->data->tsst = -1;
-                    ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
-                    ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
-                    if (csatc_tails[dst_rank]) {
-                        csatc_tails[dst_rank]->next = ps;
-                        csatc_tails[dst_rank] = ps;
-                    } else {
-                        csatc_heads[dst_rank] = csatc_tails[dst_rank] = ps;
+                    
+                    // [Step 3] 记录当前能覆盖该点的最小 rank，不提前退出
+                    if (Bg->rank < min_rank) {
+                        min_rank = Bg->rank;
+                        best_bg = Bg;
                     }
-                    break;
                 }
+            }
+        }
+
+        // 遍历完毕，把点指派给最小 rank 的进程（复刻 CPU 的行为）
+        if (best_bg != nullptr) {
+            MyList<pointstru> *ps = new MyList<pointstru>;
+            ps->data = new pointstru;
+            ps->data->Bg = best_bg;
+            ps->data->gpox[0] = gx; ps->data->gpox[1] = gy; ps->data->gpox[2] = gz;
+            ps->data->lpox[0] = lx; ps->data->lpox[1] = ly; ps->data->lpox[2] = lz;
+            ps->data->ssst = sst;
+            ps->data->tsst = -1;
+            ps->data->dumyd = getdumydimension(ps->data->ssst, ps->data->tsst);
+            ps->data->coef = 0; ps->data->sind = 0; ps->next = 0;
+
+            if (csatc_tails[min_rank]) {
+                csatc_tails[min_rank]->next = ps;
+                csatc_tails[min_rank] = ps;
+            } else {
+                csatc_heads[min_rank] = csatc_tails[min_rank] = ps;
+            }
+        } else {
+            // [补充] 补齐原 CPU 版本中因为找不到有效块产生的异常终止机制
+            if (myrank == 0) {
+                std::cout << "ShellPatch::prolongpointstru (GPU Phase) fail to find shell source point for" << std::endl;
+                MPI_Abort(MPI_COMM_WORLD, 1);
             }
         }
     }
     for (int r = 0; r < cpusize; r++) csatc_src[r] = csatc_heads[r];
-    delete[] csatc_heads; delete[] csatc_tails;
-    delete[] sh_blks; delete[] sh_sst;
 
-    // Cleanup
+    // --- 清理 ---
+    delete[] csatc_heads; delete[] csatc_tails;
+    delete[] sh_blks; delete[] sh_sst; delete[] sh_patch_bbox;
     delete[] h_gpox; delete[] h_lpox; delete[] h_sst;
     delete[] h_shape; delete[] h_bbox; delete[] h_CDH; delete[] h_offsets;
     GPUManager::getInstance().free_device_memory(d_offsets);
@@ -964,6 +1052,7 @@ void ShellPatch::gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetr
     GPUManager::getInstance().free_device_memory(d_gpox);
     GPUManager::getInstance().free_device_memory(d_lpox);
     GPUManager::getInstance().free_device_memory(d_sst);
+    GPUManager::getInstance().free_device_memory(d_sort_key); 
 }
 
 #endif // USE_GPU

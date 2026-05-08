@@ -5,6 +5,7 @@
 
 #include <cuda_runtime.h>
 #include <math.h>
+#include <stdint.h>
 
 #include "gpu_manager.h"
 #include "gpu_common.cuh"
@@ -59,12 +60,13 @@ __global__ void setup_phase2_gpu_kernel(
     double *d_out_gpox,
     double *d_out_lpox,
     int    *d_out_sst,
+    uint64_t *d_out_sort_key,
     int max_output
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= total_points) return;
 
-    // Find which Cartesian block this tid belongs to (linear scan — blocks are few)
+    // 定位当前的 Cartesian Block
     int bid = 0;
     while (bid < 1024 && tid >= d_block_offsets[bid + 1]) bid++;
     if (d_block_offsets[bid + 1] == 0) return;
@@ -75,11 +77,12 @@ __global__ void setup_phase2_gpu_kernel(
     int sh2 = d_block_shape[bid * 3 + 2];
     if (sh0 <= 0 || sh1 <= 0 || sh2 <= 0) return;
 
+    // 解析局部三维索引
     int ix = local_tid % sh0;
     int iy = (local_tid / sh0) % sh1;
     int iz = local_tid / (sh0 * sh1);
 
-    // Boundary check: skip interior points
+    // 边界点过滤
     int x_lo = cs_w, x_hi = sh0 - cs_w;
     int y_lo = cs_w, y_hi = sh1 - cs_w;
     int z_lo = cs_w, z_hi = sh2 - cs_w;
@@ -115,6 +118,10 @@ __global__ void setup_phase2_gpu_kernel(
             d_out_gpox[idx * 3 + 0] = x; d_out_gpox[idx * 3 + 1] = y; d_out_gpox[idx * 3 + 2] = z;
             d_out_lpox[idx * 3 + 0] = lx; d_out_lpox[idx * 3 + 1] = ly; d_out_lpox[idx * 3 + 2] = lz;
             d_out_sst[idx] = sst;
+
+            // [新增] 构造严格的 64 位排序键: bid -> iz -> iy -> ix (复刻 CPU 原生遍历顺序)
+            uint64_t key = ((uint64_t)bid << 48) | ((uint64_t)iz << 32) | ((uint64_t)iy << 16) | (uint64_t)ix;
+            d_out_sort_key[idx] = key;
         }
     }
 }
@@ -126,6 +133,7 @@ void gpu_setup_phase2_launch(
     const double *d_block_bbox, const double *d_block_CDH,
     int cs_w, double Rmin, double Rmax, double DH_radial,
     int *d_out_count, double *d_out_gpox, double *d_out_lpox, int *d_out_sst,
+    uint64_t *d_out_sort_key,
     int max_output
 ) {
     if (total_points == 0) return;
@@ -135,7 +143,7 @@ void gpu_setup_phase2_launch(
     setup_phase2_gpu_kernel<<<gridSize, blockSize, 0, stream>>>(
         total_points, d_block_offsets, d_block_shape, d_block_bbox, d_block_CDH,
         cs_w, Rmin, Rmax, DH_radial,
-        d_out_count, d_out_gpox, d_out_lpox, d_out_sst, max_output
+        d_out_count, d_out_gpox, d_out_lpox, d_out_sst, d_out_sort_key, max_output
     );
 }
 
