@@ -21,7 +21,7 @@ using namespace std;
 
 #include <mpi.h>
 
-#include "bssn_gpu_class.h"
+#include "macrodef.h"
 #include "cgh.h"
 #include "ShellPatch.h"
 #include "misc.h"
@@ -29,16 +29,23 @@ using namespace std;
 #include "MyList.h"
 #include "monitor.h"
 #include "surface_integral.h"
+#include "checkpoint.h"
 
-class bssnEM_gpu_class : public bssn_class
+// GPU infrastructure
+#include "gpu_manager.h"
+#include "helper.h"
+
+#include "bssn_gpu_class.h"
+
+class bssnEM_class : public bssn_class
 {
 public:
-    bssnEM_gpu_class(double Couranti, double StartTimei, double TotalTimei,
-                     double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
-                     int Symmetryi, int checkruni, char *checkfilenamei,
-                     double numepssi, double numepsbi, double numepshi,
-                     int a_levi, int maxli, int decni, double maxrexi, double drexi);
-    ~bssnEM_gpu_class();
+    bssnEM_class(double Couranti, double StartTimei, double TotalTimei,
+                 double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
+                 int Symmetryi, int checkruni, char *checkfilenamei,
+                 double numepssi, double numepsbi, double numepshi,
+                 int a_levi, int maxli, int decni, double maxrexi, double drexi);
+    ~bssnEM_class();
 
     void Initialize();
     void Read_Ansorg();
