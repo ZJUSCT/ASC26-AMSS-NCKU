@@ -288,7 +288,7 @@ elif [ "$MODE" == "mps" ]; then
 
 elif [ "$USE_CUDA_MPI" == "1" ]; then
     echo -e "\n>>> [\033[32mCUDA-Aware MPI (HPC-X)\033[0m] Single Node"
-    mpirun -np 2 ./ABEGPU
+    mpirun -np 4 ./ABEGPU
 else
     echo -e "\n>>> [\033[34mIntel MPI (CPU Staging)\033[0m]"
     mpirun -bootstrap fork -np 1 ./ABEGPU
