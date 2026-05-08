@@ -354,6 +354,31 @@ void ShellPatch::intertransfer_GPU(
         }
     }
 
+    // Sync recv counts via MPI_Alltoall to avoid MPI_ERR_TRUNCATE
+    {
+        int *sync_recv = new int[cpusize];
+        MPI_Alltoall(send_len, 1, MPI_INT, sync_recv, 1, MPI_INT, MPI_COMM_WORLD);
+        for (int node = 0; node < cpusize; node++) {
+            if (node != myrank && sync_recv[node] != recv_len[node]) {
+                if (rec_data_d[node])
+                    GPUManager::getInstance().free_device_memory(rec_data_d[node]);
+#if !MPI_CUDA_AWARE
+                delete[] rec_data_h[node];
+                rec_data_h[node] = nullptr;
+#endif
+                recv_len[node] = sync_recv[node];
+                rec_data_d[node] = nullptr;
+                if (recv_len[node] > 0) {
+                    rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+#if !MPI_CUDA_AWARE
+                    rec_data_h[node] = new double[recv_len[node]];
+#endif
+                }
+            }
+        }
+        delete[] sync_recv;
+    }
+
     // Phase 1.5: Ensure all async allocations complete
     GPUManager::getInstance().synchronize_memory();
 
@@ -476,6 +501,7 @@ void ShellPatch::CS_Inter_GPU(MyList<var> *VarList, int Symmetry) {
 // Called once during init. Shared by all pointstru caches.
 // ---------------------------------------------------------------------------
 void ShellPatch::build_gpu_block_table(MyList<Patch> *CPatL) {
+    // Count local blocks (those with GPU memory allocated on this rank)
     int max_blocks = 0;
     MyList<Patch> *Pp = CPatL;
     while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { max_blocks++; b = b->next; } Pp = Pp->next; }
@@ -489,6 +515,8 @@ void ShellPatch::build_gpu_block_table(MyList<Patch> *CPatL) {
     int num_blocks = 0;
 
     auto add_block = [&](Block *b) {
+        // Only include blocks that belong to this MPI rank (have GPU memory)
+        if (b->rank != myrank) return;
         h_blocks[num_blocks] = b;
         for (int d = 0; d < 3; d++) {
             h_shape[num_blocks * 3 + d] = b->shape[d];
@@ -565,6 +593,7 @@ void ShellPatch::build_gpu_pointstru_cache(
     cache.max_coef = ordn * dim;
 
     // Build block array for index lookup (same order as build_gpu_block_table)
+    // Only include blocks with GPU memory allocated on this rank
     int max_blocks = 0;
     MyList<Patch> *Pp = CPatL;
     while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { max_blocks++; b = b->next; } Pp = Pp->next; }
@@ -574,11 +603,11 @@ void ShellPatch::build_gpu_pointstru_cache(
     Block **block_list = new Block *[max_blocks];
     int block_count = 0;
     Pp = CPatL;
-    while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { block_list[block_count++] = b->data; b = b->next; } Pp = Pp->next; }
+    while (Pp) { MyList<Block> *b = Pp->data->blb; while (b) { Block *blk = b->data; if (blk->rank == myrank) { block_list[block_count++] = blk; } b = b->next; } Pp = Pp->next; }
     sPp = PatL;
-    while (sPp) { MyList<Block> *b = sPp->data->blb; while (b) { block_list[block_count++] = b->data; b = b->next; } sPp = sPp->next; }
+    while (sPp) { MyList<Block> *b = sPp->data->blb; while (b) { Block *blk = b->data; if (blk->rank == myrank) { block_list[block_count++] = blk; } b = b->next; } sPp = sPp->next; }
 
-    // Phase 1: Count total points per rank
+    // Phase 1: Count total points per rank (all points, including non-local)
     int *h_rank_counts = new int[cpusize + 1];
     h_rank_counts[0] = 0;
     for (int r = 0; r < cpusize; r++) {
@@ -608,73 +637,86 @@ void ShellPatch::build_gpu_pointstru_cache(
     int    *h_src_block_idx = new int[total_points];
     int    *h_dst_block_idx = new int[total_points];
 
-    // Phase 3: Fill host arrays
+    // Phase 3: Fill host arrays (keep original ordering, use sentinels for non-local)
+    int global_idx = 0;
     for (int r = 0; r < cpusize; r++) {
-        int base = h_rank_counts[r];
-        int idx = 0;
         MyList<pointstru> *ps_src = src_lists[r];
         MyList<pointstru> *ps_dst = dst_lists[r];
         while (ps_src && ps_dst) {
             pointstru *src = ps_src->data;
             pointstru *dst = ps_dst->data;
 
-            // Compute coef/sind directly into flat arrays (avoids per-point malloc/free)
-            int DIMh = (src->dumyd == -1) ? dim : 1;
-            double *my_coef = &h_coef[(base + idx) * cache.max_coef];
-            int    *my_sind = &h_sind[(base + idx) * 3];
+            bool src_local = (src->Bg->rank == myrank);
+            bool dst_local = (dst->Bg->rank == myrank);
 
-            if (DIMh == 3) {
-                for (int d = 0; d < dim; d++) {
-                    double dd = src->Bg->getdX(d);
-                    my_sind[d] = int((src->lpox[d] - src->Bg->X[d][0]) / dd) - ordn / 2 + 1;
+            if (src_local && dst_local) {
+                // Compute coef/sind directly into flat arrays (avoids per-point malloc/free)
+                int DIMh = (src->dumyd == -1) ? dim : 1;
+                double *my_coef = &h_coef[global_idx * cache.max_coef];
+                int    *my_sind = &h_sind[global_idx * 3];
+
+                if (DIMh == 3) {
+                    for (int d = 0; d < dim; d++) {
+                        double dd = src->Bg->getdX(d);
+                        my_sind[d] = int((src->lpox[d] - src->Bg->X[d][0]) / dd) - ordn / 2 + 1;
+                        for (int j = 0; j < ordn; j++) {
+                            double h1 = src->Bg->X[d][0] + (my_sind[d] + j) * dd;
+                            my_coef[d * ordn + j] = 1.0;
+                            for (int k = 0; k < j; k++) {
+                                double h2 = src->Bg->X[d][0] + (my_sind[d] + k) * dd;
+                                my_coef[d * ordn + j] *= (src->lpox[d] - h2) / (h1 - h2);
+                            }
+                            for (int k = j + 1; k < ordn; k++) {
+                                double h2 = src->Bg->X[d][0] + (my_sind[d] + k) * dd;
+                                my_coef[d * ordn + j] *= (src->lpox[d] - h2) / (h1 - h2);
+                            }
+                        }
+                        my_sind[d]--; // convert 1-based to 0-based
+                    }
+                } else {
+                    // DIMh == 1
+                    int actd = 1 - src->dumyd;
+                    double dd = src->Bg->getdX(actd);
+                    my_sind[0] = int((src->lpox[actd] - src->Bg->X[actd][0]) / dd) - ordn / 2 + 1;
                     for (int j = 0; j < ordn; j++) {
-                        double h1 = src->Bg->X[d][0] + (my_sind[d] + j) * dd;
-                        my_coef[d * ordn + j] = 1.0;
+                        double h1 = src->Bg->X[actd][0] + (my_sind[0] + j) * dd;
+                        my_coef[j] = 1.0;
                         for (int k = 0; k < j; k++) {
-                            double h2 = src->Bg->X[d][0] + (my_sind[d] + k) * dd;
-                            my_coef[d * ordn + j] *= (src->lpox[d] - h2) / (h1 - h2);
+                            double h2 = src->Bg->X[actd][0] + (my_sind[0] + k) * dd;
+                            my_coef[j] *= (src->lpox[actd] - h2) / (h1 - h2);
                         }
                         for (int k = j + 1; k < ordn; k++) {
-                            double h2 = src->Bg->X[d][0] + (my_sind[d] + k) * dd;
-                            my_coef[d * ordn + j] *= (src->lpox[d] - h2) / (h1 - h2);
+                            double h2 = src->Bg->X[actd][0] + (my_sind[0] + k) * dd;
+                            my_coef[j] *= (src->lpox[actd] - h2) / (h1 - h2);
                         }
                     }
-                    my_sind[d]--; // convert 1-based to 0-based
+                    my_sind[0]--; // 1-based → 0-based
+                    my_sind[2] = int((src->lpox[2] - src->Bg->X[2][0]) / src->Bg->getdX(2) + 0.001) - 1;
+                    my_sind[1] = int((src->lpox[src->dumyd] - src->Bg->X[src->dumyd][0]) / src->Bg->getdX(src->dumyd) + 0.001) - 1;
                 }
+
+                h_dumyd[global_idx] = src->dumyd;
+                h_ssst[global_idx]  = src->ssst;
+
+                h_dst_lpox[global_idx * 3 + 0] = dst->lpox[0];
+                h_dst_lpox[global_idx * 3 + 1] = dst->lpox[1];
+                h_dst_lpox[global_idx * 3 + 2] = dst->lpox[2];
+
+                // Resolve block indices
+                h_src_block_idx[global_idx] = find_block_index(src->Bg, block_list, block_count);
+                h_dst_block_idx[global_idx] = find_block_index(dst->Bg, block_list, block_count);
             } else {
-                // DIMh == 1
-                int actd = 1 - src->dumyd;
-                double dd = src->Bg->getdX(actd);
-                my_sind[0] = int((src->lpox[actd] - src->Bg->X[actd][0]) / dd) - ordn / 2 + 1;
-                for (int j = 0; j < ordn; j++) {
-                    double h1 = src->Bg->X[actd][0] + (my_sind[0] + j) * dd;
-                    my_coef[j] = 1.0;
-                    for (int k = 0; k < j; k++) {
-                        double h2 = src->Bg->X[actd][0] + (my_sind[0] + k) * dd;
-                        my_coef[j] *= (src->lpox[actd] - h2) / (h1 - h2);
-                    }
-                    for (int k = j + 1; k < ordn; k++) {
-                        double h2 = src->Bg->X[actd][0] + (my_sind[0] + k) * dd;
-                        my_coef[j] *= (src->lpox[actd] - h2) / (h1 - h2);
-                    }
-                }
-                my_sind[0]--; // 1-based → 0-based
-                my_sind[2] = int((src->lpox[2] - src->Bg->X[2][0]) / src->Bg->getdX(2) + 0.001) - 1;
-                my_sind[1] = int((src->lpox[src->dumyd] - src->Bg->X[src->dumyd][0]) / src->Bg->getdX(src->dumyd) + 0.001) - 1;
+                // Non-local point: store sentinel values, CS_Inter_GPU will skip
+                h_dumyd[global_idx] = 0;
+                h_ssst[global_idx]  = 0;
+                h_dst_lpox[global_idx * 3 + 0] = 0;
+                h_dst_lpox[global_idx * 3 + 1] = 0;
+                h_dst_lpox[global_idx * 3 + 2] = 0;
+                h_src_block_idx[global_idx] = -1;
+                h_dst_block_idx[global_idx] = -1;
             }
 
-            h_dumyd[base + idx] = src->dumyd;
-            h_ssst[base + idx]  = src->ssst;
-
-            h_dst_lpox[(base + idx) * 3 + 0] = dst->lpox[0];
-            h_dst_lpox[(base + idx) * 3 + 1] = dst->lpox[1];
-            h_dst_lpox[(base + idx) * 3 + 2] = dst->lpox[2];
-
-            // Resolve block indices
-            h_src_block_idx[base + idx] = find_block_index(src->Bg, block_list, block_count);
-            h_dst_block_idx[base + idx] = find_block_index(dst->Bg, block_list, block_count);
-
-            idx++;
+            global_idx++;
             ps_src = ps_src->next;
             ps_dst = ps_dst->next;
         }

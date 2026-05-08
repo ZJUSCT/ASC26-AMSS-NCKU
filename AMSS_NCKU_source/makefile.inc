@@ -20,6 +20,7 @@ EXTRA_CUFLAGS  =
 
 # CUDA-aware MPI
 ifeq ($(USE_CUDA_MPI), 1)
+MPI_DIR      = /home/jjsnam/hpcx/ompi4
 f90          = mpif90
 f77          = mpif77
 CXX          = mpicxx
