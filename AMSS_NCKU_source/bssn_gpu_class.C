@@ -4966,7 +4966,34 @@ void bssn_class::Compute_Psi4(int lev)
         while (BP) {
             Block *cg = BP->data;
             if (myrank == cg->rank) {
-                // the input arguments Gamma^i_jk and R_ij do not need synch, because we do not need to derivate them
+                // Recompute Gamma and Ricci from BSSN using BSSN->ADM->Gamma/Ricci
+                // to match Fortran CPU computation (avoids bssn_ricci_kernel discrepancy)
+                {
+                    int sp[3] = {cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2]};
+                    size_t pad_sz = (size_t)sp[0] * sp[1] * sp[2];
+                    double *d_tmp[6];
+                    for (int v = 0; v < 6; v++) cudaMalloc(&d_tmp[v], sizeof(double) * pad_sz);
+                    gpu_bssn2adm_ricci_launch_wrapper(
+                        cg->stream, cg->shape, sp,
+                        cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                        cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+                        cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+                        cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+                        cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+                        cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+                        cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
+                        cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
+                        cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
+                        cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
+                        cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
+                        cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
+                        cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
+                        cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
+                        d_tmp[0], d_tmp[1], d_tmp[2], d_tmp[3], d_tmp[4], d_tmp[5],
+                        Symmetry
+                    );
+                    for (int v = 0; v < 6; v++) cudaFree(d_tmp[v]);
+                }
                 gpu_getnp4_launch(
                     cg->stream,
                     cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
@@ -4999,31 +5026,6 @@ void bssn_class::Compute_Psi4(int lev)
     // ShellPatch part: compute psi4 on Shell blocks
     if (lev == 0)
     {
-        // DEBUG: check if Shell block Gamma data is non-zero
-        if (myrank == 0) {
-            MyList<ss_patch> *sPdbg = SH->PatL;
-            double mv = 0;
-            while (sPdbg) {
-                MyList<Block> *bdbg = sPdbg->data->blb;
-                while (bdbg) {
-                    Block *cg = bdbg->data;
-                    if (myrank == cg->rank) {
-                        double *hd = new double[cg->shape[0]*cg->shape[1]*cg->shape[2]];
-                        GPUManager::getInstance().sync_to_cpu(hd, cg->d_fgfs[Gamxxx->sgfn],
-                            cg->shape[0]*cg->shape[1]*cg->shape[2], cg->stream);
-                        cudaStreamSynchronize(cg->stream);
-                        for (int ii = 0; ii < cg->shape[0]*cg->shape[1]*cg->shape[2]; ii++)
-                            if (fabs(hd[ii]) > mv) mv = fabs(hd[ii]);
-                        delete[] hd;
-                    }
-                    if (bdbg == sPdbg->data->ble) break;
-                    bdbg = bdbg->next;
-                }
-                sPdbg = sPdbg->next;
-            }
-            cout << "DEBUG Shell Gamma: max|Gamxxx|=" << mv << " sgfn=" << Gamxxx->sgfn << endl;
-        }
-
         MyList<ss_patch> *sPp = SH->PatL;
         while (sPp)
         {
@@ -5034,6 +5036,33 @@ void bssn_class::Compute_Psi4(int lev)
                 Block *cg = BL->data;
                 if (myrank == cg->rank)
                 {
+                    // Recompute Gamma and Ricci from BSSN
+                    {
+                        int sp[3] = {cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2]};
+                        size_t pad_sz = (size_t)sp[0] * sp[1] * sp[2];
+                        double *d_tmp[6];
+                        for (int v = 0; v < 6; v++) cudaMalloc(&d_tmp[v], sizeof(double) * pad_sz);
+                        gpu_bssn2adm_ricci_launch_wrapper(
+                            cg->stream, cg->shape, sp,
+                            cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                            cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+                            cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+                            cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+                            cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+                            cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+                            cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
+                            cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
+                            cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
+                            cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
+                            cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
+                            cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
+                            cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
+                            cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
+                            d_tmp[0], d_tmp[1], d_tmp[2], d_tmp[3], d_tmp[4], d_tmp[5],
+                            Symmetry
+                        );
+                        for (int v = 0; v < 6; v++) cudaFree(d_tmp[v]);
+                    }
                     gpu_getnp4_ss_launch(
                         cg->stream,
                         cg->shape, cg->shape_pad,

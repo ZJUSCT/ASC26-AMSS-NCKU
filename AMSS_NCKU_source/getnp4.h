@@ -344,6 +344,29 @@ void gpu_bssn2adm_ricci_launch(
     double* d_temp_adm_dyy, double* d_temp_adm_gyz, double* d_temp_adm_dzz,
     int symmetry
 );
+
+// Non-template wrapper for calling from C++ code
+void gpu_bssn2adm_ricci_launch_wrapper(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* d_X, const double* d_Y, const double* d_Z,
+    const double* d_chi, const double* d_trK,
+    const double* d_dxx, const double* d_gxy, const double* d_gxz,
+    const double* d_dyy, const double* d_gyz, const double* d_dzz,
+    const double* d_Axx, const double* d_Axy, const double* d_Axz,
+    const double* d_Ayy, const double* d_Ayz, const double* d_Azz,
+    double* d_Gamxxx, double* d_Gamxxy, double* d_Gamxxz,
+    double* d_Gamxyy, double* d_Gamxyz, double* d_Gamxzz,
+    double* d_Gamyxx, double* d_Gamyxy, double* d_Gamyxz,
+    double* d_Gamyyy, double* d_Gamyyz, double* d_Gamyzz,
+    double* d_Gamzxx, double* d_Gamzxy, double* d_Gamzxz,
+    double* d_Gamzyy, double* d_Gamzyz, double* d_Gamzzz,
+    double* d_Rxx, double* d_Rxy, double* d_Rxz,
+    double* d_Ryy, double* d_Ryz, double* d_Rzz,
+    double* d_temp_adm_dxx, double* d_temp_adm_gxy, double* d_temp_adm_gxz,
+    double* d_temp_adm_dyy, double* d_temp_adm_gyz, double* d_temp_adm_dzz,
+    int symmetry
+);
 #endif /* USE_GPU */
 
 #endif /* GETNP4_H */
