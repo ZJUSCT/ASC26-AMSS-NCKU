@@ -102,9 +102,9 @@ __global__ void getnpem2_kernel(
 
     size_t idx = i + j * pex0 + k * (size_t)pex0 * pex1;
 
-    double l_X = X[idx];
-    double l_Y = Y[idx];
-    double l_Z = Z[idx];
+    double l_X = X[i];
+    double l_Y = Y[j];
+    double l_Z = Z[k];
 
     double l_Rphi2, l_Iphi2;
 
@@ -146,9 +146,9 @@ __global__ void getnpem1_kernel(
 
     size_t idx = i + j * pex0 + k * (size_t)pex0 * pex1;
 
-    double l_X = X[idx];
-    double l_Y = Y[idx];
-    double l_Z = Z[idx];
+    double l_X = X[i];
+    double l_Y = Y[j];
+    double l_Z = Z[k];
 
     double l_Rphi1, l_Iphi1;
 
@@ -312,12 +312,12 @@ __global__ void getnpem2_ss_kernel(
     double Zc = d_Z[idx];
 
     double chi = d_chi[idx];
-    double gxx = d_dxx[idx] + 1.0;
+    double gxx = d_dxx[idx];
     double gxy = d_gxy[idx];
     double gxz = d_gxz[idx];
-    double gyy = d_dyy[idx] + 1.0;
+    double gyy = d_dyy[idx];
     double gyz = d_gyz[idx];
-    double gzz = d_dzz[idx] + 1.0;
+    double gzz = d_dzz[idx];
     double Ex = d_Ex[idx], Ey = d_Ey[idx], Ez = d_Ez[idx];
     double Bx = d_Bx[idx], By = d_By[idx], Bz = d_Bz[idx];
 
@@ -357,12 +357,12 @@ __global__ void getnpem1_ss_kernel(
     double Zc = d_Z[idx];
 
     double chi = d_chi[idx];
-    double gxx = d_dxx[idx] + 1.0;
+    double gxx = d_dxx[idx];
     double gxy = d_gxy[idx];
     double gxz = d_gxz[idx];
-    double gyy = d_dyy[idx] + 1.0;
+    double gyy = d_dyy[idx];
     double gyz = d_gyz[idx];
-    double gzz = d_dzz[idx] + 1.0;
+    double gzz = d_dzz[idx];
     double Ex = d_Ex[idx], Ey = d_Ey[idx], Ez = d_Ez[idx];
     double Bx = d_Bx[idx], By = d_By[idx], Bz = d_Bz[idx];
 
