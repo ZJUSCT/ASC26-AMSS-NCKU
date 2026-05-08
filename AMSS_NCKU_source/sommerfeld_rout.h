@@ -114,6 +114,14 @@ void gpu_fused_sommerfeld_routbam_ss_launch(
     double xmax, double ymax, double zmax,
     FusedSommerfeldVars vars, int Symmetry
 );
+
+void gpu_falloff_ss_launch(
+    cudaStream_t &stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1,
+    double* d_f, const double* d_R,
+    int n, double zmax
+);
 #endif /* USE_GPU */
 
 #endif /* SOMMERFELD_ROUT_H */

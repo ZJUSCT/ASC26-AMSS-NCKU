@@ -9,6 +9,7 @@
 #include "fadmquantites_bssn.h"
 #include "misc_gpu.cuh"
 #include "getnpem2_gpu.cuh"
+#include "getnpem2.h"
 
 #define PI M_PI
 
@@ -1497,6 +1498,177 @@ __global__ void surf_Wave_EM_kernel(
     }
 }
 
+// Tier 2-EM1: Phi1 variant of surf_Wave_EM_kernel, using getnpem1_point_device
+__global__ void surf_Wave_EM1_kernel(
+    int Nmin, int Nmax, int N_phi, int Symmetry,
+    int spinw, int maxl, int NN,
+    const int InList,
+    const double* d_shellf,
+    const double* d_pox_0, const double* d_pox_1, const double* d_pox_2,
+    const double* d_wtcostheta, const double* d_arcostheta,
+    double dphi,
+    double* d_RP_out, double* d_IP_out
+) {
+    int n = Nmin + blockIdx.x * blockDim.x + threadIdx.x;
+    if (n > Nmax) return;
+
+    int i = n / N_phi;
+    int j = n - i * N_phi;
+
+    int lpsy = 0;
+    if (Symmetry == 0) lpsy = 1;
+    else if (Symmetry == 1) lpsy = 2;
+    else if (Symmetry == 2) lpsy = 8;
+
+    double wt = d_wtcostheta[i];
+    double costheta_base = d_arcostheta[i];
+
+    int countlm = 0;
+    for (int pl = spinw; pl <= maxl; pl++) {
+        for (int pm = -pl; pm <= pl; pm++) {
+            double phi_base = (j + 0.5) * dphi;
+
+            double px  = d_pox_0[n];
+            double py  = d_pox_1[n];
+            double pz  = d_pox_2[n];
+            double pEx = d_shellf[InList * n];
+            double pEy = d_shellf[InList * n + 1];
+            double pEz = d_shellf[InList * n + 2];
+            double pBx = d_shellf[InList * n + 3];
+            double pBy = d_shellf[InList * n + 4];
+            double pBz = d_shellf[InList * n + 5];
+            double pchi = d_shellf[InList * n + 6];
+            double pgxx = d_shellf[InList * n + 7];
+            double pgxy = d_shellf[InList * n + 8];
+            double pgxz = d_shellf[InList * n + 9];
+            double pgyy = d_shellf[InList * n + 10];
+            double pgyz = d_shellf[InList * n + 11];
+            double pgzz = d_shellf[InList * n + 12];
+
+            double local_RP = 0.0;
+            double local_IP = 0.0;
+
+            for (int lp = 0; lp < lpsy; lp++) {
+                double costheta = costheta_base;
+                double phi_angle = phi_base;
+                double cosmphi, sinmphi;
+
+                double lpx = px, lpy = py, lpz = pz;
+                double lEx = pEx, lEy = pEy, lEz = pEz;
+                double lBx = pBx, lBy = pBy, lBz = pBz;
+                double lgxx = pgxx, lgxy = pgxy, lgxz = pgxz;
+                double lgyy = pgyy, lgyz = pgyz, lgzz = pgzz;
+
+                switch (lp) {
+                    case 0:
+                        cosmphi = cos(pm * phi_angle);
+                        sinmphi = sin(pm * phi_angle);
+                        break;
+                    case 1:
+                        costheta = -costheta_base;
+                        cosmphi = cos(pm * phi_angle);
+                        sinmphi = sin(pm * phi_angle);
+                        lpz = -pz; lEz = -pEz;
+                        lBx = -pBx; lBy = -pBy;
+                        lgxz = -pgxz; lgyz = -pgyz;
+                        break;
+                    case 2:
+                        cosmphi = cos(pm * phi_angle);
+                        sinmphi = -sin(pm * phi_angle);
+                        lpy = -py; lEy = -pEy;
+                        lBx = -pBx; lBz = -pBz;
+                        lgxy = -pgxy; lgyz = -pgyz;
+                        break;
+                    case 3:
+                        costheta = -costheta_base;
+                        cosmphi = cos(pm * phi_angle);
+                        sinmphi = -sin(pm * phi_angle);
+                        lpy = -py; lpz = -pz;
+                        lEz = -pEz; lBz = -pBz;
+                        lgxz = -pgxz; lEy = -pEy;
+                        lBy = -pBy; lgxy = -pgxy;
+                        break;
+                    case 4:
+                        phi_angle = M_PI - phi_base;
+                        cosmphi = cos(pm * phi_angle);
+                        sinmphi = sin(pm * phi_angle);
+                        lpx = -px; lEx = -pEx;
+                        lBy = -pBy; lBz = -pBz;
+                        lgxy = -pgxy; lgxz = -pgxz;
+                        break;
+                    case 5:
+                        costheta = -costheta_base;
+                        phi_angle = M_PI - phi_base;
+                        cosmphi = cos(pm * phi_angle);
+                        sinmphi = sin(pm * phi_angle);
+                        lpz = -pz; lpx = -px;
+                        lEz = -pEz; lBz = -pBz;
+                        lgyz = -pgyz; lEx = -pEx;
+                        lBx = -pBx; lgxy = -pgxy;
+                        break;
+                    case 6:
+                        phi_angle = M_PI + phi_base;
+                        cosmphi = cos(pm * phi_angle);
+                        sinmphi = sin(pm * phi_angle);
+                        lpx = -px; lpy = -py;
+                        lEx = -pEx; lBx = -pBx;
+                        lgxz = -pgxz; lEy = -pEy;
+                        lBy = -pBy; lgyz = -pgyz;
+                        break;
+                    case 7:
+                        costheta = -costheta_base;
+                        phi_angle = M_PI + phi_base;
+                        cosmphi = cos(pm * phi_angle);
+                        sinmphi = sin(pm * phi_angle);
+                        lpx = -px; lpy = -py; lpz = -pz;
+                        lEx = -pEx; lEy = -pEy; lEz = -pEz;
+                        break;
+                }
+
+                double psi1RR, psi1II;
+                getnpem1_point_device(lpx, lpy, lpz, pchi, lgxx, lgxy, lgxz, lgyy, lgyz, lgzz,
+                                      lEx, lEy, lEz, lBx, lBy, lBz, psi1RR, psi1II);
+
+                double thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
+                double chi_scale = 1.0 / ((pchi + 1.0) * (pchi + 1.0));
+
+#ifdef GaussInt
+                local_RP += thetap * chi_scale * (psi1RR * cosmphi + psi1II * sinmphi) * wt;
+                local_IP += thetap * chi_scale * (psi1II * cosmphi - psi1RR * sinmphi) * wt;
+#else
+                local_RP += thetap * chi_scale * (psi1RR * cosmphi + psi1II * sinmphi);
+                local_IP += thetap * chi_scale * (psi1II * cosmphi - psi1RR * sinmphi);
+#endif
+            }
+
+            atomicAdd(&d_RP_out[countlm], local_RP);
+            atomicAdd(&d_IP_out[countlm], local_IP);
+            countlm++;
+        }
+    }
+}
+
+static void gpu_surf_Wave_EM1_launch(
+    cudaStream_t stream,
+    int Nmin, int Nmax, int N_phi, int Symmetry,
+    int spinw, int maxl, int NN, int InList,
+    const double* d_shellf,
+    const double* d_pox_0, const double* d_pox_1, const double* d_pox_2,
+    const double* d_wtcostheta, const double* d_arcostheta,
+    double dphi,
+    double* d_RP_out, double* d_IP_out
+) {
+    int num_elements = Nmax - Nmin + 1;
+    if (num_elements <= 0) return;
+    int blockSize = 256;
+    int gridSize = (num_elements + blockSize - 1) / blockSize;
+    surf_Wave_EM1_kernel<<<gridSize, blockSize, 0, stream>>>(
+        Nmin, Nmax, N_phi, Symmetry, spinw, maxl, NN, InList,
+        d_shellf, d_pox_0, d_pox_1, d_pox_2,
+        d_wtcostheta, d_arcostheta, dphi, d_RP_out, d_IP_out
+    );
+}
+
 static void gpu_surf_Wave_EM_launch(
     cudaStream_t stream,
     int Nmin, int Nmax, int N_phi, int Symmetry,
@@ -1649,12 +1821,21 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
-    gpu_surf_Wave_EM_launch(
-        this->stream, Nmin, Nmax, N_phi, Symmetry,
-        spinw, maxl, NN, InList,
-        d_shellf, d_pox[0], d_pox[1], d_pox[2],
-        d_wtcostheta, d_arcostheta, dphi, d_RP_out, d_IP_out
-    );
+    if (funcs == f_getnpem1_point) {
+        gpu_surf_Wave_EM1_launch(
+            this->stream, Nmin, Nmax, N_phi, Symmetry,
+            spinw, maxl, NN, InList,
+            d_shellf, d_pox[0], d_pox[1], d_pox[2],
+            d_wtcostheta, d_arcostheta, dphi, d_RP_out, d_IP_out
+        );
+    } else {
+        gpu_surf_Wave_EM_launch(
+            this->stream, Nmin, Nmax, N_phi, Symmetry,
+            spinw, maxl, NN, InList,
+            d_shellf, d_pox[0], d_pox[1], d_pox[2],
+            d_wtcostheta, d_arcostheta, dphi, d_RP_out, d_IP_out
+        );
+    }
 
     gpu_em_reduce_and_scale(this->stream, NN, d_RP_out, d_IP_out, RP, IP, rex, dphi, dcostheta);
 
@@ -1715,12 +1896,21 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
-    gpu_surf_Wave_EM_launch(
-        this->stream, Nmin, Nmax, N_phi, Symmetry,
-        spinw, maxl, NN, InList,
-        d_shellf, d_pox[0], d_pox[1], d_pox[2],
-        d_wtcostheta, d_arcostheta, dphi, d_RP_out, d_IP_out
-    );
+    if (funcs == f_getnpem1_point) {
+        gpu_surf_Wave_EM1_launch(
+            this->stream, Nmin, Nmax, N_phi, Symmetry,
+            spinw, maxl, NN, InList,
+            d_shellf, d_pox[0], d_pox[1], d_pox[2],
+            d_wtcostheta, d_arcostheta, dphi, d_RP_out, d_IP_out
+        );
+    } else {
+        gpu_surf_Wave_EM_launch(
+            this->stream, Nmin, Nmax, N_phi, Symmetry,
+            spinw, maxl, NN, InList,
+            d_shellf, d_pox[0], d_pox[1], d_pox[2],
+            d_wtcostheta, d_arcostheta, dphi, d_RP_out, d_IP_out
+        );
+    }
 
     gpu_em_reduce_and_scale(this->stream, NN, d_RP_out, d_IP_out, RP, IP, rex, dphi, dcostheta);
 
