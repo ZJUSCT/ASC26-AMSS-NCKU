@@ -109,8 +109,12 @@ ABEGPU: $(C++FILES_GPU) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_lin
 TwoPunctureABE: $(TwoPunctureFILES)
 	$(CLINKER) $(CXXAPPFLAGS) -o $@ $(TwoPunctureFILES) $(LDLIBS)
 
-test_em_kernels: test_em_kernels.o $(F90FILES) $(CUDAFILES) gpu_link.o
-	$(CLINKER) $(CXXAPPFLAGS) -o $@ test_em_kernels.o $(F90FILES) $(CUDAFILES) gpu_link.o $(LDLIBS)
+C++FILES_GPU_NOTEST = $(filter-out ABE.o,$(C++FILES_GPU))
+test_em_kernels: test_em_kernels.o $(C++FILES_GPU_NOTEST) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_link.o
+	$(CLINKER) $(CXXAPPFLAGS) -o $@ test_em_kernels.o $(C++FILES_GPU_NOTEST) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_link.o $(LDLIBS)
+
+test_full_step: test_full_step.o $(C++FILES_GPU_NOTEST) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_link.o
+	$(CLINKER) $(CXXAPPFLAGS) -o $@ test_full_step.o $(C++FILES_GPU_NOTEST) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_link.o $(LDLIBS)
 
 clean:
-	rm *.o gpu_link.o ABE ABEGPU TwoPunctureABE make.log -f
+	rm *.o gpu_link.o ABE ABEGPU TwoPunctureABE test_em_kernels test_full_step make.log -f
