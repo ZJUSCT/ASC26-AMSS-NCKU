@@ -1461,6 +1461,31 @@ void bssnEM_class::Step_GPU(int lev, int YN)
             Porg0[ithBH][2] = Porg1[ithBH][2];
         }
     }
+
+    // Quick diagnostic: check EM stress-energy on first block
+    static int diag_count = 0;
+    if (lev == 0 && diag_count < 3) {
+        diag_count++;
+        MyList<Patch> *Pp0 = GH->PatL[0];
+        if (Pp0) { MyList<Block> *BP0 = Pp0->data->blb;
+        if (BP0) { Block *cg0 = BP0->data;
+        if (myrank == cg0->rank) {
+            int nn = cg0->shape[0] * cg0->shape[1] * cg0->shape[2];
+            cg0->move_to_cpu(MiscList);
+            double maxRho = 0, maxSx = 0, maxEx = 0;
+            for (int ii = 0; ii < nn; ii++) {
+                double v = fabs(cg0->fgfs[rho->sgfn][ii]);
+                if (v > maxRho) maxRho = v;
+                v = fabs(cg0->fgfs[Sx->sgfn][ii]);
+                if (v > maxSx) maxSx = v;
+                v = fabs(cg0->fgfs[Ex0->sgfn][ii]);
+                if (v > maxEx) maxEx = v;
+            }
+            if (myrank == 0)
+                printf("[Step_GPU diag#%d] t=%.2f max|rho|=%.4e max|Sx|=%.4e max|Ex0|=%.4e\n",
+                       diag_count, PhysTime, maxRho, maxSx, maxEx);
+        }}}
+    }
 }
 
 //================================================================================================
