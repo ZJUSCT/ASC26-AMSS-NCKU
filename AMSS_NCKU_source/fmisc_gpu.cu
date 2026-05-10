@@ -8,6 +8,7 @@
 #include "gpu_fusion.h"
 #include "fmisc.h"
 #include "macrodef.h"
+#include "gpu_info.h"
 #include "MyList.h"
 #include "var.h"
 #include "MPatch.h"
@@ -639,6 +640,7 @@ __global__ void global_interp_kernel(
     double* d_field,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
+    double DH_0, double DH_1, double DH_2,
     int ordn, double SoA_0, double SoA_1, double SoA_2, int Symmetry,
     int var_idx, int num_var,
     double* d_shellf, int* d_weight
@@ -647,9 +649,14 @@ __global__ void global_interp_kernel(
     if (j >= NN) return;
 
     double px = d_XX_0[j], py = d_XX_1[j], pz = d_XX_2[j];
-    if (px < llb_0 || px > uub_0) return;
-    if (py < llb_1 || py > uub_1) return;
-    if (pz < llb_2 || pz > uub_2) return;
+
+    double tol_0 = DH_0 / 2.0;
+    double tol_1 = DH_1 / 2.0;
+    double tol_2 = DH_2 / 2.0;
+
+    if (px - llb_0 < -tol_0 || px - uub_0 > tol_0) return;
+    if (DIM > 1 && (py - llb_1 < -tol_1 || py - uub_1 > tol_1)) return;
+    if (DIM > 2 && (pz - llb_2 < -tol_2 || pz - uub_2 > tol_2)) return;
 
     double SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
     const int ex[3]  = {ex0, ex1, ex2};
@@ -677,6 +684,7 @@ void gpu_global_interp_launch(
     double* d_field,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
+    double DH_0, double DH_1, double DH_2,
     int ordn, double SoA_0, double SoA_1, double SoA_2,
     int Symmetry, int var_idx, int num_var,
     double* d_shellf, int* d_weight
@@ -691,6 +699,7 @@ void gpu_global_interp_launch(
         pshape_0, pshape_1, pshape_2,
         d_X_0, d_X_1, d_X_2, d_field,
         llb_0, llb_1, llb_2, uub_0, uub_1, uub_2,
+        DH_0, DH_1, DH_2,
         ordn, SoA_0, SoA_1, SoA_2, Symmetry,
         var_idx, num_var, d_shellf, d_weight
     );
@@ -1439,10 +1448,11 @@ __global__ void apply_symmetry_bd_kernel(
     int i_pad, j_pad, k_pad;
     linear_to_ijk(tid, pextc0, pextc1, i_pad, j_pad, k_pad);
 
-    int i = i_pad - ghost_width;
+    int i = i_pad - GPU_PAD_X_LEFT;
     int j = j_pad - ghost_width;
     int k = k_pad - ghost_width;
 
+    if (i < -ghost_width) return;
     if (i >= 0 && j >= 0 && k >= 0) return;
     if (i >= extc0 || j >= extc1 || k >= extc2) return; // 上/下 ghost 混合角点，跳过
 
@@ -1490,10 +1500,11 @@ __global__ void apply_symmetry_bd_fused_kernel(
     int i_pad, j_pad, k_pad;
     linear_to_ijk(tid, pextc0, pextc1, i_pad, j_pad, k_pad);
 
-    int i = i_pad - ghost_width;
+    int i = i_pad - GPU_PAD_X_LEFT;
     int j = j_pad - ghost_width;
     int k = k_pad - ghost_width;
 
+    if (i < -ghost_width) return;
     if (i >= 0 && j >= 0 && k >= 0) return;
     if (i >= extc0 || j >= extc1 || k >= extc2) return; // 上/下 ghost 混合角点，跳过
 
@@ -1773,6 +1784,7 @@ __global__ void fused_global_interp_kernel(
     FusedVars vars,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
+    double DH_0, double DH_1, double DH_2,
     int ordn, int Symmetry,
     int base_var_idx, int total_num_var,
     double* d_shellf, int* d_weight
@@ -1784,9 +1796,9 @@ __global__ void fused_global_interp_kernel(
     double py = d_XX_1[j];
     double pz = d_XX_2[j];
 
-    if (px < llb_0 || px > uub_0) return;
-    if (py < llb_1 || py > uub_1) return;
-    if (pz < llb_2 || pz > uub_2) return;
+    if (px - llb_0 < -DH_0 / 2.0 || px - uub_0 > DH_0 / 2.0) return;
+    if (DIM > 1 && (py - llb_1 < -DH_1 / 2.0 || py - uub_1 > DH_1 / 2.0)) return;
+    if (DIM > 2 && (pz - llb_2 < -DH_2 / 2.0 || pz - uub_2 > DH_2 / 2.0)) return;
 
     double* d_X_arr[3] = {d_X_0, d_X_1, d_X_2};
     const int ex[3] = {ex0, ex1, ex2};
@@ -1821,6 +1833,7 @@ void gpu_fused_global_interp_launch(
     FusedVars vars,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
+    double DH_0, double DH_1, double DH_2,
     int ordn, int Symmetry,
     int base_var_idx, int total_num_var,
     double* d_shellf, int* d_weight
@@ -1837,6 +1850,7 @@ void gpu_fused_global_interp_launch(
         d_X_0, d_X_1, d_X_2,
         vars,
         llb_0, llb_1, llb_2, uub_0, uub_1, uub_2,
+        DH_0, DH_1, DH_2,
         ordn, Symmetry,
         base_var_idx, total_num_var, d_shellf, d_weight
     );
@@ -1925,10 +1939,11 @@ __global__ void apply_symmetry_bd_fused_vars_kernel(
     int i_pad, j_pad, k_pad;
     linear_to_ijk(tid, pextc0, pextc1, i_pad, j_pad, k_pad);
 
-    int i = i_pad - ghost_width;
+    int i = i_pad - GPU_PAD_X_LEFT;
     int j = j_pad - ghost_width;
     int k = k_pad - ghost_width;
 
+    if (i < -ghost_width) return;
     if (i >= 0 && j >= 0 && k >= 0) return;
 
     int out_idx = (k * pextc1 + j) * pextc0 + i;

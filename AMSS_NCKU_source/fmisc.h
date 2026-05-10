@@ -361,6 +361,7 @@ void gpu_global_interp_launch(
     double* d_field,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
+    double DH_0, double DH_1, double DH_2,
     int ordn, double SoA_0, double SoA_1, double SoA_2,
     int Symmetry, int var_idx, int num_var,
     double* d_shellf, int* d_weight
@@ -534,6 +535,7 @@ void gpu_fused_global_interp_launch(
     FusedVars vars,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
+    double DH_0, double DH_1, double DH_2,
     int ordn, int Symmetry,
     int base_var_idx, int total_num_var,
     double* d_shellf, int* d_weight

@@ -15,9 +15,9 @@ import numpy   ## 导入 numpy 包
 
 File_directory   = "BSSN_ShellPatch_Input"
 Output_directory = "output_file"                 ## 存放二进制数据的子目录
-MPI_processes    = 4                            ## 想要调用的进程数目
+MPI_processes    = 4                             ## number of mpi processes used in the simulation
 
-GPU_Calculation     = "yes"                          ## 是否开启 GPU 计算，可选 yes 或 no
+GPU_Calculation  = "yes"                          ## Use GPU or not
 CPU_Part         = 0.0
 GPU_Part         = 1.0
 
@@ -80,7 +80,7 @@ Finite_Diffenence_Method = "6th-order"             ## 有限差分方法，可�
 ## 设置时间演化信息
 
 Start_Evolution_Time     = 0.0                    ## 起始演化时间
-Final_Evolution_Time     = 4.0                 ## 最终演化时间
+Final_Evolution_Time     = 4.0                    ## 最终演化时间
 Check_Time               = 100.0
 Dump_Time                = 50.0                   ## 每隔一定时间间隔储存数据
 D2_Dump_Time             = 400.0

@@ -7,6 +7,7 @@
 #include "point_diff_new_sh_gpu.cuh"
 #include "bssn2adm_gpu.cuh"
 #include "adm_ricci_gamma_gpu.cuh"
+#include "point_diff_new_sh_gpu.cuh"
 
 // ---------------------------------------------------------
 // Pre-processing kernel for ABV==1 path:
