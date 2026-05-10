@@ -13,17 +13,44 @@ import numpy
 
 ## Setting MPI processes and the output file directory
 
-File_directory   = "GW1509"                    ## output file directory
+File_directory   = "GW150914"
 Output_directory = "binary_output"               ## binary data file directory
                                                  ## The file directory name should not be too long
-MPI_processes    = 2                             ## number of mpi processes used in the simulation
+MPI_processes    = 4                             ## number of mpi processes used in the simulation
 
-GPU_Calculation  = "yes"                          ## Use GPU or not 
+GPU_Calculation  = "yes"                          ## Use GPU or not
                                                  ## (prefer "no" in the current version, because the GPU part may have bugs when integrated in this Python interface)
 CPU_Part         = 0.0
 GPU_Part         = 1.0
 
-Run_TwoPuncture  = "yes"
+BSSN_Version     = "fortran"                     ## BSSN RHS computation version: choose "fortran" or "c"
+                                                 ## "fortran": use Fortran implementation (default, well-tested)
+                                                 ## "c": use C implementation (experimental)
+
+Verify_BSSN_C    = "no"                         ## Enable runtime verification of C version against Fortran
+                                                 ## Set to "yes" to compare C and Fortran BSSN RHS outputs during execution
+                                                 ## Only affects first 5 RHS calls; minimal performance impact
+
+Debug_Output     = "no"                          ## Enable debug output messages
+                                                 ## Set to "yes" to show detailed interpolation, MPI, and analysis messages
+                                                 ## Set to "no" to suppress verbose debug output (recommended for production runs)
+
+Bcast_Debug      = "no"                         ## Enable detailed broadcast/interpolation debug output
+                                                 ## Set to "yes" to show step-by-step debugging info for Phase 2 implementation
+                                                 ## Helps diagnose segmentation faults and block matching issues
+                                                 ## Set to "no" for production runs (reduces output verbosity)
+
+Interp_Mode      = "phase2"                      ## Choose interpolation optimization strategy (compile-time)
+                                                 ## Options: "original", "phase1", "phase2"
+                                                 ## "original": point-to-point communication (default, no optimization)
+                                                 ## "phase1": broadcast all 17 arrays each time (load balancing)
+                                                 ## "phase2": cache 14 fixed + broadcast 3 temp arrays (reduced communication)
+
+Verify_Interp    = "no"                          ## Enable verification mode for Interp_Points optimization (compile-time)
+                                                 ## Set to "yes" to compare optimized vs original implementations
+                                                 ## Works for both phase1 and phase2 modes
+                                                 ## Reports timing and accuracy metrics
+                                                 ## Note: Requires recompilation when changed
 
 #################################################
 
@@ -47,8 +74,7 @@ Finite_Diffenence_Method = "4th-order"             ## finite-difference method: 
 ## Setting the time evolutionary information
 
 Start_Evolution_Time     = 0.0                    ## start evolution time t0
-# Final_Evolution_Time     = 1000.0                 ## final evolution time t1
-Final_Evolution_Time     = 1000.0
+Final_Evolution_Time     = 5.0                    ## final evolution time t1
 Check_Time               = 100.0
 Dump_Time                = 100.0                  ## time inteval dT for dumping binary data
 D2_Dump_Time             = 100.0                  ## dump the ascii data for 2d surface after dT'
@@ -72,7 +98,7 @@ static_grid_level = 5                                ## number of AMR static gri
 moving_grid_level = grid_level - static_grid_level   ## number of AMR moving grid levels
 
 analysis_level    = 0
-refinement_level  = 3                                ## time refinement start from this grid level
+refinement_level  = 4                                ## time refinement start from this grid level
 
 largest_box_xyz_max = [320.0, 320.0, 320.0]          ## scale of the largest box
                                                      ## not ne cess ary to be cubic for "Patch" grid s tructure
