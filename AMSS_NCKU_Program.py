@@ -192,7 +192,7 @@ print(                                                         )
 #print()
 
 AMSS_NCKU_source_path = "AMSS_NCKU_source"
-AMSS_NCKU_source_copy = os.path.join(File_directory, "AMSS_NCKU_source_copy")
+AMSS_NCKU_source_copy = "AMSS_NCKU_source_copy"
 
 ###############################
 
@@ -264,8 +264,7 @@ if (input_data.Initial_Data_Method == "Ansorg-TwoPuncture" ):
     
 ###########################
 
-## Change current working directory back up two levels
-os.chdir('..')
+## Change current working directory back up to RAM disk root
 os.chdir('..')
 
 print()
