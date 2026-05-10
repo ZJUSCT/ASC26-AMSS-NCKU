@@ -3296,8 +3296,13 @@ void Parallel::build_gstl(MyList<Parallel::gridseg> *srci, MyList<Parallel::grid
             s2->data->llb[i] = llb[i] - SH / 2;
           else if (int(2 * (llb[i] - dd->llb[i]) / DH + 0.4) % 2 == 1)
             d2->data->llb[i] = llb[i] - DH / 2;
-          s2->data->shape[i] = int((s2->data->uub[i] - s2->data->llb[i]) / SH + 0.4) + 1;
-          d2->data->shape[i] = int((d2->data->uub[i] - d2->data->llb[i]) / DH + 0.4) + 1;
+          // Fortran-consistent shape (match fmisc.f90 copy: illo/iuuo)
+          { int _illo = (int)std::trunc((s2->data->llb[i] - sd->Bg->bbox[i]) / SH + 0.4);
+            int _iuuo = sd->Bg->shape[i] - 1 - (int)std::trunc((sd->Bg->bbox[dim+i] - s2->data->uub[i]) / SH + 0.4);
+            s2->data->shape[i] = _iuuo - _illo + 1; }
+          { int _illo = (int)std::trunc((d2->data->llb[i] - dd->Bg->bbox[i]) / DH + 0.4);
+            int _iuuo = dd->Bg->shape[i] - 1 - (int)std::trunc((dd->Bg->bbox[dim+i] - d2->data->uub[i]) / DH + 0.4);
+            d2->data->shape[i] = _iuuo - _illo + 1; }
 #else
 #ifdef Cell
           if (int(2 * (sd->uub[i] - uub[i]) / SH + 0.4) % 2 == 1)
@@ -3308,8 +3313,13 @@ void Parallel::build_gstl(MyList<Parallel::gridseg> *srci, MyList<Parallel::grid
             s2->data->llb[i] = llb[i] - SH / 2;
           else if (int(2 * (llb[i] - dd->llb[i]) / DH + 0.4) % 2 == 1)
             d2->data->llb[i] = llb[i] - DH / 2;
-          s2->data->shape[i] = int((s2->data->uub[i] - s2->data->llb[i]) / SH + 0.4);
-          d2->data->shape[i] = int((d2->data->uub[i] - d2->data->llb[i]) / DH + 0.4);
+          // Fortran-consistent shape (match fmisc.f90 copy: illo/iuuo)
+          { int _illo = (int)std::trunc((s2->data->llb[i] - sd->Bg->bbox[i]) / SH + 0.4);
+            int _iuuo = sd->Bg->shape[i] - 1 - (int)std::trunc((sd->Bg->bbox[dim+i] - s2->data->uub[i]) / SH + 0.4);
+            s2->data->shape[i] = _iuuo - _illo + 1; }
+          { int _illo = (int)std::trunc((d2->data->llb[i] - dd->Bg->bbox[i]) / DH + 0.4);
+            int _iuuo = dd->Bg->shape[i] - 1 - (int)std::trunc((dd->Bg->bbox[dim+i] - d2->data->uub[i]) / DH + 0.4);
+            d2->data->shape[i] = _iuuo - _illo + 1; }
 #else
 #error Not define Vertex nor Cell
 #endif
@@ -4154,12 +4164,22 @@ void Parallel::build_PhysBD_gstl(Patch *Pat, MyList<Parallel::gridseg> *srci, My
 #ifdef Cell
 #error Both Cell and Vertex are defined
 #endif
-          s2->data->shape[i] = int((s2->data->uub[i] - s2->data->llb[i]) / SH + 0.4) + 1;
-          d2->data->shape[i] = int((d2->data->uub[i] - d2->data->llb[i]) / DH + 0.4) + 1;
+          // Fortran-consistent shape (match fmisc.f90 copy: illo/iuuo)
+          { int _illo = (int)std::trunc((s2->data->llb[i] - sd->Bg->bbox[i]) / SH + 0.4);
+            int _iuuo = sd->Bg->shape[i] - 1 - (int)std::trunc((sd->Bg->bbox[dim+i] - s2->data->uub[i]) / SH + 0.4);
+            s2->data->shape[i] = _iuuo - _illo + 1; }
+          { int _illo = (int)std::trunc((d2->data->llb[i] - dd->Bg->bbox[i]) / DH + 0.4);
+            int _iuuo = dd->Bg->shape[i] - 1 - (int)std::trunc((dd->Bg->bbox[dim+i] - d2->data->uub[i]) / DH + 0.4);
+            d2->data->shape[i] = _iuuo - _illo + 1; }
 #else
 #ifdef Cell
-          s2->data->shape[i] = int((s2->data->uub[i] - s2->data->llb[i]) / SH + 0.4);
-          d2->data->shape[i] = int((d2->data->uub[i] - d2->data->llb[i]) / DH + 0.4);
+          // Fortran-consistent shape (match fmisc.f90 copy: illo/iuuo)
+          { int _illo = (int)std::trunc((s2->data->llb[i] - sd->Bg->bbox[i]) / SH + 0.4);
+            int _iuuo = sd->Bg->shape[i] - 1 - (int)std::trunc((sd->Bg->bbox[dim+i] - s2->data->uub[i]) / SH + 0.4);
+            s2->data->shape[i] = _iuuo - _illo + 1; }
+          { int _illo = (int)std::trunc((d2->data->llb[i] - dd->Bg->bbox[i]) / DH + 0.4);
+            int _iuuo = dd->Bg->shape[i] - 1 - (int)std::trunc((dd->Bg->bbox[dim+i] - d2->data->uub[i]) / DH + 0.4);
+            d2->data->shape[i] = _iuuo - _illo + 1; }
 #else
 #error Not define Vertex nor Cell
 #endif

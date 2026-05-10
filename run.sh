@@ -18,7 +18,7 @@ fi
 # ===============================================
 
 NFS_WORKDIR=$PWD
-NVME_WORKDIR="/local/nvme-0/$USER/amss_job_$$"
+NVME_WORKDIR="/dev/shm/$USER/amss_job_$$"
 
 EVENT_NAME=$(grep -P '^\s*File_directory\s*=' AMSS_NCKU_Input.py | sed "s/.*['\"]\\([^'\"]*\\)['\"].*/\\1/")
 echo "Event: $EVENT_NAME (from AMSS_NCKU_Input.py)"

@@ -12,4 +12,7 @@ constexpr int GPU_ALIGNMENT_ASYNC_DOUBLE = GPU_ALIGNMENT_ASYNC_B / SIZE_DOUBLE_B
 constexpr int GPU_ALIGNMENT_B = 32; // 32 bytes alignment
 constexpr int GPU_ALIGNMENT_DOUBLE = GPU_ALIGNMENT_B / SIZE_DOUBLE_B; // 4 doubles alignment
 
+// x-direction pad offset: ghost cells aligned to GPU_ALIGNMENT_DOUBLE for efficient memory access
+constexpr int GPU_PAD_X_LEFT = (ghost_width + GPU_ALIGNMENT_DOUBLE - 1) / GPU_ALIGNMENT_DOUBLE * GPU_ALIGNMENT_DOUBLE;
+
 #endif   /* GPU_INFO_H */

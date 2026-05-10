@@ -19,7 +19,7 @@ using namespace std;
 #include "fmisc.h"
 
 #ifdef USE_GPU
-constexpr int pad_x_left = (ghost_width + GPU_ALIGNMENT_DOUBLE - 1) / GPU_ALIGNMENT_DOUBLE * GPU_ALIGNMENT_DOUBLE;
+constexpr int pad_x_left = GPU_PAD_X_LEFT;
 #endif
 
 Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fngfsi, int levi, const int cgpui) : rank(ranki), ingfs(ingfsi), fngfs(fngfsi), lev(levi), cgpu(cgpui)
