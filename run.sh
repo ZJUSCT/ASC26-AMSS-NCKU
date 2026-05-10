@@ -20,6 +20,14 @@ fi
 NFS_WORKDIR=$PWD
 NVME_WORKDIR="/dev/shm/$USER/amss_job_$$"
 
+# Per-backend build cache on NFS (Intel and CUDA MPI use different compilers/flags)
+if [ "$USE_CUDA_MPI" == "1" ]; then
+    BUILD_CACHE="$NFS_WORKDIR/.build_cache_cuda"
+else
+    BUILD_CACHE="$NFS_WORKDIR/.build_cache_intel"
+fi
+export BUILD_CACHE
+
 EVENT_NAME=$(grep -P '^\s*File_directory\s*=' AMSS_NCKU_Input.py | sed "s/.*['\"]\\([^'\"]*\\)['\"].*/\\1/")
 echo "Event: $EVENT_NAME (from AMSS_NCKU_Input.py)"
 
@@ -31,19 +39,35 @@ mkdir -p $NVME_WORKDIR
 
 echo "Copying required source files to RAM disk..."
 cp $NFS_WORKDIR/*.py $NVME_WORKDIR/
-cp -r $NFS_WORKDIR/AMSS_NCKU_source $NVME_WORKDIR/
+cp -a $NFS_WORKDIR/AMSS_NCKU_source $NVME_WORKDIR/
+
+# Restore build cache from NFS for incremental compilation
+if [ -d "$BUILD_CACHE" ]; then
+    echo "Restoring build cache from NFS for incremental compilation..."
+    mkdir -p $NVME_WORKDIR/AMSS_NCKU_source_copy
+    rsync -a $BUILD_CACHE/ $NVME_WORKDIR/AMSS_NCKU_source_copy/
+else
+    echo "No build cache found. Full compilation required."
+fi
 
 cleanup() {
     echo "Caught exit signal or job finished. Performing final data sync..."
     trap '' EXIT INT TERM
-    
+
     if [ -d "$NVME_WORKDIR/$EVENT_NAME" ]; then
         rsync -a --update $NVME_WORKDIR/$EVENT_NAME/ $NFS_WORKDIR/$EVENT_NAME/
         echo "Successfully synced $EVENT_NAME to NFS."
     else
         echo -e "[\033[31mWarning: $EVENT_NAME directory not found in RAM disk. Did the program fail early?\033[0m]"
     fi
-    
+
+    # Save build artifacts to NFS cache
+    if [ -d "$NVME_WORKDIR/AMSS_NCKU_source_copy" ]; then
+        mkdir -p $BUILD_CACHE
+        rsync -a --update $NVME_WORKDIR/AMSS_NCKU_source_copy/ $BUILD_CACHE/
+        echo "Build cache synced to NFS."
+    fi
+
     rm -rf $NVME_WORKDIR
     echo "Job exit at $(date)"
 }
