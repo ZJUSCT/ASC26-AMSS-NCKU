@@ -223,6 +223,9 @@ void Patch::Interp_Points_GPU(
             double llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
             double uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
 
+            double DH_0 = DH[0];
+            double DH_1 = (dim > 1) ? DH[1] : 0.0;
+            double DH_2 = (dim > 2) ? DH[2] : 0.0;
             varl = VarList;
             int k = 0;
             while (varl) {
@@ -236,6 +239,7 @@ void Patch::Interp_Points_GPU(
                     BP->d_fgfs[varl->data->sgfn],
                     llb_0, llb_1, llb_2,
                     uub_0, uub_1, uub_2,
+                    DH_0, DH_1, DH_2,
                     ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
                     Symmetry, k, num_var, d_local_shellf, d_local_weight
                 );
@@ -366,6 +370,9 @@ bool Patch::Interp_N_Points_GPU(
 #endif
             }
 
+            double DH_0 = DH[0];
+            double DH_1 = (dim > 1) ? DH[1] : 0.0;
+            double DH_2 = (dim > 2) ? DH[2] : 0.0;
             varl = VarList;
             int k = 0;
             while (varl) {
@@ -377,6 +384,7 @@ bool Patch::Interp_N_Points_GPU(
                     BP->d_X[0], BP->d_X[1], BP->d_X[2],
                     BP->d_fgfs[varl->data->sgfn],
                     llb[0], llb[1], llb[2], uub[0], uub[1], uub[2],
+                    DH_0, DH_1, DH_2,
                     ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
                     Symmetry, k, num_var, d_shellf, d_weight
                 );
@@ -497,6 +505,9 @@ bool Patch::Interp_ONE_Point_GPU(
             double llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
             double uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
 
+            double DH_0 = DH[0];
+            double DH_1 = (dim > 1) ? DH[1] : 0.0;
+            double DH_2 = (dim > 2) ? DH[2] : 0.0;
             varl = VarList;
             int k = 0;
             while (varl) {
@@ -510,6 +521,7 @@ bool Patch::Interp_ONE_Point_GPU(
                     BP->d_fgfs[varl->data->sgfn],
                     llb_0, llb_1, llb_2,
                     uub_0, uub_1, uub_2,
+                    DH_0, DH_1, DH_2,
                     ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
                     Symmetry, k, num_var, d_local_shellf, d_local_weight
                 );
