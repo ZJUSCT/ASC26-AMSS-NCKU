@@ -60,18 +60,20 @@ int Parallel::gpu_data_packer(
             while (varls && varld) {
                 FusedVars fused_vars;
                 fused_vars.num_vars = 0;
-                
+                int fused_dst_sgfn[MAX_FUSED_VARS];
+
                 while (varls && varld && fused_vars.num_vars < MAX_FUSED_VARS) {
                     if (dir == PACK) {
                         fused_vars.ptrs[fused_vars.num_vars] = src->data->Bg->d_fgfs[varls->data->sgfn];
                     } else if (dir == UNPACK) {
                         fused_vars.ptrs[fused_vars.num_vars] = dst->data->Bg->d_fgfs[varld->data->sgfn];
+                        fused_dst_sgfn[fused_vars.num_vars] = varld->data->sgfn;
                     }
-                    
+
                     fused_vars.SoA0[fused_vars.num_vars] = varls->data->SoA[0];
                     fused_vars.SoA1[fused_vars.num_vars] = varls->data->SoA[1];
                     fused_vars.SoA2[fused_vars.num_vars] = varls->data->SoA[2];
-                    
+
                     fused_vars.num_vars++;
                     varls = varls->next;
                     varld = varld->next;
@@ -169,6 +171,9 @@ int Parallel::gpu_data_packer(
                             dst->data->shape[0], dst->data->shape[1], dst->data->shape[2],
                             off_x, off_y, off_z
                         );
+                        for (int v = 0; v < fused_vars.num_vars; v++) {
+                            dst->data->Bg->mark_gpu_modified(fused_dst_sgfn[v]);
+                        }
                     }
                 }
                 
@@ -675,16 +680,74 @@ bool Parallel::PatList_Interp_Points_GPU(
 
     int ordn = 2 * ghost_width;
 
+    Patch *selected_patch = nullptr;
+    Block *selected_block = nullptr;
+    if (NN == 1) {
+        double h_XX[3] = {0.0, 0.0, 0.0};
+        for (int i = 0; i < dim; i++) {
+            GPUManager::getInstance().sync_to_cpu(&h_XX[i], d_XX[i], 1, stream);
+        }
+        GPUManager::synchronize_stream(stream);
+
+        MyList<Patch> *PL_select = PatL;
+        while (PL_select && !selected_block) {
+            Patch *patch = PL_select->data;
+            double DH[3] = {0.0, 0.0, 0.0};
+            bool patch_hit = true;
+            for (int i = 0; i < dim; i++) {
+                DH[i] = patch->getdX(i);
+                double lld = patch->lli[i] * DH[i];
+                double uud = patch->uui[i] * DH[i];
+                if (h_XX[i] < patch->bbox[i] + lld || h_XX[i] > patch->bbox[dim + i] - uud) {
+                    patch_hit = false;
+                    break;
+                }
+            }
+            if (patch_hit) {
+                MyList<Block> *Bp_select = patch->blb;
+                while (Bp_select) {
+                    Block *BP = Bp_select->data;
+                    bool block_hit = true;
+                    for (int i = 0; i < dim; i++) {
+                        double llb = (feq(BP->bbox[i], patch->bbox[i], DH[i] / 2)) ? BP->bbox[i] + patch->lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
+                        double uub = (feq(BP->bbox[dim + i], patch->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - patch->uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
+                        if (h_XX[i] - llb < -DH[i] / 2 || h_XX[i] - uub > DH[i] / 2) {
+                            block_hit = false;
+                            break;
+                        }
+                    }
+                    if (block_hit) {
+                        selected_patch = patch;
+                        selected_block = BP;
+                        break;
+                    }
+                    if (Bp_select == patch->ble) break;
+                    Bp_select = Bp_select->next;
+                }
+            }
+            PL_select = PL_select->next;
+        }
+    }
+
     MyList<Patch> *PL = PatL;
     while (PL) {
         Patch *patch = PL->data;
-        
+        if (NN == 1 && selected_patch && patch != selected_patch) {
+            PL = PL->next;
+            continue;
+        }
+
         double *DH = new double[dim];
         for (int i = 0; i < dim; i++) DH[i] = patch->getdX(i);
-        
+
         MyList<Block> *Bp = patch->blb;
         while (Bp) {
             Block *BP = Bp->data;
+            if (NN == 1 && selected_block && BP != selected_block) {
+                if (Bp == patch->ble) break;
+                Bp = Bp->next;
+                continue;
+            }
             if (myrank == BP->rank) {
                 double llb[3] = {0}, uub[3] = {0};
                 for (int i = 0; i < dim; i++) {
@@ -697,19 +760,18 @@ bool Parallel::PatList_Interp_Points_GPU(
                 int shape_2 = BP->shape[2];
 
                 varl = VarList;
-                int k = 0; // k 作为 base_var_idx，记录当前批次在结果中的偏移
-                
-                // 引入分批打包逻辑
+                int k = 0;
+
                 while (varl) {
                     FusedVars fused_vars;
                     fused_vars.num_vars = 0;
-                    
+
                     while (varl && fused_vars.num_vars < MAX_FUSED_VARS) {
                         fused_vars.ptrs[fused_vars.num_vars] = BP->d_fgfs[varl->data->sgfn];
                         fused_vars.SoA0[fused_vars.num_vars] = varl->data->SoA[0];
                         fused_vars.SoA1[fused_vars.num_vars] = varl->data->SoA[1];
                         fused_vars.SoA2[fused_vars.num_vars] = varl->data->SoA[2];
-                        
+
                         fused_vars.num_vars++;
                         varl = varl->next;
                     }
@@ -724,13 +786,15 @@ bool Parallel::PatList_Interp_Points_GPU(
                         fused_vars,
                         llb[0], llb[1], llb[2],
                         uub[0], uub[1], uub[2],
+                        DH[0], DH[1], DH[2],
                         ordn, Symmetry,
                         k, num_var, d_local_shellf, d_local_weight
                     );
-                    
-                    k += fused_vars.num_vars; // 更新偏移
+
+                    k += fused_vars.num_vars;
                 }
             }
+            if (Bp == patch->ble) break;
             Bp = Bp->next;
         }
         delete[] DH;
