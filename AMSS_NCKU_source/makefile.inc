@@ -26,8 +26,8 @@ f77          = mpif77
 CXX          = mpicxx
 CC           = mpicc
 CLINKER      = mpicxx
-EXTRA_CXXFLAGS = -DMPI_CUDA_AWARE=1
-EXTRA_CUFLAGS  = -DMPI_CUDA_AWARE=1
+EXTRA_CXXFLAGS = -DMPI_CUDA_AWARE=1 -DGPU_DIAG
+EXTRA_CUFLAGS  = -DMPI_CUDA_AWARE=1 -DGPU_DIAG
 endif
 
 CXXAPPFLAGS  = -O3 -qopenmp -Wno-deprecated -Dfortran3 -Dnewc -I$(CUDA_DIR)/include -I$(MPI_DIR)/include $(EXTRA_CXXFLAGS)

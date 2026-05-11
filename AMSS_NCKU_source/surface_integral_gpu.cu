@@ -10,6 +10,15 @@
 #include "misc_gpu.cuh"
 #include "getnpem2_gpu.cuh"
 
+#ifdef GPU_DIAG
+extern "C" {
+void global_interp_(int *, double *, double *, double *,
+                    double *, double &,
+                    double &, double &, double &,
+                    int &, double *, int &);
+}
+#endif
+
 #define PI M_PI
 
 __global__ void scale_normals_kernel(
@@ -487,6 +496,63 @@ void surface_integral::gpu_surf_Wave(
     double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
     GH->PatL[lev]->data->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
+#ifdef GPU_DIAG
+    // --- DIAG: simple check of Rpsi4 grid data vs interpolated values ---
+    {
+        static int interp_diag_count = 0;
+        if (interp_diag_count < 1) {
+            interp_diag_count++;
+            GPUManager::synchronize_stream(this->stream);
+
+            int nsamp = (n_tot < 3) ? n_tot : 3;
+            double *h_px = new double[nsamp], *h_py = new double[nsamp], *h_pz = new double[nsamp];
+            double *h_Rp = new double[nsamp], *h_Ip = new double[nsamp];
+            cudaMemcpy(h_px, d_pox[0], nsamp*sizeof(double), cudaMemcpyDeviceToHost);
+            cudaMemcpy(h_py, d_pox[1], nsamp*sizeof(double), cudaMemcpyDeviceToHost);
+            cudaMemcpy(h_pz, d_pox[2], nsamp*sizeof(double), cudaMemcpyDeviceToHost);
+            cudaMemcpy(h_Rp, d_shellf, nsamp*sizeof(double), cudaMemcpyDeviceToHost);
+            cudaMemcpy(h_Ip, d_shellf + n_tot, nsamp*sizeof(double), cudaMemcpyDeviceToHost);
+
+            char fn[256];
+            snprintf(fn, 256, "gpu_diag_interp_rank%d.txt", myrank);
+            FILE *fp = fopen(fn, "a");
+            fprintf(fp, "surf_Wave rex=%.6f n_tot=%d ordn=%d sym=%d sgfn=%d\n",
+                rex, n_tot, 2*ghost_width, Symmetry, Rpsi4->sgfn);
+
+            // For each owned block, print grid midpoint Rpsi4 and block info
+            MyList<Block> *Bp = GH->PatL[lev]->data->blb;
+            int bcnt = 0;
+            while (Bp) {
+                Block *BP = Bp->data;
+                if (myrank == BP->rank) {
+                    int ex0=BP->shape[0], ex1=BP->shape[1], ex2=BP->shape[2];
+                    int pex0=BP->shape_pad[0];
+                    int mid_i=ex0/2, mid_j=ex1/2, mid_k=ex2/2;
+                    size_t pad_idx = mid_i + mid_j*pex0 + mid_k*(size_t)pex0*BP->shape_pad[1];
+                    double gpu_mid = 0;
+                    cudaMemcpy(&gpu_mid, &BP->d_fgfs[Rpsi4->sgfn][pad_idx], sizeof(double), cudaMemcpyDeviceToHost);
+                    fprintf(fp, "  block[%d] rank=%d sh=(%d,%d,%d) psh=(%d,%d,%d) fngfs=%d Rpsi4_mid=%.15e X0=[%.4f..%.4f]\n",
+                        bcnt, BP->rank, ex0, ex1, ex2,
+                        BP->shape_pad[0], BP->shape_pad[1], BP->shape_pad[2],
+                        BP->fngfs, gpu_mid, BP->X[0][0], BP->X[0][ex0-1]);
+                }
+                bcnt++;
+                if (Bp == GH->PatL[lev]->data->ble) break;
+                Bp = Bp->next;
+            }
+
+            // Print first few interpolated values
+            for (int s = 0; s < nsamp; s++) {
+                fprintf(fp, "  interp[%d] xyz=(%.6f,%.6f,%.6f) Rp=%.15e Ip=%.15e\n",
+                    s, h_px[s], h_py[s], h_pz[s], h_Rp[s], h_Ip[s]);
+            }
+            fclose(fp);
+            delete[] h_px; delete[] h_py; delete[] h_pz;
+            delete[] h_Rp; delete[] h_Ip;
+        }
+    }
+#endif
+
     int mp, Lp, Nmin, Nmax;
     mp = n_tot / cpusize;
     Lp = n_tot - cpusize * mp;
@@ -689,6 +755,29 @@ void surface_integral::gpu_surf_Wave(
 
     double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
     GH->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
+
+#ifdef GPU_DIAG
+    {
+        static int shell_interp_diag_count = 0;
+        if (shell_interp_diag_count < 3) {
+            shell_interp_diag_count++;
+            GPUManager::synchronize_stream(this->stream);
+            int nsamp = (n_tot < 6 ? n_tot : 6);
+            double *h_sf = new double[nsamp * InList];
+            GPUManager::getInstance().sync_to_cpu(h_sf, d_shellf, nsamp * InList, this->stream);
+            GPUManager::synchronize_stream(this->stream);
+            char fname[256];
+            snprintf(fname, 256, "gpu_diag_shell_interp_rank%d.txt", myrank);
+            FILE *fp = fopen(fname, "a");
+            fprintf(fp, "Shell_surf_Wave rex=%.1f n_tot=%d\n", rex, n_tot);
+            for (int ii = 0; ii < nsamp; ii++) {
+                fprintf(fp, "  pt[%d] Rp=%.15e Ip=%.15e\n", ii, h_sf[ii], h_sf[nsamp + ii]);
+            }
+            fclose(fp);
+            delete[] h_sf;
+        }
+    }
+#endif
 
     int mp = n_tot / cpusize;
     int Lp = n_tot - cpusize * mp;

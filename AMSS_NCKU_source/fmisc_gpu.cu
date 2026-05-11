@@ -722,10 +722,14 @@ __global__ void batch_interp_ss_kernel(
     double DH_0, double DH_1, double DH_2,
     int ordn, double SoA_0, double SoA_1, double SoA_2, int Symmetry,
     int var_idx, int num_var,
-    double* d_shellf, int* d_weight
+    double* d_shellf, int* d_weight,
+    int* d_point_sst
 ) {
     int j = blockIdx.x * blockDim.x + threadIdx.x;
     if (j >= NN) return;
+
+    // Only interpolate if this point belongs to the current sector
+    if (d_point_sst[j] != sst) return;
 
     double px = d_XX_0[j], py = d_XX_1[j], pz = d_XX_2[j];
     if (px - llb_0 < -DH_0 / 2.0 || px - uub_0 > DH_0 / 2.0) return;
@@ -761,7 +765,8 @@ void gpu_batch_interp_ss_launch(
     double DH_0, double DH_1, double DH_2,
     int ordn, double SoA_0, double SoA_1, double SoA_2,
     int Symmetry, int var_idx, int num_var,
-    double* d_shellf, int* d_weight
+    double* d_shellf, int* d_weight,
+    int* d_point_sst
 ) {
     int blockSize = 256;
     int gridSize = (NN + blockSize - 1) / blockSize;
@@ -775,7 +780,7 @@ void gpu_batch_interp_ss_launch(
         llb_0, llb_1, llb_2, uub_0, uub_1, uub_2,
         DH_0, DH_1, DH_2,
         ordn, SoA_0, SoA_1, SoA_2, Symmetry,
-        var_idx, num_var, d_shellf, d_weight
+        var_idx, num_var, d_shellf, d_weight, d_point_sst
     );
 }
 
@@ -1485,9 +1490,11 @@ __global__ void apply_symmetry_bd_kernel(
     f[out_idx] = f[src_idx] * factor;
 }
 
+// sym_type: 0 = none, 1 = equatorial (z only), 2 = octant (x,y,z)
 __global__ void apply_symmetry_bd_fused_kernel(
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
+    int sym_type,
     double* __restrict__ chi, double* __restrict__ trK,
     double* __restrict__ dxx, double* __restrict__ gxy, double* __restrict__ gxz,
     double* __restrict__ dyy, double* __restrict__ gyz, double* __restrict__ dzz,
@@ -1498,6 +1505,7 @@ __global__ void apply_symmetry_bd_fused_kernel(
     double* __restrict__ betax, double* __restrict__ betay, double* __restrict__ betaz,
     double* __restrict__ dtSfx, double* __restrict__ dtSfy, double* __restrict__ dtSfz
 ) {
+    if (sym_type == 0) return;
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= pextc0 * pextc1 * pextc2) return;
     int i_pad, j_pad, k_pad;
@@ -1509,42 +1517,38 @@ __global__ void apply_symmetry_bd_fused_kernel(
 
     if (i < -ghost_width) return;
     if (i >= 0 && j >= 0 && k >= 0) return;
-    if (i >= extc0 || j >= extc1 || k >= extc2) return; // 上/下 ghost 混合角点，跳过
+    if (i >= extc0 || j >= extc1 || k >= extc2) return;
+
+    // equatorial: only k < 0 ghost zones need symmetry; skip i/j ghost zones
+    if (sym_type == 1 && k >= 0) return;
 
     int out_idx = (k * pextc1 + j) * pextc0 + i;
 
-    // 预算反射后的源索引（所有 var 共用）
     bool i_neg = (i < 0);
     bool j_neg = (j < 0);
     bool k_neg = (k < 0);
 #ifdef Vertex
-    // Vertex: symmetry plane is ON a grid point (i=0 at x=0).
-    // Ghost point i=-1 reflects to i=1, i=-2 to i=2, etc.
     int ri = i_neg ? (-i) : i;
     int rj = j_neg ? (-j) : j;
     int rk = k_neg ? (-k) : k;
 #else
-    // Cell: symmetry plane is BETWEEN grid points.
-    // Ghost point i=-1 reflects to i=0, i=-2 to i=1, etc.
     int ri = i_neg ? (-i - 1) : i;
     int rj = j_neg ? (-j - 1) : j;
     int rk = k_neg ? (-k - 1) : k;
 #endif
     int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
 
-    // 各轴 ANTI 因子：轴为负时取 -1，否则取 1（SYM 轴始终贡献 1，无需单独存储）
     double fi = i_neg ? -1.0 : 1.0;
     double fj = j_neg ? -1.0 : 1.0;
     double fk = k_neg ? -1.0 : 1.0;
 
-    // 预算 7 种 SoA 组合的因子
-    double f_sss = 1.0;      // SYM, SYM, SYM
-    double f_aas = fi * fj;  // ANTI,ANTI,SYM
-    double f_asa = fi * fk;  // ANTI,SYM, ANTI
-    double f_saa = fj * fk;  // SYM, ANTI,ANTI
-    double f_ass = fi;       // ANTI,SYM, SYM
-    double f_sas = fj;       // SYM, ANTI,SYM
-    double f_ssa = fk;       // SYM, SYM, ANTI
+    double f_sss = 1.0;
+    double f_aas = fi * fj;
+    double f_asa = fi * fk;
+    double f_saa = fj * fk;
+    double f_ass = fi;
+    double f_sas = fj;
+    double f_ssa = fk;
 
     chi[out_idx]   = chi[src_idx]   * f_sss;
     trK[out_idx]   = trK[src_idx]   * f_sss;
@@ -1599,6 +1603,7 @@ void gpu_apply_symmetry_bd_fused_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
+    int sym_type,
     double* chi, double* trK,
     double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
     double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
@@ -1606,12 +1611,13 @@ void gpu_apply_symmetry_bd_fused_launch(
     double* betax, double* betay, double* betaz,
     double* dtSfx, double* dtSfy, double* dtSfz
 ) {
+    if (sym_type == 0) return;
     int total = pextc0 * pextc1 * pextc2;
     dim3 block(256);
     dim3 grid((total + 255) / 256);
 
     apply_symmetry_bd_fused_kernel<<<grid, block, 0, stream>>>(
-        extc0, extc1, extc2, pextc0, pextc1, pextc2,
+        extc0, extc1, extc2, pextc0, pextc1, pextc2, sym_type,
         chi, trK, dxx, gxy, gxz, dyy, gyz, dzz,
         Axx, Axy, Axz, Ayy, Ayz, Azz,
         Gamx, Gamy, Gamz, Lap,
@@ -1935,8 +1941,10 @@ void gpu_fused_global_interp_amr_launch(
 __global__ void apply_symmetry_bd_fused_vars_kernel(
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
+    int sym_type,
     FusedVars vars
 ) {
+    if (sym_type == 0) return;
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= pextc0 * pextc1 * pextc2) return;
     int i_pad, j_pad, k_pad;
@@ -1949,9 +1957,11 @@ __global__ void apply_symmetry_bd_fused_vars_kernel(
     if (i < -ghost_width) return;
     if (i >= 0 && j >= 0 && k >= 0) return;
 
+    if (sym_type == 1 && k >= 0) return;
+
     int out_idx = (k * pextc1 + j) * pextc0 + i;
 
-    if (i >= extc0 || j >= extc1 || k >= extc2) return; // 上/下 ghost 混合角点，跳过
+    if (i >= extc0 || j >= extc1 || k >= extc2) return;
 
     bool i_neg = (i < 0);
     bool j_neg = (j < 0);
@@ -1983,15 +1993,16 @@ void gpu_apply_symmetry_bd_vars_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
+    int sym_type,
     FusedVars vars
 ) {
-    if (vars.num_vars == 0) return;
+    if (sym_type == 0 || vars.num_vars == 0) return;
     int total = pextc0 * pextc1 * pextc2;
     dim3 block(256);
     dim3 grid((total + 255) / 256);
 
     apply_symmetry_bd_fused_vars_kernel<<<grid, block, 0, stream>>>(
-        extc0, extc1, extc2, pextc0, pextc1, pextc2, vars
+        extc0, extc1, extc2, pextc0, pextc1, pextc2, sym_type, vars
     );
 }
 

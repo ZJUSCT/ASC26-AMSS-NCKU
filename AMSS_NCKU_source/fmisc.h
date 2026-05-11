@@ -488,6 +488,7 @@ void gpu_apply_symmetry_bd_fused_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
+    int sym_type,
     double* chi, double* trK,
     double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
     double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
@@ -502,6 +503,7 @@ void gpu_apply_symmetry_bd_vars_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
+    int sym_type,
     FusedVars vars
 );
 
@@ -568,7 +570,8 @@ void gpu_batch_interp_ss_launch(
     double DH_0, double DH_1, double DH_2,
     int ordn, double SoA_0, double SoA_1, double SoA_2,
     int Symmetry, int var_idx, int num_var,
-    double* d_shellf, int* d_weight
+    double* d_shellf, int* d_weight,
+    int* d_point_sst
 );
 
 #endif /* USE_GPU */

@@ -117,7 +117,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 #endif
 
 				gpu_apply_symmetry_bd_fused_launch(
-					cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+					cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2], Symmetry,
 					cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
 					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
 					cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
@@ -165,8 +165,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
 					cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
 					Symmetry, lev, ndeps, pre
-				);
-
+					);
 				MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varlrhs = RHSList; // we do not check the correspondence here
 				while (varl0) {
                     FusedRK4Vars rk4_vars; rk4_vars.num_vars = 0;
@@ -484,7 +483,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 #endif
 
 					gpu_apply_symmetry_bd_fused_launch(
-						cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+						cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2], Symmetry,
 						cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
 						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
 						cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
