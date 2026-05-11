@@ -255,6 +255,11 @@ template void GPUManager::sync_to_cpu<int>(int* h_ptr, const int* d_ptr, size_t 
 template unsigned long long* GPUManager::allocate_device_memory<unsigned long long>(size_t num_elements, cudaStream_t stream, bool pooled);
 template void GPUManager::free_device_memory<unsigned long long>(unsigned long long* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
 template void GPUManager::sync_to_gpu<unsigned long long>(const unsigned long long* h_ptr, unsigned long long* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::sync_to_cpu<unsigned long long>(unsigned long long* h_ptr, const unsigned long long* d_ptr, size_t num_elements, cudaStream_t stream);
+template unsigned long* GPUManager::allocate_device_memory<unsigned long>(size_t num_elements, cudaStream_t stream, bool pooled);
+template void GPUManager::free_device_memory<unsigned long>(unsigned long* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
+template void GPUManager::sync_to_gpu<unsigned long>(const unsigned long * h_ptr, unsigned long* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::sync_to_cpu<unsigned long>(unsigned long* h_ptr, const unsigned long* d_ptr, size_t num_elements, cudaStream_t stream);
 
 __global__ void unpack_padding_kernel(
     const double* __restrict__ src_unpadded, double* __restrict__ dst_shifted,

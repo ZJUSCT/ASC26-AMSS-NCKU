@@ -519,7 +519,7 @@ void surface_integral::gpu_surf_Wave(
 
 #if MPI_CUDA_AWARE
     GPUManager::synchronize_stream(this->stream);
-    
+
     // 直接在 GPU 上做就地规约
     MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
     MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
@@ -537,7 +537,7 @@ void surface_integral::gpu_surf_Wave(
 
     MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
     MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    
+
     delete[] h_RP_local;
     delete[] h_IP_local;
 #endif

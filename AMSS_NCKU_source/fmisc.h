@@ -565,6 +565,7 @@ void gpu_batch_interp_ss_launch(
     double* d_field,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
+    double DH_0, double DH_1, double DH_2,
     int ordn, double SoA_0, double SoA_1, double SoA_2,
     int Symmetry, int var_idx, int num_var,
     double* d_shellf, int* d_weight

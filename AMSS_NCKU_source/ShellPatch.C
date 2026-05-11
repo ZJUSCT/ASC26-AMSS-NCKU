@@ -3578,6 +3578,7 @@ void ShellPatch::Interp_Points_GPU(
 
         double llb_0 = llb[0], llb_1 = llb[1], llb_2 = llb[2];
         double uub_0 = uub[0], uub_1 = uub[1], uub_2 = uub[2];
+        double DH_0 = DH[0], DH_1 = DH[1], DH_2 = DH[2];
 
         varl = VarList;
         int k = 0;
@@ -3591,6 +3592,7 @@ void ShellPatch::Interp_Points_GPU(
               BP->d_X[0], BP->d_X[1], BP->d_X[2],
               BP->d_fgfs[varl->data->sgfn],
               llb_0, llb_1, llb_2, uub_0, uub_1, uub_2,
+              DH_0, DH_1, DH_2,
               ordn,
               varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
               Symmetry, k, num_var,

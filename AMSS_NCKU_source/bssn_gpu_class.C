@@ -4966,8 +4966,8 @@ void bssn_class::Compute_Psi4(int lev)
         while (BP) {
             Block *cg = BP->data;
             if (myrank == cg->rank) {
-                // Recompute Gamma and Ricci from BSSN using BSSN->ADM->Gamma/Ricci
-                // to match Fortran CPU computation (avoids bssn_ricci_kernel discrepancy)
+#if (ABV == 1)
+                // ABV==1: recompute Christoffel + Ricci from ADM metric
                 {
                     int sp[3] = {cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2]};
                     size_t pad_sz = (size_t)sp[0] * sp[1] * sp[2];
@@ -4994,6 +4994,7 @@ void bssn_class::Compute_Psi4(int lev)
                     );
                     for (int v = 0; v < 6; v++) cudaFree(d_tmp[v]);
                 }
+#endif
                 gpu_getnp4_launch(
                     cg->stream,
                     cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
@@ -5036,7 +5037,8 @@ void bssn_class::Compute_Psi4(int lev)
                 Block *cg = BL->data;
                 if (myrank == cg->rank)
                 {
-                    // Recompute Gamma and Ricci from BSSN
+#if (ABV == 1)
+                    // ABV==1: recompute Christoffel + Ricci from ADM metric
                     {
                         int sp[3] = {cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2]};
                         size_t pad_sz = (size_t)sp[0] * sp[1] * sp[2];
@@ -5063,6 +5065,7 @@ void bssn_class::Compute_Psi4(int lev)
                         );
                         for (int v = 0; v < 6; v++) cudaFree(d_tmp[v]);
                     }
+#endif
                     gpu_getnp4_ss_launch(
                         cg->stream,
                         cg->shape, cg->shape_pad,
@@ -5685,6 +5688,16 @@ void bssn_class::Constraint_Out()
         }
 
         double ConV[7];
+#ifdef WithShell
+        ConV[0] = SH->L2Norm(Cons_Ham);
+        ConV[1] = SH->L2Norm(Cons_Px);
+        ConV[2] = SH->L2Norm(Cons_Py);
+        ConV[3] = SH->L2Norm(Cons_Pz);
+        ConV[4] = SH->L2Norm(Cons_Gx);
+        ConV[5] = SH->L2Norm(Cons_Gy);
+        ConV[6] = SH->L2Norm(Cons_Gz);
+        ConVMonitor->writefile(PhysTime, 7, ConV);
+#endif
         for (int levi = 0; levi < GH->levels; levi++)
         {
             ConV[0] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_Ham);

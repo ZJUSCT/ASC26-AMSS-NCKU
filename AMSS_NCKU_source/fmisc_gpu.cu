@@ -719,6 +719,7 @@ __global__ void batch_interp_ss_kernel(
     double* d_field,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
+    double DH_0, double DH_1, double DH_2,
     int ordn, double SoA_0, double SoA_1, double SoA_2, int Symmetry,
     int var_idx, int num_var,
     double* d_shellf, int* d_weight
@@ -727,9 +728,9 @@ __global__ void batch_interp_ss_kernel(
     if (j >= NN) return;
 
     double px = d_XX_0[j], py = d_XX_1[j], pz = d_XX_2[j];
-    if (px < llb_0 || px > uub_0) return;
-    if (py < llb_1 || py > uub_1) return;
-    if (pz < llb_2 || pz > uub_2) return;
+    if (px - llb_0 < -DH_0 / 2.0 || px - uub_0 > DH_0 / 2.0) return;
+    if (DIM > 1 && (py - llb_1 < -DH_1 / 2.0 || py - uub_1 > DH_1 / 2.0)) return;
+    if (DIM > 2 && (pz - llb_2 < -DH_2 / 2.0 || pz - uub_2 > DH_2 / 2.0)) return;
 
     double SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
     const int ex[3]  = {ex0, ex1, ex2};
@@ -757,6 +758,7 @@ void gpu_batch_interp_ss_launch(
     double* d_field,
     double llb_0, double llb_1, double llb_2,
     double uub_0, double uub_1, double uub_2,
+    double DH_0, double DH_1, double DH_2,
     int ordn, double SoA_0, double SoA_1, double SoA_2,
     int Symmetry, int var_idx, int num_var,
     double* d_shellf, int* d_weight
@@ -771,6 +773,7 @@ void gpu_batch_interp_ss_launch(
         pshape_0, pshape_1, pshape_2,
         d_X_0, d_X_1, d_X_2, d_field,
         llb_0, llb_1, llb_2, uub_0, uub_1, uub_2,
+        DH_0, DH_1, DH_2,
         ordn, SoA_0, SoA_1, SoA_2, Symmetry,
         var_idx, num_var, d_shellf, d_weight
     );

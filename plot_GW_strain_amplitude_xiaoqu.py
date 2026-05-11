@@ -204,7 +204,9 @@ def inverse_fourier_transform(omega, F_omega, sampling_factor=2, original_zero_p
     # Handle real signals
     if numpy.allclose(numpy.imag(reconstructed_signal2), 0):
         reconstructed_signal3 = numpy.real(reconstructed_signal2)
-    
+    else:
+        reconstructed_signal3 = reconstructed_signal2
+
     return t[:len(reconstructed_signal3)], reconstructed_signal3
 
 
