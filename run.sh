@@ -18,7 +18,7 @@ fi
 # ===============================================
 
 NFS_WORKDIR=$PWD
-NVME_WORKDIR="/local/nvme-0/$USER/amss_job_$$"
+NVME_WORKDIR="/dev/shm/$USER/amss_job_$$"
 
 echo "Cleaning old output in NFS..."
 rm -rf $NFS_WORKDIR/GW150914
@@ -66,22 +66,8 @@ if [ "$USE_CUDA_MPI" == "1" ]; then
     export OMPI_MCA_opal_cuda_support=1
     export UCX_LOG_LEVEL=error
 
-    GPU_COUNT=$(nvidia-smi -L 2>/dev/null | wc -l)
-    if [ "$GPU_COUNT" -gt 1 ]; then
-        if command -v nvidia-smi &> /dev/null && nvidia-smi topo -m 2>/dev/null | grep "^GPU" | grep -qE "SYS|NODE"; then
-            echo -e "[\033[33mAdaptive Routing] Cross-NUMA/SYS detected. Disabling CUDA IPC.\033[0m]"
-            export UCX_CUDA_IPC_ENABLE=no
-            export UCX_TLS=rc,tcp,shm,cuda_copy
-        else
-            echo -e "[\033[33mAdaptive Routing] Same NUMA. Enabling CUDA IPC.\033[0m]"
-            export UCX_CUDA_IPC_ENABLE=yes
-            export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
-        fi
-    else
-        echo -e "[\033[33mAdaptive Routing] Single GPU detected. Enabling CUDA IPC.\033[0m]"
-        export UCX_CUDA_IPC_ENABLE=yes
-        export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
-    fi
+    # CUDA IPC provides P2P GPU-to-GPU copy, ~2x faster than cuda_copy staging.
+    export UCX_TLS=shm,cuda_ipc,cuda_copy,rc,tcp
 else
     spack load intel-oneapi-mpi
     export I_MPI_FABRICS=shm

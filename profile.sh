@@ -23,7 +23,7 @@
 
 # ---- Cluster defaults (edit here for your environment) ----
 DEFAULT_HOSTS="${AMSS_HOSTS:-m602:auto,m603:auto}"
-NVME_BASE="/local/nvme-0"
+NVME_BASE="/dev/shm"
 # -----------------------------------------------------------
 
 echo "Job start at $(date)"
@@ -195,21 +195,13 @@ if [ "$USE_CUDA_MPI" == "1" ]; then
     export OMPI_MCA_opal_cuda_support=1
     export UCX_LOG_LEVEL=error
 
-    GPU_COUNT=$(nvidia-smi -L 2>/dev/null | wc -l)
-    if [ "$GPU_COUNT" -gt 1 ]; then
-        if nvidia-smi topo -m 2>/dev/null | grep "^GPU" | grep -qE "SYS|NODE"; then
-            echo -e ">>> [\033[33mTopology: Cross-NUMA/SYS. CUDA IPC disabled.\033[0m]"
-            export UCX_CUDA_IPC_ENABLE=no
-            export UCX_TLS=rc,tcp,shm,cuda_copy
-        else
-            echo -e ">>> [\033[33mTopology: Same NUMA. CUDA IPC enabled.\033[0m]"
-            export UCX_CUDA_IPC_ENABLE=yes
-            export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
-        fi
-    else
-        export UCX_CUDA_IPC_ENABLE=yes
-        export UCX_TLS=rc,tcp,shm,cuda_copy,cuda_ipc
-    fi
+    # CUDA IPC enables direct P2P GPU-to-GPU copy, ~2x faster than
+    # the cuda_copy staging path (GPU→Host→Host→GPU).  UCX internally
+    # handles cudaMallocAsync memory through its own staging buffers.
+    CUDA_IPC_TLS="shm,cuda_ipc,cuda_copy,rc,tcp"
+    CUDA_NOIPC_TLS="rc,tcp,shm,cuda_copy"
+    export UCX_TLS="${AMSS_NO_IPC:+$CUDA_NOIPC_TLS}"
+    export UCX_TLS="${UCX_TLS:-$CUDA_IPC_TLS}"
 else
     spack load intel-oneapi-mpi
     if [ "$MODE" == "multi" ]; then
@@ -246,6 +238,14 @@ if [ "$MODE" == "multi" ]; then
         mpirun -np "$TOTAL_PROCS" --hostfile "$HOSTFILE" \
             -x LD_LIBRARY_PATH -x PATH \
             ./ABEGPU
+        RC=$?
+        if [ $RC -ne 0 ] && [ "$UCX_TLS" = "$CUDA_IPC_TLS" ]; then
+            echo -e "\n\033[33m>>> IPC failed, retrying with cuda_copy...\033[0m"
+            export UCX_TLS="$CUDA_NOIPC_TLS"
+            mpirun -np "$TOTAL_PROCS" --hostfile "$HOSTFILE" \
+                -x LD_LIBRARY_PATH -x PATH \
+                ./ABEGPU
+        fi
         rm -f "$HOSTFILE"
     else
         # Intel MPI: build -hosts string  host1,n1,host2,n2
@@ -278,6 +278,12 @@ elif [ "$MODE" == "mps" ]; then
     if [ "$USE_CUDA_MPI" == "1" ]; then
         echo -e "  MPI: [\033[32mHPC-X (OpenMPI)\033[0m]"
         mpirun -np 2 -x CUDA_MPS_PIPE_DIRECTORY ./ABEGPU
+        RC=$?
+        if [ $RC -ne 0 ] && [ "$UCX_TLS" = "$CUDA_IPC_TLS" ]; then
+            echo -e "\n\033[33m>>> IPC failed, retrying with cuda_copy...\033[0m"
+            export UCX_TLS="$CUDA_NOIPC_TLS"
+            mpirun -np 2 -x CUDA_MPS_PIPE_DIRECTORY ./ABEGPU
+        fi
     else
         echo -e "  MPI: [\033[34mIntel MPI\033[0m]"
         mpirun -bootstrap fork -np 2 ./ABEGPU
@@ -289,6 +295,12 @@ elif [ "$MODE" == "mps" ]; then
 elif [ "$USE_CUDA_MPI" == "1" ]; then
     echo -e "\n>>> [\033[32mCUDA-Aware MPI (HPC-X)\033[0m] Single Node"
     mpirun -np 2 ./ABEGPU
+    RC=$?
+    if [ $RC -ne 0 ] && [ "$UCX_TLS" = "$CUDA_IPC_TLS" ]; then
+        echo -e "\n\033[33m>>> IPC failed, retrying with cuda_copy...\033[0m"
+        export UCX_TLS="$CUDA_NOIPC_TLS"
+        mpirun -np 2 ./ABEGPU
+    fi
 else
     echo -e "\n>>> [\033[34mIntel MPI (CPU Staging)\033[0m]"
     mpirun -bootstrap fork -np 1 ./ABEGPU
