@@ -41,11 +41,11 @@ echo "Copying required source files to RAM disk..."
 cp $NFS_WORKDIR/*.py $NVME_WORKDIR/
 cp -a $NFS_WORKDIR/AMSS_NCKU_source $NVME_WORKDIR/
 
-# Restore build cache from NFS for incremental compilation
+# Restore build cache from NFS for incremental compilation (only .o files, not source)
 if [ -d "$BUILD_CACHE" ]; then
-    echo "Restoring build cache from NFS for incremental compilation..."
+    echo "Restoring build cache (.o files only) from NFS for incremental compilation..."
     mkdir -p $NVME_WORKDIR/AMSS_NCKU_source_copy
-    rsync -a $BUILD_CACHE/ $NVME_WORKDIR/AMSS_NCKU_source_copy/
+    rsync -a --include='*.o' --exclude='*' $BUILD_CACHE/ $NVME_WORKDIR/AMSS_NCKU_source_copy/
 else
     echo "No build cache found. Full compilation required."
 fi
@@ -61,10 +61,10 @@ cleanup() {
         echo -e "[\033[31mWarning: $EVENT_NAME directory not found in RAM disk. Did the program fail early?\033[0m]"
     fi
 
-    # Save build artifacts to NFS cache
+    # Save build artifacts to NFS cache (.o files and executables only, not source)
     if [ -d "$NVME_WORKDIR/AMSS_NCKU_source_copy" ]; then
         mkdir -p $BUILD_CACHE
-        rsync -a --update $NVME_WORKDIR/AMSS_NCKU_source_copy/ $BUILD_CACHE/
+        rsync -a --update --include='*.o' --include='ABEGPU' --include='ABE' --exclude='*' $NVME_WORKDIR/AMSS_NCKU_source_copy/ $BUILD_CACHE/
         echo "Build cache synced to NFS."
     fi
 
@@ -92,6 +92,9 @@ if [ "$USE_CUDA_MPI" == "1" ]; then
     export OMPI_FC=ifx
     export OMPI_MCA_opal_cuda_support=1
     export UCX_LOG_LEVEL=error
+    export OMPI_MCA_coll_ucc_enable=0
+    export UCC_TLS=^cuda
+    export UCC_EC=cpu
 
     GPU_COUNT=$(nvidia-smi -L 2>/dev/null | wc -l)
     if [ "$GPU_COUNT" -gt 1 ]; then
