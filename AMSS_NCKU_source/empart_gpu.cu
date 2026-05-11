@@ -135,9 +135,8 @@ __global__ void empart_rhs_kernel(
     // On CPU, f_compute_rhs_bssn calls lowerboundset(chi, chitiny) before
     // the RHS evaluation; the GPU EM kernel runs independently and must
     // apply the same safeguard.  chitiny = -1 + delta, so chin1 >= delta > 0.
-    const double chin1_raw = val_chi + ONE;
-    const double CHITINY_MIN = 1e-12;
-    const double chin1 = fmax(chin1_raw, CHITINY_MIN);
+    // Match Fortran: chin1 = chi + ONE, no clamping (CPU applies lowerboundset before RHS)
+    const double chin1 = val_chi + ONE;
     const double chi3o2 = chin1 * sqrt(chin1);
     const double inv_chin1 = 1.0 / chin1;
 
@@ -283,10 +282,8 @@ __global__ void empart_rhs_kernel(
         - gxz * gyy * gxz
         - gxy * gxy * gzz
         - gxx * gyz * gyz;
-    // Safeguard against degenerate metric: clamp fabs(det) to a small floor
-    // to avoid 1/0 -> inf and subsequent inf*0 -> NaN in inverse components.
-    const double DET_MIN = 1e-14;
-    const double inv_det = 1.0 / fmax(fabs(det), DET_MIN);
+    // Match Fortran: direct inverse, no fabs/fmax clamping
+    const double inv_det = 1.0 / det;
 
     const double gupxx = (gyy * gzz - gyz * gyz) * inv_det;
     const double gupxy = -(gxy * gzz - gyz * gxz) * inv_det;
@@ -648,9 +645,8 @@ __global__ void empart_rhs_ss_kernel(
     const double alpn1 = val_Lap + ONE;
     // Clamp chin1 to prevent sqrt(negative) -> NaN and 1/0 -> inf when
     // chi is near the puncture (chitiny safeguard matching CPU lowerboundset).
-    const double chin1_raw = val_chi + ONE;
-    const double CHITINY_MIN = 1e-12;
-    const double chin1 = fmax(chin1_raw, CHITINY_MIN);
+    // Match Fortran: chin1 = chi + ONE, no clamping (CPU applies lowerboundset before RHS)
+    const double chin1 = val_chi + ONE;
     const double chi3o2 = chin1 * sqrt(chin1);
     const double inv_chin1 = 1.0 / chin1;
 
@@ -831,10 +827,8 @@ __global__ void empart_rhs_ss_kernel(
         - gxz * gyy * gxz
         - gxy * gxy * gzz
         - gxx * gyz * gyz;
-    // Safeguard against degenerate metric: clamp fabs(det) to a small floor
-    // to avoid 1/0 -> inf and subsequent inf*0 -> NaN in inverse components.
-    const double DET_MIN = 1e-14;
-    const double inv_det = 1.0 / fmax(fabs(det), DET_MIN);
+    // Match Fortran: direct inverse, no fabs/fmax clamping
+    const double inv_det = 1.0 / det;
 
     const double gupxx = (gyy * gzz - gyz * gyz) * inv_det;
     const double gupxy = -(gxy * gzz - gyz * gxz) * inv_det;

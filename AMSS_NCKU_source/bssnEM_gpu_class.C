@@ -411,34 +411,8 @@ void bssnEM_class::Step_GPU(int lev, int YN)
 
     double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
-#if (MAPBH == 1)
-    if (BH_num > 0 && lev == GH->levels - 1) {
-        compute_Porg_rhs(Porg0, Porg_rhs, Sfx0, Sfy0, Sfz0, lev);
-        for (int ithBH = 0; ithBH < BH_num; ithBH++) {
-            for (int ith = 0; ith < 3; ith++)
-                Porg1[ithBH][ith] = Porg0[ithBH][ith] + Porg_rhs[ithBH][ith] * dT_lev;
-            if (Symmetry > 0)
-                Porg1[ithBH][2] = fabs(Porg1[ithBH][2]);
-            if (Symmetry == 2) {
-                Porg1[ithBH][0] = fabs(Porg1[ithBH][0]);
-                Porg1[ithBH][1] = fabs(Porg1[ithBH][1]);
-            }
-            if (!finite(Porg1[ithBH][0]) || !finite(Porg1[ithBH][1]) || !finite(Porg1[ithBH][2])) {
-                if (ErrorMonitor->outfile)
-                    ErrorMonitor->outfile << "predictor step finds NaN for BH's position from ("
-                                          << Porg0[ithBH][0] << "," << Porg0[ithBH][1] << "," << Porg0[ithBH][2] << ")" << endl;
-                cout << "predictor step finds NaN for BH's position from ("
-                     << Porg0[ithBH][0] << "," << Porg0[ithBH][1] << "," << Porg0[ithBH][2] << ")" << endl;
-                MPI_Abort(MPI_COMM_WORLD, 1);
-                MyList<var> *DG_List = new MyList<var>(Sfx0);
-                DG_List->insert(Sfx0); DG_List->insert(Sfy0); DG_List->insert(Sfz0);
-                Parallel::Dump_Data(GH->PatL[lev], DG_List, 0, PhysTime, dT_lev);
-                DG_List->clearList();
-            }
-        }
-    }
-    if (lev == a_lev) { AnalysisStuff(lev, dT_lev); }
-#endif
+    // BH position RK4 predictor/corrector is unconditional in EM class
+    // (matches CPU bssnEM_class.C which uses RK4 regardless of MAPBH)
 
 #ifdef With_AHF
     AH_Step_Find(lev, dT_lev);
@@ -459,25 +433,6 @@ void bssnEM_class::Step_GPU(int lev, int YN)
         while (BP) {
             Block *cg = BP->data;
             if (myrank == cg->rank) {
-	    // ===== INLINE CPU/GPU COMPARISON: save pre-GPU enforce_ga inputs =====
-	    static int cmp_saved = 0;
-	    static double *cmp_save_ga[12] = {NULL};
-	    if (lev == 0 && !cmp_saved) {
-	        cmp_saved = 1;
-	        cg->move_to_cpu(StateList);
-	        int pn = cg->shape_pad[0] * cg->shape_pad[1] * cg->shape_pad[2];
-	        const double* src[12] = {
-	            cg->fgfs[gxx0->sgfn], cg->fgfs[gxy0->sgfn], cg->fgfs[gxz0->sgfn],
-	            cg->fgfs[gyy0->sgfn], cg->fgfs[gyz0->sgfn], cg->fgfs[gzz0->sgfn],
-	            cg->fgfs[Axx0->sgfn], cg->fgfs[Axy0->sgfn], cg->fgfs[Axz0->sgfn],
-	            cg->fgfs[Ayy0->sgfn], cg->fgfs[Ayz0->sgfn], cg->fgfs[Azz0->sgfn]
-	        };
-	        for (int i = 0; i < 12; i++) {
-	            cmp_save_ga[i] = new double[pn];
-	            memcpy(cmp_save_ga[i], src[i], pn * sizeof(double));
-	        }
-	    }
-	    // ===== END save block =====
 
 #if (AGM == 0)
                 gpu_enforce_ga_launch(
@@ -487,14 +442,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                 );
 #endif
 
-                // EM symmetry boundary (predictor: StateList EM vars Ex0, Ey0...Kphi0)
-                gpu_apply_symmetry_bd_empart_launch(
-                    cg->stream,
-                    cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-                    cg->d_fgfs[Ex0->sgfn], cg->d_fgfs[Ey0->sgfn], cg->d_fgfs[Ez0->sgfn],
-                    cg->d_fgfs[Bx0->sgfn], cg->d_fgfs[By0->sgfn], cg->d_fgfs[Bz0->sgfn],
-                    cg->d_fgfs[Kpsi0->sgfn], cg->d_fgfs[Kphi0->sgfn]
-                );
+                // [REMOVED] EM symmetry boundary - not in CPU version
 
                 // EM RHS (predictor): EM state from StateList, RHS output to RHSList
                 // Also computes stress-energy tensor (rho, S_i, S_ij) into MiscList
@@ -522,6 +470,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                 );
 
                 // BSSN symmetry boundary (predictor: StateList vars)
+                // Needed for GPU: fills ghost zone values used by finite differences
                 gpu_apply_symmetry_bd_fused_launch(
                     cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
                     cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
@@ -574,6 +523,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                     cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
                     Symmetry, lev, ndeps, pre
                 );
+
 
                 // Fused RK4 + Sommerfeld for ALL variables (BSSN + EM) in the lists
                 MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varlrhs = RHSList;
@@ -657,254 +607,6 @@ void bssnEM_class::Step_GPU(int lev, int YN)
 
                 gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi->sgfn], chitiny);
 
-	    // ===== INLINE CPU/GPU COMPARISON =====
-	    static int cmp_done = 0;
-	    if (lev == 0 && !cmp_done && myrank == cg->rank) {
-	        cmp_done = 1;
-
-	        int ni = cg->shape[0], nj = cg->shape[1], nk = cg->shape[2];
-	        int pex0 = cg->shape_pad[0], pex1 = cg->shape_pad[1];
-	        int pn = pex0 * pex1 * cg->shape_pad[2];
-	        int ex[3] = {ni, nj, nk};
-	        int GW = 4;
-	        double tol = 1e-10;
-	        double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
-	        int iter_count = 0, pre = 0, cor = 1;
-
-	        printf("\n===== GPU-vs-CPU comparison (block bbox [%.2f:%.2f, %.2f:%.2f, %.2f:%.2f]) =====\n",
-	               cg->bbox[0], cg->bbox[3], cg->bbox[1], cg->bbox[4], cg->bbox[2], cg->bbox[5]);
-
-	        // Move ALL GPU results to CPU first
-	        cg->move_to_cpu(StateList);
-	        cg->move_to_cpu(RHSList);
-	        cg->move_to_cpu(MiscList);
-	        cg->move_to_cpu(SynchList_pre);
-
-	        // Save GPU phi_rhs before CPU steps overwrite it (needed for step 6-8 RK4)
-	        double* cmp_gpu_phi_rhs = new double[pn];
-	        memcpy(cmp_gpu_phi_rhs, cg->fgfs[phi_rhs->sgfn], pn * sizeof(double));
-
-	        // ---- Step 1: enforce_ga (compare gxx0..Azz0 in-place) ----
-	        {
-	            var* ga_vars[12] = {gxx0,gxy0,gxz0,gyy0,gyz0,gzz0,
-	                                 Axx0,Axy0,Axz0,Ayy0,Ayz0,Azz0};
-	            const char* ga_names[12] = {"gxx0","gxy0","gxz0","gyy0","gyz0","gzz0",
-	                                         "Axx0","Axy0","Axz0","Ayy0","Ayz0","Azz0"};
-	            // Save GPU output
-	            double* gpu_ga[12];
-	            for (int i = 0; i < 12; i++) {
-	                gpu_ga[i] = new double[pn];
-	                memcpy(gpu_ga[i], cg->fgfs[ga_vars[i]->sgfn], pn * sizeof(double));
-	            }
-	            // Run CPU enforce_ga on saved pre-GPU inputs (cmp_save_ga from top of block)
-	            if (cmp_save_ga[0]) {
-	                double* cpu_ga[12];
-	                for (int i = 0; i < 12; i++) {
-	                    cpu_ga[i] = new double[pn];
-	                    memcpy(cpu_ga[i], cmp_save_ga[i], pn * sizeof(double));
-	                }
-	                f_enforce_ga(ex,
-	                    cpu_ga[0],cpu_ga[1],cpu_ga[2],cpu_ga[3],cpu_ga[4],cpu_ga[5],
-	                    cpu_ga[6],cpu_ga[7],cpu_ga[8],cpu_ga[9],cpu_ga[10],cpu_ga[11]);
-	                for (int i = 0; i < 12; i++) {
-	                    double maxd = 0;
-	                    for (int k = GW; k < nk-GW; k++)
-	                        for (int j = GW; j < nj-GW; j++)
-	                            for (int ii = GW; ii < ni-GW; ii++) {
-	                                int idx = ii + j*pex0 + k*pex0*pex1;
-	                                double d = fabs(gpu_ga[i][idx] - cpu_ga[i][idx]);
-	                                if (d > maxd) maxd = d;
-	                            }
-	                    printf("  [CMP] %-20s maxD=%.2e %s\n", ga_names[i], maxd, maxd<tol?"PASS":"FAIL");
-	                    delete[] cpu_ga[i];
-	                }
-	            }
-	            for (int i = 0; i < 12; i++) delete[] gpu_ga[i];
-	        }
-
-	        // ---- Step 3: EM RHS (output: Ex_rhs..Kphi_rhs in RHSList; rho..Szz in MiscList) ----
-	        {
-	            var* em_rhs_vars[8] = {Ex_rhs,Ey_rhs,Ez_rhs,Bx_rhs,By_rhs,Bz_rhs,Kpsi_rhs,Kphi_rhs};
-	            const char* em_rhs_names[8] = {"Ex_rhs","Ey_rhs","Ez_rhs","Bx_rhs","By_rhs","Bz_rhs","Kpsi_rhs","Kphi_rhs"};
-	            var* em_misc_vars[10] = {rho,Sx,Sy,Sz,Sxx,Sxy,Sxz,Syy,Syz,Szz};
-	            const char* em_misc_names[10] = {"rho","Sx","Sy","Sz","Sxx","Sxy","Sxz","Syy","Syz","Szz"};
-
-	            // Save GPU outputs (BEFORE CPU call overwrites fgfs)
-	            double* gpu_em_rhs[8], *gpu_em_misc[10];
-	            for (int i = 0; i < 8; i++) { gpu_em_rhs[i] = new double[pn]; memcpy(gpu_em_rhs[i], cg->fgfs[em_rhs_vars[i]->sgfn], pn*sizeof(double)); }
-	            for (int i = 0; i < 10; i++) { gpu_em_misc[i] = new double[pn]; memcpy(gpu_em_misc[i], cg->fgfs[em_misc_vars[i]->sgfn], pn*sizeof(double)); }
-
-	            // Run CPU EM RHS (uses fgfs StateList vars + GPU enforce_ga result; writes to fgfs RHS+Misc)
-	            int em_err = f_compute_rhs_empart(ex, cg->X[0], cg->X[1], cg->X[2],
-	                cg->fgfs[phi0->sgfn],
-	                cg->fgfs[gxx0->sgfn], cg->fgfs[gxy0->sgfn], cg->fgfs[gxz0->sgfn],
-	                cg->fgfs[gyy0->sgfn], cg->fgfs[gyz0->sgfn], cg->fgfs[gzz0->sgfn],
-	                cg->fgfs[Lap0->sgfn],
-	                cg->fgfs[Sfx0->sgfn], cg->fgfs[Sfy0->sgfn], cg->fgfs[Sfz0->sgfn],
-	                cg->fgfs[trK0->sgfn],
-	                cg->fgfs[Ex0->sgfn], cg->fgfs[Ey0->sgfn], cg->fgfs[Ez0->sgfn],
-	                cg->fgfs[Bx0->sgfn], cg->fgfs[By0->sgfn], cg->fgfs[Bz0->sgfn],
-	                cg->fgfs[Kpsi0->sgfn], cg->fgfs[Kphi0->sgfn],
-	                cg->fgfs[Jx->sgfn], cg->fgfs[Jy->sgfn], cg->fgfs[Jz->sgfn],
-	                cg->fgfs[qchar->sgfn],
-	                cg->fgfs[Ex_rhs->sgfn], cg->fgfs[Ey_rhs->sgfn], cg->fgfs[Ez_rhs->sgfn],
-	                cg->fgfs[Bx_rhs->sgfn], cg->fgfs[By_rhs->sgfn], cg->fgfs[Bz_rhs->sgfn],
-	                cg->fgfs[Kpsi_rhs->sgfn], cg->fgfs[Kphi_rhs->sgfn],
-	                cg->fgfs[rho->sgfn],
-	                cg->fgfs[Sx->sgfn], cg->fgfs[Sy->sgfn], cg->fgfs[Sz->sgfn],
-	                cg->fgfs[Sxx->sgfn], cg->fgfs[Sxy->sgfn], cg->fgfs[Sxz->sgfn],
-	                cg->fgfs[Syy->sgfn], cg->fgfs[Syz->sgfn], cg->fgfs[Szz->sgfn],
-	                Symmetry, lev, ndeps);
-	            (void)em_err;
-
-	            // Compare: saved GPU vs fgfs (now CPU result)
-	            for (int i = 0; i < 8; i++) {
-	                double maxd = 0;
-	                for (int k = GW; k < nk-GW; k++)
-	                    for (int j = GW; j < nj-GW; j++)
-	                        for (int ii = GW; ii < ni-GW; ii++) {
-	                            int idx = ii + j*pex0 + k*pex0*pex1;
-	                            double d = fabs(gpu_em_rhs[i][idx] - cg->fgfs[em_rhs_vars[i]->sgfn][idx]);
-	                            if (d > maxd) maxd = d;
-	                        }
-	                printf("  [CMP] %-20s maxD=%.2e %s\n", em_rhs_names[i], maxd, maxd<tol?"PASS":"FAIL");
-	                delete[] gpu_em_rhs[i];
-	            }
-	            for (int i = 0; i < 10; i++) {
-	                double maxd = 0;
-	                for (int k = GW; k < nk-GW; k++)
-	                    for (int j = GW; j < nj-GW; j++)
-	                        for (int ii = GW; ii < ni-GW; ii++) {
-	                            int idx = ii + j*pex0 + k*pex0*pex1;
-	                            double d = fabs(gpu_em_misc[i][idx] - cg->fgfs[em_misc_vars[i]->sgfn][idx]);
-	                            if (d > maxd) maxd = d;
-	                        }
-	                printf("  [CMP] %-20s maxD=%.2e %s\n", em_misc_names[i], maxd, maxd<tol?"PASS":"FAIL");
-	                // Restore GPU stress-energy into fgfs for BSSN RHS to use as input
-	                memcpy(cg->fgfs[em_misc_vars[i]->sgfn], gpu_em_misc[i], pn*sizeof(double));
-	                delete[] gpu_em_misc[i];
-	            }
-	        }
-
-	        // ---- Step 5: BSSN RHS (output: phi_rhs..dtSfz_rhs in RHSList) ----
-	        {
-	            var* bs_rhs_vars[24] = {phi_rhs, trK_rhs,
-	                gxx_rhs, gxy_rhs, gxz_rhs, gyy_rhs, gyz_rhs, gzz_rhs,
-	                Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs,
-	                Gmx_rhs, Gmy_rhs, Gmz_rhs, Lap_rhs,
-	                Sfx_rhs, Sfy_rhs, Sfz_rhs, dtSfx_rhs, dtSfy_rhs, dtSfz_rhs};
-	            const char* bs_rhs_names[24] = {"phi_rhs","trK_rhs",
-	                "gxx_rhs","gxy_rhs","gxz_rhs","gyy_rhs","gyz_rhs","gzz_rhs",
-	                "Axx_rhs","Axy_rhs","Axz_rhs","Ayy_rhs","Ayz_rhs","Azz_rhs",
-	                "Gmx_rhs","Gmy_rhs","Gmz_rhs","Lap_rhs",
-	                "Sfx_rhs","Sfy_rhs","Sfz_rhs","dtSfx_rhs","dtSfy_rhs","dtSfz_rhs"};
-	            int n_bs = 24;
-
-	            // Save GPU BSSN RHS outputs (BEFORE CPU call overwrites fgfs)
-	            double** gpu_bs = new double*[n_bs];
-	            for (int i = 0; i < n_bs; i++) {
-	                gpu_bs[i] = new double[pn];
-	                memcpy(gpu_bs[i], cg->fgfs[bs_rhs_vars[i]->sgfn], pn*sizeof(double));
-	            }
-
-	            // Run CPU BSSN RHS
-	            int bs_err = f_compute_rhs_bssn(ex, TRK4, cg->X[0], cg->X[1], cg->X[2],
-	                cg->fgfs[phi0->sgfn], cg->fgfs[trK0->sgfn],
-	                cg->fgfs[gxx0->sgfn], cg->fgfs[gxy0->sgfn], cg->fgfs[gxz0->sgfn],
-	                cg->fgfs[gyy0->sgfn], cg->fgfs[gyz0->sgfn], cg->fgfs[gzz0->sgfn],
-	                cg->fgfs[Axx0->sgfn], cg->fgfs[Axy0->sgfn], cg->fgfs[Axz0->sgfn],
-	                cg->fgfs[Ayy0->sgfn], cg->fgfs[Ayz0->sgfn], cg->fgfs[Azz0->sgfn],
-	                cg->fgfs[Gmx0->sgfn], cg->fgfs[Gmy0->sgfn], cg->fgfs[Gmz0->sgfn],
-	                cg->fgfs[Lap0->sgfn],
-	                cg->fgfs[Sfx0->sgfn], cg->fgfs[Sfy0->sgfn], cg->fgfs[Sfz0->sgfn],
-	                cg->fgfs[dtSfx0->sgfn], cg->fgfs[dtSfy0->sgfn], cg->fgfs[dtSfz0->sgfn],
-	                cg->fgfs[phi_rhs->sgfn], cg->fgfs[trK_rhs->sgfn],
-	                cg->fgfs[gxx_rhs->sgfn], cg->fgfs[gxy_rhs->sgfn], cg->fgfs[gxz_rhs->sgfn],
-	                cg->fgfs[gyy_rhs->sgfn], cg->fgfs[gyz_rhs->sgfn], cg->fgfs[gzz_rhs->sgfn],
-	                cg->fgfs[Axx_rhs->sgfn], cg->fgfs[Axy_rhs->sgfn], cg->fgfs[Axz_rhs->sgfn],
-	                cg->fgfs[Ayy_rhs->sgfn], cg->fgfs[Ayz_rhs->sgfn], cg->fgfs[Azz_rhs->sgfn],
-	                cg->fgfs[Gmx_rhs->sgfn], cg->fgfs[Gmy_rhs->sgfn], cg->fgfs[Gmz_rhs->sgfn],
-	                cg->fgfs[Lap_rhs->sgfn],
-	                cg->fgfs[Sfx_rhs->sgfn], cg->fgfs[Sfy_rhs->sgfn], cg->fgfs[Sfz_rhs->sgfn],
-	                cg->fgfs[dtSfx_rhs->sgfn], cg->fgfs[dtSfy_rhs->sgfn], cg->fgfs[dtSfz_rhs->sgfn],
-	                cg->fgfs[rho->sgfn], cg->fgfs[Sx->sgfn], cg->fgfs[Sy->sgfn], cg->fgfs[Sz->sgfn],
-	                cg->fgfs[Sxx->sgfn], cg->fgfs[Sxy->sgfn], cg->fgfs[Sxz->sgfn],
-	                cg->fgfs[Syy->sgfn], cg->fgfs[Syz->sgfn], cg->fgfs[Szz->sgfn],
-	                cg->fgfs[Gamxxx->sgfn], cg->fgfs[Gamxxy->sgfn], cg->fgfs[Gamxxz->sgfn],
-	                cg->fgfs[Gamxyy->sgfn], cg->fgfs[Gamxyz->sgfn], cg->fgfs[Gamxzz->sgfn],
-	                cg->fgfs[Gamyxx->sgfn], cg->fgfs[Gamyxy->sgfn], cg->fgfs[Gamyxz->sgfn],
-	                cg->fgfs[Gamyyy->sgfn], cg->fgfs[Gamyyz->sgfn], cg->fgfs[Gamyzz->sgfn],
-	                cg->fgfs[Gamzxx->sgfn], cg->fgfs[Gamzxy->sgfn], cg->fgfs[Gamzxz->sgfn],
-	                cg->fgfs[Gamzyy->sgfn], cg->fgfs[Gamzyz->sgfn], cg->fgfs[Gamzzz->sgfn],
-	                cg->fgfs[Rxx->sgfn], cg->fgfs[Rxy->sgfn], cg->fgfs[Rxz->sgfn],
-	                cg->fgfs[Ryy->sgfn], cg->fgfs[Ryz->sgfn], cg->fgfs[Rzz->sgfn],
-	                cg->fgfs[Cons_Ham->sgfn],
-	                cg->fgfs[Cons_Px->sgfn], cg->fgfs[Cons_Py->sgfn], cg->fgfs[Cons_Pz->sgfn],
-	                cg->fgfs[Cons_Gx->sgfn], cg->fgfs[Cons_Gy->sgfn], cg->fgfs[Cons_Gz->sgfn],
-	                Symmetry, lev, ndeps, pre);
-	            (void)bs_err;
-
-	            // Compare: saved GPU vs fgfs (now CPU result)
-	            for (int i = 0; i < n_bs; i++) {
-	                double maxd = 0;
-	                for (int k = GW; k < nk-GW; k++)
-	                    for (int j = GW; j < nj-GW; j++)
-	                        for (int ii = GW; ii < ni-GW; ii++) {
-	                            int idx = ii + j*pex0 + k*pex0*pex1;
-	                            double d = fabs(gpu_bs[i][idx] - cg->fgfs[bs_rhs_vars[i]->sgfn][idx]);
-	                            if (d > maxd) maxd = d;
-	                        }
-	                printf("  [CMP] %-20s maxD=%.2e %s\n", bs_rhs_names[i], maxd, maxd<tol?"PASS":"FAIL");
-	                delete[] gpu_bs[i];
-	            }
-	            delete[] gpu_bs;
-	        }
-
-	        // ---- Steps 6-8: Combined RK4 + Sommerfeld + lowerboundset (compare phi) ----
-	        {
-	            double* gpu_phi = new double[pn];
-	            memcpy(gpu_phi, cg->fgfs[phi->sgfn], pn * sizeof(double));
-
-	            // Run CPU chain on a temp copy of f0 (= phi0)
-	            double* cpu_phi = new double[pn];
-	            memcpy(cpu_phi, cg->fgfs[phi0->sgfn], pn * sizeof(double));
-
-	            // CPU RK4 (predictor: iter_count=0, uses saved GPU phi_rhs)
-	            f_rungekutta4_rout(ex, dT_lev,
-	                cg->fgfs[phi0->sgfn], cpu_phi, cmp_gpu_phi_rhs, iter_count);
-
-#ifndef WithShell
-	            if (lev > 0)
-#endif
-	                f_sommerfeld_rout(ex, cg->X[0], cg->X[1], cg->X[2],
-	                    Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2],
-	                    Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-	                    dT_lev, cg->fgfs[phi0->sgfn], cg->fgfs[Lap0->sgfn],
-	                    cpu_phi, cpu_phi, phi0->SoA, Symmetry, cor);
-
-	            // CPU lowerboundset
-	            f_lowerboundset(ex, cpu_phi, chitiny);
-
-	            // Compare
-	            double maxd = 0;
-	            for (int k = GW; k < nk-GW; k++)
-	                for (int j = GW; j < nj-GW; j++)
-	                    for (int ii = GW; ii < ni-GW; ii++) {
-	                        int idx = ii + j*pex0 + k*pex0*pex1;
-	                        double d = fabs(gpu_phi[idx] - cpu_phi[idx]);
-	                        if (d > maxd) maxd = d;
-	                    }
-	            printf("  [CMP] %-20s maxD=%.2e %s  (combined RK4+Sommerfeld+lowerboundset)\n",
-	                   "phi", maxd, maxd < tol ? "PASS" : "FAIL");
-
-	            delete[] gpu_phi;
-	            delete[] cpu_phi;
-	        }
-
-        delete[] cmp_gpu_phi_rhs;
-	        printf("===== GPU-vs-CPU comparison done =====\n\n");
-	    }
-	    // ===== END comparison block =====
             }
             if (BP == Pp->data->ble) break;
             BP = BP->next;
@@ -934,14 +636,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                     );
 #endif
 
-                    // EM symmetry boundary (Shell predictor)
-                    gpu_apply_symmetry_bd_empart_launch(
-                        cg->stream,
-                        cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-                        cg->d_fgfs[Ex0->sgfn], cg->d_fgfs[Ey0->sgfn], cg->d_fgfs[Ez0->sgfn],
-                        cg->d_fgfs[Bx0->sgfn], cg->d_fgfs[By0->sgfn], cg->d_fgfs[Bz0->sgfn],
-                        cg->d_fgfs[Kpsi0->sgfn], cg->d_fgfs[Kphi0->sgfn]
-                    );
+                    // [REMOVED] EM symmetry boundary - not in CPU version
 
                     // EM RHS (Shell predictor): shell coordinate transform + stress-energy
                     gpu_compute_rhs_empart_ss_launch(
@@ -1133,7 +828,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
     }
 #endif
 
-#if (MAPBH == 0)
+    // for black hole position — RK4 predictor (unconditional for EM)
     if (BH_num > 0 && lev == GH->levels - 1)
     {
         compute_Porg_rhs(Porg0, Porg_rhs, Sfx0, Sfy0, Sfz0, lev);
@@ -1158,7 +853,6 @@ void bssnEM_class::Step_GPU(int lev, int YN)
         }
     }
     if (lev == a_lev) { AnalysisStuff(lev, dT_lev); }
-#endif
 
     // corrector
     for (iter_count = 1; iter_count < 4; iter_count++) {
@@ -1184,14 +878,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                         );
 #endif
 
-                    // EM symmetry boundary (corrector: SynchList_pre EM vars Ex, Ey...Kphi)
-                    gpu_apply_symmetry_bd_empart_launch(
-                        cg->stream,
-                        cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-                        cg->d_fgfs[Ex->sgfn], cg->d_fgfs[Ey->sgfn], cg->d_fgfs[Ez->sgfn],
-                        cg->d_fgfs[Bx->sgfn], cg->d_fgfs[By->sgfn], cg->d_fgfs[Bz->sgfn],
-                        cg->d_fgfs[Kpsi->sgfn], cg->d_fgfs[Kphi->sgfn]
-                    );
+                    // [REMOVED] EM symmetry boundary - not in CPU version
 
                     // EM RHS (corrector): EM state from SynchList_pre, RHS output to SynchList_cor
                     gpu_compute_rhs_empart_launch(
@@ -1218,6 +905,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                     );
 
                     // BSSN symmetry boundary (corrector: SynchList_pre vars)
+                    // Needed for GPU: fills ghost zone values used by finite differences
                     gpu_apply_symmetry_bd_fused_launch(
                         cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
                         cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
@@ -1402,13 +1090,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                             );
 #endif
 
-                        gpu_apply_symmetry_bd_empart_launch(
-                            cg->stream,
-                            cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-                            cg->d_fgfs[Ex->sgfn], cg->d_fgfs[Ey->sgfn], cg->d_fgfs[Ez->sgfn],
-                            cg->d_fgfs[Bx->sgfn], cg->d_fgfs[By->sgfn], cg->d_fgfs[Bz->sgfn],
-                            cg->d_fgfs[Kpsi->sgfn], cg->d_fgfs[Kphi->sgfn]
-                        );
+                        // [REMOVED] EM symmetry boundary - not in CPU version
 
                         // EM RHS (Shell corrector): shell coordinate transform + stress-energy
                         gpu_compute_rhs_empart_ss_launch(
@@ -1597,7 +1279,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
         }
 #endif
 
-#if (MAPBH == 0)
+        // for black hole position — RK4 corrector (unconditional for EM)
         if (BH_num > 0 && lev == GH->levels - 1)
         {
             compute_Porg_rhs(Porg, Porg1, Sfx, Sfy, Sfz, lev);
@@ -1621,7 +1303,6 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                 }
             }
         }
-#endif
 
         if (iter_count < 3) {
             Pp = GH->PatL[lev];
@@ -1655,7 +1336,6 @@ void bssnEM_class::Step_GPU(int lev, int YN)
             }
 #endif
 
-#if (MAPBH == 0)
             if (BH_num > 0 && lev == GH->levels - 1)
             {
                 for (int ithBH = 0; ithBH < BH_num; ithBH++)
@@ -1665,7 +1345,6 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                     Porg[ithBH][2] = Porg1[ithBH][2];
                 }
             }
-#endif
         }
     }
 
@@ -1733,24 +1412,6 @@ void bssnEM_class::Step_GPU(int lev, int YN)
         }
     }
 
-
-    // Point-trace diagnostic: track phi0 at one interior point
-    static int trace_step = 0;
-    if (lev == 0 && myrank == 0 && trace_step < 5) {
-        trace_step++;
-        MyList<Patch> *Pp0 = GH->PatL[0];
-        if (Pp0) { MyList<Block> *BP0 = Pp0->data->blb;
-        if (BP0) { Block *cg0 = BP0->data;
-        if (myrank == cg0->rank) {
-            int i0 = cg0->shape[0]/2, j0 = cg0->shape[1]/2, k0 = cg0->shape[2]/2;
-            int idx = i0 + j0 * cg0->shape_pad[0] + k0 * cg0->shape_pad[0] * cg0->shape_pad[1];
-            cg0->move_to_cpu(StateList);
-            double v = cg0->fgfs[phi0->sgfn][idx];
-            if (myrank == 0)
-                printf("[TRACE step=%d t=%.3f] phi0=%.4e Ex0=%.4e rho=%.4e\n",
-                       trace_step, PhysTime, i0, j0, k0, v);
-        }}}
-    }
 }
 
 //================================================================================================
@@ -1968,13 +1629,7 @@ void bssnEM_class::Interp_Constraint()
                     Block *cg = BP->data;
                     if (myrank == cg->rank)
                     {
-                        gpu_apply_symmetry_bd_empart_launch(
-                            cg->stream,
-                            cg->shape[0], cg->shape[1], cg->shape[2],
-                            cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-                            cg->d_fgfs[Ex0->sgfn], cg->d_fgfs[Ey0->sgfn], cg->d_fgfs[Ez0->sgfn],
-                            cg->d_fgfs[Bx0->sgfn], cg->d_fgfs[By0->sgfn], cg->d_fgfs[Bz0->sgfn],
-                            cg->d_fgfs[Kpsi0->sgfn], cg->d_fgfs[Kphi0->sgfn]);
+                        // [REMOVED] EM symmetry boundary - not in CPU version
 
                         gpu_compute_rhs_empart_launch(
                             cg->stream,
