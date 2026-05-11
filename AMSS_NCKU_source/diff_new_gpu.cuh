@@ -99,11 +99,13 @@ __device__ __forceinline__ void d_fderivs_point_gw(
     *fx = 0.0; *fy = 0.0; *fz = 0.0;
     if (i >= imax || j >= jmax || k >= kmax) return;
 
-    // Match Fortran fderivs: symmetry_bd(1,...) fills only 1 ghost layer
+    // Match Fortran fderivs: symmetry_bd fills (GW-1) ghost layers below first point.
+    // Fortran kmin=-1 is 1-indexed (2 layers below k=1), equivalent to C 0-indexed -(GW-1).
+    constexpr int sym_ghost = GW - 1;
     int imin = 0, jmin = 0, kmin = 0;
-    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -1;
-    if (symmetry > 1 && fabs(X[0]) < dX) imin = -1;
-    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -1;
+    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -sym_ghost;
+    if (symmetry > 1 && fabs(X[0]) < dX) imin = -sym_ghost;
+    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -sym_ghost;
 
     const auto fh = [&](int ii, int jj, int kk) -> double {
         return d_symmetry_bd_0b_pad(
@@ -266,11 +268,13 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
 
     if (i >= imax || j >= jmax || k >= kmax) return;
 
-    // Match Fortran fderivs: symmetry_bd(1,...) fills only 1 ghost layer
+    // Match Fortran fderivs: symmetry_bd fills (GW-1) ghost layers below first point.
+    // Fortran kmin=-1 is 1-indexed (2 layers below k=1), equivalent to C 0-indexed -(GW-1).
+    constexpr int sym_ghost_dd = GW - 1;
     int imin = 0, jmin = 0, kmin = 0;
-    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -1;
-    if (symmetry > 1 && fabs(X[0]) < dX) imin = -1;
-    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -1;
+    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -sym_ghost_dd;
+    if (symmetry > 1 && fabs(X[0]) < dX) imin = -sym_ghost_dd;
+    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -sym_ghost_dd;
 
     const auto fh = [&](int ii, int jj, int kk) -> double {
         return d_symmetry_bd_0b_pad(
