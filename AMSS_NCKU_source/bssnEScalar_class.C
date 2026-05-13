@@ -41,6 +41,7 @@ using namespace std;
 
 //================================================================================================
 
+#ifndef USE_GPU
 bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double TotalTimei, 
                                      double DumpTimei, double d2DumpTimei,
                                      double CheckTimei, double AnasTimei,
@@ -63,6 +64,7 @@ bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double 
     // myrank has been setup in bssn_class.C
   }
 }
+#endif /* !USE_GPU */
 
 //================================================================================================
 
@@ -74,6 +76,7 @@ bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double 
 
 //================================================================================================
 
+#ifndef USE_GPU
 void bssnEScalar_class::Initialize()
 {
   Sphio = new var("Sphio", ngfs++, 1, 1, 1);
@@ -166,6 +169,7 @@ void bssnEScalar_class::Initialize()
     Setup_Black_Hole_position();
   }
 }
+#endif /* !USE_GPU */
 
 //================================================================================================
 
@@ -177,6 +181,7 @@ void bssnEScalar_class::Initialize()
 
 //================================================================================================
 
+#ifndef USE_GPU
 bssnEScalar_class::~bssnEScalar_class()
 {
   delete Sphio;
@@ -194,6 +199,7 @@ bssnEScalar_class::~bssnEScalar_class()
 
   delete MaxScalar_Monitor;
 }
+#endif /* !USE_GPU */
 
 //================================================================================================
 
