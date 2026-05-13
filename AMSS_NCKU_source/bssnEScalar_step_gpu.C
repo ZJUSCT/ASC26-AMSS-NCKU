@@ -31,6 +31,49 @@
 void bssnEScalar_class::Step_GPU(int lev, int YN) {
 	double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
+#if (MAPBH == 1)
+	// for black hole position
+	if (BH_num > 0 && lev == GH->levels - 1) {
+		compute_Porg_rhs(Porg0, Porg_rhs, Sfx0, Sfy0, Sfz0, lev);
+		for (int ithBH = 0; ithBH < BH_num; ithBH++) {
+			for (int ith = 0; ith < 3; ith++)
+				Porg1[ithBH][ith] = Porg0[ithBH][ith] + Porg_rhs[ithBH][ith] * dT_lev;
+			if (Symmetry > 0)
+				Porg1[ithBH][2] = fabs(Porg1[ithBH][2]);
+			if (Symmetry == 2)
+			{
+				Porg1[ithBH][0] = fabs(Porg1[ithBH][0]);
+				Porg1[ithBH][1] = fabs(Porg1[ithBH][1]);
+			}
+			if (!finite(Porg1[ithBH][0]) || !finite(Porg1[ithBH][1]) || !finite(Porg1[ithBH][2]))
+			{
+				if (ErrorMonitor->outfile)
+					ErrorMonitor->outfile << "predictor step finds NaN for BH's position from ("
+																	<< Porg0[ithBH][0] << "," << Porg0[ithBH][1] << "," << Porg0[ithBH][2] << ")" << endl;
+				cout << "predictor step finds NaN for BH's position from ("
+					 << Porg0[ithBH][0] << "," << Porg0[ithBH][1] << "," << Porg0[ithBH][2] << ")" << endl;
+				cout << "to ("
+					 << Porg1[ithBH][0] << "," << Porg1[ithBH][1] << "," << Porg1[ithBH][2] << ")" << endl;
+				cout << "with velocity ("
+					 << Porg_rhs[ithBH][0] << "," << Porg_rhs[ithBH][1] << "," << Porg_rhs[ithBH][2] << ")" << endl;
+				MPI_Abort(MPI_COMM_WORLD, 1);
+				MyList<var> *DG_List = new MyList<var>(Sfx0);
+				DG_List->insert(Sfx0);
+				DG_List->insert(Sfy0);
+				DG_List->insert(Sfz0);
+				Parallel::Dump_Data(GH->PatL[lev], DG_List, 0, PhysTime, dT_lev);
+				DG_List->clearList();
+			}
+		}
+	}
+	// data analysis part
+	// Warning NOTE: the variables1 are used as temp storage room
+	if (lev == a_lev)
+	{
+		AnalysisStuff_EScalar(lev, dT_lev);
+	}
+#endif
+
 #ifdef With_AHF
 	AH_Step_Find(lev, dT_lev);
 #endif
@@ -347,10 +390,12 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 			}
 		}
 	}
+#if (MAPBH == 0)
 	if (lev == a_lev)
 	{
 		AnalysisStuff_EScalar(lev, dT_lev);
 	}
+#endif
 
 	// corrector
 	for (iter_count = 1; iter_count < 4; iter_count++) {

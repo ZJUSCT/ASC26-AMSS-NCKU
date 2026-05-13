@@ -1537,6 +1537,12 @@ void bssnEScalar_class::Step(int lev, int YN)
 
 void bssnEScalar_class::Compute_Psi4(int lev)
 {
+  if (use_gpu == 1)
+  {
+    bssn_class::Compute_Psi4(lev);
+    return;
+  }
+
   MyList<Patch> *Pp = GH->PatL[lev];
   while (Pp)
   {
@@ -1835,6 +1841,13 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
 
 //================================================================================================
 
+void bssnEScalar_class::Interp_Constraint(bool infg)
+{
+  if (use_gpu == 1)
+    return;
+  Interp_Constraint();
+}
+
 void bssnEScalar_class::Interp_Constraint()
 {
   // we do not support a_lev != 0 yet.
@@ -2053,6 +2066,12 @@ void bssnEScalar_class::Interp_Constraint()
 
 void bssnEScalar_class::Constraint_Out()
 {
+  if (use_gpu == 1)
+  {
+    bssn_class::Constraint_Out();
+    return;
+  }
+
   // Use the same variables as in the parent class here
   // Otherwise the correct time will not be passed
   LastConsOut += dT * pow(0.5, Mymax(0, trfls));

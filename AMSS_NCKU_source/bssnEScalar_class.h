@@ -55,7 +55,8 @@ public:
 #endif
      void AnalysisStuff_EScalar(int lev, double dT_lev);
      void Interp_Constraint();
-     void Constraint_Out(); 
+     void Interp_Constraint(bool infg) override;
+     void Constraint_Out();
 
 protected:
      var *Sphio, *Spio;
