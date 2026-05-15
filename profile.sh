@@ -35,18 +35,92 @@ NVME_WORKDIR="${TEMP_BASE}/$USER/amss_profile_${SESSION_ID}"
 LOCAL_HOST=$(hostname -s 2>/dev/null || hostname | sed 's/\..*//')
 
 # ======================== Args ========================
-BACKEND=${1:-auto}
-MODE=${2:-single}
-HOST_SPEC=${3:-$DEFAULT_HOSTS}
+BACKEND="auto"
+MODE="single"
+HOST_SPEC="$DEFAULT_HOSTS"
+EXPLICIT_NVSHMEM=0
+USE_NVSHMEM=0
+POSITIONAL_ARGS=()
 
-STATE_FILE="${NFS_WORKDIR}/GW/.mpi_backend"
-COMPILED_BACKEND=$(cat "$STATE_FILE" 2>/dev/null || echo "intel")
-[ "$BACKEND" == "auto" ] && BACKEND=$COMPILED_BACKEND
+for arg in "$@"; do
+    case "$arg" in
+        --nvshmem)
+            EXPLICIT_NVSHMEM=1
+            USE_NVSHMEM=1
+            ;;
+        -*)
+            echo "Error: Unknown option '$arg'"
+            echo "Usage: $0 [cuda|intel|auto] [single|multi|mps] [HOST_SPEC] [--nvshmem]"
+            exit 1
+            ;;
+        *)
+            POSITIONAL_ARGS+=("$arg")
+            ;;
+    esac
+done
+
+if [ ${#POSITIONAL_ARGS[@]} -ge 1 ]; then
+    BACKEND="${POSITIONAL_ARGS[0]}"
+fi
+if [ ${#POSITIONAL_ARGS[@]} -ge 2 ]; then
+    MODE="${POSITIONAL_ARGS[1]}"
+fi
+if [ ${#POSITIONAL_ARGS[@]} -ge 3 ]; then
+    HOST_SPEC="${POSITIONAL_ARGS[2]}"
+fi
+if [ ${#POSITIONAL_ARGS[@]} -gt 3 ]; then
+    echo "Error: Too many positional arguments."
+    echo "Usage: $0 [cuda|intel|auto] [single|multi|mps] [HOST_SPEC] [--nvshmem]"
+    exit 1
+fi
+
+case "$BACKEND" in
+    intel|cuda|auto) ;;
+    *)
+        echo "Error: BACKEND must be 'intel', 'cuda', or 'auto' (got '$BACKEND')."
+        exit 1
+        ;;
+esac
+
+case "$MODE" in
+    single|multi|mps) ;;
+    *)
+        echo "Error: MODE must be 'single', 'multi', or 'mps' (got '$MODE')."
+        exit 1
+        ;;
+esac
+
+MPI_STATE_FILE="${NFS_WORKDIR}/GW/.mpi_backend"
+COMM_STATE_FILE="${NFS_WORKDIR}/GW/.comm_backend"
+COMPILED_BACKEND=$(cat "$MPI_STATE_FILE" 2>/dev/null || echo "intel")
+COMPILED_COMM_BACKEND=$(cat "$COMM_STATE_FILE" 2>/dev/null || echo "mpi")
+
+if [ "$BACKEND" == "auto" ]; then
+    BACKEND=$COMPILED_BACKEND
+    if [ "$EXPLICIT_NVSHMEM" == "0" ] && [ "$BACKEND" == "cuda" ] && [ "$COMPILED_COMM_BACKEND" == "nvshmem" ]; then
+        USE_NVSHMEM=1
+    fi
+fi
+
+if [ "$USE_NVSHMEM" == "1" ] && [ "$BACKEND" != "cuda" ]; then
+    echo "Error: --nvshmem requires BACKEND=cuda. Intel MPI cannot use NVSHMEM."
+    exit 1
+fi
+
+if [ "$USE_NVSHMEM" == "1" ]; then
+    COMM_BACKEND="nvshmem"
+else
+    COMM_BACKEND="mpi"
+fi
 
 USE_CUDA_MPI=0
 [ "$BACKEND" == "cuda" ] && USE_CUDA_MPI=1
+export USE_NVSHMEM
 
-echo -e ">>> Backend: \033[33m$BACKEND\033[0m  Mode: \033[33m$MODE\033[0m"
+mkdir -p "${NFS_WORKDIR}/GW"
+echo "$COMM_BACKEND" > "$COMM_STATE_FILE"
+
+echo -e ">>> Backend: \033[33m$BACKEND\033[0m  Mode: \033[33m$MODE\033[0m  Transport: \033[33m$COMM_BACKEND\033[0m"
 
 # ================ Host Resolution (multi) =============
 declare -a HOSTS=() SLOTS=()
@@ -179,17 +253,15 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # ============== 1. Environment Loading ================
-. /home/jjsnam/spack/share/spack/setup-env.sh
-spack load intel-oneapi-vtune
-spack load intel-oneapi-compilers@2025.3.2
-spack load cuda
+. /nfs/asc26/AMSS-NCKU/spack/share/spack/setup-env.sh
+spack load intel-oneapi-compilers@2026.0.0
+spack load cuda@13.0.2
 
-source /home/jjsnam/anaconda3/etc/profile.d/conda.sh
-conda activate AMSS
+source /nfs/asc26/AMSS-NCKU/AMSS/.venv/bin/activate
 
 # ============== 2. MPI Backend Setup ==================
 if [ "$USE_CUDA_MPI" == "1" ]; then
-    source /home/jjsnam/hpcx/hpcx-init.sh
+    source /nfs/asc26/AMSS-NCKU/hpcx-v2.26-gcc-doca_ofed-debian13-cuda13-x86_64/hpcx-init.sh
     hpcx_load
 
     export OMPI_MCA_opal_cuda_support=1
@@ -202,8 +274,12 @@ if [ "$USE_CUDA_MPI" == "1" ]; then
     CUDA_NOIPC_TLS="rc,tcp,shm,cuda_copy"
     export UCX_TLS="${AMSS_NO_IPC:+$CUDA_NOIPC_TLS}"
     export UCX_TLS="${UCX_TLS:-$CUDA_IPC_TLS}"
+    if [ "$USE_NVSHMEM" == "1" ]; then
+        NVSHMEM_PREFIX="/nfs/asc26/AMSS-NCKU/spack/opt/spack/linux-icelake/nvshmem-3.4.5-fjvrmncfy6u6bhf356a7ianjf4ovpxwn"
+        export LD_LIBRARY_PATH="${NVSHMEM_PREFIX}/lib:${LD_LIBRARY_PATH}"
+    fi
 else
-    spack load intel-oneapi-mpi
+    spack load intel-oneapi-mpi@2021.18.0
     if [ "$MODE" == "multi" ]; then
         export I_MPI_FABRICS=shm:ofi
     else
@@ -214,7 +290,11 @@ else
 fi
 
 ulimit -s unlimited
-export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
+export LD_LIBRARY_PATH=/nfs/asc26/AMSS-NCKU/spack/opt/spack/linux-icelake/cuda-13.0.2-ycgjmcko5k2gcnqrmfbo6yto5bxkx5dq/lib64:${LD_LIBRARY_PATH}
+if [ "$USE_NVSHMEM" == "1" ]; then
+    NVSHMEM_PREFIX="/nfs/asc26/AMSS-NCKU/spack/opt/spack/linux-icelake/nvshmem-3.4.5-fjvrmncfy6u6bhf356a7ianjf4ovpxwn"
+    export LD_LIBRARY_PATH="${NVSHMEM_PREFIX}/lib:${LD_LIBRARY_PATH}"
+fi
 
 cd "$WORKDIR"
 

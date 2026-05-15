@@ -97,7 +97,7 @@ $(CUDAFILES): kodiss.h derivatives.h gpu_manager.h fmisc.h rungekutta4_rout.h so
 misc.o : zbesh.o
 
 gpu_link.o: $(CUDAFILES)
-	$(Cu) -arch=sm_$(CUDA_COMPUTE_CAPABILITY) -dlink $(CUDAFILES) -o $@
+	$(Cu) $(CUDA_DLINK_FLAGS) -dlink $(CUDAFILES) $(NVSHMEM_DLINK_LIBS) -o $@
 
 # projects
 ABE: $(C++FILES) $(F90FILES) $(F77FILES) $(AHFDOBJS) 

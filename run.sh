@@ -6,22 +6,77 @@ echo "Process ID: $$"
 
 # ================= 0. 参数解析 =================
 # 接受命令行参数 (如 ./run.sh cuda)，默认值为 intel
-BACKEND=${1:-intel}
+BACKEND="intel"
+USE_NVSHMEM=0
+POSITIONAL_ARGS=()
+
+for arg in "$@"; do
+    case "$arg" in
+        --nvshmem)
+            USE_NVSHMEM=1
+            ;;
+        -*)
+            echo "Error: Unknown option '$arg'"
+            echo "Usage: $0 [intel|cuda] [--nvshmem]"
+            exit 1
+            ;;
+        *)
+            POSITIONAL_ARGS+=("$arg")
+            ;;
+    esac
+done
+
+if [ ${#POSITIONAL_ARGS[@]} -ge 1 ]; then
+    BACKEND="${POSITIONAL_ARGS[0]}"
+fi
+if [ ${#POSITIONAL_ARGS[@]} -gt 1 ]; then
+    echo "Error: Too many positional arguments."
+    echo "Usage: $0 [intel|cuda] [--nvshmem]"
+    exit 1
+fi
+
+case "$BACKEND" in
+    intel|cuda) ;;
+    *)
+        echo "Error: BACKEND must be 'intel' or 'cuda' (got '$BACKEND')."
+        exit 1
+        ;;
+esac
+
+if [ "$USE_NVSHMEM" == "1" ] && [ "$BACKEND" != "cuda" ]; then
+    echo "Error: --nvshmem requires BACKEND=cuda. Intel MPI cannot use NVSHMEM."
+    exit 1
+fi
+
+if [ "$USE_NVSHMEM" == "1" ]; then
+    COMM_BACKEND="nvshmem"
+else
+    COMM_BACKEND="mpi"
+fi
 
 if [ "$BACKEND" == "cuda" ]; then
     export USE_CUDA_MPI=1
-    echo -e "[\033[32m>>> Target Backend: CUDA MPI (HPC-X)\033[0m]"
+    if [ "$USE_NVSHMEM" == "1" ]; then
+        echo -e "[\033[32m>>> Target Backend: CUDA MPI (HPC-X) + NVSHMEM\033[0m]"
+    else
+        echo -e "[\033[32m>>> Target Backend: CUDA MPI (HPC-X)\033[0m]"
+    fi
 else
     export USE_CUDA_MPI=0
     echo -e "[\033[34m>>> Target Backend: Intel MPI\033[0m]"
 fi
+export USE_NVSHMEM
 # ===============================================
 
 NFS_WORKDIR=$PWD
+mkdir -p "$NFS_WORKDIR/GW"
+echo "$COMM_BACKEND" > "$NFS_WORKDIR/GW/.comm_backend"
 NEMP_WORKDIR="/dev/shm/$USER/amss_job_$$"
 
-# Per-backend build cache on NFS (Intel and CUDA MPI use different compilers/flags)
-if [ "$USE_CUDA_MPI" == "1" ]; then
+# Per-backend build cache on NFS (Intel, CUDA MPI, and NVSHMEM use different compilers/flags)
+if [ "$USE_NVSHMEM" == "1" ]; then
+    BUILD_CACHE="$NFS_WORKDIR/.build_cache_cuda_nvshmem"
+elif [ "$USE_CUDA_MPI" == "1" ]; then
     BUILD_CACHE="$NFS_WORKDIR/.build_cache_cuda"
 else
     BUILD_CACHE="$NFS_WORKDIR/.build_cache_intel"
@@ -75,16 +130,15 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # ================= 1. Environment Loading =================
-. ~/spack/share/spack/setup-env.sh
-spack load intel-oneapi-compilers@2025.3.2
-spack load cuda
+. /nfs/asc26/AMSS-NCKU/spack/share/spack/setup-env.sh
+spack load intel-oneapi-compilers@2026.0.0
+spack load cuda@13.0.2
 
-source ~/anaconda3/etc/profile.d/conda.sh
-conda activate AMSS
+source /nfs/asc26/AMSS-NCKU/AMSS/.venv/bin/activate
 
 # ================= 2. MPI Branching =================
 if [ "$USE_CUDA_MPI" == "1" ]; then
-    source /home/jjsnam/hpcx/hpcx-init.sh
+    source /nfs/asc26/AMSS-NCKU/hpcx-v2.26-gcc-doca_ofed-debian13-cuda13-x86_64/hpcx-init.sh
     hpcx_load
 
     export OMPI_CXX=icpx
@@ -95,8 +149,12 @@ if [ "$USE_CUDA_MPI" == "1" ]; then
 
     # CUDA IPC provides P2P GPU-to-GPU copy, ~2x faster than cuda_copy staging.
     export UCX_TLS=shm,cuda_ipc,cuda_copy,rc,tcp
+    if [ "$USE_NVSHMEM" == "1" ]; then
+        NVSHMEM_PREFIX="/nfs/asc26/AMSS-NCKU/spack/opt/spack/linux-icelake/nvshmem-3.4.5-fjvrmncfy6u6bhf356a7ianjf4ovpxwn"
+        export LD_LIBRARY_PATH="${NVSHMEM_PREFIX}/lib:${LD_LIBRARY_PATH}"
+    fi
 else
-    spack load intel-oneapi-mpi
+    spack load intel-oneapi-mpi@2021.18.0
     export I_MPI_FABRICS=shm
     export I_MPI_PIN_DOMAIN=core
     export I_MPI_DEBUG=0
@@ -104,7 +162,11 @@ else
 fi
 # ====================================================
 
-export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
+export LD_LIBRARY_PATH=/nfs/asc26/AMSS-NCKU/spack/opt/spack/linux-icelake/cuda-13.0.2-ycgjmcko5k2gcnqrmfbo6yto5bxkx5dq/lib64:${LD_LIBRARY_PATH}
+if [ "$USE_NVSHMEM" == "1" ]; then
+    NVSHMEM_PREFIX="/nfs/asc26/AMSS-NCKU/spack/opt/spack/linux-icelake/nvshmem-3.4.5-fjvrmncfy6u6bhf356a7ianjf4ovpxwn"
+    export LD_LIBRARY_PATH="${NVSHMEM_PREFIX}/lib:${LD_LIBRARY_PATH}"
+fi
 
 ulimit -s unlimited
 export OMP_NUM_THREADS=52

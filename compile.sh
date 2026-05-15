@@ -1,8 +1,65 @@
 #!/bin/bash
 
 # ================= 0. 参数解析与状态检测 =================
-BACKEND=${1:-intel} # or cuda
-MODE=${2:-incremental} # or full
+BACKEND="intel" # or cuda
+MODE="incremental" # or full
+USE_NVSHMEM=0
+POSITIONAL_ARGS=()
+
+for arg in "$@"; do
+    case "$arg" in
+        --nvshmem)
+            USE_NVSHMEM=1
+            ;;
+        -*)
+            echo "Error: Unknown option '$arg'"
+            echo "Usage: $0 [intel|cuda] [incremental|full] [--nvshmem]"
+            exit 1
+            ;;
+        *)
+            POSITIONAL_ARGS+=("$arg")
+            ;;
+    esac
+done
+
+if [ ${#POSITIONAL_ARGS[@]} -ge 1 ]; then
+    BACKEND="${POSITIONAL_ARGS[0]}"
+fi
+if [ ${#POSITIONAL_ARGS[@]} -ge 2 ]; then
+    MODE="${POSITIONAL_ARGS[1]}"
+fi
+if [ ${#POSITIONAL_ARGS[@]} -gt 2 ]; then
+    echo "Error: Too many positional arguments."
+    echo "Usage: $0 [intel|cuda] [incremental|full] [--nvshmem]"
+    exit 1
+fi
+
+case "$BACKEND" in
+    intel|cuda) ;;
+    *)
+        echo "Error: BACKEND must be 'intel' or 'cuda' (got '$BACKEND')."
+        exit 1
+        ;;
+esac
+
+case "$MODE" in
+    incremental|full) ;;
+    *)
+        echo "Error: MODE must be 'incremental' or 'full' (got '$MODE')."
+        exit 1
+        ;;
+esac
+
+if [ "$USE_NVSHMEM" == "1" ] && [ "$BACKEND" != "cuda" ]; then
+    echo "Error: --nvshmem requires BACKEND=cuda. Intel MPI cannot use NVSHMEM."
+    exit 1
+fi
+
+if [ "$USE_NVSHMEM" == "1" ]; then
+    COMM_BACKEND="nvshmem"
+else
+    COMM_BACKEND="mpi"
+fi
 
 PROJECT_ROOT="$(pwd)"
 WORK_DIR="${PROJECT_ROOT}/GW"
@@ -15,21 +72,38 @@ INPUT_FILE="${PROJECT_ROOT}/AMSS_NCKU_Input.py"
 
 mkdir -p "${WORK_DIR}"
 
-STATE_FILE="${WORK_DIR}/.mpi_backend"
-if [ -f "$STATE_FILE" ]; then
-    LAST_BACKEND=$(cat "$STATE_FILE")
+MPI_STATE_FILE="${WORK_DIR}/.mpi_backend"
+COMM_STATE_FILE="${WORK_DIR}/.comm_backend"
+if [ -f "$MPI_STATE_FILE" ]; then
+    LAST_BACKEND=$(cat "$MPI_STATE_FILE")
 else
     LAST_BACKEND="none"
 fi
+if [ -f "$COMM_STATE_FILE" ]; then
+    LAST_COMM_BACKEND=$(cat "$COMM_STATE_FILE")
+else
+    LAST_COMM_BACKEND="none"
+fi
 
+BACKEND_CHANGED=0
+COMM_BACKEND_CHANGED=0
 if [ "$LAST_BACKEND" != "$BACKEND" ] && [ "$LAST_BACKEND" != "none" ]; then
-    echo -e "\n\033[33m>>> [Warning] MPI backend changed from '${LAST_BACKEND}' to '${BACKEND}'.\033[0m"
-    echo -e "\033[33m>>> Forcing FULL rebuild to prevent MPI library linkage conflicts.\033[0m"
+    BACKEND_CHANGED=1
+fi
+if [ "$LAST_COMM_BACKEND" != "$COMM_BACKEND" ] && [ "$LAST_COMM_BACKEND" != "none" ]; then
+    COMM_BACKEND_CHANGED=1
+fi
+
+if [ "$BACKEND_CHANGED" == "1" ] || [ "$COMM_BACKEND_CHANGED" == "1" ]; then
+    echo -e "\n\033[33m>>> [Warning] Communication build mode changed.\033[0m"
+    echo -e "\033[33m>>> MPI backend: '${LAST_BACKEND}' -> '${BACKEND}', transport: '${LAST_COMM_BACKEND}' -> '${COMM_BACKEND}'.\033[0m"
+    echo -e "\033[33m>>> Forcing FULL rebuild to prevent library linkage conflicts.\033[0m"
     MODE="full"
 fi
 
 # 更新状态文件
-echo "$BACKEND" > "$STATE_FILE"
+echo "$BACKEND" > "$MPI_STATE_FILE"
+echo "$COMM_BACKEND" > "$COMM_STATE_FILE"
 
 if [ "$BACKEND" == "cuda" ]; then
     USE_CUDA_MPI=1
@@ -38,17 +112,20 @@ else
 fi
 
 # ================= 1. 环境加载 =================
-. /home/jjsnam/spack/share/spack/setup-env.sh
-spack load intel-oneapi-vtune
-spack load intel-oneapi-compilers@2025.3.2
-spack load cuda
+. /nfs/asc26/AMSS-NCKU/spack/share/spack/setup-env.sh
+spack load intel-oneapi-vtune@2026.0.0
+spack load intel-oneapi-compilers@2026.0.0
+spack load cuda@13.0.2
 
-source /home/jjsnam/anaconda3/etc/profile.d/conda.sh
-conda activate AMSS
+source /nfs/asc26/AMSS-NCKU/AMSS/.venv/bin/activate
 
 if [ "$USE_CUDA_MPI" == "1" ]; then
-    echo -e "\n>>> Building with [\033[33mCUDA-Aware MPI (HPC-X)\033[0m]"
-    source /home/jjsnam/hpcx/hpcx-init.sh
+    if [ "$USE_NVSHMEM" == "1" ]; then
+        echo -e "\n>>> Building with [\033[33mCUDA-Aware MPI (HPC-X) + NVSHMEM\033[0m]"
+    else
+        echo -e "\n>>> Building with [\033[33mCUDA-Aware MPI (HPC-X)\033[0m]"
+    fi
+    source /nfs/asc26/AMSS-NCKU/hpcx-v2.26-gcc-doca_ofed-debian13-cuda13-x86_64/hpcx-init.sh
     hpcx_load
     export OMPI_CXX=icpx
     export OMPI_CC=icx
@@ -194,11 +271,11 @@ fi
 J_NUM=16
 
 echo -e "   [Make] TwoPunctureABE..."
-make USE_CUDA_MPI=${USE_CUDA_MPI} -j${J_NUM} TwoPunctureABE
+make USE_CUDA_MPI=${USE_CUDA_MPI} USE_NVSHMEM=${USE_NVSHMEM} -j${J_NUM} TwoPunctureABE
 if [ $? -ne 0 ]; then echo "Error: TwoPunctureABE build failed!"; exit 1; fi
 
 echo -e "   [Make] ABEGPU..."
-make USE_CUDA_MPI=${USE_CUDA_MPI} -j${J_NUM} ABEGPU
+make USE_CUDA_MPI=${USE_CUDA_MPI} USE_NVSHMEM=${USE_NVSHMEM} -j${J_NUM} ABEGPU
 if [ $? -ne 0 ]; then echo "Error: ABEGPU build failed!"; exit 1; fi
 
 # ================= 8. Install Binaries =================

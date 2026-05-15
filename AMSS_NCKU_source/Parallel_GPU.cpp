@@ -1,3 +1,7 @@
+#ifdef USE_NVSHMEM
+#include <nvshmem_host.h>
+#endif
+
 #include "Parallel.h"
 
 #include "gpu_manager.h"
@@ -10,6 +14,181 @@
 #include "MPatch.h"
 #include "helper.h"
 #include "gpu_info.h"
+
+#ifdef USE_NVSHMEM
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <mutex>
+#include <vector>
+#endif
+
+#ifdef USE_NVSHMEM
+namespace {
+std::once_flag nvshmem_init_once;
+bool nvshmem_ready = false;
+double *nvshmem_cached_recv = nullptr;
+uint64_t *nvshmem_cached_signals = nullptr;
+size_t nvshmem_cached_recv_elems = 0;
+uint64_t nvshmem_signal_epoch = 0;
+int nvshmem_mpi_keyval = MPI_KEYVAL_INVALID;
+int nvshmem_mpi_attr_value = 1;
+
+void finalize_nvshmem_once() {
+    if (nvshmem_ready) {
+        if (nvshmem_cached_recv) {
+            nvshmem_free(nvshmem_cached_recv);
+            nvshmem_cached_recv = nullptr;
+            nvshmem_cached_recv_elems = 0;
+        }
+        if (nvshmem_cached_signals) {
+            nvshmem_free(nvshmem_cached_signals);
+            nvshmem_cached_signals = nullptr;
+        }
+        nvshmem_finalize();
+        nvshmem_ready = false;
+    }
+}
+
+int finalize_nvshmem_mpi_attr(MPI_Comm, int, void *, void *) {
+    finalize_nvshmem_once();
+    return MPI_SUCCESS;
+}
+
+void finalize_nvshmem_at_exit() {
+    int mpi_finalized = 0;
+    MPI_Finalized(&mpi_finalized);
+    if (!mpi_finalized) {
+        finalize_nvshmem_once();
+    }
+}
+
+bool nvshmem_runtime_enabled() {
+    const char *use_nvshmem = std::getenv("USE_NVSHMEM");
+    return use_nvshmem && std::strcmp(use_nvshmem, "1") == 0;
+}
+
+bool ensure_nvshmem_initialized() {
+    std::call_once(nvshmem_init_once, []() {
+        int mpi_rank = 0, mpi_size = 0;
+        MPI_Comm_rank(MPI_COMM_WORLD, &mpi_rank);
+        MPI_Comm_size(MPI_COMM_WORLD, &mpi_size);
+
+        nvshmemx_init_attr_t attr = NVSHMEMX_INIT_ATTR_INITIALIZER;
+        nvshmemx_uniqueid_t id = NVSHMEMX_UNIQUEID_INITIALIZER;
+        if (mpi_rank == 0) {
+            nvshmemx_get_uniqueid(&id);
+        }
+        MPI_Bcast(&id, sizeof(nvshmemx_uniqueid_t), MPI_UINT8_T, 0, MPI_COMM_WORLD);
+        nvshmemx_set_attr_uniqueid_args(mpi_rank, mpi_size, &id, &attr);
+        nvshmemx_init_attr(NVSHMEMX_INIT_WITH_UNIQUEID, &attr);
+
+        int pe = nvshmem_my_pe();
+        int npes = nvshmem_n_pes();
+        if (pe != mpi_rank || npes != mpi_size) {
+            if (mpi_rank == 0) {
+                std::cerr << "NVSHMEM PE layout does not match MPI_COMM_WORLD; falling back is unsafe." << std::endl;
+            }
+            MPI_Abort(MPI_COMM_WORLD, 1);
+        }
+
+        nvshmem_cached_signals = static_cast<uint64_t *>(nvshmem_malloc(std::max(1, mpi_size) * sizeof(uint64_t)));
+        if (!nvshmem_cached_signals) {
+            std::cerr << "NVSHMEM signal buffer allocation failed." << std::endl;
+            MPI_Abort(MPI_COMM_WORLD, 1);
+        }
+        CUDA_CHECK(cudaMemset(nvshmem_cached_signals, 0, mpi_size * sizeof(uint64_t)));
+        CUDA_CHECK(cudaDeviceSynchronize());
+
+        nvshmem_ready = true;
+        MPI_Comm_create_keyval(MPI_COMM_NULL_COPY_FN, finalize_nvshmem_mpi_attr, &nvshmem_mpi_keyval, nullptr);
+        MPI_Comm_set_attr(MPI_COMM_SELF, nvshmem_mpi_keyval, &nvshmem_mpi_attr_value);
+        std::atexit(finalize_nvshmem_at_exit);
+    });
+    return nvshmem_ready;
+}
+
+bool nvshmem_transport(
+    double **send_data_d, double **rec_data_d,
+    const int *send_len, const int *recv_len,
+    int cpusize, int myrank,
+    MPI_Request *meta_req, const int *global_meta
+) {
+    if (!ensure_nvshmem_initialized()) return false;
+
+    if (meta_req && *meta_req != MPI_REQUEST_NULL) {
+        MPI_Wait(meta_req, MPI_STATUS_IGNORE);
+    }
+
+    int max_recv_len = global_meta[0];
+    if (!global_meta[1]) return true;
+
+    const int total_recv_len = cpusize * max_recv_len;
+
+    const size_t required_elems = std::max(1, total_recv_len);
+    bool resized_recv = false;
+    if (required_elems > nvshmem_cached_recv_elems) {
+        if (nvshmem_cached_recv) {
+            nvshmem_free(nvshmem_cached_recv);
+        }
+        nvshmem_cached_recv = static_cast<double *>(nvshmem_malloc(required_elems * sizeof(double)));
+        nvshmem_cached_recv_elems = nvshmem_cached_recv ? required_elems : 0;
+        resized_recv = true;
+    }
+
+    if (resized_recv) {
+        int local_nvshmem_ok = (nvshmem_cached_recv != nullptr) ? 1 : 0;
+        int global_nvshmem_ok = 0;
+        MPI_Allreduce(&local_nvshmem_ok, &global_nvshmem_ok, 1, MPI_INT, MPI_MIN, MPI_COMM_WORLD);
+        if (!global_nvshmem_ok) {
+            if (myrank == 0) {
+                std::cerr << "NVSHMEM symmetric receive buffer allocation failed." << std::endl;
+            }
+            MPI_Abort(MPI_COMM_WORLD, 1);
+        }
+    }
+
+    double *sym_recv = nvshmem_cached_recv;
+    uint64_t signal_epoch = ++nvshmem_signal_epoch;
+    cudaStream_t stream = GPUManager::getInstance().get_stream();
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank || send_len[node] <= 0) continue;
+        if (send_len[node] > max_recv_len) {
+            std::cerr << "Invalid NVSHMEM transfer length; aborting to avoid buffer overflow." << std::endl;
+            MPI_Abort(MPI_COMM_WORLD, 1);
+        }
+
+        nvshmemx_putmem_signal_on_stream(
+            sym_recv + myrank * max_recv_len,
+            send_data_d[node],
+            send_len[node] * sizeof(double),
+            nvshmem_cached_signals + myrank,
+            signal_epoch,
+            NVSHMEM_SIGNAL_SET,
+            node,
+            stream
+        );
+    }
+
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank || recv_len[node] <= 0) continue;
+        nvshmemx_signal_wait_until_on_stream(nvshmem_cached_signals + node, NVSHMEM_CMP_GE, signal_epoch, stream);
+    }
+    GPUManager::synchronize_stream(stream);
+
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank || recv_len[node] <= 0) continue;
+        if (rec_data_d[node]) {
+            GPUManager::getInstance().free_device_memory(rec_data_d[node]);
+        }
+        rec_data_d[node] = sym_recv + node * max_recv_len;
+    }
+
+    return true;
+}
+}
+#endif
 
 int Parallel::gpu_data_packer(
     double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
@@ -198,6 +377,7 @@ void Parallel::gpu_transfer(
     MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
+
     double **send_data_d = new double *[cpusize];
     double **rec_data_d  = new double *[cpusize];
     int *send_len = new int[cpusize];
@@ -223,6 +403,28 @@ void Parallel::gpu_transfer(
         }
     }
 
+#ifdef USE_NVSHMEM
+    bool try_nvshmem = nvshmem_runtime_enabled();
+    int nvshmem_local_meta[2] = {0, 0};
+    int nvshmem_global_meta[2] = {0, 0};
+    MPI_Request nvshmem_meta_req = MPI_REQUEST_NULL;
+    if (try_nvshmem && ensure_nvshmem_initialized()) {
+        for (int node = 0; node < cpusize; node++) {
+            nvshmem_local_meta[0] = std::max(nvshmem_local_meta[0], recv_len[node]);
+            if (node != myrank && (send_len[node] > 0 || recv_len[node] > 0)) {
+                nvshmem_local_meta[1] = 1;
+            }
+        }
+        if (cpusize == 2) {
+            int peer = 1 - myrank;
+            nvshmem_global_meta[0] = std::max(recv_len[peer], send_len[peer]);
+            nvshmem_global_meta[1] = nvshmem_local_meta[1];
+        } else {
+            MPI_Iallreduce(nvshmem_local_meta, nvshmem_global_meta, 2, MPI_INT, MPI_MAX, MPI_COMM_WORLD, &nvshmem_meta_req);
+        }
+    }
+#endif
+
     // Phase 1.5: Ensure all async allocations complete on memory_stream before PACK kernels start
     GPUManager::getInstance().synchronize_memory();
 
@@ -240,20 +442,34 @@ void Parallel::gpu_transfer(
     // Phase 3: Sync once — all PACK kernels complete before MPI
     GPUManager::getInstance().synchronize_all();
 
-    // Phase 4: MPI communication
-    MPI_Request *reqs = new MPI_Request[2 * cpusize];
-    MPI_Status *stats = new MPI_Status[2 * cpusize];
-    int req_no = 0;
-
-    for (int node = 0; node < cpusize; node++) {
-        if (node != myrank) {
-            if (send_len[node] > 0)
-                MPI_Isend((void *)send_data_d[node], send_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
-            if (recv_len[node] > 0)
-                MPI_Irecv((void *)rec_data_d[node], recv_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
-        }
+    // Phase 4: communication transport. Prefer NVSHMEM when enabled; keep CUDA-aware MPI as fallback.
+    bool transported_by_nvshmem = false;
+#ifdef USE_NVSHMEM
+    if (try_nvshmem) {
+        transported_by_nvshmem = nvshmem_transport(
+            send_data_d, rec_data_d, send_len, recv_len,
+            cpusize, myrank, &nvshmem_meta_req, nvshmem_global_meta
+        );
     }
-    MPI_Waitall(req_no, reqs, stats);
+#endif
+
+    MPI_Request *reqs = nullptr;
+    MPI_Status *stats = nullptr;
+    if (!transported_by_nvshmem) {
+        reqs = new MPI_Request[2 * cpusize];
+        stats = new MPI_Status[2 * cpusize];
+        int req_no = 0;
+
+        for (int node = 0; node < cpusize; node++) {
+            if (node != myrank) {
+                if (send_len[node] > 0)
+                    MPI_Isend((void *)send_data_d[node], send_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+                if (recv_len[node] > 0)
+                    MPI_Irecv((void *)rec_data_d[node], recv_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+            }
+        }
+        MPI_Waitall(req_no, reqs, stats);
+    }
 
     // Phase 5: All UNPACK
     for (int node = 0; node < cpusize; node++) {
@@ -271,11 +487,13 @@ void Parallel::gpu_transfer(
     GPUManager::getInstance().synchronize_all();
     for (int node = 0; node < cpusize; node++) {
         if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node]);
-        if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node]);
+        if (rec_data_d[node] && (!transported_by_nvshmem || node == myrank)) {
+            GPUManager::getInstance().free_device_memory(rec_data_d[node]);
+        }
     }
 
-    delete[] reqs;
-    delete[] stats;
+    if (reqs) delete[] reqs;
+    if (stats) delete[] stats;
     delete[] send_data_d;
     delete[] rec_data_d;
     delete[] send_len;
