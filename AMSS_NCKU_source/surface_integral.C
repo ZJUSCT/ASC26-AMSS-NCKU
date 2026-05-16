@@ -48,12 +48,12 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
         char pline[LEN];
         string str, sgrp, skey, sval;
         int sind;
-        char pname[50];
+        string pname;
         {
             map<string, string>::iterator iter = parameters::str_par.find("inputpar");
             if (iter != parameters::str_par.end())
             {
-                strcpy(pname, (iter->second).c_str());
+                pname = iter->second;
             }
             else
             {
@@ -61,7 +61,7 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
                 exit(0);
             }
         }
-        ifstream inf(pname, ifstream::in);
+        ifstream inf(pname.c_str(), ifstream::in);
         if (!inf.good() && myrank == 0)
         {
             cout << "Can not open parameter file " << pname << endl;

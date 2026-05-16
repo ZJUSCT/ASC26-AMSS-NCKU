@@ -86,12 +86,12 @@ void Z4c_class::Initialize()
   CheckPoint->addvariablelist(StateList);
   CheckPoint->addvariablelist(OldStateList);
 
-  char pname[50];
+  string pname;
   {
     map<string, string>::iterator iter = parameters::str_par.find("inputpar");
     if (iter != parameters::str_par.end())
     {
-      strcpy(pname, (iter->second).c_str());
+      pname = iter->second;
     }
     else
     {
@@ -99,14 +99,14 @@ void Z4c_class::Initialize()
       exit(0);
     }
   }
-  GH = new cgh(0, ngfs, Symmetry, pname, checkrun, ErrorMonitor);
+  GH = new cgh(0, ngfs, Symmetry, const_cast<char *>(pname.c_str()), checkrun, ErrorMonitor);
   if (checkrun)
     CheckPoint->readcheck_cgh(PhysTime, GH, myrank, nprocs, Symmetry);
   else
     GH->compose_cgh(nprocs);
 
 #ifdef WithShell
-  SH = new ShellPatch(0, ngfs, pname, Symmetry, myrank, ErrorMonitor);
+  SH = new ShellPatch(0, ngfs, const_cast<char *>(pname.c_str()), Symmetry, myrank, ErrorMonitor);
   if (!checkrun)
     SH->matchcheck(GH->PatL[0]);
   SH->compose_sh(nprocs);
@@ -2408,6 +2408,7 @@ void Z4c_class::Check_extrop()
 
 //================================================================================================
 
+#ifndef USE_GPU
 void Z4c_class::Constraint_Out()
 {
   // here we have to use the same variable name as in the parent class
@@ -2524,6 +2525,7 @@ void Z4c_class::Constraint_Out()
     LastConsOut = 0;
   }
 }
+#endif
 
 //================================================================================================
 
@@ -2706,6 +2708,7 @@ void Z4c_class::Interp_Constraint()
 
 //================================================================================================
 
+#ifndef USE_GPU
 void Z4c_class::Compute_Constraint()
 {
   double TRK4 = PhysTime;
@@ -2860,6 +2863,7 @@ void Z4c_class::Compute_Constraint()
   SH->Synch(ConstraintList, Symmetry);
 #endif
 }
+#endif
 
 //================================================================================================
 

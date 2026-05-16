@@ -46,7 +46,6 @@ namespace {
 constexpr double ONE = 1.0;
 constexpr double TWO = 2.0;
 constexpr double HALF = 0.5;
-constexpr double F1o3 = 1.0 / 3.0;
 constexpr double FOUR_PI = 4.0 * M_PI;
 constexpr double FF = 0.75;
 constexpr double eta = 2.0;
@@ -574,8 +573,9 @@ __global__ void z4c_base_rhs_eval_kernel(
 
     double trA2 = l_Axx * Aup_xx + l_Ayy * Aup_yy + l_Azz * Aup_zz + TWO * (l_Axy * Aup_xy + l_Axz * Aup_xz + l_Ayz * Aup_yz);
 
-    double f = F2o3 * val_trK * val_trK - trA2 - F16*PI*rho[idx] + EIGHT*PI*S;
-    double f_trace = -F1o3 * (trK_rhs_val + alpn1*inv_chin1 * f);
+    double Hcon_phys = gupxx * l_Rxx + gupyy * l_Ryy + gupzz * l_Rzz + TWO * (gupxy * l_Rxy + gupxz * l_Rxz + gupyz * l_Ryz);
+    double Strace_phys = gupxx * l_Sxx + gupyy * l_Syy + gupzz * l_Szz + TWO * (gupxy * l_Sxy + gupxz * l_Sxz + gupyz * l_Syz);
+    double f_trace = F1o3 * (alpn1 * Hcon_phys - EIGHT * PI * alpn1 * Strace_phys - trK_rhs_val);
 
     double src_xx = alpn1 * (l_Rxx - EIGHT*PI*l_Sxx) - fxx_Lap_phy;
     double src_yy = alpn1 * (l_Ryy - EIGHT*PI*l_Syy) - fyy_Lap_phy;
@@ -1110,12 +1110,11 @@ __global__ void z4c_finalize_kernel(
     int idx = z4c_idx3d(i, j, k, pex0, pex1);
     const double alpha = Lap[idx] + ONE;
 
-    // Base RHS was intentionally evaluated with trKd = trK + 2*Theta.
-    // Restore the Z4c lapse equation, which uses the unshifted trK.
+    // Z4c lapse equation: add 2*alpha*2*Theta damping term.
     Lap_rhs[idx] += TWO * alpha * (TWO * TZ[idx]);
 
-    // GPU path keeps the Hamiltonian constraint on device. Hcon is required
-    // here and by the later Hamiltonian trace-correction launch.
+    // GPU path keeps the Hamiltonian constraint on device for the Z4c lapse
+    // and Theta damping terms below.
     const double H = Hcon[idx];
     TZ_rhs[idx] = alpha * H * HALF;
 
@@ -1217,41 +1216,6 @@ __global__ void z4c_gamma_tz_gradient_correction_kernel(
 #endif
 
     (void)lev;
-}
-
-__global__ void z4c_aij_hamiltonian_trace_correction_kernel(
-    int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* __restrict__ dxx,
-    const double* __restrict__ gxy,
-    const double* __restrict__ gxz,
-    const double* __restrict__ dyy,
-    const double* __restrict__ gyz,
-    const double* __restrict__ dzz,
-    const double* __restrict__ Lap,
-    const double* __restrict__ Hcon,
-    double* __restrict__ Axx_rhs,
-    double* __restrict__ Axy_rhs,
-    double* __restrict__ Axz_rhs,
-    double* __restrict__ Ayy_rhs,
-    double* __restrict__ Ayz_rhs,
-    double* __restrict__ Azz_rhs)
-{
-    const int i = blockIdx.x * blockDim.x + threadIdx.x;
-    const int j = blockIdx.y * blockDim.y + threadIdx.y;
-    const int k = blockIdx.z * blockDim.z + threadIdx.z;
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
-
-    const int idx = z4c_idx3d(i, j, k, pex0, pex1);
-    // Active Z4c subtracts alpha*H/3 before the trace-free projection for Aij.
-    // BSSN lacks this Z4 Hamiltonian trace term, so add the equivalent
-    // post-projection correction: -alpha*H*g_ij/3.
-    const double factor = -(Lap[idx] + ONE) * Hcon[idx] * F1o3;
-    Axx_rhs[idx] += factor * (dxx[idx] + ONE);
-    Axy_rhs[idx] += factor * gxy[idx];
-    Axz_rhs[idx] += factor * gxz[idx];
-    Ayy_rhs[idx] += factor * (dyy[idx] + ONE);
-    Ayz_rhs[idx] += factor * gyz[idx];
-    Azz_rhs[idx] += factor * (dzz[idx] + ONE);
 }
 
 __global__ void z4c_tz_advection_dissipation_kernel(
@@ -1413,15 +1377,9 @@ void gpu_compute_rhs_z4c_common_launch(
         Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
         Hcon, Mxcon, Mycon, Mzcon, Gmxcon, Gmycon, Gmzcon);
 
-    z4c_gamma_tz_gradient_correction_kernel<<<grid, block, 0, stream>>>(
-        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2], symmetry, lev,
-        X, Y, Z, dxx, gxy, gxz, dyy, gyz, dzz, Lap, TZ,
-        Gamx_rhs, Gamy_rhs, Gamz_rhs, dtSfx_rhs, dtSfy_rhs, dtSfz_rhs);
-
-    z4c_aij_hamiltonian_trace_correction_kernel<<<grid, block, 0, stream>>>(
-        ex[0], ex[1], ex[2], pex[0], pex[1],
-        dxx, gxy, gxz, dyy, gyz, dzz, Lap, Hcon,
-        Axx_rhs, Axy_rhs, Axz_rhs, Ayy_rhs, Ayz_rhs, Azz_rhs);
+    // z4c_gamma_tz_gradient_correction_kernel REMOVED:
+    //   Base RHS now uses trKm=trK+TZ/2 for K derivatives (matching Fortran
+    //   fderivs(trK) + fderivs(TZ)/2), so no TZ gradient correction is needed.
 
     z4c_finalize_kernel<<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], trK, TZ, Lap, Hcon,

@@ -140,12 +140,12 @@ void cgh::sethandle(monitor *ErrorMonitor)
 {
     int BH_num;
     Porgls = new double **[levels];
-    char filename[100];
+    string filename;
     {
         map<string, string>::iterator iter = parameters::str_par.find("inputpar");
         if (iter != parameters::str_par.end())
         {
-            strcpy(filename, (iter->second).c_str());
+            filename = iter->second;
         }
         else
         {
@@ -159,7 +159,7 @@ void cgh::sethandle(monitor *ErrorMonitor)
         char pline[LEN];
         string str, sgrp, skey, sval;
         int sind;
-        ifstream inf(filename, ifstream::in);
+        ifstream inf(filename.c_str(), ifstream::in);
         if (!inf.good() && ErrorMonitor && ErrorMonitor->outfile)
         {
             ErrorMonitor->outfile << "Can not open parameter file " << filename << " for inputing information of black holes" << endl;

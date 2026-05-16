@@ -50,6 +50,10 @@ public:
      // Since we have set zero to variables at very begining
      // we can neglect TZ for initial data setting
      void Step(int lev, int YN);
+#ifdef USE_GPU
+     virtual void Step_GPU(int lev, int YN);
+     virtual void Interp_Constraint(bool infg);
+#endif
      void Interp_Constraint();
      void Constraint_Out();
      void Compute_Constraint();
