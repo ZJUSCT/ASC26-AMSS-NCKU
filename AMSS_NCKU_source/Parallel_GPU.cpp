@@ -114,7 +114,8 @@ int Parallel::gpu_data_packer(
                                 src->data->Bg->stream,
                                 src->data->Bg->shape[0], src->data->Bg->shape[1], src->data->Bg->shape[2],
                                 src->data->Bg->shape_pad[0], src->data->Bg->shape_pad[1], src->data->Bg->shape_pad[2],
-                                fused_vars
+                                fused_vars,
+                                Symmetry
                             );
                             gpu_fused_restrict3_launch(
                                 src->data->Bg->stream,
@@ -132,7 +133,8 @@ int Parallel::gpu_data_packer(
                                 src->data->Bg->stream,
                                 src->data->Bg->shape[0], src->data->Bg->shape[1], src->data->Bg->shape[2],
                                 src->data->Bg->shape_pad[0], src->data->Bg->shape_pad[1], src->data->Bg->shape_pad[2],
-                                fused_vars
+                                fused_vars,
+                                Symmetry
                             );
                             gpu_fused_prolong3_launch(
                                 src->data->Bg->stream,

@@ -36,6 +36,29 @@ using namespace std;
 #include "helper.h"
 #include "macrodef.h"
 
+#include "parameters.h"
+
+namespace
+{
+const string &input_parameter_file()
+{
+    static const string fallback("input.par");
+    map<string, string>::iterator iter = parameters::str_par.find("inputpar");
+    if (iter != parameters::str_par.end())
+        return iter->second;
+    return fallback;
+}
+
+string input_relative_file(const string &filename)
+{
+    const string &input_file = input_parameter_file();
+    string::size_type slash = input_file.find_last_of("/\\");
+    if (slash == string::npos)
+        return filename;
+    return input_file.substr(0, slash + 1) + filename;
+}
+}
+
 //================================================================================================
 
 // Define bssn_gpu_class
@@ -100,8 +123,7 @@ bssn_class::bssn_class(double Couranti, double StartTimei, double TotalTimei,
   chitiny = 0;
   // read parameter from file
   {
-    char filename[50];
-    strcpy(filename, "input.par");
+        const string &filename = input_parameter_file();
     const int LEN = 256;
     char pline[LEN];
     string str, sgrp, skey, sval;
@@ -668,14 +690,15 @@ void bssn_class::Initialize()
   CheckPoint->addvariablelist(StateList);
   CheckPoint->addvariablelist(OldStateList);
 
-  GH = new cgh(0, ngfs, Symmetry, "input.par", checkrun, ErrorMonitor);
+    const string &pname = input_parameter_file();
+    GH = new cgh(0, ngfs, Symmetry, const_cast<char *>(pname.c_str()), checkrun, ErrorMonitor);
   if (checkrun)
     CheckPoint->readcheck_cgh(PhysTime, GH, myrank, nprocs, Symmetry);
   else
     GH->compose_cgh(nprocs);
 
 #ifdef WithShell
-  SH = new ShellPatch(0, ngfs, "input.par", Symmetry, myrank, ErrorMonitor);
+  SH = new ShellPatch(0, ngfs, const_cast<char *>(input_parameter_file().c_str()), Symmetry, myrank, ErrorMonitor);
   SH->matchcheck(GH->PatL[0]);
   SH->compose_sh(nprocs);
   //   SH->compose_shr(nprocs);  //sh is faster than shr
@@ -1006,8 +1029,7 @@ void bssn_class::Setup_Initial_Data_Lousto()
   {
     if (myrank == 0)
       cout << "Setup initial data with Lousto's analytical formula." << endl;
-    char filename[50];
-    strcpy(filename, "input.par");
+        const string &filename = input_parameter_file();
     int BH_NM;
     double *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
     // read parameter from file
@@ -1205,8 +1227,7 @@ void bssn_class::Setup_Initial_Data_Cao()
   {
     if (myrank == 0)
       cout << "Setup initial data with Cao's analytical formula." << endl;
-    char filename[50];
-    strcpy(filename, "input.par");
+        const string &filename = input_parameter_file();
     int BH_NM;
     double *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
     // read parameter from file
@@ -1671,8 +1692,7 @@ void bssn_class::Read_Ansorg()
     if (myrank == 0)
       cout << "Read initial data from Ansorg's solver,"
            << " please be sure the input parameters for black holes are puncture parameters!!" << endl;
-    char filename[50];
-    strcpy(filename, "input.par");
+        const string &filename = input_parameter_file();
     int BH_NM;
     double *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
     // read parameter from file
@@ -1776,7 +1796,8 @@ void bssn_class::Read_Ansorg()
     }
 
     int order = 6;
-    Ansorg read_ansorg("Ansorg.psid", order);
+    string ansorg_file = input_relative_file("Ansorg.psid");
+    Ansorg read_ansorg(const_cast<char *>(ansorg_file.c_str()), order);
     // set initial data
     for (int lev = 0; lev < GH->levels; lev++)
     {
@@ -4968,8 +4989,7 @@ void bssn_class::Compute_Psi4(int lev)
 
 void bssn_class::Setup_Black_Hole_position()
 {
-  char filename[50];
-  strcpy(filename, "input.par");
+        const string &filename = input_parameter_file();
   // read parameter from file
   {
     const int LEN = 256;
@@ -5486,8 +5506,8 @@ void bssn_class::Constraint_Out()
                                     cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
                                     cg->d_fgfs[Lap0->sgfn],
                                     cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
-                                    cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn]
-                                );
+                                    cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],
+                                Symmetry);
 
                                 gpu_compute_constraints_only_launch(
                                     cg->stream,
@@ -5969,8 +5989,8 @@ void bssn_class::Interp_Constraint(bool infg)
                                     cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
                                     cg->d_fgfs[Lap0->sgfn],
                                     cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
-                                    cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn]
-                                );
+                                    cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],
+                                Symmetry);
 
                                 gpu_compute_constraints_only_launch(
                                     cg->stream,
@@ -6252,8 +6272,8 @@ void bssn_class::Compute_Constraint()
                             cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
                             cg->d_fgfs[Lap0->sgfn],
                             cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
-                            cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn]
-                        );
+                            cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],
+                                Symmetry);
 
                         gpu_compute_constraints_only_launch(
                             cg->stream,

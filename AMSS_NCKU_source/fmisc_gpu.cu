@@ -1580,8 +1580,10 @@ void gpu_apply_symmetry_bd(
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
     double* __restrict__ func,
-    double SoA0, double SoA1, double SoA2
+    double SoA0, double SoA1, double SoA2,
+    int symmetry
 ) {
+    if (symmetry <= 0) return;
     int total = pextc0 * pextc1 * pextc2;
     dim3 block(256);
     dim3 grid((total + 255) / 256);
@@ -1601,8 +1603,10 @@ void gpu_apply_symmetry_bd_fused_launch(
     double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
     double* Gamx, double* Gamy, double* Gamz, double* Lap,
     double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz
+    double* dtSfx, double* dtSfy, double* dtSfz,
+    int symmetry
 ) {
+    if (symmetry <= 0) return;
     int total = pextc0 * pextc1 * pextc2;
     dim3 block(256);
     dim3 grid((total + 255) / 256);
@@ -1980,8 +1984,10 @@ void gpu_apply_symmetry_bd_vars_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
-    FusedVars vars
+    FusedVars vars,
+    int symmetry
 ) {
+    if (symmetry <= 0) return;
     if (vars.num_vars == 0) return;
     int total = pextc0 * pextc1 * pextc2;
     dim3 block(256);

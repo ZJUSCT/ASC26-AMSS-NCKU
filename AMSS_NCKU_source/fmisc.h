@@ -481,7 +481,8 @@ void gpu_apply_symmetry_bd(
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
     double* __restrict__ func,
-    double SoA0, double SoA1, double SoA2
+    double SoA0, double SoA1, double SoA2,
+    int symmetry
 );
 
 void gpu_apply_symmetry_bd_fused_launch(
@@ -493,7 +494,8 @@ void gpu_apply_symmetry_bd_fused_launch(
     double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
     double* Gamx, double* Gamy, double* Gamz, double* Lap,
     double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz
+    double* dtSfx, double* dtSfy, double* dtSfz,
+    int symmetry
 );
 
 #include "gpu_fusion.h"
@@ -502,7 +504,8 @@ void gpu_apply_symmetry_bd_vars_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
-    FusedVars vars
+    FusedVars vars,
+    int symmetry
 );
 
 void gpu_fused_pack_launch(

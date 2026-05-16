@@ -126,8 +126,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
 					cg->d_fgfs[Lap0->sgfn],
 					cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
-					cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn]
-				);
+					cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],				Symmetry				);
 
 				gpu_compute_rhs_bssn_launch(
 					cg->stream,
@@ -485,8 +484,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 						cg->d_fgfs[Gmx->sgfn], cg->d_fgfs[Gmy->sgfn], cg->d_fgfs[Gmz->sgfn],
 						cg->d_fgfs[Lap->sgfn],
 						cg->d_fgfs[Sfx->sgfn], cg->d_fgfs[Sfy->sgfn], cg->d_fgfs[Sfz->sgfn],
-						cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn]
-					);
+						cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn],					Symmetry					);
 
 					gpu_compute_rhs_bssn_launch(
 						cg->stream,
