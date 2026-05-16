@@ -83,36 +83,45 @@ setup_mpi_backend() {
         export OMPI_CC=icx
         export OMPI_FC=ifx
         export OMPI_MCA_opal_cuda_support=1
-        export UCX_LOG_LEVEL=error
+        export UCX_LOG_LEVEL="${UCX_LOG_LEVEL:-error}"
 
         # CUDA IPC enables direct P2P GPU-to-GPU copy, ~2x faster than
         # the cuda_copy staging path (GPU→Host→Host→GPU).  UCX internally
         # handles cudaMallocAsync memory through its own staging buffers.
         if [ "$MODE" == "multi" ]; then
-            CUDA_IPC_TLS="shm,cuda_ipc,cuda_copy,rc,tcp"
-            CUDA_NOIPC_TLS="rc,tcp,shm,cuda_copy"
-
-            # GPU Direct RDMA (IB → GPU memory directly) is problematic with
-            # cudaMallocAsync: the stream-ordered mempool can remap virtual
-            # pages underneath UCX's IB MR, leading to "Local protection error
-            # synd 0x4" at runtime. The code in gpu_manager.cu uses
-            # cudaMallocAsync, so GDR is off by default — UCX stages GPU
-            # buffers through host memory via cuda_copy + rc instead.
+            # MPI-bound GPU buffers now go through GPUManager::allocate_comm_buffer,
+            # which is backed by synchronous cudaMalloc. The VA->PA mapping is
+            # stable for the lifetime of the buffer, so IB memory-region
+            # registration is safe; GDR is on by default for multi-node CUDA.
             #
-            # AMSS_GDR=1 ./profile.sh cuda multi    # try GDR with mempool-friendly UCX tuning
-            if [ "${AMSS_GDR:-0}" == "1" ]; then
-                echo "  AMSS_GDR=1: attempting GPU Direct RDMA (experimental with cudaMallocAsync)"
+            # Preflight: nvidia_peermem is required for IB to register GPU
+            # memory regions on this kernel. If it's not loaded on the local
+            # node, fall back to host-staged transport rather than crashing
+            # at runtime with "Local protection error synd 0x4".
+            if [ "${AMSS_GDR:-1}" == "1" ]; then
+                if ! lsmod 2>/dev/null | grep -q '^nvidia_peermem '; then
+                    echo -e "[\033[33m  Warning: nvidia_peermem module not loaded on $(hostname); disabling GDR (set AMSS_GDR=0 to silence, or 'sudo modprobe nvidia_peermem')\033[0m]"
+                    AMSS_GDR=0
+                fi
+            fi
+
+            if [ "${AMSS_GDR:-1}" == "1" ]; then
+                echo "  AMSS_GDR=1: GPU Direct RDMA enabled (cudaMalloc-backed comm pool)"
+                CUDA_IPC_TLS="self,shm,cuda_ipc,cuda_copy,rc_mlx5,tcp"
+                CUDA_NOIPC_TLS="self,shm,cuda_copy,rc_mlx5,tcp"
                 export UCX_IB_GPU_DIRECT_RDMA="${UCX_IB_GPU_DIRECT_RDMA:-try}"
-                # Register only the exact requested range, not the entire
-                # mempool block — the latter cached the wrong physical pages.
-                export UCX_MEMTYPE_REG_WHOLE_ALLOC_TYPES="${UCX_MEMTYPE_REG_WHOLE_ALLOC_TYPES-}"
-                # Stage rendezvous fragments through host so a remapped GPU
-                # page never lands in an outstanding IB WQE.
-                export UCX_RNDV_FRAG_MEM_TYPES="${UCX_RNDV_FRAG_MEM_TYPES:-host}"
-                # Prefer dmabuf-based registration where available (modern
-                # NVIDIA driver + Mellanox stack; falls back if unsupported).
+                # rcache can mis-invalidate across cudaMalloc/cudaFree pairs;
+                # disable while we validate, can be re-enabled once stable.
+                export UCX_MEMTYPE_CACHE="${UCX_MEMTYPE_CACHE:-n}"
+                # Keep rendezvous fragments on device so large messages
+                # actually hit the GDR path rather than getting staged.
+                export UCX_RNDV_FRAG_MEM_TYPES="${UCX_RNDV_FRAG_MEM_TYPES:-cuda}"
+                # DMABUF-backed registration where available; falls back if not.
                 export UCX_CUDA_COPY_DMABUF="${UCX_CUDA_COPY_DMABUF:-yes}"
             else
+                echo "  AMSS_GDR=0: GDR disabled, using host-staged cuda_copy"
+                CUDA_IPC_TLS="self,shm,cuda_ipc,cuda_copy,rc,tcp"
+                CUDA_NOIPC_TLS="self,shm,cuda_copy,rc,tcp"
                 export UCX_IB_GPU_DIRECT_RDMA="${UCX_IB_GPU_DIRECT_RDMA:-no}"
             fi
         else
@@ -311,7 +320,48 @@ cd "$WORKDIR" || exit
 TS=$(date +"%Y%m%d_%H%M%S")
 echo "Starting profile run in $WORKDIR ..."
 
-# ============== 3. Launch ============================
+# ============== 3. Profiler Setup =====================
+# AMSS_PROFILE selects how (or whether) to wrap each MPI rank.
+#   unset / 0 / off : no profiler (default — bare run)
+#   nsys, nsys-mpi  : Nsight Systems, trace MPI + CUDA + NVTX  (recommended)
+#   nsys-light      : Nsight Systems, MPI + osrt only (lowest overhead, MPI focus)
+#
+# Reports land in profile/nsys_${MODE}_${TS}/rank_<R>.nsys-rep on NFS so
+# multi-node ranks share one directory automatically.
+APP_LAUNCHER=()
+PROFILE_REPORT_DIR=""
+case "${AMSS_PROFILE:-}" in
+    ""|0|off)
+        ;;
+    nsys|nsys-mpi|nsys-light)
+        if ! command -v nsys >/dev/null 2>&1; then
+            echo "Error: AMSS_PROFILE=${AMSS_PROFILE} but 'nsys' is not on PATH."
+            echo "       Ensure CUDA toolkit is loaded (spack load ${AMSS_CUDA_SPEC})."
+            exit 1
+        fi
+        PROFILE_REPORT_DIR="${NFS_WORKDIR}/profile/nsys_${MODE}_${TS}"
+        mkdir -p "$PROFILE_REPORT_DIR"
+        if [ "$AMSS_PROFILE" = "nsys-light" ]; then
+            NSYS_TRACE="mpi,osrt"
+        else
+            NSYS_TRACE="mpi,cuda,nvtx,osrt"
+        fi
+        echo -e ">>> Profiler: [\033[33mnsys\033[0m] trace=${NSYS_TRACE}  out=${PROFILE_REPORT_DIR}"
+        APP_LAUNCHER=(nsys profile
+            --trace="${NSYS_TRACE}"
+            --mpi-impl=openmpi
+            --sample=none --cpuctxsw=none
+            --force-overwrite=true
+            --stats=false
+            -o "${PROFILE_REPORT_DIR}/rank_%q{OMPI_COMM_WORLD_RANK}")
+        ;;
+    *)
+        echo "Error: unknown AMSS_PROFILE=${AMSS_PROFILE} (use: nsys | nsys-mpi | nsys-light)"
+        exit 1
+        ;;
+esac
+
+# ============== 4. Launch ============================
 if [ "$MODE" == "multi" ]; then
     echo -e "\n>>> [\033[35mMulti-Node\033[0m] $TOTAL_PROCS proc(s)"
 
@@ -343,12 +393,12 @@ if [ "$MODE" == "multi" ]; then
         while IFS= read -r ucx_var; do
             MPI_RUN+=(-x "$ucx_var")
         done < <(compgen -v UCX_)
-        "${MPI_RUN[@]}" ./ABEGPU
+        "${MPI_RUN[@]}" "${APP_LAUNCHER[@]}" ./ABEGPU
         RC=$?
         if [ $RC -ne 0 ] && [ "$UCX_TLS" = "$CUDA_IPC_TLS" ]; then
             echo -e "\n\033[33m>>> IPC failed, retrying with cuda_copy...\033[0m"
             export UCX_TLS="$CUDA_NOIPC_TLS"
-            "${MPI_RUN[@]}" ./ABEGPU
+            "${MPI_RUN[@]}" "${APP_LAUNCHER[@]}" ./ABEGPU
         fi
         rm -f "$HOSTFILE"
     else
@@ -364,7 +414,7 @@ if [ "$MODE" == "multi" ]; then
         cat "$MACHINEFILE"
         echo
         mpirun -bootstrap ssh -machinefile "$MACHINEFILE" \
-            -np "$TOTAL_PROCS" -wdir "$WORKDIR" ./ABEGPU
+            -np "$TOTAL_PROCS" -wdir "$WORKDIR" "${APP_LAUNCHER[@]}" ./ABEGPU
         rm -f "$MACHINEFILE"
     fi
 

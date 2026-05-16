@@ -211,19 +211,19 @@ void Parallel::gpu_transfer(
         if (node == myrank) {
             recv_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0)
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+                rec_data_d[node] = GPUManager::getInstance().allocate_comm_buffer<double>(recv_len[node]);
         } else {
             send_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (send_len[node] > 0)
-                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(send_len[node]);
+                send_data_d[node] = GPUManager::getInstance().allocate_comm_buffer<double>(send_len[node]);
 
             recv_len[node] = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0)
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+                rec_data_d[node] = GPUManager::getInstance().allocate_comm_buffer<double>(recv_len[node]);
         }
     }
 
-    // Phase 1.5: Ensure all async allocations complete on memory_stream before PACK kernels start
+    // Phase 1.5: Ensure all async memsets complete on memory_stream before PACK kernels start
     GPUManager::getInstance().synchronize_memory();
 
     // Phase 2: All PACK (no sync between individual packs)
@@ -270,8 +270,8 @@ void Parallel::gpu_transfer(
     // Phase 6: Sync + cleanup
     GPUManager::getInstance().synchronize_all();
     for (int node = 0; node < cpusize; node++) {
-        if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node]);
-        if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node]);
+        if (send_data_d[node]) GPUManager::getInstance().free_comm_buffer(send_data_d[node]);
+        if (rec_data_d[node]) GPUManager::getInstance().free_comm_buffer(rec_data_d[node]);
     }
 
     delete[] reqs;
@@ -673,8 +673,8 @@ bool Parallel::PatList_Interp_Points_GPU(
         return false;
     }
 
-    double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var, stream);
-    int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+    double *d_local_shellf = GPUManager::getInstance().allocate_comm_buffer<double>(NN * num_var, stream);
+    int *d_local_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN, stream);
     GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var, stream);
     GPUManager::getInstance().memset_device_memory(d_local_weight, NN, stream);
 
@@ -801,7 +801,7 @@ bool Parallel::PatList_Interp_Points_GPU(
         PL = PL->next;
     }
 
-    int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+    int *d_global_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN, stream);
     GPUManager::getInstance().memset_device_memory(d_global_weight, NN, stream);
 
 #if MPI_CUDA_AWARE
@@ -850,11 +850,11 @@ bool Parallel::PatList_Interp_Points_GPU(
     delete[] h_global_weight;
 #endif
 
-    GPUManager::getInstance().free_device_memory(d_local_shellf, NN * num_var, stream);
-    GPUManager::getInstance().free_device_memory(d_local_weight, NN, stream);
-    GPUManager::getInstance().free_device_memory(d_global_weight, NN, stream);
+    GPUManager::getInstance().free_comm_buffer(d_local_shellf, NN * num_var, stream);
+    GPUManager::getInstance().free_comm_buffer(d_local_weight, NN, stream);
+    GPUManager::getInstance().free_comm_buffer(d_global_weight, NN, stream);
     GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
-    
+
     return success;
 }
 
@@ -1007,7 +1007,7 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
     int BDW = ghost_width;
 
     // 1. 在显存上分配当前进程的本地求和标量，并清零
-    double* d_local_sum = GPUManager::getInstance().allocate_device_memory<double>(1);
+    double* d_local_sum = GPUManager::getInstance().allocate_comm_buffer<double>(1);
     GPUManager::getInstance().memset_device_memory(d_local_sum, 1);
     GPUManager::getInstance().synchronize_memory();
 
@@ -1036,21 +1036,21 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
 
 #if MPI_CUDA_AWARE
     // 3A. CUDA MPI：直接在显存上进行全局 Allreduce
-    double* d_global_sum = GPUManager::getInstance().allocate_device_memory<double>(1);
+    double* d_global_sum = GPUManager::getInstance().allocate_comm_buffer<double>(1);
     MPI_Allreduce(d_local_sum, d_global_sum, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    
+
     GPUManager::getInstance().sync_to_cpu(&tvf, d_global_sum, 1);
-    GPUManager::getInstance().free_device_memory(d_global_sum, 1);
+    GPUManager::getInstance().free_comm_buffer(d_global_sum, 1);
 #else
     // 3B. 传统 MPI 回退逻辑
     double h_local_sum = 0.0;
     GPUManager::getInstance().sync_to_cpu(&h_local_sum, d_local_sum, 1);
-    GPUManager::getInstance().synchronize_memory(); 
+    GPUManager::getInstance().synchronize_memory();
 
     MPI_Allreduce(&h_local_sum, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
 #endif
 
-    GPUManager::getInstance().free_device_memory(d_local_sum, 1);
+    GPUManager::getInstance().free_comm_buffer(d_local_sum, 1);
     return sqrt(tvf);
 }
 

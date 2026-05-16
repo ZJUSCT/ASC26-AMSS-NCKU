@@ -275,7 +275,7 @@ void surface_integral::gpu_surf_MassPAng(
         Nmax = Nmin + mp - 1;
     }
 
-    double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    double* d_reductions = GPUManager::getInstance().allocate_comm_buffer<double>(7, this->stream);
     GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
@@ -321,7 +321,7 @@ void surface_integral::gpu_surf_MassPAng(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_reductions, 7, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_reductions, 7, this->stream);
 
     DG_List->clearList();
     GPUManager::synchronize_stream(this->stream);
@@ -499,8 +499,8 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -557,8 +557,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -610,8 +610,8 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -661,8 +661,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -702,8 +702,8 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -753,8 +753,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -939,8 +939,8 @@ void surface_integral::gpu_surf_Wave(
     double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
     GPUManager::getInstance().sync_to_gpu(shellf, d_shellf, n_tot * InList, this->stream);
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -983,8 +983,8 @@ void surface_integral::gpu_surf_Wave(
     }
 
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     delete[] pox[0]; delete[] pox[1]; delete[] pox[2];
     delete[] shellf;
@@ -1033,8 +1033,8 @@ void surface_integral::gpu_surf_Wave(
     double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
     GPUManager::getInstance().sync_to_gpu(shellf, d_shellf, n_tot * InList, this->stream);
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1076,8 +1076,8 @@ void surface_integral::gpu_surf_Wave(
     }
 
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     delete[] pox[0]; delete[] pox[1]; delete[] pox[2];
     delete[] shellf;
@@ -1163,7 +1163,7 @@ void surface_integral::gpu_surf_MassPAng(
         Nmax = Nmin + mp - 1;
     }
 
-    double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    double* d_reductions = GPUManager::getInstance().allocate_comm_buffer<double>(7, this->stream);
     GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
@@ -1205,7 +1205,7 @@ void surface_integral::gpu_surf_MassPAng(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_reductions, 7, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_reductions, 7, this->stream);
 
     DG_List->clearList();
     GPUManager::synchronize_stream(this->stream);
@@ -1297,7 +1297,7 @@ void surface_integral::gpu_surf_MassPAng(
         Nmax = Nmin + mp - 1;
     }
 
-    double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    double* d_reductions = GPUManager::getInstance().allocate_comm_buffer<double>(7, this->stream);
     GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
@@ -1339,7 +1339,7 @@ void surface_integral::gpu_surf_MassPAng(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_reductions, 7, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_reductions, 7, this->stream);
 
     DG_List->clearList();
     GPUManager::synchronize_stream(this->stream);
@@ -1585,8 +1585,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1603,8 +1603,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -1644,8 +1644,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1662,8 +1662,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -1710,8 +1710,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1728,8 +1728,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -2107,8 +2107,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -2151,8 +2151,8 @@ void surface_integral::gpu_surf_Wave(
     }
 
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     delete[] pox[0]; delete[] pox[1]; delete[] pox[2];
     delete[] shellf;

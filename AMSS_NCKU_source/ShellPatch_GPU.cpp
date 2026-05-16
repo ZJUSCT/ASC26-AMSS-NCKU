@@ -422,12 +422,12 @@ void ShellPatch::intertransfer_GPU(
             // Self-copy: PACK reads from src[myrank], UNPACK writes to dst[myrank]
             recv_len[node] = interdata_packer_GPU(nullptr, 0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0)
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+                rec_data_d[node] = GPUManager::getInstance().allocate_comm_buffer<double>(recv_len[node]);
         } else {
             // Send: PACK from our src to send buffer
             send_len[node] = interdata_packer_GPU(nullptr, 0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (send_len[node] > 0) {
-                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(send_len[node]);
+                send_data_d[node] = GPUManager::getInstance().allocate_comm_buffer<double>(send_len[node]);
 #if !MPI_CUDA_AWARE
                 send_data_h[node] = new double[send_len[node]];
 #endif
@@ -436,7 +436,7 @@ void ShellPatch::intertransfer_GPU(
             // Receive: UNPACK from rec buffer to our dst
             recv_len[node] = interdata_packer_GPU(nullptr, 0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0) {
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+                rec_data_d[node] = GPUManager::getInstance().allocate_comm_buffer<double>(recv_len[node]);
 #if !MPI_CUDA_AWARE
                 rec_data_h[node] = new double[recv_len[node]];
 #endif
@@ -509,8 +509,8 @@ void ShellPatch::intertransfer_GPU(
     GPUManager::getInstance().synchronize_all();
 
     for (int node = 0; node < cpusize; node++) {
-        if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node]);
-        if (rec_data_d[node])  GPUManager::getInstance().free_device_memory(rec_data_d[node]);
+        if (send_data_d[node]) GPUManager::getInstance().free_comm_buffer(send_data_d[node]);
+        if (rec_data_d[node])  GPUManager::getInstance().free_comm_buffer(rec_data_d[node]);
 #if !MPI_CUDA_AWARE
         if (send_data_h[node]) delete[] send_data_h[node];
         if (rec_data_h[node])  delete[] rec_data_h[node];

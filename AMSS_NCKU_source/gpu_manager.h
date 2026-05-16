@@ -29,6 +29,12 @@ public:
     template<typename T> T* allocate_device_memory(size_t num_elements, cudaStream_t stream = 0, bool pooled = true);
     template<typename T> void free_device_memory(T* d_ptr, size_t num_elements = 0, cudaStream_t stream = 0, bool pooled = true);
 
+    // Allocate/free GPU buffers intended to be handed to MPI (CUDA-aware) calls.
+    // Backed by synchronous cudaMalloc/cudaFree so the virtual-to-physical mapping is
+    // stable for IB memory-region registration; pooled in a separate free-list to amortize.
+    template<typename T> T* allocate_comm_buffer(size_t num_elements, cudaStream_t stream = 0);
+    template<typename T> void free_comm_buffer(T* d_ptr, size_t num_elements = 0, cudaStream_t stream = 0);
+
     template<typename T> void memset_device_memory(T* d_ptr, size_t num_elements, cudaStream_t stream = 0);
 
     template<typename T> void sync_to_gpu(const T* h_ptr, T* d_ptr, size_t num_elements, cudaStream_t stream = 0);
@@ -44,12 +50,18 @@ public:
     static void synchronize_stream(cudaStream_t stream);
     void drain_buffer_pool();
     void set_buffer_pool_cap(size_t bytes);
+    void drain_comm_pool();
+    void set_comm_pool_cap(size_t bytes);
 };
 
 extern template double* GPUManager::allocate_device_memory<double>(size_t num_elements, cudaStream_t stream, bool pooled);
 extern template int* GPUManager::allocate_device_memory<int>(size_t num_elements, cudaStream_t stream, bool pooled);
 extern template void GPUManager::free_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
 extern template void GPUManager::free_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
+extern template double* GPUManager::allocate_comm_buffer<double>(size_t num_elements, cudaStream_t stream);
+extern template int* GPUManager::allocate_comm_buffer<int>(size_t num_elements, cudaStream_t stream);
+extern template void GPUManager::free_comm_buffer<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
+extern template void GPUManager::free_comm_buffer<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
 extern template void GPUManager::memset_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
 extern template void GPUManager::memset_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
 extern template void GPUManager::sync_to_gpu<double>(const double* h_ptr, double* d_ptr, size_t num_elements, cudaStream_t stream);
