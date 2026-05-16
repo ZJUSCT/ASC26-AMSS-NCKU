@@ -4,6 +4,71 @@
 BACKEND=${1:-intel} # or cuda
 MODE=${2:-incremental} # or full
 
+AMSS_STACK_ROOT=${AMSS_STACK_ROOT:-/nfs/asc26/AMSS-NCKU}
+SPACK_ROOT=${SPACK_ROOT:-${AMSS_STACK_ROOT}/spack}
+HPCX_ROOT=${HPCX_ROOT:-${AMSS_STACK_ROOT}/hpcx-v2.26-gcc-doca_ofed-debian13-cuda13-x86_64}
+AMSS_COMPILER_SPEC=${AMSS_COMPILER_SPEC:-intel-oneapi-compilers@2026.0.0}
+AMSS_MPI_SPEC=${AMSS_MPI_SPEC:-intel-oneapi-mpi@2021.18.0}
+AMSS_CUDA_SPEC=${AMSS_CUDA_SPEC:-cuda@13.0.2}
+AMSS_PYTHON_VENV=${AMSS_PYTHON_VENV:-${AMSS_STACK_ROOT}/AMSS/.venv}
+
+load_python_env() {
+    if [ -f "${AMSS_PYTHON_VENV}/bin/activate" ]; then
+        source "${AMSS_PYTHON_VENV}/bin/activate"
+    elif [ -n "${AMSS_CONDA_SH:-}" ] && [ -f "${AMSS_CONDA_SH}" ]; then
+        source "${AMSS_CONDA_SH}"
+        conda activate "${AMSS_CONDA_ENV:-AMSS}"
+    else
+        echo "Warning: Python virtualenv/Conda setup not found; using current python."
+    fi
+}
+
+load_base_env() {
+    if [ ! -f "${SPACK_ROOT}/share/spack/setup-env.sh" ]; then
+        echo "Error: Spack setup not found: ${SPACK_ROOT}/share/spack/setup-env.sh"
+        exit 1
+    fi
+
+    . "${SPACK_ROOT}/share/spack/setup-env.sh"
+    spack load "${AMSS_COMPILER_SPEC}" || exit 1
+    spack load "${AMSS_CUDA_SPEC}" || exit 1
+
+    export CUDA_DIR="${CUDA_DIR:-$(spack location -i "${AMSS_CUDA_SPEC}")}"
+    export CUDA_HOME="${CUDA_DIR}"
+
+    CUDA_LIB_DIR="${CUDA_DIR}/targets/x86_64-linux/lib"
+    if [ ! -d "${CUDA_LIB_DIR}" ]; then
+        CUDA_LIB_DIR="${CUDA_DIR}/lib64"
+    fi
+    export LD_LIBRARY_PATH="${CUDA_LIB_DIR}:${LD_LIBRARY_PATH:-}"
+}
+
+setup_mpi_backend() {
+    if [ "$USE_CUDA_MPI" == "1" ]; then
+        echo -e "\n>>> Building with [\033[33mCUDA-Aware MPI (HPC-X)\033[0m]"
+        if [ ! -f "${HPCX_ROOT}/hpcx-init.sh" ]; then
+            echo "Error: HPC-X init script not found: ${HPCX_ROOT}/hpcx-init.sh"
+            exit 1
+        fi
+        source "${HPCX_ROOT}/hpcx-init.sh"
+        hpcx_load
+        export MPI_DIR="${MPI_DIR:-${HPCX_ROOT}/ompi4}"
+        export OMPI_CXX=icpx
+        export OMPI_CC=icx
+        export OMPI_FC=ifx
+        export OMPI_MCA_opal_cuda_support=1
+        export UCX_LOG_LEVEL=error
+        export UCX_TLS="${UCX_TLS:-self,shm,cuda_copy}"
+    else
+        echo -e "\n>>> Building with [\033[33mIntel MPI (CPU Staging)\033[0m]"
+        spack load "${AMSS_MPI_SPEC}" || exit 1
+        export MPI_DIR="${MPI_DIR:-$(spack location -i "${AMSS_MPI_SPEC}")/mpi/2021.18}"
+        export I_MPI_FABRICS=shm
+        export I_MPI_PIN_DOMAIN=core
+        export I_MPI_DEBUG=5
+    fi
+}
+
 PROJECT_ROOT="$(pwd)"
 WORK_DIR="${PROJECT_ROOT}/GW"
 ORIGINAL_SRC="${PROJECT_ROOT}/AMSS_NCKU_source"
@@ -28,7 +93,6 @@ if [ "$LAST_BACKEND" != "$BACKEND" ] && [ "$LAST_BACKEND" != "none" ]; then
     MODE="full"
 fi
 
-# 更新状态文件
 echo "$BACKEND" > "$STATE_FILE"
 
 if [ "$BACKEND" == "cuda" ]; then
@@ -38,52 +102,14 @@ else
 fi
 
 # ================= 1. 环境加载 =================
-. /home/jjsnam/spack/share/spack/setup-env.sh
-spack load intel-oneapi-vtune
-spack load intel-oneapi-compilers@2025.3.2
-spack load cuda
-
-source /home/jjsnam/anaconda3/etc/profile.d/conda.sh
-conda activate AMSS
-
-if [ "$USE_CUDA_MPI" == "1" ]; then
-    echo -e "\n>>> Building with [\033[33mCUDA-Aware MPI (HPC-X)\033[0m]"
-    source /home/jjsnam/hpcx/hpcx-init.sh
-    hpcx_load
-    export OMPI_CXX=icpx
-    export OMPI_CC=icx
-    export OMPI_FC=ifx
-    export OMPI_MCA_opal_cuda_support=1
-    export UCX_LOG_LEVEL=error
-else
-    echo -e "\n>>> Building with [\033[33mIntel MPI (CPU Staging)\033[0m]"
-    spack load intel-oneapi-mpi
-    export I_MPI_FABRICS=shm
-    export I_MPI_PIN_DOMAIN=core
-    export I_MPI_DEBUG=5 
-fi
+load_base_env
+load_python_env
+setup_mpi_backend
 
 ulimit -s unlimited
 export OMP_NUM_THREADS=16
 
 # ================= 2. Variable Definition =================
-# Get absolute path to prevent relative path failure after 'cd'
-PROJECT_ROOT="$(pwd)"
-
-# Use absolute paths for working directories
-WORK_DIR="${PROJECT_ROOT}/GW"
-ORIGINAL_SRC="${PROJECT_ROOT}/AMSS_NCKU_source"
-
-# Target source for compilation
-TARGET_SRC="${WORK_DIR}/AMSS_NCKU_source_copy"
-# Final run directory (contains binaries)
-OUTPUT_RUN_DIR="${WORK_DIR}/AMSS_NCKU_output"
-# Final data directory
-OUTPUT_BIN_DIR="${OUTPUT_RUN_DIR}/binary_output"
-FIGURE_DIR="${WORK_DIR}/figure"
-INPUT_FILE="${PROJECT_ROOT}/AMSS_NCKU_Input.py"
-
-# Check original source
 if [ ! -d "$ORIGINAL_SRC" ]; then
     echo "Error: Source directory '$ORIGINAL_SRC' not found!"
     exit 1
@@ -102,28 +128,27 @@ cp -u "${INPUT_FILE}" "${WORK_DIR}/"
 # ================= 4. Generate Configurations =================
 echo -e "\n>>> [Step 2] Generating configuration files from ${INPUT_FILE}..."
 
-# 强制生成脚本输出到 GW，避免依赖 AMSS_NCKU_Input.py 里的相对路径目录
 export AMSS_FILE_DIRECTORY="${WORK_DIR}"
 
 python3 -c "import generate_macrodef; generate_macrodef.generate_macrodef_h()"
-if [ $? -ne 0 ]; then 
+if [ $? -ne 0 ]; then
     echo "Error: Failed to generate macrodef.h"
     exit 1
 fi
 
 python3 -c "import generate_macrodef; generate_macrodef.generate_macrodef_fh()"
-if [ $? -ne 0 ]; then 
+if [ $? -ne 0 ]; then
     echo "Warning: Failed to generate macrodef.fh (ignore if not needed)"
 fi
 
 python3 -c "import generate_TwoPuncture_input; generate_TwoPuncture_input.generate_AMSSNCKU_TwoPuncture_input()"
-if [ $? -ne 0 ]; then 
+if [ $? -ne 0 ]; then
     echo "Error: Failed to generate TwoPuncture input"
     exit 1
 fi
 
-# Copy generated input to output directory
 TP_INPUT_NAME="AMSS-NCKU-TwoPuncture.input"
+TP_SRC=""
 if [ -f "${WORK_DIR}/${TP_INPUT_NAME}" ]; then
     TP_SRC="${WORK_DIR}/${TP_INPUT_NAME}"
 elif [ -f "${PROJECT_ROOT}/${TP_INPUT_NAME}" ]; then
@@ -135,6 +160,13 @@ fi
 if [ -n "$TP_SRC" ]; then
     cp "$TP_SRC" "${OUTPUT_RUN_DIR}/TwoPunctureinput.par"
     echo "   Copied ${TP_INPUT_NAME} -> ${OUTPUT_RUN_DIR}/TwoPunctureinput.par"
+fi
+
+if [ -f "${PROJECT_ROOT}/input.par" ]; then
+    cp "${PROJECT_ROOT}/input.par" "${OUTPUT_RUN_DIR}/input.par"
+    echo "   Copied input.par -> ${OUTPUT_RUN_DIR}/input.par"
+else
+    echo "Warning: ${PROJECT_ROOT}/input.par not found; profile.sh will need input.par before launching ABEGPU."
 fi
 
 # ================= 5. Source Synchronization =================
@@ -159,8 +191,11 @@ echo -e "\n>>> [Step 4] Injecting generated configs into build tree..."
 smart_copy() {
     local src="$1"
     local dest_dir="$2"
-    local filename=$(basename "$src")
-    local dest_file="${dest_dir}/${filename}"
+    local filename
+    local dest_file
+
+    filename=$(basename "$src")
+    dest_file="${dest_dir}/${filename}"
 
     if [ ! -f "$src" ]; then
         return
@@ -187,18 +222,20 @@ smart_copy "${WORK_DIR}/TwoPunctures.par" "${TARGET_SRC}"
 cd "${TARGET_SRC}" || exit
 echo -e "\n>>> [Step 5] Starting Compilation in $(pwd)..."
 
-if [ "$MODE" == "full" ]; then
-    make clean > /dev/null 2>&1
-fi
-
 J_NUM=16
 
+MAKE_ENV=(USE_CUDA_MPI="${USE_CUDA_MPI}" CUDA_DIR="${CUDA_DIR}" MPI_DIR="${MPI_DIR}")
+
+if [ "$MODE" == "full" ]; then
+    make "${MAKE_ENV[@]}" clean > /dev/null 2>&1
+fi
+
 echo -e "   [Make] TwoPunctureABE..."
-make USE_CUDA_MPI=${USE_CUDA_MPI} -j${J_NUM} TwoPunctureABE
+make "${MAKE_ENV[@]}" -j"${J_NUM}" TwoPunctureABE
 if [ $? -ne 0 ]; then echo "Error: TwoPunctureABE build failed!"; exit 1; fi
 
 echo -e "   [Make] ABEGPU..."
-make USE_CUDA_MPI=${USE_CUDA_MPI} -j${J_NUM} ABEGPU
+make "${MAKE_ENV[@]}" -j"${J_NUM}" ABEGPU
 if [ $? -ne 0 ]; then echo "Error: ABEGPU build failed!"; exit 1; fi
 
 # ================= 8. Install Binaries =================
