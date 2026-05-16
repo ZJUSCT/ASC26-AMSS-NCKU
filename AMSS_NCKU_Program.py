@@ -449,36 +449,41 @@ elif (input_data.Equation_Class == "BSSN-EScalar"):
 
 ## Plot the AMSS-NCKU program results
 
-print(                                                                          )
-print( " Plotting the txt and binary results data from the AMSS-NCKU simulation " ) 
-print(                                                                          )
+# if os.environ.get("AMSS_SKIP_PLOTS", "1") == "1":
+if False:
+    print()
+    print(" Skipping plot generation because AMSS_SKIP_PLOTS=1 ")
+    print()
+else:
+    print(                                                                          )
+    print( " Plotting the txt and binary results data from the AMSS-NCKU simulation " )
+    print(                                                                          )
 
+    import plot_xiaoqu
+    import plot_GW_strain_amplitude_xiaoqu
 
-import plot_xiaoqu
-import plot_GW_strain_amplitude_xiaoqu
+    ## Plot black hole trajectory
+    plot_xiaoqu.generate_puncture_orbit_plot(   binary_results_directory, figure_directory )
+    plot_xiaoqu.generate_puncture_orbit_plot3D( binary_results_directory, figure_directory )
 
-## Plot black hole trajectory
-plot_xiaoqu.generate_puncture_orbit_plot(   binary_results_directory, figure_directory )
-plot_xiaoqu.generate_puncture_orbit_plot3D( binary_results_directory, figure_directory )
+    ## Plot black hole separation vs. time
+    plot_xiaoqu.generate_puncture_distence_plot( binary_results_directory, figure_directory )
 
-## Plot black hole separation vs. time
-plot_xiaoqu.generate_puncture_distence_plot( binary_results_directory, figure_directory )
+    ## Plot gravitational waveforms (psi4 and strain amplitude)
+    for i in range(input_data.Detector_Number):
+        plot_xiaoqu.generate_gravitational_wave_psi4_plot( binary_results_directory, figure_directory, i )
+        plot_GW_strain_amplitude_xiaoqu.generate_gravitational_wave_amplitude_plot( binary_results_directory, figure_directory, i )
 
-## Plot gravitational waveforms (psi4 and strain amplitude)
-for i in range(input_data.Detector_Number):
-    plot_xiaoqu.generate_gravitational_wave_psi4_plot( binary_results_directory, figure_directory, i )
-    plot_GW_strain_amplitude_xiaoqu.generate_gravitational_wave_amplitude_plot( binary_results_directory, figure_directory, i )
+    ## Plot ADM mass evolution
+    for i in range(input_data.Detector_Number):
+        plot_xiaoqu.generate_ADMmass_plot( binary_results_directory, figure_directory, i )
 
-## Plot ADM mass evolution
-for i in range(input_data.Detector_Number):
-    plot_xiaoqu.generate_ADMmass_plot( binary_results_directory, figure_directory, i )
+    ## Plot Hamiltonian constraint violation over time
+    for i in range(input_data.grid_level):
+        plot_xiaoqu.generate_constraint_check_plot( binary_results_directory, figure_directory, i )
 
-## Plot Hamiltonian constraint violation over time
-for i in range(input_data.grid_level):
-    plot_xiaoqu.generate_constraint_check_plot( binary_results_directory, figure_directory, i )
-
-## Plot stored binary data
-plot_xiaoqu.generate_binary_data_plot( binary_results_directory, figure_directory )
+    ## Plot stored binary data
+    plot_xiaoqu.generate_binary_data_plot( binary_results_directory, figure_directory )
 
 print(                                                 )
 print( f" This Program Cost = {elapsed_time} Seconds " )

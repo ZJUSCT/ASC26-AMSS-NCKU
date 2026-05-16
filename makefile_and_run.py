@@ -24,14 +24,21 @@ import os
 def makefile_ABE():
 
     print(                                                        )
-    print( " Compiling the AMSS-NCKU executable file ABE/ABEGPU " ) 
+    print( " Compiling the AMSS-NCKU executable file ABE/ABEGPU " )
     print(                                                        )
+
+    make_args = [
+        f"USE_CUDA_MPI={os.environ.get('USE_CUDA_MPI', '0')}",
+        f"CUDA_DIR={os.environ.get('CUDA_DIR', '')}",
+        f"MPI_DIR={os.environ.get('MPI_DIR', '')}",
+    ]
+    make_prefix = "make " + " ".join(make_args) + " -j16"
 
     ## Build command
     if (input_data.GPU_Calculation == "no"):
-        makefile_command  = "make -j16" + " ABE"
+        makefile_command  = make_prefix + " ABE"
     elif (input_data.GPU_Calculation == "yes"):
-        makefile_command  = "make -j16" + " ABEGPU"
+        makefile_command  = make_prefix + " ABEGPU"
     else:
         print( " CPU/GPU numerical calculation setting is wrong " )
         print(                                                    )
@@ -68,8 +75,14 @@ def makefile_TwoPunctureABE():
     print( " Compiling the AMSS-NCKU executable file TwoPunctureABE " )
     print(                                                            )
     
+    make_args = [
+        f"USE_CUDA_MPI={os.environ.get('USE_CUDA_MPI', '0')}",
+        f"CUDA_DIR={os.environ.get('CUDA_DIR', '')}",
+        f"MPI_DIR={os.environ.get('MPI_DIR', '')}",
+    ]
+
     ## Build command
-    makefile_command = "make" + " TwoPunctureABE"
+    makefile_command = "make " + " ".join(make_args) + " TwoPunctureABE"
 
     ## Execute the command with subprocess.Popen and stream output
     makefile_process = subprocess.Popen(makefile_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) 

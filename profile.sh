@@ -22,9 +22,117 @@
 # ============================================================
 
 # ---- Cluster defaults (edit here for your environment) ----
-DEFAULT_HOSTS="${AMSS_HOSTS:-m602:auto,m603:auto}"
+# Reachable A100 nodes: a801 (2 GPUs), a803 (1 GPU).
+# Note: a802 has nvidia-smi installed but no NVIDIA hardware — do not include.
+DEFAULT_HOSTS="${AMSS_HOSTS:-a801:auto,a803:auto}"
 TEMP_BASE="/dev/shm"
 # -----------------------------------------------------------
+
+AMSS_STACK_ROOT=${AMSS_STACK_ROOT:-/nfs/asc26/AMSS-NCKU}
+SPACK_ROOT=${SPACK_ROOT:-${AMSS_STACK_ROOT}/spack}
+HPCX_ROOT=${HPCX_ROOT:-${AMSS_STACK_ROOT}/hpcx-v2.26-gcc-doca_ofed-debian13-cuda13-x86_64}
+AMSS_COMPILER_SPEC=${AMSS_COMPILER_SPEC:-intel-oneapi-compilers@2026.0.0}
+AMSS_MPI_SPEC=${AMSS_MPI_SPEC:-intel-oneapi-mpi@2021.18.0}
+AMSS_CUDA_SPEC=${AMSS_CUDA_SPEC:-cuda@13.0.2}
+AMSS_VTUNE_SPEC=${AMSS_VTUNE_SPEC:-intel-oneapi-vtune@2026.0.0}
+AMSS_PYTHON_VENV=${AMSS_PYTHON_VENV:-${AMSS_STACK_ROOT}/AMSS/.venv}
+
+load_python_env() {
+    if [ -f "${AMSS_PYTHON_VENV}/bin/activate" ]; then
+        source "${AMSS_PYTHON_VENV}/bin/activate"
+    elif [ -n "${AMSS_CONDA_SH:-}" ] && [ -f "${AMSS_CONDA_SH}" ]; then
+        source "${AMSS_CONDA_SH}"
+        conda activate "${AMSS_CONDA_ENV:-AMSS}"
+    else
+        echo "Warning: Python virtualenv/Conda setup not found; using current python."
+    fi
+}
+
+load_base_env() {
+    if [ ! -f "${SPACK_ROOT}/share/spack/setup-env.sh" ]; then
+        echo "Error: Spack setup not found: ${SPACK_ROOT}/share/spack/setup-env.sh"
+        exit 1
+    fi
+
+    . "${SPACK_ROOT}/share/spack/setup-env.sh"
+    spack load "${AMSS_VTUNE_SPEC}" || exit 1
+    spack load "${AMSS_COMPILER_SPEC}" || exit 1
+    spack load "${AMSS_CUDA_SPEC}" || exit 1
+
+    export CUDA_DIR="${CUDA_DIR:-$(spack location -i "${AMSS_CUDA_SPEC}")}"
+    export CUDA_HOME="${CUDA_DIR}"
+
+    CUDA_LIB_DIR="${CUDA_DIR}/targets/x86_64-linux/lib"
+    if [ ! -d "${CUDA_LIB_DIR}" ]; then
+        CUDA_LIB_DIR="${CUDA_DIR}/lib64"
+    fi
+    export LD_LIBRARY_PATH="${CUDA_LIB_DIR}:${LD_LIBRARY_PATH:-}"
+}
+
+setup_mpi_backend() {
+    if [ "$USE_CUDA_MPI" == "1" ]; then
+        if [ ! -f "${HPCX_ROOT}/hpcx-init.sh" ]; then
+            echo "Error: HPC-X init script not found: ${HPCX_ROOT}/hpcx-init.sh"
+            exit 1
+        fi
+        source "${HPCX_ROOT}/hpcx-init.sh"
+        hpcx_load
+
+        export MPI_DIR="${MPI_DIR:-${HPCX_ROOT}/ompi4}"
+        export OMPI_CXX=icpx
+        export OMPI_CC=icx
+        export OMPI_FC=ifx
+        export OMPI_MCA_opal_cuda_support=1
+        export UCX_LOG_LEVEL=error
+
+        # CUDA IPC enables direct P2P GPU-to-GPU copy, ~2x faster than
+        # the cuda_copy staging path (GPU→Host→Host→GPU).  UCX internally
+        # handles cudaMallocAsync memory through its own staging buffers.
+        if [ "$MODE" == "multi" ]; then
+            CUDA_IPC_TLS="shm,cuda_ipc,cuda_copy,rc,tcp"
+            CUDA_NOIPC_TLS="rc,tcp,shm,cuda_copy"
+
+            # GPU Direct RDMA (IB → GPU memory directly) is problematic with
+            # cudaMallocAsync: the stream-ordered mempool can remap virtual
+            # pages underneath UCX's IB MR, leading to "Local protection error
+            # synd 0x4" at runtime. The code in gpu_manager.cu uses
+            # cudaMallocAsync, so GDR is off by default — UCX stages GPU
+            # buffers through host memory via cuda_copy + rc instead.
+            #
+            # AMSS_GDR=1 ./profile.sh cuda multi    # try GDR with mempool-friendly UCX tuning
+            if [ "${AMSS_GDR:-0}" == "1" ]; then
+                echo "  AMSS_GDR=1: attempting GPU Direct RDMA (experimental with cudaMallocAsync)"
+                export UCX_IB_GPU_DIRECT_RDMA="${UCX_IB_GPU_DIRECT_RDMA:-try}"
+                # Register only the exact requested range, not the entire
+                # mempool block — the latter cached the wrong physical pages.
+                export UCX_MEMTYPE_REG_WHOLE_ALLOC_TYPES="${UCX_MEMTYPE_REG_WHOLE_ALLOC_TYPES-}"
+                # Stage rendezvous fragments through host so a remapped GPU
+                # page never lands in an outstanding IB WQE.
+                export UCX_RNDV_FRAG_MEM_TYPES="${UCX_RNDV_FRAG_MEM_TYPES:-host}"
+                # Prefer dmabuf-based registration where available (modern
+                # NVIDIA driver + Mellanox stack; falls back if unsupported).
+                export UCX_CUDA_COPY_DMABUF="${UCX_CUDA_COPY_DMABUF:-yes}"
+            else
+                export UCX_IB_GPU_DIRECT_RDMA="${UCX_IB_GPU_DIRECT_RDMA:-no}"
+            fi
+        else
+            CUDA_IPC_TLS="self,shm,cuda_copy"
+            CUDA_NOIPC_TLS="self,shm,cuda_copy"
+        fi
+        export UCX_TLS="${AMSS_NO_IPC:+$CUDA_NOIPC_TLS}"
+        export UCX_TLS="${UCX_TLS:-$CUDA_IPC_TLS}"
+    else
+        spack load "${AMSS_MPI_SPEC}" || exit 1
+        export MPI_DIR="${MPI_DIR:-$(spack location -i "${AMSS_MPI_SPEC}")/mpi/2021.18}"
+        if [ "$MODE" == "multi" ]; then
+            export I_MPI_FABRICS=shm:ofi
+        else
+            export I_MPI_FABRICS=shm
+        fi
+        export I_MPI_PIN_DOMAIN=core
+        export I_MPI_DEBUG=0
+    fi
+}
 
 echo "Job start at $(date)"
 echo "Launcher: $(hostname)  PID: $$"
@@ -60,8 +168,15 @@ if [ "$MODE" == "multi" ]; then
         # Auto-detect slot count if omitted, 'auto', or same as hostname
         if [[ -z "$s" || "$s" == "$h" || "$s" == "auto" ]]; then
             if [ "$USE_CUDA_MPI" == "1" ]; then
+                # Filter for actual "GPU N:" lines — on nodes without an NVIDIA
+                # driver, nvidia-smi prints its error to stdout and wc -l would
+                # otherwise misreport a fake GPU count.
                 s=$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$h" \
-                     "nvidia-smi -L 2>/dev/null | wc -l" 2>/dev/null || echo 1)
+                     "nvidia-smi -L 2>/dev/null | grep -c '^GPU '" 2>/dev/null || echo 0)
+                if [ "${s:-0}" -eq 0 ] 2>/dev/null; then
+                    echo "  ERROR: $h reports 0 NVIDIA GPUs. Aborting."
+                    exit 1
+                fi
                 echo "  Auto-detected $h → $s GPU(s)"
             else
                 s=$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$h" \
@@ -112,7 +227,7 @@ if [ "${AMSS_NO_NVME:-0}" == "1" ]; then
     echo ">>> NVMe staging disabled (AMSS_NO_NVME=1). Using NFS."
     WORKDIR="${NFS_WORKDIR}/GW/AMSS_NCKU_output"
 elif [ "$MODE" == "multi" ]; then
-    echo ">>> Staging to NVMe on all nodes..."
+    echo ">>> Staging to /dev/shm on all nodes..."
     for node in "${HOSTS[@]}"; do setup_nvme_on "$node" & done
     wait
     WORKDIR="${NVME_WORKDIR}/GW/AMSS_NCKU_output"
@@ -122,6 +237,10 @@ else
     cp -r "$NFS_WORKDIR/GW" "$NVME_WORKDIR/"
     mkdir -p "$NVME_WORKDIR/profile"
     WORKDIR="${NVME_WORKDIR}/GW/AMSS_NCKU_output"
+fi
+
+if [ ! -f "${WORKDIR}/input.par" ] && [ -f "${NFS_WORKDIR}/input.par" ]; then
+    cp "${NFS_WORKDIR}/input.par" "${WORKDIR}/input.par"
 fi
 
 # ===================== Cleanup =========================
@@ -179,44 +298,15 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # ============== 1. Environment Loading ================
-. /home/jjsnam/spack/share/spack/setup-env.sh
-spack load intel-oneapi-vtune
-spack load intel-oneapi-compilers@2025.3.2
-spack load cuda
-
-source /home/jjsnam/anaconda3/etc/profile.d/conda.sh
-conda activate AMSS
+load_base_env
+load_python_env
 
 # ============== 2. MPI Backend Setup ==================
-if [ "$USE_CUDA_MPI" == "1" ]; then
-    source /home/jjsnam/hpcx/hpcx-init.sh
-    hpcx_load
-
-    export OMPI_MCA_opal_cuda_support=1
-    export UCX_LOG_LEVEL=error
-
-    # CUDA IPC enables direct P2P GPU-to-GPU copy, ~2x faster than
-    # the cuda_copy staging path (GPU→Host→Host→GPU).  UCX internally
-    # handles cudaMallocAsync memory through its own staging buffers.
-    CUDA_IPC_TLS="shm,cuda_ipc,cuda_copy,rc,tcp"
-    CUDA_NOIPC_TLS="rc,tcp,shm,cuda_copy"
-    export UCX_TLS="${AMSS_NO_IPC:+$CUDA_NOIPC_TLS}"
-    export UCX_TLS="${UCX_TLS:-$CUDA_IPC_TLS}"
-else
-    spack load intel-oneapi-mpi
-    if [ "$MODE" == "multi" ]; then
-        export I_MPI_FABRICS=shm:ofi
-    else
-        export I_MPI_FABRICS=shm
-    fi
-    export I_MPI_PIN_DOMAIN=core
-    export I_MPI_DEBUG=0
-fi
+setup_mpi_backend
 
 ulimit -s unlimited
-export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
 
-cd "$WORKDIR"
+cd "$WORKDIR" || exit
 
 TS=$(date +"%Y%m%d_%H%M%S")
 echo "Starting profile run in $WORKDIR ..."
@@ -235,27 +325,47 @@ if [ "$MODE" == "multi" ]; then
         echo "Hostfile ($HOSTFILE):"
         cat "$HOSTFILE"
         echo
-        mpirun -np "$TOTAL_PROCS" --hostfile "$HOSTFILE" \
-            -x LD_LIBRARY_PATH -x PATH \
-            ./ABEGPU
+
+        # --prefix: remote ssh login does NOT have HPC-X on PATH, so orted
+        #   can't be found without telling mpirun where it lives.
+        # --wdir: remote ranks default to $HOME; force them into the staged
+        #   /dev/shm dir so ./ABEGPU resolves on every node.
+        # -x FOO: forward env vars to remote ranks. LD_LIBRARY_PATH/PATH bring
+        #   the spack+hpcx stack; OMPI_*/CUDA_* configure MPI and CUDA; every
+        #   UCX_* set in this shell is auto-forwarded so transport tuning
+        #   propagates without having to enumerate each knob.
+        MPI_RUN=(mpirun -np "$TOTAL_PROCS" --hostfile "$HOSTFILE"
+            --prefix "$MPI_DIR"
+            --wdir "$WORKDIR"
+            -x LD_LIBRARY_PATH -x PATH
+            -x OMPI_MCA_opal_cuda_support
+            -x CUDA_HOME -x CUDA_DIR)
+        while IFS= read -r ucx_var; do
+            MPI_RUN+=(-x "$ucx_var")
+        done < <(compgen -v UCX_)
+        "${MPI_RUN[@]}" ./ABEGPU
         RC=$?
         if [ $RC -ne 0 ] && [ "$UCX_TLS" = "$CUDA_IPC_TLS" ]; then
             echo -e "\n\033[33m>>> IPC failed, retrying with cuda_copy...\033[0m"
             export UCX_TLS="$CUDA_NOIPC_TLS"
-            mpirun -np "$TOTAL_PROCS" --hostfile "$HOSTFILE" \
-                -x LD_LIBRARY_PATH -x PATH \
-                ./ABEGPU
+            "${MPI_RUN[@]}" ./ABEGPU
         fi
         rm -f "$HOSTFILE"
     else
-        # Intel MPI: build -hosts string  host1,n1,host2,n2
-        IMPI_HOSTS=""
+        # Intel MPI multi-node: use machinefile with `host:slots` lines.
+        # The previous `-hosts host,n,host,n` was MPICH-style and not valid for
+        # Intel MPI's Hydra launcher, which expects `host:slots` per entry.
+        MACHINEFILE="${NFS_WORKDIR}/machinefile_${SESSION_ID}"
+        > "$MACHINEFILE"
         for i in "${!HOSTS[@]}"; do
-            [ -n "$IMPI_HOSTS" ] && IMPI_HOSTS+=","
-            IMPI_HOSTS+="${HOSTS[$i]},${SLOTS[$i]}"
+            echo "${HOSTS[$i]}:${SLOTS[$i]}" >> "$MACHINEFILE"
         done
-        echo "Intel MPI hosts: $IMPI_HOSTS"
-        mpirun -hosts "$IMPI_HOSTS" -np "$TOTAL_PROCS" ./ABEGPU
+        echo "Intel MPI machinefile ($MACHINEFILE):"
+        cat "$MACHINEFILE"
+        echo
+        mpirun -bootstrap ssh -machinefile "$MACHINEFILE" \
+            -np "$TOTAL_PROCS" -wdir "$WORKDIR" ./ABEGPU
+        rm -f "$MACHINEFILE"
     fi
 
 elif [ "$MODE" == "mps" ]; then
