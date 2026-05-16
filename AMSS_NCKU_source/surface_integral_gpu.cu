@@ -283,22 +283,14 @@ void surface_integral::gpu_surf_MassPAng(
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
 
+    // 7-double Allreduce: result is consumed on host below (h_reductions feeds
+    // scale-mass/scale-ang multiplies). cuda-aware path would round-trip back
+    // to host anyway and adds ~30 µs of rendezvous setup — always host-stage.
     double h_reductions[7] = {0};
-
-#if MPI_CUDA_AWARE
-    // 确保内核计算完成
-    GPUManager::synchronize_stream(this->stream);
-    // CUDA MPI：一次性完成长度为 7 的规约
-    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    // 拷贝结果回 CPU 进行后续系数相乘
-    GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-#else
     double h_reductions_local[7] = {0};
     GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
     MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-#endif
 
     // 最后乘上积分面元权重及常数系数
 #ifdef GaussInt
@@ -1171,19 +1163,14 @@ void surface_integral::gpu_surf_MassPAng(
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
 
+    // 7-double Allreduce — result is consumed on host (Rout scales below).
+    // Host-stage unconditionally; cuda-aware Allreduce here adds ~30 µs of
+    // rendezvous setup for what's a 56-byte payload.
     double h_reductions[7] = {0};
-
-#if MPI_CUDA_AWARE
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, Comm_here);
-    GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-#else
     double h_reductions_local[7] = {0};
     GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
     MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, Comm_here);
-#endif
 
 #ifdef GaussInt
     double scale_mass = rex * rex * dphi * factor;
@@ -1305,19 +1292,14 @@ void surface_integral::gpu_surf_MassPAng(
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
 
+    // 7-double Allreduce — result is consumed on host (Rout scales below).
+    // Host-stage unconditionally; cuda-aware Allreduce here adds ~30 µs of
+    // rendezvous setup for what's a 56-byte payload.
     double h_reductions[7] = {0};
-
-#if MPI_CUDA_AWARE
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-#else
     double h_reductions_local[7] = {0};
     GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
     MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-#endif
 
 #ifdef GaussInt
     double scale_mass = rex * rex * dphi * factor;
