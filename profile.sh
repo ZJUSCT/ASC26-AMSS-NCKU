@@ -110,14 +110,6 @@ setup_mpi_backend() {
                 CUDA_IPC_TLS="self,shm,cuda_ipc,cuda_copy,rc_mlx5,tcp"
                 CUDA_NOIPC_TLS="self,shm,cuda_copy,rc_mlx5,tcp"
                 export UCX_IB_GPU_DIRECT_RDMA="${UCX_IB_GPU_DIRECT_RDMA:-try}"
-                # rcache can mis-invalidate across cudaMalloc/cudaFree pairs;
-                # disable while we validate, can be re-enabled once stable.
-                export UCX_MEMTYPE_CACHE="${UCX_MEMTYPE_CACHE:-n}"
-                # Keep rendezvous fragments on device so large messages
-                # actually hit the GDR path rather than getting staged.
-                export UCX_RNDV_FRAG_MEM_TYPES="${UCX_RNDV_FRAG_MEM_TYPES:-cuda}"
-                # DMABUF-backed registration where available; falls back if not.
-                export UCX_CUDA_COPY_DMABUF="${UCX_CUDA_COPY_DMABUF:-yes}"
             else
                 echo "  AMSS_GDR=0: GDR disabled, using host-staged cuda_copy"
                 CUDA_IPC_TLS="self,shm,cuda_ipc,cuda_copy,rc,tcp"
@@ -125,7 +117,11 @@ setup_mpi_backend() {
                 export UCX_IB_GPU_DIRECT_RDMA="${UCX_IB_GPU_DIRECT_RDMA:-no}"
             fi
         else
-            CUDA_IPC_TLS="self,shm,cuda_copy"
+            # Single-node 2-proc path. cuda_ipc gives direct GPU→GPU PCIe P2P
+            # copy when the hardware supports it (nvidia-smi topo -p2p r → OK).
+            # On nodes where P2P is "NS" (cross-NUMA, etc.), UCX silently falls
+            # back to cuda_copy, so this is safe to leave on.
+            CUDA_IPC_TLS="self,shm,cuda_ipc,cuda_copy"
             CUDA_NOIPC_TLS="self,shm,cuda_copy"
         fi
         export UCX_TLS="${AMSS_NO_IPC:+$CUDA_NOIPC_TLS}"
@@ -437,16 +433,16 @@ elif [ "$MODE" == "mps" ]; then
 
     if [ "$USE_CUDA_MPI" == "1" ]; then
         echo -e "  MPI: [\033[32mHPC-X (OpenMPI)\033[0m]"
-        mpirun -np 2 -x CUDA_MPS_PIPE_DIRECTORY ./ABEGPU
+        mpirun -np 2 -x CUDA_MPS_PIPE_DIRECTORY "${APP_LAUNCHER[@]}" ./ABEGPU
         RC=$?
         if [ $RC -ne 0 ] && [ "$UCX_TLS" = "$CUDA_IPC_TLS" ]; then
             echo -e "\n\033[33m>>> IPC failed, retrying with cuda_copy...\033[0m"
             export UCX_TLS="$CUDA_NOIPC_TLS"
-            mpirun -np 2 -x CUDA_MPS_PIPE_DIRECTORY ./ABEGPU
+            mpirun -np 2 -x CUDA_MPS_PIPE_DIRECTORY "${APP_LAUNCHER[@]}" ./ABEGPU
         fi
     else
         echo -e "  MPI: [\033[34mIntel MPI\033[0m]"
-        mpirun -bootstrap fork -np 2 ./ABEGPU
+        mpirun -bootstrap fork -np 2 "${APP_LAUNCHER[@]}" ./ABEGPU
     fi
 
     echo "Stopping MPS daemon..."
@@ -454,16 +450,40 @@ elif [ "$MODE" == "mps" ]; then
 
 elif [ "$USE_CUDA_MPI" == "1" ]; then
     echo -e "\n>>> [\033[32mCUDA-Aware MPI (HPC-X)\033[0m] Single Node"
-    mpirun -np 2 ./ABEGPU
+    mpirun -np 2 "${APP_LAUNCHER[@]}" ./ABEGPU
     RC=$?
     if [ $RC -ne 0 ] && [ "$UCX_TLS" = "$CUDA_IPC_TLS" ]; then
         echo -e "\n\033[33m>>> IPC failed, retrying with cuda_copy...\033[0m"
         export UCX_TLS="$CUDA_NOIPC_TLS"
-        mpirun -np 2 ./ABEGPU
+        mpirun -np 2 "${APP_LAUNCHER[@]}" ./ABEGPU
     fi
 else
     echo -e "\n>>> [\033[34mIntel MPI (CPU Staging)\033[0m]"
-    mpirun -bootstrap fork -np 1 ./ABEGPU
+    mpirun -bootstrap fork -np 1 "${APP_LAUNCHER[@]}" ./ABEGPU
+fi
+
+# ============== 5. Post-Run MPI Summary ==============
+# When nsys was used, dump per-rank MPI time and a quick communication-share
+# estimate so we don't have to open the GUI to see the headline number.
+if [ -n "$PROFILE_REPORT_DIR" ]; then
+    echo
+    echo -e ">>> [\033[33mnsys summary\033[0m] $PROFILE_REPORT_DIR"
+    shopt -s nullglob
+    REPS=("$PROFILE_REPORT_DIR"/rank_*.nsys-rep)
+    shopt -u nullglob
+    if [ ${#REPS[@]} -eq 0 ]; then
+        echo "  No .nsys-rep files produced — check for nsys errors above."
+    else
+        for rep in "${REPS[@]}"; do
+            echo
+            echo "=== $(basename "$rep") ==="
+            nsys stats --report mpi_event_sum --format table --force-export=true "$rep" 2>&1 \
+                | sed -n '/Time/,$p' | head -25 || true
+        done
+        echo
+        echo "  Full reports: ${PROFILE_REPORT_DIR}/"
+        echo "  Open in GUI:  nsys-ui ${PROFILE_REPORT_DIR}/rank_0.nsys-rep"
+    fi
 fi
 
 # ==================== Profiling Command Archive =================

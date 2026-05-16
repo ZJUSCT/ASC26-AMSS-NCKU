@@ -1034,21 +1034,14 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
 
     GPUManager::getInstance().synchronize_all();
 
-#if MPI_CUDA_AWARE
-    // 3A. CUDA MPI：直接在显存上进行全局 Allreduce
-    double* d_global_sum = GPUManager::getInstance().allocate_comm_buffer<double>(1);
-    MPI_Allreduce(d_local_sum, d_global_sum, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-
-    GPUManager::getInstance().sync_to_cpu(&tvf, d_global_sum, 1);
-    GPUManager::getInstance().free_comm_buffer(d_global_sum, 1);
-#else
-    // 3B. 传统 MPI 回退逻辑
+    // 1-double Allreduce: cuda-aware path adds ~30 µs of comm-buffer alloc +
+    // device-side rendezvous setup for a single double — strictly slower than
+    // staging through host. Always host-stage tiny reductions.
     double h_local_sum = 0.0;
     GPUManager::getInstance().sync_to_cpu(&h_local_sum, d_local_sum, 1);
     GPUManager::getInstance().synchronize_memory();
 
     MPI_Allreduce(&h_local_sum, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-#endif
 
     GPUManager::getInstance().free_comm_buffer(d_local_sum, 1);
     return sqrt(tvf);
