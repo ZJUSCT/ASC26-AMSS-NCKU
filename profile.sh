@@ -116,6 +116,17 @@ setup_mpi_backend() {
                 CUDA_NOIPC_TLS="self,shm,cuda_copy,rc,tcp"
                 export UCX_IB_GPU_DIRECT_RDMA="${UCX_IB_GPU_DIRECT_RDMA:-no}"
             fi
+
+            # Per-host UCX_TLS selection. Some nodes (e.g. a800: H100+A100 across
+            # NUMA) have intra-node P2P "NS" — leaving cuda_ipc in TLS makes UCX
+            # still pick it, then the driver host-bounces every transfer under a
+            # shared lock, costing 0.5s/step. We export both candidate TLS lists
+            # plus a comma-separated AMSS_NOIPC_HOSTS, and the per-rank wrapper
+            # (built below in the launch section) chooses CUDA_NOIPC_TLS on those
+            # hosts and CUDA_IPC_TLS everywhere else.
+            export AMSS_TLS_IPC="$CUDA_IPC_TLS"
+            export AMSS_TLS_NOIPC="$CUDA_NOIPC_TLS"
+            export AMSS_NOIPC_HOSTS="${AMSS_NOIPC_HOSTS:-a800}"
         else
             # Single-node 2-proc path. cuda_ipc gives direct GPU→GPU PCIe P2P
             # copy when the hardware supports it (nvidia-smi topo -p2p r → OK).
@@ -382,31 +393,58 @@ if [ "$MODE" == "multi" ]; then
         cat "$HOSTFILE"
         echo
 
+        # Per-rank wrapper: chooses UCX_TLS based on hostname. Nodes listed in
+        # AMSS_NOIPC_HOSTS (default: a800) get CUDA_NOIPC_TLS — no cuda_ipc —
+        # because their intra-node GPU pair is non-P2P (cross-NUMA / mixed-arch),
+        # which makes UCX's cuda_ipc transport fall back to a host-locked bounce
+        # path that's ~10x slower than just using cuda_copy directly.
+        TLS_WRAPPER="${NFS_WORKDIR}/.tls_wrapper_${SESSION_ID}.sh"
+        cat > "$TLS_WRAPPER" <<'WRAP_EOF'
+#!/bin/bash
+H=$(hostname -s 2>/dev/null || hostname | sed 's/\..*//')
+IFS=',' read -ra _NOIPC <<< "${AMSS_NOIPC_HOSTS:-}"
+_use_noipc=0
+for h in "${_NOIPC[@]}"; do [ "$h" = "$H" ] && _use_noipc=1; done
+if [ "$_use_noipc" = "1" ] && [ -n "${AMSS_TLS_NOIPC:-}" ]; then
+    export UCX_TLS="$AMSS_TLS_NOIPC"
+else
+    export UCX_TLS="${AMSS_TLS_IPC:-$UCX_TLS}"
+fi
+exec "$@"
+WRAP_EOF
+        chmod +x "$TLS_WRAPPER"
+        echo "  TLS wrapper: per-host UCX_TLS (NOIPC on: ${AMSS_NOIPC_HOSTS:-<none>})"
+
         # --prefix: remote ssh login does NOT have HPC-X on PATH, so orted
         #   can't be found without telling mpirun where it lives.
         # --wdir: remote ranks default to $HOME; force them into the staged
         #   /dev/shm dir so ./ABEGPU resolves on every node.
         # -x FOO: forward env vars to remote ranks. LD_LIBRARY_PATH/PATH bring
-        #   the spack+hpcx stack; OMPI_*/CUDA_* configure MPI and CUDA; every
-        #   UCX_* set in this shell is auto-forwarded so transport tuning
-        #   propagates without having to enumerate each knob.
+        #   the spack+hpcx stack; OMPI_*/CUDA_* configure MPI and CUDA. UCX_TLS
+        #   is intentionally NOT forwarded here — the wrapper sets it per host
+        #   from AMSS_TLS_IPC / AMSS_TLS_NOIPC / AMSS_NOIPC_HOSTS.
         MPI_RUN=(mpirun -np "$TOTAL_PROCS" --hostfile "$HOSTFILE"
             --prefix "$MPI_DIR"
             --wdir "$WORKDIR"
             -x LD_LIBRARY_PATH -x PATH
             -x OMPI_MCA_opal_cuda_support
-            -x CUDA_HOME -x CUDA_DIR)
+            -x CUDA_HOME -x CUDA_DIR
+            -x AMSS_TLS_IPC -x AMSS_TLS_NOIPC -x AMSS_NOIPC_HOSTS)
         while IFS= read -r ucx_var; do
+            # Skip UCX_TLS — the wrapper sets it per host. Forward everything else.
+            [ "$ucx_var" = "UCX_TLS" ] && continue
             MPI_RUN+=(-x "$ucx_var")
         done < <(compgen -v UCX_)
-        "${MPI_RUN[@]}" "${APP_LAUNCHER[@]}" ./ABEGPU
+        "${MPI_RUN[@]}" "$TLS_WRAPPER" "${APP_LAUNCHER[@]}" ./ABEGPU
         RC=$?
-        if [ $RC -ne 0 ] && [ "$UCX_TLS" = "$CUDA_IPC_TLS" ]; then
-            echo -e "\n\033[33m>>> IPC failed, retrying with cuda_copy...\033[0m"
-            export UCX_TLS="$CUDA_NOIPC_TLS"
-            "${MPI_RUN[@]}" "${APP_LAUNCHER[@]}" ./ABEGPU
+        if [ $RC -ne 0 ] && [ -n "${AMSS_TLS_IPC:-}" ] && [ "${AMSS_TLS_NOIPC:-}" != "$AMSS_TLS_IPC" ]; then
+            echo -e "\n\033[33m>>> IPC failed, retrying with cuda_copy on every host...\033[0m"
+            # Force NOIPC everywhere by making the wrapper see every host as noipc
+            AMSS_NOIPC_HOSTS_RETRY=$(printf '%s,' "${HOSTS[@]}" | sed 's/,$//')
+            AMSS_NOIPC_HOSTS="$AMSS_NOIPC_HOSTS_RETRY" \
+                "${MPI_RUN[@]}" "$TLS_WRAPPER" "${APP_LAUNCHER[@]}" ./ABEGPU
         fi
-        rm -f "$HOSTFILE"
+        rm -f "$HOSTFILE" "$TLS_WRAPPER"
     else
         # Intel MPI multi-node: use machinefile with `host:slots` lines.
         # The previous `-hosts host,n,host,n` was MPICH-style and not valid for
