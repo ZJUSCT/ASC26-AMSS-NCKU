@@ -951,30 +951,37 @@ bool Parallel::PatList_Interp_Points_GPU(
 
     amss_reduce::allreduce_sum_inplace(h_packed.data(), packed_n, MPI_COMM_WORLD);
 
-    for (int i = 0; i < NN; i++) h_weight[i] = static_cast<int>(h_packed[NN * num_var + i]);
+    // Host-side normalize + found-check: replaces the gpu_normalize_shellf_launch
+    // + d_err_flag D2H + synchronize_stream that previously cost one host stall
+    // per BH-tracking call. Data is already on host after the allreduce, NN is 1
+    // for the BH-tracking caller, so dividing on the host is essentially free.
+    bool success = true;
+    for (int i = 0; i < NN; i++) {
+        int w = static_cast<int>(h_packed[NN * num_var + i]);
+        h_weight[i] = w;
+        if (w <= 0) { success = false; continue; }
+        for (int k = 0; k < num_var; k++)
+            h_packed[k + i * num_var] /= static_cast<double>(w);
+    }
+    if (!success) checkpatchlist(PatL, false);
+
+    // H2D back to device on the same pool stream the caller passed in. Caller's
+    // post-call read of d_Shellf is on memory_stream (sync_to_cpu default) and
+    // is preceded by its own synchronize_memory(), so we record an event on
+    // stream and have memory_stream wait — no host stall, but the cross-stream
+    // dependency is honored.
     GPUManager::getInstance().sync_to_gpu(h_packed.data(), d_Shellf, NN * num_var, stream);
     GPUManager::getInstance().sync_to_gpu(h_weight.data(), d_global_weight, NN, stream);
-
-    int *d_err_flag = GPUManager::getInstance().allocate_device_memory<int>(1, stream);
-    GPUManager::getInstance().memset_device_memory(d_err_flag, 1, stream);
-
-    gpu_normalize_shellf_launch(stream, NN, num_var, d_Shellf, d_global_weight, d_err_flag);
-
-    int h_err_flag = 0;
-    GPUManager::getInstance().sync_to_cpu(&h_err_flag, d_err_flag, 1, stream);
-
-    bool success = true;
-    GPUManager::synchronize_stream(stream);
-
-    if (h_err_flag > 0) {
-        checkpatchlist(PatL, false);
-        success = false;
+    {
+        cudaEvent_t e = GPUManager::getInstance().event_acquire();
+        GPUManager::getInstance().event_record(e, stream);
+        cudaStreamWaitEvent(GPUManager::getInstance().memory_stream(), e, 0);
+        GPUManager::getInstance().event_release(e);
     }
 
     GPUManager::getInstance().free_comm_buffer(d_local_shellf, NN * num_var, stream);
     GPUManager::getInstance().free_comm_buffer(d_local_weight, NN, stream);
     GPUManager::getInstance().free_comm_buffer(d_global_weight, NN, stream);
-    GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
 
     return success;
 }
