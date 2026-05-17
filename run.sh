@@ -70,7 +70,26 @@ setup_mpi_backend() {
         export OMPI_FC=ifx
         export OMPI_MCA_opal_cuda_support=1
         export UCX_LOG_LEVEL=error
-        export UCX_TLS="${UCX_TLS:-self,shm,cuda_copy}"
+
+        # Single-node CUDA path. cuda_ipc gives direct GPU→GPU PCIe P2P copy
+        # when the hardware supports it. When P2P is "NS" — e.g., mixed-arch
+        # H100+A100 on a800 — UCX still selects cuda_ipc but the driver
+        # host-bounces every transfer with a shared lock, costing ~0.5s/step
+        # (measured 15.9s vs 5.8s on a 20-step bench). So probe and only
+        # include cuda_ipc when at least one GPU pair reports OK.
+        CUDA_IPC_TLS="self,shm,cuda_ipc,cuda_copy"
+        CUDA_NOIPC_TLS="self,shm,cuda_copy"
+        if [ -z "${AMSS_NO_IPC:-}" ] && command -v nvidia-smi >/dev/null 2>&1; then
+            if nvidia-smi topo -p2p r 2>/dev/null \
+                | awk '/^ ?GPU[0-9]+/ {for(i=2;i<=NF;i++) if($i=="OK"){found=1; exit}} END{exit !found}'; then
+                export UCX_TLS="${UCX_TLS:-$CUDA_IPC_TLS}"
+            else
+                echo "  P2P unavailable on $(hostname) (no OK pair); disabling cuda_ipc TLS"
+                export UCX_TLS="${UCX_TLS:-$CUDA_NOIPC_TLS}"
+            fi
+        else
+            export UCX_TLS="${UCX_TLS:-$CUDA_NOIPC_TLS}"
+        fi
     else
         spack load "${AMSS_MPI_SPEC}" || exit 1
         export MPI_DIR="${MPI_DIR:-$(spack location -i "${AMSS_MPI_SPEC}")/mpi/2021.18}"
