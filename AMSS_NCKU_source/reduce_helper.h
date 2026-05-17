@@ -83,6 +83,49 @@ void reduce_sum_to_root_inplace(T* buf, int count, int root, MPI_Comm comm) {
     }
 }
 
+// Manual point-to-point broadcast: root sends to every other rank, others receive.
+// Mirrors MPI_Bcast's contract but uses one Send per peer. Worth it at small N for
+// the same reason gather_sum_to_root beats Allreduce — protocol overhead per op
+// dominates the wire cost when message is small and N <= ~4.
+template<typename T>
+void bcast_from_root(T* buf, int count, int root, MPI_Comm comm) {
+    int myrank, cpusize;
+    MPI_Comm_rank(comm, &myrank);
+    MPI_Comm_size(comm, &cpusize);
+    if (cpusize <= 1 || count <= 0) return;
+
+    if (myrank == root) {
+        std::vector<MPI_Request> reqs;
+        reqs.reserve(cpusize - 1);
+        for (int r = 0; r < cpusize; r++) {
+            if (r == root) continue;
+            MPI_Request req;
+            MPI_Isend(buf, count, MPIType<T>::get(), r,
+                      AMSS_REDUCE_TAG, comm, &req);
+            reqs.push_back(req);
+        }
+        MPI_Waitall(static_cast<int>(reqs.size()), reqs.data(),
+                    MPI_STATUSES_IGNORE);
+    } else {
+        MPI_Recv(buf, count, MPIType<T>::get(), root,
+                 AMSS_REDUCE_TAG, comm, MPI_STATUS_IGNORE);
+    }
+}
+
+// Drop-in replacement for `MPI_Allreduce(MPI_IN_PLACE, buf, count, type, MPI_SUM, comm)`
+// when ALL ranks need the result. Runs gather-sum-to-root then bcast-from-root.
+// Two passes through the same protocol overhead is still cheaper than the
+// log-N tree of a real Allreduce when N and message size are small.
+template<typename T>
+void allreduce_sum_inplace(T* buf, int count, MPI_Comm comm) {
+    if (manual_reduce_enabled()) {
+        gather_sum_to_root(buf, count, 0, comm);
+        bcast_from_root(buf, count, 0, comm);
+    } else {
+        MPI_Allreduce(MPI_IN_PLACE, buf, count, MPIType<T>::get(), MPI_SUM, comm);
+    }
+}
+
 } // namespace amss_reduce
 
 #endif // AMSS_REDUCE_HELPER_H
