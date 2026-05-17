@@ -935,16 +935,24 @@ bool Parallel::PatList_Interp_Points_GPU(
     // protocol overhead. Host-stage + manual gather-then-bcast wins regardless
     // of MPI_CUDA_AWARE: cuda-aware MPI adds ~30 µs of comm-buffer alloc and
     // device rendezvous per call on top of the protocol cost.
-    std::vector<double> h_shellf(NN * num_var);
+    //
+    // Pack shellf + weight into one double buffer for a single gather+bcast:
+    // doubles the wire payload (weight goes from int to double) but halves the
+    // protocol-overhead count, which dominates at this message size. Layout:
+    //   [0 .. NN*num_var)              : shellf
+    //   [NN*num_var .. NN*num_var + NN) : weight (cast back to int on unpack)
+    int packed_n = NN * num_var + NN;
+    std::vector<double> h_packed(packed_n);
     std::vector<int>    h_weight(NN);
-    GPUManager::getInstance().sync_to_cpu(h_shellf.data(), d_local_shellf, NN * num_var, stream);
+    GPUManager::getInstance().sync_to_cpu(h_packed.data(), d_local_shellf, NN * num_var, stream);
     GPUManager::getInstance().sync_to_cpu(h_weight.data(), d_local_weight, NN, stream);
     GPUManager::synchronize_stream(stream);
+    for (int i = 0; i < NN; i++) h_packed[NN * num_var + i] = static_cast<double>(h_weight[i]);
 
-    amss_reduce::allreduce_sum_inplace(h_shellf.data(), NN * num_var, MPI_COMM_WORLD);
-    amss_reduce::allreduce_sum_inplace(h_weight.data(), NN, MPI_COMM_WORLD);
+    amss_reduce::allreduce_sum_inplace(h_packed.data(), packed_n, MPI_COMM_WORLD);
 
-    GPUManager::getInstance().sync_to_gpu(h_shellf.data(), d_Shellf, NN * num_var, stream);
+    for (int i = 0; i < NN; i++) h_weight[i] = static_cast<int>(h_packed[NN * num_var + i]);
+    GPUManager::getInstance().sync_to_gpu(h_packed.data(), d_Shellf, NN * num_var, stream);
     GPUManager::getInstance().sync_to_gpu(h_weight.data(), d_global_weight, NN, stream);
 
     int *d_err_flag = GPUManager::getInstance().allocate_device_memory<int>(1, stream);
