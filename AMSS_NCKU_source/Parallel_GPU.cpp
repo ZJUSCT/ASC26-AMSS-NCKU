@@ -929,27 +929,23 @@ bool Parallel::PatList_Interp_Points_GPU(
     int *d_global_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN, stream);
     GPUManager::getInstance().memset_device_memory(d_global_weight, NN, stream);
 
-#if MPI_CUDA_AWARE
-    // CUDA MPI 分支：全在显存上操作
+    // BH-tracking hot path: this function fires per RK4 substage × BH × level
+    // (compute_Porg_rhs descent), and the message is tiny — NN=1, num_var=3 →
+    // 3 doubles + 1 int per Allreduce, sub-µs of wire time vs ~100 µs of MPI
+    // protocol overhead. Host-stage + manual gather-then-bcast wins regardless
+    // of MPI_CUDA_AWARE: cuda-aware MPI adds ~30 µs of comm-buffer alloc and
+    // device rendezvous per call on top of the protocol cost.
+    std::vector<double> h_shellf(NN * num_var);
+    std::vector<int>    h_weight(NN);
+    GPUManager::getInstance().sync_to_cpu(h_shellf.data(), d_local_shellf, NN * num_var, stream);
+    GPUManager::getInstance().sync_to_cpu(h_weight.data(), d_local_weight, NN, stream);
     GPUManager::synchronize_stream(stream);
-    MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(d_local_weight, d_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-#else
-    // 传统 MPI 分支：涉及大量 Host 数组声明与 CPU 拷贝
-    double *h_local_shellf = new double[NN * num_var];
-    int    *h_local_weight = new int[NN];
-    GPUManager::getInstance().sync_to_cpu(h_local_shellf, d_local_shellf, NN * num_var, stream);
-    GPUManager::getInstance().sync_to_cpu(h_local_weight, d_local_weight, NN, stream);
 
-    double *h_global_shellf = new double[NN * num_var];
-    int    *h_global_weight = new int[NN];
-    GPUManager::synchronize_stream(stream);
-    MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_local_weight, h_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    amss_reduce::allreduce_sum_inplace(h_shellf.data(), NN * num_var, MPI_COMM_WORLD);
+    amss_reduce::allreduce_sum_inplace(h_weight.data(), NN, MPI_COMM_WORLD);
 
-    GPUManager::getInstance().sync_to_gpu(h_global_shellf, d_Shellf, NN * num_var, stream);
-    GPUManager::getInstance().sync_to_gpu(h_global_weight, d_global_weight, NN, stream);
-#endif
+    GPUManager::getInstance().sync_to_gpu(h_shellf.data(), d_Shellf, NN * num_var, stream);
+    GPUManager::getInstance().sync_to_gpu(h_weight.data(), d_global_weight, NN, stream);
 
     int *d_err_flag = GPUManager::getInstance().allocate_device_memory<int>(1, stream);
     GPUManager::getInstance().memset_device_memory(d_err_flag, 1, stream);
@@ -966,14 +962,6 @@ bool Parallel::PatList_Interp_Points_GPU(
         checkpatchlist(PatL, false);
         success = false;
     }
-
-#if !MPI_CUDA_AWARE
-    // 只有在非 CUDA MPI 下才需要释放这些 Host 数组
-    delete[] h_local_shellf; 
-    delete[] h_local_weight;
-    delete[] h_global_shellf; 
-    delete[] h_global_weight;
-#endif
 
     GPUManager::getInstance().free_comm_buffer(d_local_shellf, NN * num_var, stream);
     GPUManager::getInstance().free_comm_buffer(d_local_weight, NN, stream);
