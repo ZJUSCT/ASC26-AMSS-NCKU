@@ -10,6 +10,7 @@
 #include "MPatch.h"
 #include "helper.h"
 #include "gpu_info.h"
+#include "reduce_helper.h"
 
 #include <vector>
 
@@ -1161,11 +1162,17 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
     // 1-double Allreduce: cuda-aware path adds ~30 µs of comm-buffer alloc +
     // device-side rendezvous setup for a single double — strictly slower than
     // staging through host. Always host-stage tiny reductions.
+    //
+    // Only rank 0 ever reads the returned ConV[] (writefile gates on I_Print),
+    // so use sum-to-root: non-root ranks return their local partial — value is
+    // junk on them, but no caller looks. Saves the Allreduce all-ranks-result
+    // overhead at small N.
     double h_local_sum = 0.0;
     GPUManager::getInstance().sync_to_cpu(&h_local_sum, d_local_sum, 1);
     GPUManager::getInstance().synchronize_memory();
 
-    MPI_Allreduce(&h_local_sum, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    tvf = h_local_sum;
+    amss_reduce::reduce_sum_to_root_inplace(&tvf, 1, 0, MPI_COMM_WORLD);
 
     GPUManager::getInstance().free_comm_buffer(d_local_sum, 1);
     return sqrt(tvf);

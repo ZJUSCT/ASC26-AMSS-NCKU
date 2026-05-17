@@ -1,5 +1,6 @@
 
 #include "perf.h"
+#include "reduce_helper.h"
 
 // initialize staic members
 size_t perf::mem_peak = 0;
@@ -91,10 +92,14 @@ size_t perf::MemoryUsage(size_t *current_min, size_t *current_avg, size_t *curre
 {
     sample_mem_usage(0);
 
-    double a[2][3], b[2][3];
-    a[0][0] = a[0][1] = a[0][2] = mem_current;
-    a[1][0] = a[1][1] = a[1][2] = mem_peak;
-    MPI_Allreduce(a, b, 6, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    // Only rank 0 prints the result, so use sum-to-root. The min/max columns
+    // are intentionally also summed (existing behavior — values match across
+    // ranks before summing, so each output is nprocs*value; only avg gets the
+    // /nprocs).
+    double b[2][3];
+    b[0][0] = b[0][1] = b[0][2] = mem_current;
+    b[1][0] = b[1][1] = b[1][2] = mem_peak;
+    amss_reduce::reduce_sum_to_root_inplace(&b[0][0], 6, 0, MPI_COMM_WORLD);
     b[0][1] /= nprocs;
     b[1][1] /= nprocs;
 
