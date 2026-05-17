@@ -11,9 +11,12 @@
 #include "helper.h"
 #include "gpu_info.h"
 
+#include <vector>
+
 int Parallel::gpu_data_packer(
     double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
-    MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry
+    MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry,
+    std::vector<cudaStream_t>* out_streams
 ) { // Fused version
     int myrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -28,6 +31,16 @@ int Parallel::gpu_data_packer(
     int size_out = 0;
 
     if (!src || !dst) return size_out;
+
+    // If the caller passed out_streams, accumulate the Block streams we launch
+    // kernels on (with simple dedup). Caller then host_waits each stream once,
+    // avoiding cudaEventRecord on the legacy default stream (which would
+    // implicitly synchronize all streams on every call).
+    auto track_stream = [&](cudaStream_t kstream) {
+        if (!out_streams) return;
+        for (auto s : *out_streams) if (s == kstream) return;
+        out_streams->push_back(kstream);
+    };
 
     MyList<var> *varls, *varld;
 
@@ -175,8 +188,14 @@ int Parallel::gpu_data_packer(
                             dst->data->Bg->mark_gpu_modified(fused_dst_sgfn[v]);
                         }
                     }
+
+                    // Record which Block stream this fused batch was launched on so
+                    // the caller can host_wait it directly (instead of going through
+                    // a default-stream record that would implicitly sync all streams).
+                    track_stream((dir == PACK) ? src->data->Bg->stream
+                                               : dst->data->Bg->stream);
                 }
-                
+
                 // 统一累加 size_out，保证下一次循环的起始指针完全正确
                 int single_var_size = dst->data->shape[0] * dst->data->shape[1] * dst->data->shape[2];
                 size_out += single_var_size * fused_vars.num_vars;
@@ -226,67 +245,58 @@ void Parallel::gpu_transfer(
     // Phase 1.5: Ensure all async memsets complete on memory_stream before PACK kernels start
     GPUManager::getInstance().synchronize_memory();
 
-    // Phase 2: All PACK — collect per-peer events instead of device-wide sync
-    cudaEvent_t *pack_done = new cudaEvent_t[cpusize];
-    for (int node = 0; node < cpusize; node++) pack_done[node] = nullptr;
-
+    // Phase 2: PACK on each src Block stream. Track which Block streams were
+    // touched so we can host_wait only those streams below — not the whole device.
+    std::vector<cudaStream_t> pack_streams;
+    pack_streams.reserve(8);
     for (int node = 0; node < cpusize; node++) {
         if (node == myrank) {
-            if (recv_len[node] > 0) {
-                gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-                pack_done[node] = GPUManager::getInstance().event_acquire();
-                // Record on default stream (stream 0) — self-copy PACK is on stream 0
-                GPUManager::getInstance().event_record(pack_done[node], 0);
-            }
+            if (recv_len[node] > 0)
+                gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK,
+                                VarList1, VarList2, Symmetry, &pack_streams);
         } else {
-            if (send_len[node] > 0) {
-                gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-                pack_done[node] = GPUManager::getInstance().event_acquire();
-                GPUManager::getInstance().event_record(pack_done[node], 0);
-            }
+            if (send_len[node] > 0)
+                gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK,
+                                VarList1, VarList2, Symmetry, &pack_streams);
         }
     }
 
-    // Phase 3: replaced by per-peer events — no synchronize_all()
+    // Phase 3: host-wait every Block stream actually used by PACK. This replaces
+    // the old cudaEventRecord(.,0) per-peer pattern (which silently triggered a
+    // full implicit device sync on every record) with a targeted per-stream sync.
+    for (auto s : pack_streams) cudaStreamSynchronize(s);
 
-    // Phase 4: MPI communication — post Irecv first, then Isend after per-peer event
+    // Phase 4: MPI communication — Irecv first to let UCX rendezvous early.
     MPI_Request *reqs = new MPI_Request[2 * cpusize];
     MPI_Status *stats = new MPI_Status[2 * cpusize];
     int req_no = 0;
 
-    // Post all Irecv first (no PACK dependency)
     for (int node = 0; node < cpusize; node++) {
         if (node != myrank && recv_len[node] > 0)
             MPI_Irecv((void *)rec_data_d[node], recv_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
     }
-    // Post Isend after waiting for this peer's PACK to finish
     for (int node = 0; node < cpusize; node++) {
-        if (node != myrank && send_len[node] > 0) {
-            if (pack_done[node])
-                GPUManager::getInstance().event_host_wait(pack_done[node]);
+        if (node != myrank && send_len[node] > 0)
             MPI_Isend((void *)send_data_d[node], send_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
-        }
     }
     MPI_Waitall(req_no, reqs, stats);
 
-    // Phase 5: All UNPACK
+    // Phase 5: All UNPACK on dst Block streams. Track them for the targeted sync.
+    std::vector<cudaStream_t> unpack_streams;
+    unpack_streams.reserve(8);
     for (int node = 0; node < cpusize; node++) {
-        if (node == myrank) {
-            // Self-copy: PACK wrote to rec_data_d[myrank], now UNPACK to dst[myrank]
-            if (rec_data_d[node])
-                gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
-        } else {
-            if (rec_data_d[node])
-                gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
-        }
+        if (rec_data_d[node])
+            gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK,
+                            VarList1, VarList2, Symmetry, &unpack_streams);
     }
 
-    // Phase 6: Sync + cleanup
-    GPUManager::getInstance().synchronize_all();
+    // Phase 6: host-wait every Block stream UNPACK was launched on, then free
+    // buffers. Targeted per-stream sync — no full-device barrier.
+    for (auto s : unpack_streams) cudaStreamSynchronize(s);
+
     for (int node = 0; node < cpusize; node++) {
         if (send_data_d[node]) GPUManager::getInstance().free_comm_buffer(send_data_d[node]);
         if (rec_data_d[node]) GPUManager::getInstance().free_comm_buffer(rec_data_d[node]);
-        if (pack_done[node]) GPUManager::getInstance().event_release(pack_done[node]);
     }
 
     delete[] reqs;
@@ -295,7 +305,6 @@ void Parallel::gpu_transfer(
     delete[] rec_data_d;
     delete[] send_len;
     delete[] recv_len;
-    delete[] pack_done;
 }
 #else
 void Parallel::gpu_transfer(
@@ -341,33 +350,26 @@ void Parallel::gpu_transfer(
     // Phase 1.5: Ensure all async allocations complete on memory_stream before PACK kernels start
     GPUManager::getInstance().synchronize_memory();
 
-    // Phase 2: All PACK kernels + per-peer events
-    cudaEvent_t *pack_done = new cudaEvent_t[cpusize];
-    for (int node = 0; node < cpusize; node++) pack_done[node] = nullptr;
-
+    // Phase 2: PACK on each src Block stream, tracking which streams were touched.
+    std::vector<cudaStream_t> pack_streams;
+    pack_streams.reserve(8);
     for (int node = 0; node < cpusize; node++) {
         if (node == myrank) {
-            if (recv_len[node] > 0) {
-                gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-                pack_done[node] = GPUManager::getInstance().event_acquire();
-                GPUManager::getInstance().event_record(pack_done[node], 0);
-            }
+            if (recv_len[node] > 0)
+                gpu_data_packer(rec_data_d[node], src[myrank], dst[myrank], node, PACK,
+                                VarList1, VarList2, Symmetry, &pack_streams);
         } else {
-            if (send_len[node] > 0) {
-                gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-                pack_done[node] = GPUManager::getInstance().event_acquire();
-                GPUManager::getInstance().event_record(pack_done[node], 0);
-            }
+            if (send_len[node] > 0)
+                gpu_data_packer(send_data_d[node], src[myrank], dst[myrank], node, PACK,
+                                VarList1, VarList2, Symmetry, &pack_streams);
         }
     }
 
-    // Phase 3: Per-peer D2H — wait each peer's PACK, then copy
+    // Phase 3: targeted per-stream sync, then D2H copies.
+    for (auto s : pack_streams) cudaStreamSynchronize(s);
     for (int node = 0; node < cpusize; node++) {
-        if (node != myrank && send_len[node] > 0) {
-            if (pack_done[node])
-                GPUManager::getInstance().event_host_wait(pack_done[node]);
+        if (node != myrank && send_len[node] > 0)
             GPUManager::getInstance().sync_to_cpu(send_data_h[node], send_data_d[node], send_len[node]);
-        }
     }
     GPUManager::getInstance().synchronize_memory();
 
@@ -392,25 +394,29 @@ void Parallel::gpu_transfer(
     }
     GPUManager::getInstance().synchronize_memory();
 
-    // Phase 6: All UNPACK kernels
+    // Phase 6: All UNPACK kernels on dst Block streams, tracking streams used.
+    std::vector<cudaStream_t> unpack_streams;
+    unpack_streams.reserve(8);
     for (int node = 0; node < cpusize; node++) {
         if (node == myrank) {
             if (rec_data_d[node])
-                gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+                gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK,
+                                VarList1, VarList2, Symmetry, &unpack_streams);
         } else {
             if (rec_data_h[node])
-                gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
+                gpu_data_packer(rec_data_d[node], src[node], dst[node], node, UNPACK,
+                                VarList1, VarList2, Symmetry, &unpack_streams);
         }
     }
 
-    // Phase 7: Sync + cleanup
-    GPUManager::getInstance().synchronize_all();
+    // Phase 7: targeted per-stream sync for UNPACK, then free buffers.
+    for (auto s : unpack_streams) cudaStreamSynchronize(s);
+
     for (int node = 0; node < cpusize; node++) {
         if (send_data_d[node]) GPUManager::getInstance().free_device_memory(send_data_d[node]);
         if (rec_data_d[node]) GPUManager::getInstance().free_device_memory(rec_data_d[node]);
         if (send_data_h[node]) delete[] send_data_h[node];
         if (rec_data_h[node]) delete[] rec_data_h[node];
-        if (pack_done[node]) GPUManager::getInstance().event_release(pack_done[node]);
     }
 
     delete[] reqs;
@@ -421,7 +427,6 @@ void Parallel::gpu_transfer(
     delete[] rec_data_h;
     delete[] send_len;
     delete[] recv_len;
-    delete[] pack_done;
 }
 #endif
 
@@ -611,6 +616,66 @@ void Parallel::OutBdLow2Hi_GPU(
     delete[] src;
     delete[] transfer_src;
     delete[] transfer_dst;
+}
+
+// List-level OutBdLow2Hi_GPU: fuse N_c × N_f single-Patch fanout into a
+// single gpu_transfer call by concatenating the per-(Patc, Patf) transfer plans.
+//
+// Per-pair build_owned_gsl4(Patc, node, Symmetry) / build_buffer_gsl(Patf) /
+// build_gstl produce the same transfer pairs as the original double loop;
+// only the MPI exchange is collapsed. Different fine Patches' buffer regions
+// don't overlap, so this is geometrically equivalent to the original.
+void Parallel::OutBdLow2Hi_GPU(
+    MyList<Patch> *PatcL, MyList<Patch> *PatfL,
+    MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /* target */,
+    int Symmetry
+) {
+    if (!PatcL || !PatfL) return;
+    if (PatcL->data->lev >= PatfL->data->lev) {
+        cout << "Parallel::OutBdLow2Hi: meet requst of Prolong from lev#" << PatfL->data->lev
+             << " to lev#" << PatcL->data->lev << endl;
+        MPI_Abort(MPI_COMM_WORLD, 1);
+    }
+
+    int cpusize;
+    MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
+
+    MyList<Parallel::gridseg> **all_xfer_src = new MyList<Parallel::gridseg>*[cpusize];
+    MyList<Parallel::gridseg> **all_xfer_dst = new MyList<Parallel::gridseg>*[cpusize];
+    for (int node = 0; node < cpusize; node++) {
+        all_xfer_src[node] = nullptr;
+        all_xfer_dst[node] = nullptr;
+    }
+
+    MyList<Patch> *Ppc = PatcL;
+    while (Ppc) {
+        MyList<Patch> *Pp = PatfL;
+        while (Pp) {
+            MyList<Parallel::gridseg> *dst_pp = build_buffer_gsl(Pp->data); // buffer region of fine Patch
+            for (int node = 0; node < cpusize; node++) {
+                MyList<Parallel::gridseg> *src_pp = build_owned_gsl4(Ppc->data, node, Symmetry);
+                MyList<Parallel::gridseg> *xs = nullptr, *xd = nullptr;
+                build_gstl(src_pp, dst_pp, &xs, &xd);
+                if (all_xfer_src[node]) all_xfer_src[node]->catList(xs);
+                else                     all_xfer_src[node] = xs;
+                if (all_xfer_dst[node]) all_xfer_dst[node]->catList(xd);
+                else                     all_xfer_dst[node] = xd;
+                if (src_pp) src_pp->destroyList();
+            }
+            if (dst_pp) dst_pp->destroyList();
+            Pp = Pp->next;
+        }
+        Ppc = Ppc->next;
+    }
+
+    gpu_transfer(all_xfer_src, all_xfer_dst, VarList1, VarList2, Symmetry);
+
+    for (int node = 0; node < cpusize; node++) {
+        if (all_xfer_src[node]) all_xfer_src[node]->destroyList();
+        if (all_xfer_dst[node]) all_xfer_dst[node]->destroyList();
+    }
+    delete[] all_xfer_src;
+    delete[] all_xfer_dst;
 }
 
 void Parallel::gpu_prepare_inter_time_level(

@@ -49,6 +49,11 @@ public:
     void event_host_wait(cudaEvent_t e);
 
     cudaStream_t get_stream();
+    // Internal memory-stream — used by allocate/memset and as a join point for
+    // cross-stream rendezvous in gpu_transfer. Returned to callers so they can
+    // post cudaStreamWaitEvent / cudaEventRecord against a non-default stream
+    // (avoids the legacy default-stream's implicit cross-stream sync).
+    cudaStream_t memory_stream() const;
     void synchronize_all();
     void synchronize_pool();
     void synchronize_memory();

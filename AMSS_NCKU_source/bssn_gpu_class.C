@@ -4469,29 +4469,12 @@ void bssn_class::RestrictProlong(
             }
             Parallel::Restrict_GPU(GH->PatL[lev - 1], GH->PatL[lev], SL, SynchList_pre, Symmetry);
             Parallel::Sync_GPU(GH->PatL[lev - 1], SynchList_pre, Symmetry);
-            Ppc = GH->PatL[lev - 1];
-            while (Ppc) {
-                Pp = GH->PatL[lev];
-                while (Pp) {
-                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, SynchList_pre, SL, Symmetry);
-                    Pp = Pp->next;
-                }
-                Ppc = Ppc->next;
-            }
+            Parallel::OutBdLow2Hi_GPU(GH->PatL[lev - 1], GH->PatL[lev], SynchList_pre, SL, Symmetry);
         }
         else { // no time refinement levels and for all same time levels
             Parallel::Restrict_GPU(GH->PatL[lev - 1], GH->PatL[lev], SL, SL, Symmetry);
             Parallel::Sync_GPU(GH->PatL[lev - 1], SL, Symmetry);
-
-            Ppc = GH->PatL[lev - 1];
-            while (Ppc) {
-                Pp = GH->PatL[lev];
-                while (Pp) {
-                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, SL, SL, Symmetry);
-                    Pp = Pp->next;
-                }
-                Ppc = Ppc->next;
-            }
+            Parallel::OutBdLow2Hi_GPU(GH->PatL[lev - 1], GH->PatL[lev], SL, SL, Symmetry);
         }
         Parallel::Sync_GPU(GH->PatL[lev], SL, Symmetry);
     }
@@ -4648,17 +4631,7 @@ void bssn_class::RestrictProlong(int lev, int YN, bool BB)
 
             Parallel::Sync_GPU(GH->PatL[lev - 1], SynchList_pre, Symmetry);
 
-            Ppc = GH->PatL[lev - 1];
-            while (Ppc)
-            {
-                Pp = GH->PatL[lev];
-                while (Pp)
-                {
-                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, SynchList_pre, SynchList_cor, Symmetry);
-                    Pp = Pp->next;
-                }
-                Ppc = Ppc->next;
-            }
+            Parallel::OutBdLow2Hi_GPU(GH->PatL[lev - 1], GH->PatL[lev], SynchList_pre, SynchList_cor, Symmetry);
         }
         else // no time refinement levels and for all same time levels
         {
@@ -4668,17 +4641,7 @@ void bssn_class::RestrictProlong(int lev, int YN, bool BB)
 
             Parallel::Sync_GPU(GH->PatL[lev - 1], StateList, Symmetry);
 
-            Ppc = GH->PatL[lev - 1];
-            while (Ppc)
-            {
-                Pp = GH->PatL[lev];
-                while (Pp)
-                {
-                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, StateList, SynchList_cor, Symmetry);
-                    Pp = Pp->next;
-                }
-                Ppc = Ppc->next;
-            }
+            Parallel::OutBdLow2Hi_GPU(GH->PatL[lev - 1], GH->PatL[lev], StateList, SynchList_cor, Symmetry);
         }
 
         Parallel::Sync_GPU(GH->PatL[lev], SynchList_cor, Symmetry);

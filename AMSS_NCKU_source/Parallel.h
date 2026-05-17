@@ -10,6 +10,7 @@
 #include <string>
 #include <cmath>
 #include <new>
+#include <vector>
 using namespace std;
 
 #include "Parallel_bam.h"
@@ -72,9 +73,14 @@ namespace Parallel
     int data_packer(double *data, MyList<gridseg> *src, MyList<gridseg> *dst, int rank_in, int dir,
                                     MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry);
 #ifdef USE_GPU
+    // out_streams (optional): if non-null, on return contains the set of Block streams
+    // each fused kernel batch was launched on. The caller can then host_wait each
+    // unique stream directly — avoiding cudaEventRecord on the legacy default stream
+    // (which would implicitly synchronize the whole device every call).
     int gpu_data_packer(
         double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
-        MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry
+        MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry,
+        std::vector<cudaStream_t>* out_streams = nullptr
     );
 #endif /* USE_GPU */
     void transfer(MyList<gridseg> **src, MyList<gridseg> **dst,
@@ -104,6 +110,16 @@ namespace Parallel
 #ifdef USE_GPU
     void OutBdLow2Hi_GPU(
         Patch *Patc, Patch *Patf,
+        MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /* target */,
+        int Symmetry
+    );
+    // List-level overload: fuses the N_c × N_f single-Patch fanout into a single
+    // gpu_transfer call by concatenating each (Patc, Patf) pair's transfer plan
+    // (build_owned_gsl4 / build_buffer_gsl per pair, build_gstl, catList).
+    // Semantically equivalent — every transfer pair is identical to what the
+    // single-Patch path would produce — but a level-pair only crosses MPI once.
+    void OutBdLow2Hi_GPU(
+        MyList<Patch> *PatcL, MyList<Patch> *PatfL,
         MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /* target */,
         int Symmetry
     );
