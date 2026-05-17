@@ -369,6 +369,10 @@ void GPUManager::synchronize_memory() {
     CUDA_CHECK(cudaStreamSynchronize(pimpl->memory_stream));
 }
 
+cudaStream_t GPUManager::memory_stream() const {
+    return pimpl->memory_stream;
+}
+
 void GPUManager::synchronize_all() {
     CUDA_CHECK(cudaDeviceSynchronize());
 }
