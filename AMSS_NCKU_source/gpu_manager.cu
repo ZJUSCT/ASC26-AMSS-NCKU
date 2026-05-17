@@ -227,6 +227,29 @@ struct GPUManager::Impl {
         comm_free_lists.clear();
         comm_total_pooled_bytes = 0;
     }
+
+    // --- Event pool ---
+    std::vector<cudaEvent_t> event_pool;
+
+    cudaEvent_t event_acquire_impl() {
+        if (!event_pool.empty()) {
+            cudaEvent_t e = event_pool.back();
+            event_pool.pop_back();
+            return e;
+        }
+        cudaEvent_t e;
+        CUDA_CHECK(cudaEventCreateWithFlags(&e, cudaEventDisableTiming));
+        return e;
+    }
+
+    void event_release_impl(cudaEvent_t e) {
+        if (e) event_pool.push_back(e);
+    }
+
+    void event_pool_drain_all() {
+        for (auto e : event_pool) cudaEventDestroy(e);
+        event_pool.clear();
+    }
 };
 
 // 单例获取
@@ -251,6 +274,7 @@ GPUManager::GPUManager() : pimpl(new Impl()) {
 GPUManager::~GPUManager() {
     pimpl->pool_drain_all();
     pimpl->comm_pool_drain_all();
+    pimpl->event_pool_drain_all();
     // Free any buffers still in use (all GPU work should be done at this point)
     cudaDeviceSynchronize();
     for (auto& kv : pimpl->in_use) {
@@ -444,4 +468,20 @@ void GPUManager::pack_to_pad(const double* src, double* dst, int shape[3], int s
         shape[0], shape[1], shape[2],
         shape_pad[0], shape_pad[1]
     );
+}
+
+cudaEvent_t GPUManager::event_acquire() {
+    return pimpl->event_acquire_impl();
+}
+
+void GPUManager::event_release(cudaEvent_t e) {
+    pimpl->event_release_impl(e);
+}
+
+void GPUManager::event_record(cudaEvent_t e, cudaStream_t stream) {
+    CUDA_CHECK(cudaEventRecord(e, stream));
+}
+
+void GPUManager::event_host_wait(cudaEvent_t e) {
+    CUDA_CHECK(cudaEventSynchronize(e));
 }

@@ -43,6 +43,11 @@ public:
     void unpack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream = 0);
     void pack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream = 0);
 
+    cudaEvent_t event_acquire();
+    void event_release(cudaEvent_t e);
+    void event_record(cudaEvent_t e, cudaStream_t stream);
+    void event_host_wait(cudaEvent_t e);
+
     cudaStream_t get_stream();
     void synchronize_all();
     void synchronize_pool();

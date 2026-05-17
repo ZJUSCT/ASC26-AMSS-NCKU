@@ -23,6 +23,7 @@ using namespace std;
 #include "Parallel.h"
 #include "bssn_class.h"
 #include "bssn_rhs.h"
+#include "mpi_error_batch.h"
 #include "initial_puncture.h"
 #include "enforce_algebra.h"
 #include "rungekutta4_rout.h"
@@ -3162,7 +3163,7 @@ void bssn_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -3320,7 +3321,7 @@ void bssn_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
 
   if (ERROR)
@@ -3532,7 +3533,7 @@ void bssn_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
     }
 
     if (ERROR)
@@ -3689,7 +3690,7 @@ void bssn_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
     }
     if (ERROR)
     {
@@ -4038,7 +4039,7 @@ void bssn_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -4194,7 +4195,7 @@ void bssn_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -4390,7 +4391,7 @@ void bssn_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
     }
     if (ERROR)
     {
@@ -4546,7 +4547,7 @@ void bssn_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
     }
     if (ERROR)
     {
@@ -4947,7 +4948,7 @@ void bssn_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, GH->Commlev[lev]);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -5144,7 +5145,7 @@ void bssn_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, GH->Commlev[lev]);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
     }
     if (ERROR)
     {
@@ -5451,7 +5452,7 @@ void bssn_class::SHStep()
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
 
   if (ERROR)
@@ -5625,7 +5626,7 @@ void bssn_class::SHStep()
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
     }
     if (ERROR)
     {
