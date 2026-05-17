@@ -373,6 +373,16 @@ cudaStream_t GPUManager::memory_stream() const {
     return pimpl->memory_stream;
 }
 
+void GPUManager::fence_pool_after_memory() {
+    // Record one event capturing memory_stream's current queue, then have every
+    // pool stream cudaStreamWaitEvent it. No host block.
+    cudaEvent_t e = pimpl->event_acquire_impl();
+    CUDA_CHECK(cudaEventRecord(e, pimpl->memory_stream));
+    for (int i = 0; i < Impl::NUM_STREAMS; ++i)
+        CUDA_CHECK(cudaStreamWaitEvent(pimpl->stream_pool[i], e, 0));
+    pimpl->event_release_impl(e);  // waitEvent ops already captured e's state
+}
+
 void GPUManager::synchronize_all() {
     CUDA_CHECK(cudaDeviceSynchronize());
 }

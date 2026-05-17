@@ -57,6 +57,12 @@ public:
     void synchronize_all();
     void synchronize_pool();
     void synchronize_memory();
+    // Device-side fence: record an event on memory_stream and have every pool
+    // stream cudaStreamWaitEvent it. Equivalent to synchronize_memory() in terms
+    // of ordering (subsequent kernels on pool streams see all enqueued memory_stream
+    // work) but does NOT block the host, so the host can race ahead and queue more
+    // work. Use this where the host doesn't actually need to know the work is done.
+    void fence_pool_after_memory();
     static void synchronize_stream(cudaStream_t stream);
     void drain_buffer_pool();
     void set_buffer_pool_cap(size_t bytes);

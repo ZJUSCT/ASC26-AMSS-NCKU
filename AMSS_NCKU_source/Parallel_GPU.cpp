@@ -242,8 +242,12 @@ void Parallel::gpu_transfer(
         }
     }
 
-    // Phase 1.5: Ensure all async memsets complete on memory_stream before PACK kernels start
-    GPUManager::getInstance().synchronize_memory();
+    // Phase 1.5: device-side fence — make every pool stream wait for memory_stream's
+    // outstanding work (the cudaMemsetAsync from the comm-buffer pool acquires) before
+    // any new kernel they launch. host_wait is not required: the PACK kernels we're
+    // about to launch on Block streams will see the buffers as fully memset because
+    // the waitEvent we just enqueued precedes them.
+    GPUManager::getInstance().fence_pool_after_memory();
 
     // Phase 2: PACK on each src Block stream. Track which Block streams were
     // touched so we can host_wait only those streams below — not the whole device.
