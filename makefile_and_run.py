@@ -117,12 +117,22 @@ def run_ABE():
     print(                                                      )
 
     ## Define the command to run; cast other values to strings as needed
-    
+
+    # Forward heterogeneous-GPU weighted-partition env vars to MPI ranks. For
+    # single-node Open MPI / Intel MPI these inherit through subprocess shell,
+    # but multi-node mpirun needs explicit -x exports. Empty -x of an unset
+    # variable is a no-op (UNSET via -x simply propagates the empty value).
+    weighted_env_flags = " ".join(
+        "-x " + v for v in ("AMSS_RANK_WEIGHTS", "AMSS_WEIGHTED_PARTITION", "AMSS_FORCE_1D")
+        if v in os.environ
+    )
+    mpi_extra = (" " + weighted_env_flags) if weighted_env_flags else ""
+
     if (input_data.GPU_Calculation == "no"):
-        mpi_command         = "mpirun -np " + str(input_data.MPI_processes) + " ./ABE"
+        mpi_command         = "mpirun -np " + str(input_data.MPI_processes) + mpi_extra + " ./ABE"
         mpi_command_outfile = "ABE_out.log"
     elif (input_data.GPU_Calculation == "yes"):
-        mpi_command         = "mpirun -np " + str(input_data.MPI_processes) + " ./ABEGPU"
+        mpi_command         = "mpirun -np " + str(input_data.MPI_processes) + mpi_extra + " ./ABEGPU"
         mpi_command_outfile = "ABEGPU_out.log"
  
     ## Execute the MPI command and stream output
