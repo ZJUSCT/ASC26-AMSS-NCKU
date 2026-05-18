@@ -19,6 +19,10 @@
 #  Environment overrides:
 #    AMSS_HOSTS=m602:1,m603:1   Default host spec for multi mode
 #    AMSS_NO_NVME=1             Skip NVMe staging, use NFS directly
+#    AMSS_RANK_WEIGHTS="1.5,1.0"  Per-rank partition weights (heterogeneous GPU). e.g.
+#                                  H100+A100 try 1.314 (hw probe), measured 1.22, or 1.5-2 for stronger tilt.
+#    AMSS_WEIGHTED_PARTITION=0  Disable weighted partition entirely (default 1).
+#    AMSS_FORCE_1D=0            Disable nxyz=(cpusize,1,1) override (default 1).
 # ============================================================
 
 # ---- Cluster defaults (edit here for your environment) ----
@@ -334,6 +338,8 @@ ulimit -s unlimited
 
 cd "$WORKDIR" || exit
 
+mkdir -p binary_output
+
 TS=$(date +"%Y%m%d_%H%M%S")
 echo "Starting profile run in $WORKDIR ..."
 
@@ -372,8 +378,42 @@ case "${AMSS_PROFILE:-}" in
             --stats=false
             -o "${PROFILE_REPORT_DIR}/rank_%q{OMPI_COMM_WORLD_RANK}")
         ;;
+    vtune|vtune-hotspots|vtune-mpi)
+        if ! command -v vtune >/dev/null 2>&1; then
+            echo "Error: AMSS_PROFILE=${AMSS_PROFILE} but 'vtune' is not on PATH."
+            echo "       Ensure VTune is loaded (spack load ${AMSS_VTUNE_SPEC})."
+            exit 1
+        fi
+        PROFILE_REPORT_DIR="${NFS_WORKDIR}/profile/vtune_${MODE}_${TS}"
+        mkdir -p "$PROFILE_REPORT_DIR"
+        # VTune appends ".<host>.<rank>" to -r when run under mpirun with -trace-mpi,
+        # so per-rank dirs end up as ${PROFILE_REPORT_DIR}/rank.<host>.<rank>.
+        # Note: -trace-mpi has full ITAC fidelity only on Intel MPI. With OpenMPI/HPC-X
+        # (CUDA backend) it falls back to basic PMPI counters — function counts but
+        # no message-size or wait-time breakdown.
+        if [ "$USE_CUDA_MPI" == "1" ]; then
+            echo -e ">>> Profiler: [\033[33mvtune\033[0m] hotspots+trace-mpi (OpenMPI: \033[33mlimited MPI trace\033[0m)  out=${PROFILE_REPORT_DIR}"
+        else
+            echo -e ">>> Profiler: [\033[33mvtune\033[0m] hotspots+trace-mpi (Intel MPI: full ITAC)  out=${PROFILE_REPORT_DIR}"
+        fi
+        # Preflight: VTune driverless sampling needs perf_event_paranoid <= 1.
+        PARANOID=$(cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null || echo 4)
+        if [ "$PARANOID" -gt 1 ] 2>/dev/null; then
+            echo -e "  \033[33mWarning\033[0m: perf_event_paranoid=${PARANOID} on $(hostname); hotspots may lack kernel/stack data."
+            echo "           To fix:  sudo sysctl -w kernel.perf_event_paranoid=0"
+        fi
+        # sampling-mode=sw → user-mode software sampling via Linux perf. Required on
+        # AMD CPUs (VTune's hw/PMU sampling is Intel-only). On zen5 (EPYC 9xxx) even
+        # sw mode may fail if VTune doesn't recognize the CPU model — in that case
+        # fall back to `perf record` / AMD uProf.
+        APP_LAUNCHER=(vtune -collect hotspots
+            -knob sampling-mode=sw
+            -trace-mpi
+            -r "${PROFILE_REPORT_DIR}/rank"
+            --)
+        ;;
     *)
-        echo "Error: unknown AMSS_PROFILE=${AMSS_PROFILE} (use: nsys | nsys-mpi | nsys-light)"
+        echo "Error: unknown AMSS_PROFILE=${AMSS_PROFILE} (use: nsys | nsys-mpi | nsys-light | vtune)"
         exit 1
         ;;
 esac
@@ -429,7 +469,8 @@ WRAP_EOF
             -x LD_LIBRARY_PATH -x PATH
             -x OMPI_MCA_opal_cuda_support
             -x CUDA_HOME -x CUDA_DIR
-            -x AMSS_TLS_IPC -x AMSS_TLS_NOIPC -x AMSS_NOIPC_HOSTS)
+            -x AMSS_TLS_IPC -x AMSS_TLS_NOIPC -x AMSS_NOIPC_HOSTS
+            -x AMSS_RANK_WEIGHTS -x AMSS_WEIGHTED_PARTITION -x AMSS_FORCE_1D)
         while IFS= read -r ucx_var; do
             # Skip UCX_TLS — the wrapper sets it per host. Forward everything else.
             [ "$ucx_var" = "UCX_TLS" ] && continue
@@ -514,24 +555,50 @@ fi
 # When nsys was used, dump per-rank MPI time and a quick communication-share
 # estimate so we don't have to open the GUI to see the headline number.
 if [ -n "$PROFILE_REPORT_DIR" ]; then
-    echo
-    echo -e ">>> [\033[33mnsys summary\033[0m] $PROFILE_REPORT_DIR"
-    shopt -s nullglob
-    REPS=("$PROFILE_REPORT_DIR"/rank_*.nsys-rep)
-    shopt -u nullglob
-    if [ ${#REPS[@]} -eq 0 ]; then
-        echo "  No .nsys-rep files produced — check for nsys errors above."
-    else
-        for rep in "${REPS[@]}"; do
+    case "${AMSS_PROFILE:-}" in
+        nsys|nsys-mpi|nsys-light)
             echo
-            echo "=== $(basename "$rep") ==="
-            nsys stats --report mpi_event_sum --format table --force-export=true "$rep" 2>&1 \
-                | sed -n '/Time/,$p' | head -25 || true
-        done
-        echo
-        echo "  Full reports: ${PROFILE_REPORT_DIR}/"
-        echo "  Open in GUI:  nsys-ui ${PROFILE_REPORT_DIR}/rank_0.nsys-rep"
-    fi
+            echo -e ">>> [\033[33mnsys summary\033[0m] $PROFILE_REPORT_DIR"
+            shopt -s nullglob
+            REPS=("$PROFILE_REPORT_DIR"/rank_*.nsys-rep)
+            shopt -u nullglob
+            if [ ${#REPS[@]} -eq 0 ]; then
+                echo "  No .nsys-rep files produced — check for nsys errors above."
+            else
+                for rep in "${REPS[@]}"; do
+                    echo
+                    echo "=== $(basename "$rep") ==="
+                    nsys stats --report mpi_event_sum --format table --force-export=true "$rep" 2>&1 \
+                        | sed -n '/Time/,$p' | head -25 || true
+                done
+                echo
+                echo "  Full reports: ${PROFILE_REPORT_DIR}/"
+                echo "  Open in GUI:  nsys-ui ${PROFILE_REPORT_DIR}/rank_0.nsys-rep"
+            fi
+            ;;
+        vtune|vtune-hotspots|vtune-mpi)
+            echo
+            echo -e ">>> [\033[33mvtune summary\033[0m] $PROFILE_REPORT_DIR"
+            shopt -s nullglob
+            VRES=("$PROFILE_REPORT_DIR"/rank.*)
+            shopt -u nullglob
+            if [ ${#VRES[@]} -eq 0 ]; then
+                echo "  No vtune result dirs produced — check for errors above."
+            else
+                for r in "${VRES[@]}"; do
+                    [ -d "$r" ] || continue
+                    echo
+                    echo "=== $(basename "$r") ==="
+                    vtune -report hotspots -r "$r" -format text -group-by function 2>/dev/null \
+                        | head -20 || true
+                done
+                echo
+                echo "  Full reports: ${PROFILE_REPORT_DIR}/"
+                echo "  Open in GUI:  vtune-gui ${PROFILE_REPORT_DIR}/rank.<host>.0"
+                echo "  CLI summary:  vtune -report summary -r ${PROFILE_REPORT_DIR}/rank.<host>.0"
+            fi
+            ;;
+    esac
 fi
 
 # ==================== Profiling Command Archive =================

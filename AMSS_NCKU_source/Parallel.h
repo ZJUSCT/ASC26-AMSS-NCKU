@@ -32,6 +32,12 @@ namespace Parallel
     int partition1(int &nx, int split_size, int min_width, int cpusize, int shape);    // special for 1 diemnsion
     int partition2(int *nxy, int split_size, int *min_width, int cpusize, int *shape); // special for 2 diemnsions
     int partition3(int *nxyz, int split_size, int *min_width, int cpusize, int *shape);
+
+    void read_rank_weights(int cpusize, double *w, bool *enable, bool *force_1d);
+    int  find_weight_axis(const int *nxyz, int cpusize);
+    void compute_weight_prefix(int *prefix, int shape, const double *w, int n);
+    bool weighted_partition_check(const int *prefix, int n, int min_w);
+
     MyList<Block> *distribute(MyList<Patch> *PatchLIST, int cpusize, int ingfsi, int fngfs, bool periodic, int nodes = 0); // produce corresponding Blocks
     void KillBlocks(MyList<Patch> *PatchLIST);
 

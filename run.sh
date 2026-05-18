@@ -1,4 +1,14 @@
 #!/bin/bash
+#
+# Usage:  ./run.sh [intel|cuda]
+#
+# Heterogeneous-GPU weighted partition (optional, env-overridable):
+#   AMSS_RANK_WEIGHTS="w0,w1,..."     per-rank weights (e.g. "1.5,1.0" for H100+A100)
+#                                     priority: env > input.par > GPU hw probe > 1.0
+#   AMSS_WEIGHTED_PARTITION=0/1       master switch (default 1)
+#   AMSS_FORCE_1D=0/1                 force nxyz=(cpusize,1,1) along longest axis (default 1)
+#
+# These are exported to mpirun children via -x in makefile_and_run.py.
 
 echo "Job start at $(date)"
 echo "Node: $(hostname)"
@@ -6,6 +16,15 @@ echo "Process ID: $$"
 
 # ================= 0. 参数解析 =================
 BACKEND=${1:-intel}
+
+# Re-export weighted-partition env so children (makefile_and_run.py → mpirun) see them.
+[ -n "${AMSS_RANK_WEIGHTS:-}" ]       && export AMSS_RANK_WEIGHTS
+[ -n "${AMSS_WEIGHTED_PARTITION:-}" ] && export AMSS_WEIGHTED_PARTITION
+[ -n "${AMSS_FORCE_1D:-}" ]           && export AMSS_FORCE_1D
+if [ -n "${AMSS_RANK_WEIGHTS:-}" ]; then
+    echo -e "[\033[33m>>> Weighted partition env:\033[0m AMSS_RANK_WEIGHTS='${AMSS_RANK_WEIGHTS}' \
+WEIGHTED_PARTITION='${AMSS_WEIGHTED_PARTITION:-default}' FORCE_1D='${AMSS_FORCE_1D:-default}']"
+fi
 
 AMSS_STACK_ROOT=${AMSS_STACK_ROOT:-/nfs/asc26/AMSS-NCKU}
 SPACK_ROOT=${SPACK_ROOT:-${AMSS_STACK_ROOT}/spack}
