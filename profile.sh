@@ -470,7 +470,8 @@ WRAP_EOF
             -x OMPI_MCA_opal_cuda_support
             -x CUDA_HOME -x CUDA_DIR
             -x AMSS_TLS_IPC -x AMSS_TLS_NOIPC -x AMSS_NOIPC_HOSTS
-            -x AMSS_RANK_WEIGHTS -x AMSS_WEIGHTED_PARTITION -x AMSS_FORCE_1D)
+            -x AMSS_RANK_WEIGHTS -x AMSS_WEIGHTED_PARTITION -x AMSS_FORCE_1D
+            -x AMSS_SYNC_PIPELINED)
         while IFS= read -r ucx_var; do
             # Skip UCX_TLS — the wrapper sets it per host. Forward everything else.
             [ "$ucx_var" = "UCX_TLS" ] && continue
