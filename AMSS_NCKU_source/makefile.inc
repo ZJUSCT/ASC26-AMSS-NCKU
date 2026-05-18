@@ -14,7 +14,9 @@ MPI_INCLUDE_FLAG = $(if $(strip $(MPI_DIR)),-I$(MPI_DIR)/include,)
 filein  =
 LDLIBS  = -lifcoremt -L$(CUDA_LIB_DIR) -lcudart
 
-f90appflags  = -O3 -fpp -qopenmp
+ARCHFLAGS ?= -march=znver5
+
+f90appflags  = -O3 -fpp -qopenmp $(ARCHFLAGS)
 
 # DEFAULT: Intel MPI
 f90          = mpiifx
@@ -36,7 +38,7 @@ EXTRA_CXXFLAGS = -DMPI_CUDA_AWARE=1
 EXTRA_CUFLAGS  = -DMPI_CUDA_AWARE=1
 endif
 
-CXXAPPFLAGS  = -O3 -qopenmp -Wno-deprecated -Dfortran3 -Dnewc -I$(CUDA_INCLUDE_DIR) $(MPI_INCLUDE_FLAG) $(EXTRA_CXXFLAGS)
+CXXAPPFLAGS  = -O3 -qopenmp $(ARCHFLAGS) -Wno-deprecated -Dfortran3 -Dnewc -I$(CUDA_INCLUDE_DIR) $(MPI_INCLUDE_FLAG) $(EXTRA_CXXFLAGS)
 
 Cu = $(CUDA_DIR)/bin/nvcc
 CUDA_LIB_PATH = -L$(CUDA_LIB_DIR) -I$(CUDA_INCLUDE_DIR) $(MPI_INCLUDE_FLAG)
