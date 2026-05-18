@@ -3,7 +3,7 @@
 
 #define Cell
 
-#define ghost_width 3
+#define ghost_width 4
 
 
 

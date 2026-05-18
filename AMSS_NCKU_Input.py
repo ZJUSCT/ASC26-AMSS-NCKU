@@ -13,10 +13,10 @@ import numpy
 
 ## Setting MPI processes and the output file directory
 
-File_directory   = "GW150914"
+File_directory   = "fused_opt_v1"
 Output_directory = "binary_output"               ## binary data file directory
                                                  ## The file directory name should not be too long
-MPI_processes    = 4                             ## number of mpi processes used in the simulation
+MPI_processes    = 1                             ## number of mpi processes used in the simulation
 
 GPU_Calculation  = "yes"                          ## Use GPU or not
                                                  ## (prefer "no" in the current version, because the GPU part may have bugs when integrated in this Python interface)
@@ -60,11 +60,11 @@ Verify_Interp    = "no"                          ## Enable verification mode for
 ## Setting the physical system and numerical method
 
 Symmetry                 = "equatorial-symmetry"   ## Symmetry of System: choose equatorial-symmetry、no-symmetry、octant-symmetry
-Equation_Class           = "BSSN"                  ## Evolution Equation: choose "BSSN", "BSSN-EScalar", "BSSN-EM", "Z4C" 
+Equation_Class           = "BSSN-EScalar"                  ## Evolution Equation: choose "BSSN", "BSSN-EScalar", "BSSN-EM", "Z4C" 
                                                    ## If "BSSN-EScalar" is chosen, it is necessary to set other parameters below
 Initial_Data_Method      = "Ansorg-TwoPuncture"    ## initial data method: choose "Ansorg-TwoPuncture", "Lousto-Analytical", "Cao-Analytical", "KerrSchild-Analytical"
 Time_Evolution_Method    = "runge-kutta-45"        ## time evolution method: choose "runge-kutta-45"
-Finite_Diffenence_Method = "4th-order"             ## finite-difference method: choose "2nd-order", "4th-order", "6th-order", "8th-order"
+Finite_Diffenence_Method = "6th-order"             ## finite-difference method: choose "2nd-order", "4th-order", "6th-order", "8th-order"
 
 #################################################
 
@@ -74,14 +74,14 @@ Finite_Diffenence_Method = "4th-order"             ## finite-difference method: 
 ## Setting the time evolutionary information
 
 Start_Evolution_Time     = 0.0                    ## start evolution time t0
-Final_Evolution_Time     = 5.0                    ## final evolution time t1
+Final_Evolution_Time     = 30.0                   ## final evolution time t1
 Check_Time               = 100.0
 Dump_Time                = 100.0                  ## time inteval dT for dumping binary data
 D2_Dump_Time             = 100.0                  ## dump the ascii data for 2d surface after dT'
 Analysis_Time            = 0.1                    ## dump the puncture position and GW psi4 after dT"
 Evolution_Step_Number    = 10000000               ## stop the calculation after the maximal step number
 Courant_Factor           = 0.5                    ## Courant Factor
-Dissipation              = 0.15                   ## Kreiss-Oliger Dissipation Strength
+Dissipation              = 0.2                    ## Kreiss-Oliger Dissipation Strength
 
 #################################################
 
@@ -93,14 +93,14 @@ Dissipation              = 0.15                   ## Kreiss-Oliger Dissipation S
 basic_grid_set    = "Patch"                          ## grid structure: choose "Patch" or "Shell-Patch"
 grid_center_set   = "Cell"                           ## grid center: chose "Cell" or "Vertex"
 
-grid_level        = 9                                ## total number of AMR grid levels
-static_grid_level = 5                                ## number of AMR static grid levels
+grid_level        = 10                               ## total number of AMR grid levels
+static_grid_level = 6                                ## number of AMR static grid levels
 moving_grid_level = grid_level - static_grid_level   ## number of AMR moving grid levels
 
 analysis_level    = 0
 refinement_level  = 4                                ## time refinement start from this grid level
 
-largest_box_xyz_max = [320.0, 320.0, 320.0]          ## scale of the largest box
+largest_box_xyz_max = [500.0, 500.0, 500.0]          ## scale of the largest box
                                                      ## not ne cess ary to be cubic for "Patch" grid s tructure
                                                      ## need to be a cubic box for "Shell-Patch" grid structure
 largest_box_xyz_min = - numpy.array(largest_box_xyz_max)  

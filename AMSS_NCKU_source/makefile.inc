@@ -1,26 +1,28 @@
 #MPI_DIR = /home/foreverhyx/spack/opt/spack/linux-x86_64_v3/intel-oneapi-mpi-2021.17.2-geoxesl7gjei2ybcrfbkeglnhcpiukzn/mpi/2021.17
 
-CUDA_DIR = /home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/
+CUDA_DIR = /usr/local/cuda/
 CUDA_COMPUTE_CAPABILITY = 80
 
-filein  = 
-LDLIBS  = -lifcoremt -L$(CUDA_DIR)/lib64 -lcudart
+filein  =
+HPCX_MPI_LIB = /home/shouss/hpcx/hpcx-v2.25.1-gcc-doca_ofed-debian13-cuda13-x86_64/ompi/lib
 
-f90appflags  = -O3 -fpp -qopenmp
+filein  =
+IFX_LIB = /home/shouss/spack/var/spack/environments/amss/.spack-env/view/compiler/2025.3/lib
+LDLIBS  = -lgfortran -L$(IFX_LIB) -Wl,-rpath,$(IFX_LIB) -lifcoremt -limf -lsvml -L$(CUDA_DIR)/lib64 -L$(HPCX_MPI_LIB) -Wl,-rpath,$(HPCX_MPI_LIB) -L/home/shouss/miniconda3/envs/amss/lib -Wl,-rpath,/home/shouss/miniconda3/envs/amss/lib -lcudart
 
-# DEFAULT: Intel MPI
-f90          = mpiifx
-f77          = mpiifx
-CXX          = mpiicpx
-CC           = mpiicc
-CLINKER      = mpiicpx
-EXTRA_CXXFLAGS = 
-EXTRA_CUFLAGS  = 
+f90appflags  = -O3 -cpp -fopenmp
+
+# DEFAULT: OpenMPI (HPC-X)
+f90          = mpif90
+f77          = mpif77
+CXX          = mpicxx
+CC           = mpicc
+CLINKER      = mpicxx
+EXTRA_CXXFLAGS =
+EXTRA_CUFLAGS  =
 
 # CUDA-aware MPI
 ifeq ($(USE_CUDA_MPI), 1)
-f90          = mpif90
-f77          = mpif77
 CXX          = mpicxx
 CC           = mpicc
 CLINKER      = mpicxx
@@ -28,7 +30,7 @@ EXTRA_CXXFLAGS = -DMPI_CUDA_AWARE=1
 EXTRA_CUFLAGS  = -DMPI_CUDA_AWARE=1
 endif
 
-CXXAPPFLAGS  = -O3 -qopenmp -Wno-deprecated -Dfortran3 -Dnewc -I$(CUDA_DIR)/include $(EXTRA_CXXFLAGS)
+CXXAPPFLAGS  = -O3 -fPIC -fopenmp -Wno-deprecated -Dfortran3 -Dnewc -I$(CUDA_DIR)/include $(EXTRA_CXXFLAGS)
 
 Cu = $(CUDA_DIR)/bin/nvcc
 CUDA_LIB_PATH = -L$(CUDA_DIR)/lib64 -I$(CUDA_DIR)/include

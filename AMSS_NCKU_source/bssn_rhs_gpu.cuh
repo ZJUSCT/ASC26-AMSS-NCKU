@@ -25,6 +25,45 @@ struct TileParams {
 };
 
 // ============================================================
+// AdvTileParams<MAX_DIST>: tile geometry for advection kernel block (32,8,1)
+// ============================================================
+template<int MAX_DIST>
+struct AdvTileParams {
+    static constexpr int X = 32 + 2 * MAX_DIST;
+    static constexpr int Y = 8 + 2 * MAX_DIST;
+    static constexpr int Z = 1 + 2 * MAX_DIST;
+    static constexpr int XY = X * Y;
+    static constexpr int SIZE = X * Y * Z;
+};
+
+// Load 1 field into advection smem tile cooperatively (256 threads)
+template<int MAX_DIST>
+__device__ __forceinline__ void load_1_field_to_adv_smem(
+    double smem[][AdvTileParams<MAX_DIST>::Y][AdvTileParams<MAX_DIST>::X],
+    const double* f,
+    int pex0, int pex1,
+    int block_i, int block_j, int block_k)
+{
+    constexpr int TX = AdvTileParams<MAX_DIST>::X;
+    constexpr int TXY = AdvTileParams<MAX_DIST>::XY;
+    constexpr int TSZ = AdvTileParams<MAX_DIST>::SIZE;
+
+    int tid = threadIdx.z * blockDim.y * blockDim.x + threadIdx.y * blockDim.x + threadIdx.x;
+    for (int idx = tid; idx < TSZ; idx += 256) {
+        int loc_k = idx / TXY;
+        int rem   = idx % TXY;
+        int loc_j = rem / TX;
+        int loc_i = rem % TX;
+
+        int glob_i = block_i + loc_i - MAX_DIST;
+        int glob_j = block_j + loc_j - MAX_DIST;
+        int glob_k = block_k + loc_k - MAX_DIST;
+
+        smem[loc_k][loc_j][loc_i] = f[glob_i + pex0 * (glob_j + pex1 * glob_k)];
+    }
+}
+
+// ============================================================
 // Shared-memory load helpers (templated on GW)
 // ============================================================
 

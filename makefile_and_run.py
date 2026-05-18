@@ -27,11 +27,18 @@ def makefile_ABE():
     print( " Compiling the AMSS-NCKU executable file ABE/ABEGPU " ) 
     print(                                                        )
 
+    ## Check if binary already exists and source hasn't changed
+    binary_name = "ABE" if input_data.GPU_Calculation == "no" else "ABEGPU"
+    if os.path.exists(binary_name):
+        print(f" {binary_name} already exists, skipping compilation." )
+        print(                                                        )
+        return
+
     ## Build command
     if (input_data.GPU_Calculation == "no"):
         makefile_command  = "make -j16" + " ABE"
     elif (input_data.GPU_Calculation == "yes"):
-        makefile_command  = "make -j16" + " ABEGPU"
+        makefile_command  = "make -j16 USE_CUDA_MPI=1" + " ABEGPU"
     else:
         print( " CPU/GPU numerical calculation setting is wrong " )
         print(                                                    )

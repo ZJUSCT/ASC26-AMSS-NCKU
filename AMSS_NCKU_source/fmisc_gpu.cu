@@ -1616,6 +1616,23 @@ void gpu_apply_symmetry_bd_fused_launch(
     );
 }
 
+void gpu_apply_scalar_symmetry_launch(
+    cudaStream_t stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* Sphi, double* Spi
+) {
+    // Sphi and Spi are scalars with SoA = (1, 1, 1): even parity under all reflections.
+    apply_symmetry_bd_kernel<<<(pextc0*pextc1*pextc2+255)/256, 256, 0, stream>>>(
+        extc0, extc1, extc2, pextc0, pextc1, pextc2,
+        Sphi, 1.0, 1.0, 1.0
+    );
+    apply_symmetry_bd_kernel<<<(pextc0*pextc1*pextc2+255)/256, 256, 0, stream>>>(
+        extc0, extc1, extc2, pextc0, pextc1, pextc2,
+        Spi, 1.0, 1.0, 1.0
+    );
+}
+
 // ==========================================
 // Fused Pack Kernel (Corrected Padding)
 // ==========================================
