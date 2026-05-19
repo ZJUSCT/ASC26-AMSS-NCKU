@@ -2,7 +2,7 @@
                 AMSS-NCKU Code Modification Readme — ASC26 Final
 ================================================================================
 
-Submitter: ASC1514_ZhejiangUniversity
+Submitter: {{ASC_ACCOUNT}}_{{UNIVERSITY}}
 Target  : AMSS-NCKU (numerical relativity, BSSN/Z4c on AMR), GPU build.
 
 This document enumerates every change we made to the upstream AMSS-NCKU
@@ -29,10 +29,11 @@ Compliance summary
   * Input file changes are restricted to the parallelization parameters
     permitted by ASC26 §6 (see §1 below).
 
-  * Correctness verification (single-node, 2 MPI × 1 GPU each):
-        case1   Max RMS = 0.000163%   |H| max = 0.873   <  2  PASS
-        case2   Max RMS = 0.000169%   |H| max = 1.403   <  2  PASS
-        case3   Max RMS = 0.000271%   |H| max = 1.211   <  2  PASS
+  * Correctness verification (auto-filled from AMSS-NCKU_result/summary_out.txt
+    at submission packaging time):
+        case1   Max RMS = {{CASE1_RMS_PCT}}%   |H| max = {{CASE1_H_MAX}}   < 2  {{CASE1_VERDICT}}
+        case2   Max RMS = {{CASE2_RMS_PCT}}%   |H| max = {{CASE2_H_MAX}}   < 2  {{CASE2_VERDICT}}
+        case3   Max RMS = {{CASE3_RMS_PCT}}%   |H| max = {{CASE3_H_MAX}}   < 2  {{CASE3_VERDICT}}
 
 ================================================================================
 §1. Input file modifications  (AMSS_NCKU_Input.py-case{1,2,3})
@@ -347,7 +348,8 @@ log; auto-fills the per-case "This Program Cost" timings into the report
 card; and ends with a tar.gz. Usage:
 
     ./package.sh <ASC_account> <university>
-    # e.g.  ./package.sh ASC1514 ZhejiangUniversity
+    # this submission was built with:
+    # ./package.sh {{ASC_ACCOUNT}} {{UNIVERSITY}}
 
 ================================================================================
 §7. profile.sh  (development tooling, auxiliary)
@@ -627,14 +629,14 @@ toolchain (spack + HPC-X + CUDA 13 + Intel oneAPI 2026 + conda):
     AMSS_HOSTS="a800:2,a801:2,a803:2" ./run.sh cuda all
 
     # Build the submission tarball
-    ./package.sh ASC1514 ZhejiangUniversity
+    ./package.sh {{ASC_ACCOUNT}} {{UNIVERSITY}}
 
 Outputs:
     AMSS-NCKU_result/case1/AMSS_NCKU_output/bssn_BH.dat
     AMSS-NCKU_result/case2/AMSS_NCKU_output/bssn_BH.dat
     AMSS-NCKU_result/case3/AMSS_NCKU_output/bssn_BH.dat
     AMSS-NCKU_result/summary_out.txt       (per-case Max RMS, |H|/|P| max)
-    submission/ASC1514_ZhejiangUniversity.tar.gz
+    submission/{{ASC_ACCOUNT}}_{{UNIVERSITY}}.tar.gz
 
 ================================================================================
 End of code_modification_readme
