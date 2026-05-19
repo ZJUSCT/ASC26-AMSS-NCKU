@@ -62,7 +62,7 @@ namespace AHFinderDirect
 			delete[] itemp_;
 	}
 
-	double Jacobian::element(int II, int JJ)
+	float Jacobian::element(int II, int JJ)
 		const
 	{
 		const int posn = find_element(II, JJ);
@@ -112,7 +112,7 @@ namespace AHFinderDirect
 		return -1; // not found
 	}
 
-	int Jacobian::insert_element(int II, int JJ, double value)
+	int Jacobian::insert_element(int II, int JJ, float value)
 	{
 		if (!((II == current_N_rows_ - 1) || (II == current_N_rows_)))
 		{
@@ -121,7 +121,7 @@ namespace AHFinderDirect
 				"        attempt to insert element elsewhere than {last row, last row+1}!\n"
 				"        N_rows_=%d   current_N_rows_=%d   IO_=%d\n"
 				"        N_nonzeros_=%d   N_nonzeros_allocated_=%d\n",
-				II, JJ, double(value),
+				II, JJ, float(value),
 				N_rows_, current_N_rows_, IO_,
 				N_nonzeros_, N_nonzeros_allocated_);
 			abort();
@@ -155,7 +155,7 @@ namespace AHFinderDirect
 		N_nonzeros_allocated_ += base_growth_amount + (N_nonzeros_allocated_ >> 1);
 
 		int *const new_JA = new int[N_nonzeros_allocated_];
-		double *const new_A = new double[N_nonzeros_allocated_];
+		float *const new_A = new float[N_nonzeros_allocated_];
 		for (int posn = 0; posn < N_nonzeros_; ++posn)
 		{
 			new_JA[posn] = JA_[posn];
@@ -220,7 +220,7 @@ namespace AHFinderDirect
 		delete[] buffer;
 	}
 
-	double Jacobian::solve_linear_system(int rhs_gfn, int x_gfn, bool print_msg_flag)
+	float Jacobian::solve_linear_system(int rhs_gfn, int x_gfn, bool print_msg_flag)
 	{
 		assert(IO_ == Fortran_index_origin);
 		assert(current_N_rows_ == N_rows_);
@@ -229,19 +229,19 @@ namespace AHFinderDirect
 			then
 			{
 				itemp_ = new int[3 * N_rows_ + 3 * N_nonzeros_ + 2];
-				rtemp_ = new double[4 * N_rows_ + N_nonzeros_];
+				rtemp_ = new float[4 * N_rows_ + N_nonzeros_];
 			}
 
 		// initial guess = all zeros
-		double *x = ps_.gridfn_data(x_gfn);
+		float *x = ps_.gridfn_data(x_gfn);
 		for (int II = 0; II < N_rows_; ++II)
 		{
 			x[II] = 0.0;
 		}
 
 		const int N = N_rows_;
-		const double *rhs = ps_.gridfn_data(rhs_gfn);
-		const double eps = 1e-10;
+		const float *rhs = ps_.gridfn_data(rhs_gfn);
+		const float eps = 1e-10;
 		const int max_iterations = N_rows_;
 		int istatus;
 

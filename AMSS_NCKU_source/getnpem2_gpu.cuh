@@ -4,30 +4,30 @@
 #include <cmath>
 
 __device__ inline void getnpem2_point_device(
-    double X, double Y, double Z,
-    double chi, double dxx, double gxy, double gxz, double dyy, double gyz, double dzz,
-    double Ex, double Ey, double Ez, double Bx, double By, double Bz,
-    double &Rphi2, double &Iphi2
+    float X, float Y, float Z,
+    float chi, float dxx, float gxy, float gxz, float dyy, float gyz, float dzz,
+    float Ex, float Ey, float Ez, float Bx, float By, float Bz,
+    float &Rphi2, float &Iphi2
 ) {
-    const double TINYRR = 1.0e-14;
+    const float TINYRR = 1.0e-14;
 
-    double gxx = dxx + 1.0;
-    double gyy = dyy + 1.0;
-    double gzz = dzz + 1.0;
-    double chipn1 = chi + 1.0;
+    float gxx = dxx + 1.0;
+    float gyy = dyy + 1.0;
+    float gzz = dzz + 1.0;
+    float chipn1 = chi + 1.0;
 
     // invert tilted metric
-    double gupzz_denom = gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz -
+    float gupzz_denom = gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz -
                          gxz * gyy * gxz - gxy * gxy * gzz - gxx * gyz * gyz;
-    double gupxx =  (gyy * gzz - gyz * gyz) / gupzz_denom;
-    double gupxy = -(gxy * gzz - gyz * gxz) / gupzz_denom;
-    double gupxz =  (gxy * gyz - gyy * gxz) / gupzz_denom;
-    double gupyy =  (gxx * gzz - gxz * gxz) / gupzz_denom;
-    double gupyz = -(gxx * gyz - gxy * gxz) / gupzz_denom;
-    double gupzz =  (gxx * gyy - gxy * gxy) / gupzz_denom;
+    float gupxx =  (gyy * gzz - gyz * gyz) / gupzz_denom;
+    float gupxy = -(gxy * gzz - gyz * gxz) / gupzz_denom;
+    float gupxz =  (gxy * gyz - gyy * gxz) / gupzz_denom;
+    float gupyy =  (gxx * gzz - gxz * gxz) / gupzz_denom;
+    float gupyz = -(gxx * gyz - gxy * gxz) / gupzz_denom;
+    float gupzz =  (gxx * gyy - gxy * gxy) / gupzz_denom;
 
     // initialize U, V, W vectors (tetradtype == 2)
-    double vx, vy, vz, ux, uy, uz, wx, wy, wz;
+    float vx, vy, vz, ux, uy, uz, wx, wy, wz;
 
     if (fabs(X) < TINYRR && fabs(Y) < TINYRR && fabs(Z) < TINYRR) {
         vx = TINYRR; vy = TINYRR; vz = TINYRR;
@@ -44,12 +44,12 @@ __device__ inline void getnpem2_point_device(
     }
 
     // tetradtype 2: raise v first
-    double fx = vx, fy = vy, fz = vz;
+    float fx = vx, fy = vy, fz = vz;
     vx = gupxx * fx + gupxy * fy + gupxz * fz;
     vy = gupxy * fx + gupyy * fy + gupyz * fz;
     vz = gupxz * fx + gupyz * fy + gupzz * fz;
 
-    double f = 1.0 / chipn1;
+    float f = 1.0 / chipn1;
 
     // normalize v
     fx = gxx * vx * vx + gyy * vy * vy + gzz * vz * vz +
@@ -91,18 +91,18 @@ __device__ inline void getnpem2_point_device(
     wx /= fx; wy /= fx; wz /= fx;
 
     // E_i (lower index with metric, raised by chipn1)
-    double HEx = (gxx * Ex + gxy * Ey + gxz * Ez) * chipn1;
-    double HEy = (gxy * Ex + gyy * Ey + gyz * Ez) * chipn1;
-    double HEz = (gxz * Ex + gyz * Ey + gzz * Ez) * chipn1;
+    float HEx = (gxx * Ex + gxy * Ey + gxz * Ez) * chipn1;
+    float HEy = (gxy * Ex + gyy * Ey + gyz * Ez) * chipn1;
+    float HEz = (gxz * Ex + gyz * Ey + gzz * Ez) * chipn1;
 
     // sqrt(gamma) * r x B
     f = sqrt(f);
-    double f3 = f * f * f; // f^3
+    float f3 = f * f * f; // f^3
 
     // sqrt(gamma) * r x B
-    double HBx = (vy * Bz - vz * By) * f3;
-    double HBy = (vz * Bx - vx * Bz) * f3;
-    double HBz = (vx * By - vy * Bx) * f3;
+    float HBx = (vy * Bz - vz * By) * f3;
+    float HBy = (vz * Bx - vx * Bz) * f3;
+    float HBz = (vx * By - vy * Bx) * f3;
 
     // m = (phi - i theta)/sqrt(2) (tetradtype != 1)
     // real part: (HEx-HBx)*ux + (HEy-HBy)*uy + (HEz-HBz)*uz

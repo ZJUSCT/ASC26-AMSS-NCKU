@@ -14,15 +14,15 @@ using namespace std;
 namespace AHFinderDirect
 {
   extern struct state state;
-  int globalInterpGFL(double *X, double *Y, double *Z, int Ns,
-                      double *Data)
+  int globalInterpGFL(float *X, float *Y, float *Z, int Ns,
+                      float *Data)
   {
     if (Ns == 0)
       return 0;
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-      pox[i] = new double[Ns];
+      pox[i] = new float[Ns];
     for (n = 0; n < Ns; n++)
     {
       pox[0][n] = X[n];
@@ -32,8 +32,8 @@ namespace AHFinderDirect
 
     const int InList = 35;
 
-    double *datap;
-    datap = new double[Ns * InList];
+    float *datap;
+    datap = new float[Ns * InList];
     if (!(state.ADM->AH_Interp_Points(state.AHList, Ns, pox, datap, state.Symmetry)))
       return 0;
     // reform data
@@ -58,15 +58,15 @@ namespace AHFinderDirect
     return 1;
   }
   // inerpolate lapse and shift
-  int globalInterpGFLlash(double *X, double *Y, double *Z, int Ns,
-                          double *Data)
+  int globalInterpGFLlash(float *X, float *Y, float *Z, int Ns,
+                          float *Data)
   {
     if (Ns == 0)
       return 0;
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-      pox[i] = new double[Ns];
+      pox[i] = new float[Ns];
     for (n = 0; n < Ns; n++)
     {
       pox[0][n] = X[n];
@@ -74,11 +74,11 @@ namespace AHFinderDirect
       pox[2][n] = Z[n];
     }
 
-    double SYM = 1.0, ANT = -1.0;
+    float SYM = 1.0, ANT = -1.0;
     const int InList = 4;
 
-    double *datap;
-    datap = new double[Ns * InList];
+    float *datap;
+    datap = new float[Ns * InList];
     state.ADM->AH_Interp_Points(state.GaugeList, Ns, pox, datap, state.Symmetry);
     // reform data
     for (int pnt = 0; pnt < Ns; pnt++)

@@ -9,14 +9,14 @@ int compare_two_file(char *fname1, char *fname2, int data_num)
 	// read file
 	fstream file1(fname1, ios_base::in);
 	fstream file2(fname2, ios_base::in);
-	double *d1, *d2;
-	d1 = (double *)malloc(sizeof(double) * data_num);
-	d2 = (double *)malloc(sizeof(double) * data_num);
+	float *d1, *d2;
+	d1 = (float *)malloc(sizeof(float) * data_num);
+	d2 = (float *)malloc(sizeof(float) * data_num);
 
 	for (int i = 0; i < data_num; ++i)
 	{
-		file1.read((char *)(d1 + i), sizeof(double));
-		file2.read((char *)(d2 + i), sizeof(double));
+		file1.read((char *)(d1 + i), sizeof(float));
+		file2.read((char *)(d2 + i), sizeof(float));
 	}
 
 	// compare data
@@ -39,7 +39,7 @@ int compare_two_file(char *fname1, char *fname2, int data_num)
 	file2.close();
 	return 0;
 }
-void printMatrix(int ftag1, int ftag2, double *d1, double *d2, int ord)
+void printMatrix(int ftag1, int ftag2, float *d1, float *d2, int ord)
 {
 	char fname1[32];
 	char fname2[32];
@@ -75,7 +75,7 @@ void printMatrix(int ftag1, int ftag2, double *d1, double *d2, int ord)
 	}
 }
 
-int compare_result(int ftag1, double *d2, int data_num)
+int compare_result(int ftag1, float *d2, int data_num)
 {
 	// read file
 	char fname1[32];
@@ -86,17 +86,17 @@ int compare_result(int ftag1, double *d2, int data_num)
 	strcat(fname1, ftag);
 
 	fstream file1(fname1, ios_base::in);
-	double *d1;
-	d1 = (double *)malloc(sizeof(double) * data_num);
+	float *d1;
+	d1 = (float *)malloc(sizeof(float) * data_num);
 
 	for (int i = 0; i < data_num; ++i)
 	{
-		file1.read((char *)(d1 + i), sizeof(double));
+		file1.read((char *)(d1 + i), sizeof(float));
 	}
 
 	// compare data
 	bool is_match = true;
-	double delta;
+	float delta;
 	for (int i = 0; i < data_num; ++i)
 	{
 		delta = d1[i] - d2[i];

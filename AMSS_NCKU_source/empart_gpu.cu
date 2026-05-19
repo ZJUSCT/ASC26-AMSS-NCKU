@@ -15,13 +15,13 @@
 #endif
 
 namespace {
-    constexpr double SYM  =  1.0;
-    constexpr double ANTI = -1.0;
-    constexpr double ONE  =  1.0;
-    constexpr double TWO  =  2.0;
-    constexpr double FOUR =  4.0;
-    constexpr double F3o2 =  1.5;
-    constexpr double KAPPA = 1.0;
+    constexpr float SYM  =  1.0;
+    constexpr float ANTI = -1.0;
+    constexpr float ONE  =  1.0;
+    constexpr float TWO  =  2.0;
+    constexpr float FOUR =  4.0;
+    constexpr float F3o2 =  1.5;
+    constexpr float KAPPA = 1.0;
     constexpr int ONOFF = 0;
 }
 
@@ -34,52 +34,52 @@ __global__ void empart_rhs_kernel(
     const int ex0, const int ex1, const int ex2,
     const int pex0, const int pex1, const int pex2,
     const int symmetry, const int lev,
-    const double eps,
-    const double* __restrict__ X,
-    const double* __restrict__ Y,
-    const double* __restrict__ Z,
-    const double* __restrict__ chi,
-    const double* __restrict__ Jx,
-    const double* __restrict__ Jy,
-    const double* __restrict__ Jz,
-    const double* __restrict__ qchar,
-    const double* __restrict__ dxx,
-    const double* __restrict__ dxy,
-    const double* __restrict__ dxz,
-    const double* __restrict__ dyy,
-    const double* __restrict__ dyz,
-    const double* __restrict__ dzz,
-    const double* __restrict__ Lap,
-    const double* __restrict__ betax,
-    const double* __restrict__ betay,
-    const double* __restrict__ betaz,
-    const double* __restrict__ trK,
-    const double* __restrict__ Ex,
-    const double* __restrict__ Ey,
-    const double* __restrict__ Ez,
-    const double* __restrict__ Bx,
-    const double* __restrict__ By,
-    const double* __restrict__ Bz,
-    const double* __restrict__ Kpsi,
-    const double* __restrict__ Kphi,
-    double* __restrict__ Ex_rhs,
-    double* __restrict__ Ey_rhs,
-    double* __restrict__ Ez_rhs,
-    double* __restrict__ Bx_rhs,
-    double* __restrict__ By_rhs,
-    double* __restrict__ Bz_rhs,
-    double* __restrict__ Kpsi_rhs,
-    double* __restrict__ Kphi_rhs,
-    double* __restrict__ rho,
-    double* __restrict__ Sx,
-    double* __restrict__ Sy,
-    double* __restrict__ Sz,
-    double* __restrict__ Sxx,
-    double* __restrict__ Sxy,
-    double* __restrict__ Sxz,
-    double* __restrict__ Syy,
-    double* __restrict__ Syz,
-    double* __restrict__ Szz
+    const float eps,
+    const float* __restrict__ X,
+    const float* __restrict__ Y,
+    const float* __restrict__ Z,
+    const float* __restrict__ chi,
+    const float* __restrict__ Jx,
+    const float* __restrict__ Jy,
+    const float* __restrict__ Jz,
+    const float* __restrict__ qchar,
+    const float* __restrict__ dxx,
+    const float* __restrict__ dxy,
+    const float* __restrict__ dxz,
+    const float* __restrict__ dyy,
+    const float* __restrict__ dyz,
+    const float* __restrict__ dzz,
+    const float* __restrict__ Lap,
+    const float* __restrict__ betax,
+    const float* __restrict__ betay,
+    const float* __restrict__ betaz,
+    const float* __restrict__ trK,
+    const float* __restrict__ Ex,
+    const float* __restrict__ Ey,
+    const float* __restrict__ Ez,
+    const float* __restrict__ Bx,
+    const float* __restrict__ By,
+    const float* __restrict__ Bz,
+    const float* __restrict__ Kpsi,
+    const float* __restrict__ Kphi,
+    float* __restrict__ Ex_rhs,
+    float* __restrict__ Ey_rhs,
+    float* __restrict__ Ez_rhs,
+    float* __restrict__ Bx_rhs,
+    float* __restrict__ By_rhs,
+    float* __restrict__ Bz_rhs,
+    float* __restrict__ Kpsi_rhs,
+    float* __restrict__ Kphi_rhs,
+    float* __restrict__ rho,
+    float* __restrict__ Sx,
+    float* __restrict__ Sy,
+    float* __restrict__ Sz,
+    float* __restrict__ Sxx,
+    float* __restrict__ Sxy,
+    float* __restrict__ Sxz,
+    float* __restrict__ Syy,
+    float* __restrict__ Syz,
+    float* __restrict__ Szz
 ) {
     // ---- Thread index ----
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -99,56 +99,56 @@ __global__ void empart_rhs_kernel(
     const int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
     // ---- Constants ----
-    constexpr double PI = CUDART_PI;
-    constexpr double FOUR_PI = 4.0 * CUDART_PI;
-    constexpr double EIT = 8.0;
+    constexpr float PI = CUDART_PI;
+    constexpr float FOUR_PI = 4.0 * CUDART_PI;
+    constexpr float EIT = 8.0;
 
     // ---- Load local field values ----
-    const double val_chi  = chi[idx];
-    const double val_Jx   = Jx[idx];
-    const double val_Jy   = Jy[idx];
-    const double val_Jz   = Jz[idx];
-    const double val_qchar = qchar[idx];
+    const float val_chi  = chi[idx];
+    const float val_Jx   = Jx[idx];
+    const float val_Jy   = Jy[idx];
+    const float val_Jz   = Jz[idx];
+    const float val_qchar = qchar[idx];
 
-    const double val_dxx = dxx[idx];
-    const double val_dxy = dxy[idx];
-    const double val_dxz = dxz[idx];
-    const double val_dyy = dyy[idx];
-    const double val_dyz = dyz[idx];
-    const double val_dzz = dzz[idx];
+    const float val_dxx = dxx[idx];
+    const float val_dxy = dxy[idx];
+    const float val_dxz = dxz[idx];
+    const float val_dyy = dyy[idx];
+    const float val_dyz = dyz[idx];
+    const float val_dzz = dzz[idx];
 
-    const double val_Lap   = Lap[idx];
-    const double val_trK   = trK[idx];
+    const float val_Lap   = Lap[idx];
+    const float val_trK   = trK[idx];
 
-    const double val_Ex = Ex[idx];
-    const double val_Ey = Ey[idx];
-    const double val_Ez = Ez[idx];
-    const double val_Bx = Bx[idx];
-    const double val_By = By[idx];
-    const double val_Bz = Bz[idx];
-    const double val_Kpsi = Kpsi[idx];
-    const double val_Kphi = Kphi[idx];
+    const float val_Ex = Ex[idx];
+    const float val_Ey = Ey[idx];
+    const float val_Ez = Ez[idx];
+    const float val_Bx = Bx[idx];
+    const float val_By = By[idx];
+    const float val_Bz = Bz[idx];
+    const float val_Kpsi = Kpsi[idx];
+    const float val_Kphi = Kphi[idx];
 
     // ---- alpn1 and chin1 (point-wise) ----
-    const double alpn1 = val_Lap + ONE;
-    const double chin1 = val_chi + ONE;
-    const double chi3o2 = chin1 * sqrt(chin1);
-    const double inv_chin1 = 1.0 / chin1;
+    const float alpn1 = val_Lap + ONE;
+    const float chin1 = val_chi + ONE;
+    const float chi3o2 = chin1 * sqrt(chin1);
+    const float inv_chin1 = 1.0 / chin1;
 
     // ---- Conformal metric components ----
-    double gxx = val_dxx + ONE;
-    double gyy = val_dyy + ONE;
-    double gzz = val_dzz + ONE;
-    double gxy = val_dxy;
-    double gxz = val_dxz;
-    double gyz = val_dyz;
+    float gxx = val_dxx + ONE;
+    float gyy = val_dyy + ONE;
+    float gzz = val_dzz + ONE;
+    float gxy = val_dxy;
+    float gxz = val_dxz;
+    float gyz = val_dyz;
 
     // ======================================================================
     // Stage 3: First derivatives of 19 fields
     // ======================================================================
 
     // --- Lapse ---
-    double Lapx, Lapy, Lapz;
+    float Lapx, Lapy, Lapz;
     d_fderivs_point_gw<GW>(ex, pex, Lap, &Lapx, &Lapy, &Lapz,
         X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
 
@@ -156,80 +156,80 @@ __global__ void empart_rhs_kernel(
     // Note: scalar betax/y/z values are not loaded here because
     // lopsided advection uses the array pointers, and the RHS
     // equations only need the shift derivatives (betaxx etc.).
-    double betaxx, betaxy, betaxz;
+    float betaxx, betaxy, betaxz;
     d_fderivs_point_gw<GW>(ex, pex, betax, &betaxx, &betaxy, &betaxz,
         X, Y, Z, ANTI, SYM, SYM, symmetry, ONOFF, i, j, k);
 
-    double betayx, betayy, betayz;
+    float betayx, betayy, betayz;
     d_fderivs_point_gw<GW>(ex, pex, betay, &betayx, &betayy, &betayz,
         X, Y, Z, SYM, ANTI, SYM, symmetry, ONOFF, i, j, k);
 
-    double betazx, betazy, betazz;
+    float betazx, betazy, betazz;
     d_fderivs_point_gw<GW>(ex, pex, betaz, &betazx, &betazy, &betazz,
         X, Y, Z, SYM, SYM, ANTI, symmetry, ONOFF, i, j, k);
 
     // --- Conformal factor ---
-    double chix, chiy, chiz;
+    float chix, chiy, chiz;
     d_fderivs_point_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz,
         X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
 
     // --- Conformal metric perturbation derivatives ---
-    double gxxx, gxxy, gxxz;
+    float gxxx, gxxy, gxxz;
     d_fderivs_point_gw<GW>(ex, pex, dxx, &gxxx, &gxxy, &gxxz,
         X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
 
-    double gxyx, gxyy, gxyz;
+    float gxyx, gxyy, gxyz;
     d_fderivs_point_gw<GW>(ex, pex, dxy, &gxyx, &gxyy, &gxyz,
         X, Y, Z, ANTI, ANTI, SYM, symmetry, ONOFF, i, j, k);
 
-    double gxzx, gxzy, gxzz;
+    float gxzx, gxzy, gxzz;
     d_fderivs_point_gw<GW>(ex, pex, dxz, &gxzx, &gxzy, &gxzz,
         X, Y, Z, ANTI, SYM, ANTI, symmetry, ONOFF, i, j, k);
 
-    double gyyx, gyyy, gyyz;
+    float gyyx, gyyy, gyyz;
     d_fderivs_point_gw<GW>(ex, pex, dyy, &gyyx, &gyyy, &gyyz,
         X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
 
-    double gyzx, gyzy, gyzz;
+    float gyzx, gyzy, gyzz;
     d_fderivs_point_gw<GW>(ex, pex, dyz, &gyzx, &gyzy, &gyzz,
         X, Y, Z, SYM, ANTI, ANTI, symmetry, ONOFF, i, j, k);
 
-    double gzzx, gzzy, gzzz;
+    float gzzx, gzzy, gzzz;
     d_fderivs_point_gw<GW>(ex, pex, dzz, &gzzx, &gzzy, &gzzz,
         X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
 
     // --- Constraint damping scalars ---
-    double Kpsix, Kpsiy, Kpsiz;
+    float Kpsix, Kpsiy, Kpsiz;
     d_fderivs_point_gw<GW>(ex, pex, Kpsi, &Kpsix, &Kpsiy, &Kpsiz,
         X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
 
-    double Kphix, Kphiy, Kphiz;
+    float Kphix, Kphiy, Kphiz;
     d_fderivs_point_gw<GW>(ex, pex, Kphi, &Kphix, &Kphiy, &Kphiz,
         X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
 
     // --- Electric field ---
-    double Exx, Exy, Exz;
+    float Exx, Exy, Exz;
     d_fderivs_point_gw<GW>(ex, pex, Ex, &Exx, &Exy, &Exz,
         X, Y, Z, ANTI, SYM, SYM, symmetry, ONOFF, i, j, k);
 
-    double Eyx, Eyy, Eyz;
+    float Eyx, Eyy, Eyz;
     d_fderivs_point_gw<GW>(ex, pex, Ey, &Eyx, &Eyy, &Eyz,
         X, Y, Z, SYM, ANTI, SYM, symmetry, ONOFF, i, j, k);
 
-    double Ezx, Ezy, Ezz;
+    float Ezx, Ezy, Ezz;
     d_fderivs_point_gw<GW>(ex, pex, Ez, &Ezx, &Ezy, &Ezz,
         X, Y, Z, SYM, SYM, ANTI, symmetry, ONOFF, i, j, k);
 
     // --- Magnetic field ---
-    double Bxx, Bxy, Bxz;
+    float Bxx, Bxy, Bxz;
     d_fderivs_point_gw<GW>(ex, pex, Bx, &Bxx, &Bxy, &Bxz,
         X, Y, Z, SYM, ANTI, ANTI, symmetry, ONOFF, i, j, k);
 
-    double Byx, Byy, Byz;
+    float Byx, Byy, Byz;
     d_fderivs_point_gw<GW>(ex, pex, By, &Byx, &Byy, &Byz,
         X, Y, Z, ANTI, SYM, ANTI, symmetry, ONOFF, i, j, k);
 
-    double Bzx, Bzy, Bzz;
+    float Bzx, Bzy, Bzz;
     d_fderivs_point_gw<GW>(ex, pex, Bz, &Bzx, &Bzy, &Bzz,
         X, Y, Z, ANTI, ANTI, SYM, symmetry, ONOFF, i, j, k);
 
@@ -271,28 +271,28 @@ __global__ void empart_rhs_kernel(
     gzzz = (gzzz - gzz * chiz) * inv_chin1;
 
     // Inverse physical metric via Cramer's rule
-    const double det = gxx * gyy * gzz
+    const float det = gxx * gyy * gzz
         + gxy * gyz * gxz
         + gxz * gxy * gyz
         - gxz * gyy * gxz
         - gxy * gxy * gzz
         - gxx * gyz * gyz;
-    const double inv_det = 1.0 / det;
+    const float inv_det = 1.0 / det;
 
-    const double gupxx = (gyy * gzz - gyz * gyz) * inv_det;
-    const double gupxy = -(gxy * gzz - gyz * gxz) * inv_det;
-    const double gupxz = (gxy * gyz - gyy * gxz) * inv_det;
-    const double gupyy = (gxx * gzz - gxz * gxz) * inv_det;
-    const double gupyz = -(gxx * gyz - gxy * gxz) * inv_det;
-    const double gupzz = (gxx * gyy - gxy * gxy) * inv_det;
+    const float gupxx = (gyy * gzz - gyz * gyz) * inv_det;
+    const float gupxy = -(gxy * gzz - gyz * gxz) * inv_det;
+    const float gupxz = (gxy * gyz - gyy * gxz) * inv_det;
+    const float gupyy = (gxx * gzz - gxz * gxz) * inv_det;
+    const float gupyz = -(gxx * gyz - gxy * gxz) * inv_det;
+    const float gupzz = (gxx * gyy - gxy * gxy) * inv_det;
 
     // ======================================================================
     // Stage 5: RHS source computation
     // ======================================================================
 
-    double val_Ex_rhs, val_Ey_rhs, val_Ez_rhs;
-    double val_Bx_rhs, val_By_rhs, val_Bz_rhs;
-    double val_Kpsi_rhs, val_Kphi_rhs;
+    float val_Ex_rhs, val_Ey_rhs, val_Ez_rhs;
+    float val_Bx_rhs, val_By_rhs, val_Bz_rhs;
+    float val_Kpsi_rhs, val_Kphi_rhs;
 
     // --- Ex_rhs ---
     val_Ex_rhs = alpn1 * val_trK * val_Ex
@@ -462,7 +462,7 @@ __global__ void empart_rhs_kernel(
     // ======================================================================
 
     // --- rho ---
-    const double val_rho = (
+    const float val_rho = (
         gxx * (val_Ex * val_Ex + val_Bx * val_Bx)
         + gyy * (val_Ey * val_Ey + val_By * val_By)
         + gzz * (val_Ez * val_Ez + val_Bz * val_Bz)
@@ -474,27 +474,27 @@ __global__ void empart_rhs_kernel(
     ) / (EIT * PI);
 
     // --- Sx, Sy, Sz (Poynting vector) ---
-    const double val_Sx = (val_Ey * val_Bz - val_Ez * val_By) / (FOUR * PI * chi3o2);
-    const double val_Sy = (val_Ez * val_Bx - val_Ex * val_Bz) / (FOUR * PI * chi3o2);
-    const double val_Sz = (val_Ex * val_By - val_Ey * val_Bx) / (FOUR * PI * chi3o2);
+    const float val_Sx = (val_Ey * val_Bz - val_Ez * val_By) / (FOUR * PI * chi3o2);
+    const float val_Sy = (val_Ez * val_Bx - val_Ex * val_Bz) / (FOUR * PI * chi3o2);
+    const float val_Sz = (val_Ex * val_By - val_Ey * val_Bx) / (FOUR * PI * chi3o2);
 
     // --- Lowered-index electric field (physical metric) ---
-    const double lEx = gxx * val_Ex + gxy * val_Ey + gxz * val_Ez;
-    const double lEy = gxy * val_Ex + gyy * val_Ey + gyz * val_Ez;
-    const double lEz = gxz * val_Ex + gyz * val_Ey + gzz * val_Ez;
+    const float lEx = gxx * val_Ex + gxy * val_Ey + gxz * val_Ez;
+    const float lEy = gxy * val_Ex + gyy * val_Ey + gyz * val_Ez;
+    const float lEz = gxz * val_Ex + gyz * val_Ey + gzz * val_Ez;
 
     // --- Lowered-index magnetic field (physical metric) ---
-    const double lBx = gxx * val_Bx + gxy * val_By + gxz * val_Bz;
-    const double lBy = gxy * val_Bx + gyy * val_By + gyz * val_Bz;
-    const double lBz = gxz * val_Bx + gyz * val_By + gzz * val_Bz;
+    const float lBx = gxx * val_Bx + gxy * val_By + gxz * val_Bz;
+    const float lBy = gxy * val_Bx + gyy * val_By + gyz * val_Bz;
+    const float lBz = gxz * val_Bx + gyz * val_By + gzz * val_Bz;
 
     // --- Stress tensor S_ij ---
-    const double val_Sxx = val_rho * gxx - (lEx * lEx + lBx * lBx) / (FOUR * PI);
-    const double val_Sxy = val_rho * gxy - (lEx * lEy + lBx * lBy) / (FOUR * PI);
-    const double val_Sxz = val_rho * gxz - (lEx * lEz + lBx * lBz) / (FOUR * PI);
-    const double val_Syy = val_rho * gyy - (lEy * lEy + lBy * lBy) / (FOUR * PI);
-    const double val_Syz = val_rho * gyz - (lEy * lEz + lBy * lBz) / (FOUR * PI);
-    const double val_Szz = val_rho * gzz - (lEz * lEz + lBz * lBz) / (FOUR * PI);
+    const float val_Sxx = val_rho * gxx - (lEx * lEx + lBx * lBx) / (FOUR * PI);
+    const float val_Sxy = val_rho * gxy - (lEx * lEy + lBx * lBy) / (FOUR * PI);
+    const float val_Sxz = val_rho * gxz - (lEx * lEz + lBx * lBz) / (FOUR * PI);
+    const float val_Syy = val_rho * gyy - (lEy * lEy + lBy * lBy) / (FOUR * PI);
+    const float val_Syz = val_rho * gyz - (lEy * lEz + lBy * lBz) / (FOUR * PI);
+    const float val_Szz = val_rho * gzz - (lEz * lEz + lBz * lBz) / (FOUR * PI);
 
     // ======================================================================
     // Write outputs
@@ -531,61 +531,61 @@ __global__ void empart_rhs_ss_kernel(
     const int ex0, const int ex1, const int ex2,
     const int pex0, const int pex1, const int pex2,
     const int symmetry, const int lev, const int sst,
-    const double eps,
-    const double* __restrict__ crho,
-    const double* __restrict__ sigma,
-    const double* __restrict__ R,
-    const double* __restrict__ drhodx,
-    const double* __restrict__ drhody,
-    const double* __restrict__ drhodz,
-    const double* __restrict__ dsigmadx,
-    const double* __restrict__ dsigmady,
-    const double* __restrict__ dsigmadz,
-    const double* __restrict__ dRdx,
-    const double* __restrict__ dRdy,
-    const double* __restrict__ dRdz,
-    const double* __restrict__ chi,
-    const double* __restrict__ Jx,
-    const double* __restrict__ Jy,
-    const double* __restrict__ Jz,
-    const double* __restrict__ qchar,
-    const double* __restrict__ dxx,
-    const double* __restrict__ dxy,
-    const double* __restrict__ dxz,
-    const double* __restrict__ dyy,
-    const double* __restrict__ dyz,
-    const double* __restrict__ dzz,
-    const double* __restrict__ Lap,
-    const double* __restrict__ betax,
-    const double* __restrict__ betay,
-    const double* __restrict__ betaz,
-    const double* __restrict__ trK,
-    const double* __restrict__ Ex,
-    const double* __restrict__ Ey,
-    const double* __restrict__ Ez,
-    const double* __restrict__ Bx,
-    const double* __restrict__ By,
-    const double* __restrict__ Bz,
-    const double* __restrict__ Kpsi,
-    const double* __restrict__ Kphi,
-    double* __restrict__ Ex_rhs,
-    double* __restrict__ Ey_rhs,
-    double* __restrict__ Ez_rhs,
-    double* __restrict__ Bx_rhs,
-    double* __restrict__ By_rhs,
-    double* __restrict__ Bz_rhs,
-    double* __restrict__ Kpsi_rhs,
-    double* __restrict__ Kphi_rhs,
-    double* __restrict__ rho,
-    double* __restrict__ Sx,
-    double* __restrict__ Sy,
-    double* __restrict__ Sz,
-    double* __restrict__ Sxx,
-    double* __restrict__ Sxy,
-    double* __restrict__ Sxz,
-    double* __restrict__ Syy,
-    double* __restrict__ Syz,
-    double* __restrict__ Szz
+    const float eps,
+    const float* __restrict__ crho,
+    const float* __restrict__ sigma,
+    const float* __restrict__ R,
+    const float* __restrict__ drhodx,
+    const float* __restrict__ drhody,
+    const float* __restrict__ drhodz,
+    const float* __restrict__ dsigmadx,
+    const float* __restrict__ dsigmady,
+    const float* __restrict__ dsigmadz,
+    const float* __restrict__ dRdx,
+    const float* __restrict__ dRdy,
+    const float* __restrict__ dRdz,
+    const float* __restrict__ chi,
+    const float* __restrict__ Jx,
+    const float* __restrict__ Jy,
+    const float* __restrict__ Jz,
+    const float* __restrict__ qchar,
+    const float* __restrict__ dxx,
+    const float* __restrict__ dxy,
+    const float* __restrict__ dxz,
+    const float* __restrict__ dyy,
+    const float* __restrict__ dyz,
+    const float* __restrict__ dzz,
+    const float* __restrict__ Lap,
+    const float* __restrict__ betax,
+    const float* __restrict__ betay,
+    const float* __restrict__ betaz,
+    const float* __restrict__ trK,
+    const float* __restrict__ Ex,
+    const float* __restrict__ Ey,
+    const float* __restrict__ Ez,
+    const float* __restrict__ Bx,
+    const float* __restrict__ By,
+    const float* __restrict__ Bz,
+    const float* __restrict__ Kpsi,
+    const float* __restrict__ Kphi,
+    float* __restrict__ Ex_rhs,
+    float* __restrict__ Ey_rhs,
+    float* __restrict__ Ez_rhs,
+    float* __restrict__ Bx_rhs,
+    float* __restrict__ By_rhs,
+    float* __restrict__ Bz_rhs,
+    float* __restrict__ Kpsi_rhs,
+    float* __restrict__ Kphi_rhs,
+    float* __restrict__ rho,
+    float* __restrict__ Sx,
+    float* __restrict__ Sy,
+    float* __restrict__ Sz,
+    float* __restrict__ Sxx,
+    float* __restrict__ Sxy,
+    float* __restrict__ Sxz,
+    float* __restrict__ Syy,
+    float* __restrict__ Syz,
+    float* __restrict__ Szz
 ) {
     // ---- Thread index ----
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -605,175 +605,175 @@ __global__ void empart_rhs_ss_kernel(
     const int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
     // ---- Constants ----
-    constexpr double PI = CUDART_PI;
-    constexpr double FOUR_PI = 4.0 * CUDART_PI;
-    constexpr double EIT = 8.0;
+    constexpr float PI = CUDART_PI;
+    constexpr float FOUR_PI = 4.0 * CUDART_PI;
+    constexpr float EIT = 8.0;
 
     // ---- Load local field values ----
-    const double val_chi   = chi[idx];
-    const double val_Jx    = Jx[idx];
-    const double val_Jy    = Jy[idx];
-    const double val_Jz    = Jz[idx];
-    const double val_qchar = qchar[idx];
+    const float val_chi   = chi[idx];
+    const float val_Jx    = Jx[idx];
+    const float val_Jy    = Jy[idx];
+    const float val_Jz    = Jz[idx];
+    const float val_qchar = qchar[idx];
 
-    const double val_dxx = dxx[idx];
-    const double val_dxy = dxy[idx];
-    const double val_dxz = dxz[idx];
-    const double val_dyy = dyy[idx];
-    const double val_dyz = dyz[idx];
-    const double val_dzz = dzz[idx];
+    const float val_dxx = dxx[idx];
+    const float val_dxy = dxy[idx];
+    const float val_dxz = dxz[idx];
+    const float val_dyy = dyy[idx];
+    const float val_dyz = dyz[idx];
+    const float val_dzz = dzz[idx];
 
-    const double val_Lap   = Lap[idx];
-    const double val_betax = betax[idx];
-    const double val_betay = betay[idx];
-    const double val_betaz = betaz[idx];
-    const double val_trK   = trK[idx];
+    const float val_Lap   = Lap[idx];
+    const float val_betax = betax[idx];
+    const float val_betay = betay[idx];
+    const float val_betaz = betaz[idx];
+    const float val_trK   = trK[idx];
 
-    const double val_Ex = Ex[idx];
-    const double val_Ey = Ey[idx];
-    const double val_Ez = Ez[idx];
-    const double val_Bx = Bx[idx];
-    const double val_By = By[idx];
-    const double val_Bz = Bz[idx];
-    const double val_Kpsi = Kpsi[idx];
-    const double val_Kphi = Kphi[idx];
+    const float val_Ex = Ex[idx];
+    const float val_Ey = Ey[idx];
+    const float val_Ez = Ez[idx];
+    const float val_Bx = Bx[idx];
+    const float val_By = By[idx];
+    const float val_Bz = Bz[idx];
+    const float val_Kpsi = Kpsi[idx];
+    const float val_Kphi = Kphi[idx];
 
     // ---- alpn1 and chin1 (point-wise) ----
-    const double alpn1 = val_Lap + ONE;
-    const double chin1 = val_chi + ONE;
-    const double chi3o2 = chin1 * sqrt(chin1);
-    const double inv_chin1 = 1.0 / chin1;
+    const float alpn1 = val_Lap + ONE;
+    const float chin1 = val_chi + ONE;
+    const float chi3o2 = chin1 * sqrt(chin1);
+    const float inv_chin1 = 1.0 / chin1;
 
     // ---- Conformal metric components ----
-    double gxx = val_dxx + ONE;
-    double gyy = val_dyy + ONE;
-    double gzz = val_dzz + ONE;
-    double gxy = val_dxy;
-    double gxz = val_dxz;
-    double gyz = val_dyz;
+    float gxx = val_dxx + ONE;
+    float gyy = val_dyy + ONE;
+    float gzz = val_dzz + ONE;
+    float gxy = val_dxy;
+    float gxz = val_dxz;
+    float gyz = val_dyz;
 
     // ======================================================================
     // Stage 3: Shell coordinate-transformed first derivatives of 19 fields
     // ======================================================================
 
     // --- Lapse ---
-    double Lapx, Lapy, Lapz;
+    float Lapx, Lapy, Lapz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Lap, &Lapx, &Lapy, &Lapz,
         crho, sigma, R, SYM, SYM, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     // --- betax ---
-    double betaxx, betaxy, betaxz;
+    float betaxx, betaxy, betaxz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betax, &betaxx, &betaxy, &betaxz,
         crho, sigma, R, ANTI, SYM, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     // --- betay ---
-    double betayx, betayy, betayz;
+    float betayx, betayy, betayz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betay, &betayx, &betayy, &betayz,
         crho, sigma, R, SYM, ANTI, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     // --- betaz ---
-    double betazx, betazy, betazz;
+    float betazx, betazy, betazz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betaz, &betazx, &betazy, &betazz,
         crho, sigma, R, SYM, SYM, ANTI, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     // --- Conformal factor ---
-    double chix, chiy, chiz;
+    float chix, chiy, chiz;
     d_point_fderivs_shc_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz,
         crho, sigma, R, SYM, SYM, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     // --- Conformal metric perturbation derivatives ---
-    double gxxx, gxxy, gxxz;
+    float gxxx, gxxy, gxxz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dxx, &gxxx, &gxxy, &gxxz,
         crho, sigma, R, SYM, SYM, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double gxyx, gxyy, gxyz;
+    float gxyx, gxyy, gxyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dxy, &gxyx, &gxyy, &gxyz,
         crho, sigma, R, ANTI, ANTI, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double gxzx, gxzy, gxzz;
+    float gxzx, gxzy, gxzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dxz, &gxzx, &gxzy, &gxzz,
         crho, sigma, R, ANTI, SYM, ANTI, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double gyyx, gyyy, gyyz;
+    float gyyx, gyyy, gyyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dyy, &gyyx, &gyyy, &gyyz,
         crho, sigma, R, SYM, SYM, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double gyzx, gyzy, gyzz;
+    float gyzx, gyzy, gyzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dyz, &gyzx, &gyzy, &gyzz,
         crho, sigma, R, SYM, ANTI, ANTI, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double gzzx, gzzy, gzzz;
+    float gzzx, gzzy, gzzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dzz, &gzzx, &gzzy, &gzzz,
         crho, sigma, R, SYM, SYM, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     // --- Constraint damping scalars ---
-    double Kpsix, Kpsiy, Kpsiz;
+    float Kpsix, Kpsiy, Kpsiz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Kpsi, &Kpsix, &Kpsiy, &Kpsiz,
         crho, sigma, R, SYM, SYM, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double Kphix, Kphiy, Kphiz;
+    float Kphix, Kphiy, Kphiz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Kphi, &Kphix, &Kphiy, &Kphiz,
         crho, sigma, R, SYM, SYM, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     // --- Electric field ---
-    double Exx, Exy, Exz;
+    float Exx, Exy, Exz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Ex, &Exx, &Exy, &Exz,
         crho, sigma, R, ANTI, SYM, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double Eyx, Eyy, Eyz;
+    float Eyx, Eyy, Eyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Ey, &Eyx, &Eyy, &Eyz,
         crho, sigma, R, SYM, ANTI, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double Ezx, Ezy, Ezz;
+    float Ezx, Ezy, Ezz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Ez, &Ezx, &Ezy, &Ezz,
         crho, sigma, R, SYM, SYM, ANTI, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
     // --- Magnetic field (axial vector symmetry: SYM,ANTI,ANTI etc.) ---
-    double Bxx, Bxy, Bxz;
+    float Bxx, Bxy, Bxz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Bx, &Bxx, &Bxy, &Bxz,
         crho, sigma, R, SYM, ANTI, ANTI, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double Byx, Byy, Byz;
+    float Byx, Byy, Byz;
     d_point_fderivs_shc_gw<GW>(ex, pex, By, &Byx, &Byy, &Byz,
         crho, sigma, R, ANTI, SYM, ANTI, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         i, j, k);
 
-    double Bzx, Bzy, Bzz;
+    float Bzx, Bzy, Bzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Bz, &Bzx, &Bzy, &Bzz,
         crho, sigma, R, ANTI, ANTI, SYM, symmetry, ONOFF, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
@@ -815,28 +815,28 @@ __global__ void empart_rhs_ss_kernel(
     gzzz = (gzzz - gzz * chiz) * inv_chin1;
 
     // Inverse physical metric
-    const double det = gxx * gyy * gzz
+    const float det = gxx * gyy * gzz
         + gxy * gyz * gxz
         + gxz * gxy * gyz
         - gxz * gyy * gxz
         - gxy * gxy * gzz
         - gxx * gyz * gyz;
-    const double inv_det = 1.0 / det;
+    const float inv_det = 1.0 / det;
 
-    const double gupxx = (gyy * gzz - gyz * gyz) * inv_det;
-    const double gupxy = -(gxy * gzz - gyz * gxz) * inv_det;
-    const double gupxz = (gxy * gyz - gyy * gxz) * inv_det;
-    const double gupyy = (gxx * gzz - gxz * gxz) * inv_det;
-    const double gupyz = -(gxx * gyz - gxy * gxz) * inv_det;
-    const double gupzz = (gxx * gyy - gxy * gxy) * inv_det;
+    const float gupxx = (gyy * gzz - gyz * gyz) * inv_det;
+    const float gupxy = -(gxy * gzz - gyz * gxz) * inv_det;
+    const float gupxz = (gxy * gyz - gyy * gxz) * inv_det;
+    const float gupyy = (gxx * gzz - gxz * gxz) * inv_det;
+    const float gupyz = -(gxx * gyz - gxy * gxz) * inv_det;
+    const float gupzz = (gxx * gyy - gxy * gxy) * inv_det;
 
     // ======================================================================
     // Stage 5: RHS source computation
     // ======================================================================
 
-    double val_Ex_rhs, val_Ey_rhs, val_Ez_rhs;
-    double val_Bx_rhs, val_By_rhs, val_Bz_rhs;
-    double val_Kpsi_rhs, val_Kphi_rhs;
+    float val_Ex_rhs, val_Ey_rhs, val_Ez_rhs;
+    float val_Bx_rhs, val_By_rhs, val_Bz_rhs;
+    float val_Kpsi_rhs, val_Kphi_rhs;
 
     // --- Ex_rhs ---
     val_Ex_rhs = alpn1 * val_trK * val_Ex
@@ -978,7 +978,7 @@ __global__ void empart_rhs_ss_kernel(
     // ======================================================================
 
     // --- rho ---
-    const double val_rho = (
+    const float val_rho = (
         gxx * (val_Ex * val_Ex + val_Bx * val_Bx)
         + gyy * (val_Ey * val_Ey + val_By * val_By)
         + gzz * (val_Ez * val_Ez + val_Bz * val_Bz)
@@ -990,27 +990,27 @@ __global__ void empart_rhs_ss_kernel(
     ) / (EIT * PI);
 
     // --- Sx, Sy, Sz (Poynting vector) ---
-    const double val_Sx = (val_Ey * val_Bz - val_Ez * val_By) / (FOUR * PI * chi3o2);
-    const double val_Sy = (val_Ez * val_Bx - val_Ex * val_Bz) / (FOUR * PI * chi3o2);
-    const double val_Sz = (val_Ex * val_By - val_Ey * val_Bx) / (FOUR * PI * chi3o2);
+    const float val_Sx = (val_Ey * val_Bz - val_Ez * val_By) / (FOUR * PI * chi3o2);
+    const float val_Sy = (val_Ez * val_Bx - val_Ex * val_Bz) / (FOUR * PI * chi3o2);
+    const float val_Sz = (val_Ex * val_By - val_Ey * val_Bx) / (FOUR * PI * chi3o2);
 
     // --- Lowered-index electric field (physical metric) ---
-    const double lEx = gxx * val_Ex + gxy * val_Ey + gxz * val_Ez;
-    const double lEy = gxy * val_Ex + gyy * val_Ey + gyz * val_Ez;
-    const double lEz = gxz * val_Ex + gyz * val_Ey + gzz * val_Ez;
+    const float lEx = gxx * val_Ex + gxy * val_Ey + gxz * val_Ez;
+    const float lEy = gxy * val_Ex + gyy * val_Ey + gyz * val_Ez;
+    const float lEz = gxz * val_Ex + gyz * val_Ey + gzz * val_Ez;
 
     // --- Lowered-index magnetic field (physical metric) ---
-    const double lBx = gxx * val_Bx + gxy * val_By + gxz * val_Bz;
-    const double lBy = gxy * val_Bx + gyy * val_By + gyz * val_Bz;
-    const double lBz = gxz * val_Bx + gyz * val_By + gzz * val_Bz;
+    const float lBx = gxx * val_Bx + gxy * val_By + gxz * val_Bz;
+    const float lBy = gxy * val_Bx + gyy * val_By + gyz * val_Bz;
+    const float lBz = gxz * val_Bx + gyz * val_By + gzz * val_Bz;
 
     // --- Stress tensor S_ij ---
-    const double val_Sxx = val_rho * gxx - (lEx * lEx + lBx * lBx) / (FOUR * PI);
-    const double val_Sxy = val_rho * gxy - (lEx * lEy + lBx * lBy) / (FOUR * PI);
-    const double val_Sxz = val_rho * gxz - (lEx * lEz + lBx * lBz) / (FOUR * PI);
-    const double val_Syy = val_rho * gyy - (lEy * lEy + lBy * lBy) / (FOUR * PI);
-    const double val_Syz = val_rho * gyz - (lEy * lEz + lBy * lBz) / (FOUR * PI);
-    const double val_Szz = val_rho * gzz - (lEz * lEz + lBz * lBz) / (FOUR * PI);
+    const float val_Sxx = val_rho * gxx - (lEx * lEx + lBx * lBx) / (FOUR * PI);
+    const float val_Sxy = val_rho * gxy - (lEx * lEy + lBx * lBy) / (FOUR * PI);
+    const float val_Sxz = val_rho * gxz - (lEx * lEz + lBx * lBz) / (FOUR * PI);
+    const float val_Syy = val_rho * gyy - (lEy * lEy + lBy * lBy) / (FOUR * PI);
+    const float val_Syz = val_rho * gyz - (lEy * lEz + lBy * lBz) / (FOUR * PI);
+    const float val_Szz = val_rho * gzz - (lEz * lEz + lBz * lBz) / (FOUR * PI);
 
     // ======================================================================
     // Write outputs
@@ -1044,19 +1044,19 @@ __global__ void empart_rhs_ss_kernel(
 void gpu_compute_rhs_empart_launch(
     cudaStream_t &stream,
     int* ex, int* pex,
-    double* X, double* Y, double* Z,
-    double* chi, double* Jx, double* Jy, double* Jz, double* qchar,
-    double* dxx, double* dxy, double* dxz, double* dyy, double* dyz, double* dzz,
-    double* Lap, double* betax, double* betay, double* betaz, double* trK,
-    double* Ex, double* Ey, double* Ez, double* Bx, double* By, double* Bz,
-    double* Kpsi, double* Kphi,
-    double* Ex_rhs, double* Ey_rhs, double* Ez_rhs,
-    double* Bx_rhs, double* By_rhs, double* Bz_rhs,
-    double* Kpsi_rhs, double* Kphi_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz,
-    double* Syy, double* Syz, double* Szz,
-    int symmetry, int lev, double eps
+    float* X, float* Y, float* Z,
+    float* chi, float* Jx, float* Jy, float* Jz, float* qchar,
+    float* dxx, float* dxy, float* dxz, float* dyy, float* dyz, float* dzz,
+    float* Lap, float* betax, float* betay, float* betaz, float* trK,
+    float* Ex, float* Ey, float* Ez, float* Bx, float* By, float* Bz,
+    float* Kpsi, float* Kphi,
+    float* Ex_rhs, float* Ey_rhs, float* Ez_rhs,
+    float* Bx_rhs, float* By_rhs, float* Bz_rhs,
+    float* Kpsi_rhs, float* Kphi_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz,
+    float* Syy, float* Syz, float* Szz,
+    int symmetry, int lev, float eps
 ) {
     const dim3 block(8, 8, 4);
     const dim3 grid(
@@ -1091,22 +1091,22 @@ void gpu_compute_rhs_empart_launch(
 void gpu_compute_rhs_empart_ss_launch(
     cudaStream_t &stream,
     int* ex, int* pex,
-    double* crho, double* sigma, double* R,
-    double* drhodx, double* drhody, double* drhodz,
-    double* dsigmadx, double* dsigmady, double* dsigmadz,
-    double* dRdx, double* dRdy, double* dRdz,
-    double* chi, double* Jx, double* Jy, double* Jz, double* qchar,
-    double* dxx, double* dxy, double* dxz, double* dyy, double* dyz, double* dzz,
-    double* Lap, double* betax, double* betay, double* betaz, double* trK,
-    double* Ex, double* Ey, double* Ez, double* Bx, double* By, double* Bz,
-    double* Kpsi, double* Kphi,
-    double* Ex_rhs, double* Ey_rhs, double* Ez_rhs,
-    double* Bx_rhs, double* By_rhs, double* Bz_rhs,
-    double* Kpsi_rhs, double* Kphi_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz,
-    double* Syy, double* Syz, double* Szz,
-    int symmetry, int lev, double eps, int sst
+    float* crho, float* sigma, float* R,
+    float* drhodx, float* drhody, float* drhodz,
+    float* dsigmadx, float* dsigmady, float* dsigmadz,
+    float* dRdx, float* dRdy, float* dRdz,
+    float* chi, float* Jx, float* Jy, float* Jz, float* qchar,
+    float* dxx, float* dxy, float* dxz, float* dyy, float* dyz, float* dzz,
+    float* Lap, float* betax, float* betay, float* betaz, float* trK,
+    float* Ex, float* Ey, float* Ez, float* Bx, float* By, float* Bz,
+    float* Kpsi, float* Kphi,
+    float* Ex_rhs, float* Ey_rhs, float* Ez_rhs,
+    float* Bx_rhs, float* By_rhs, float* Bz_rhs,
+    float* Kpsi_rhs, float* Kphi_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz,
+    float* Syy, float* Syz, float* Szz,
+    int symmetry, int lev, float eps, int sst
 ) {
     const dim3 block(8, 8, 4);
     const dim3 grid(

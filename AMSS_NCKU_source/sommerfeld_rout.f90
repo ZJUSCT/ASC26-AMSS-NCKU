@@ -13,26 +13,26 @@
  
 !~~~~~~> Input parameters:
   integer, intent(in):: ex(1:3),Symmetry,precor
-  real*8, dimension(ex(1)) :: X
-  real*8, dimension(ex(2)) :: Y
-  real*8, dimension(ex(3)) :: Z
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,dT
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in)::chi0,Lap0,f0
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::f
-  real*8, dimension(3),intent(in) ::SoA
+  real, dimension(ex(1)) :: X
+  real, dimension(ex(2)) :: Y
+  real, dimension(ex(3)) :: Z
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,dT
+  real, dimension(ex(1),ex(2),ex(3)),intent(in)::chi0,Lap0,f0
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::f
+  real, dimension(3),intent(in) ::SoA
 !~~~~~~> Other variables:
-  real*8 :: dX,dY,dZ,r,fac
+  real :: dX,dY,dZ,r,fac
   integer :: i, j, k,m
   logical :: gont,nouse
   integer,dimension(3) :: cxB,cxT
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer,parameter::ordn = 6, CORRECTSTEP=1
-  real*8 :: ddy
-  real*8,  dimension(1:ordn) :: xa
-  real*8,  dimension(1:3) :: cx
-  real*8,  dimension(1:ordn,1:ordn,1:ordn) :: ya
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, SYM = 1.d0, ANT = -1.d0
+  real :: ddy
+  real,  dimension(1:ordn) :: xa
+  real,  dimension(1:3) :: cx
+  real,  dimension(1:ordn,1:ordn,1:ordn) :: ya
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, SYM = 1.e0, ANT = -1.e0
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
 !~~~~~~> Interface
 
@@ -43,9 +43,9 @@
 
   integer,                                 intent(in) :: ORDN,Symmetry
   integer,dimension(1:3)                 , intent(in) :: ex,cxB,cxT
-  real*8, dimension(1:3)                 , intent(in) :: SoA
-  real*8, dimension(ex(1),ex(2),ex(3))   , intent(in) :: f,fpi
-  real*8, dimension(cxB(1):cxT(1),cxB(2):cxT(2),cxB(3):cxT(3)), intent(out):: ya
+  real, dimension(1:3)                 , intent(in) :: SoA
+  real, dimension(ex(1),ex(2),ex(3))   , intent(in) :: f,fpi
+  real, dimension(cxB(1):cxT(1),cxB(2):cxT(2),cxB(3):cxT(3)), intent(out):: ya
   logical::gont
   end function decide3d
 
@@ -58,7 +58,7 @@
 layer(1:3,:) = 1
 layer(4:6,:) =-1
 
-if(dabs(X(ex(1))-xmax) < dX)then
+if(abs(X(ex(1))-xmax) < dX)then
    layer(1,1) = ex(1)
    layer(2,1) = 1
    layer(3,1) = 1
@@ -67,7 +67,7 @@ if(dabs(X(ex(1))-xmax) < dX)then
    layer(6,1) = ex(3)
 endif
 
-if(dabs(Y(ex(2))-ymax) < dY)then 
+if(abs(Y(ex(2))-ymax) < dY)then 
   layer(1,2) = 1
   layer(2,2) = ex(2)
   layer(3,2) = 1
@@ -77,7 +77,7 @@ if(dabs(Y(ex(2))-ymax) < dY)then
 endif
  
 
-if(dabs(Z(ex(3))-zmax) < dZ)then
+if(abs(Z(ex(3))-zmax) < dZ)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(3,3) = ex(3)
@@ -86,7 +86,7 @@ if(dabs(Z(ex(3))-zmax) < dZ)then
   layer(6,3) = ex(3)
 endif
 ! lower boundary         but    not  symmetry boundary
-if(dabs(X(1)-xmin) < dX .and. (.not.(Symmetry==OCTANT.and.dabs(xmin)<dX/2)))then
+if(abs(X(1)-xmin) < dX .and. (.not.(Symmetry==OCTANT.and.abs(xmin)<dX/2)))then
    layer(1,4) = 1
    layer(2,4) = 1
    layer(3,4) = 1
@@ -95,7 +95,7 @@ if(dabs(X(1)-xmin) < dX .and. (.not.(Symmetry==OCTANT.and.dabs(xmin)<dX/2)))then
    layer(6,4) = ex(3)
 endif 
 
-if(dabs(Y(1)-ymin) < dY .and. (.not.(Symmetry==OCTANT.and.dabs(ymin)<dY/2)))then
+if(abs(Y(1)-ymin) < dY .and. (.not.(Symmetry==OCTANT.and.abs(ymin)<dY/2)))then
    layer(1,5) = 1
    layer(2,5) = 1
    layer(3,5) = 1
@@ -104,7 +104,7 @@ if(dabs(Y(1)-ymin) < dY .and. (.not.(Symmetry==OCTANT.and.dabs(ymin)<dY/2)))then
    layer(6,5) = ex(3)
 endif
 
-if(dabs(Z(1)-zmin) < dZ .and. (.not.(Symmetry>NO_SYMM.and.dabs(zmin)<dZ/2)))then
+if(abs(Z(1)-zmin) < dZ .and. (.not.(Symmetry>NO_SYMM.and.abs(zmin)<dZ/2)))then
    layer(1,6) = 1
    layer(2,6) = 1
    layer(3,6) = 1
@@ -115,7 +115,7 @@ endif
 
 ! so x,y and z are same: 0,1,2,...,(ORDN-1)
   do i = 1, ordn
-     xa(i) = dble( i - 1 )
+     xa(i) = real( i - 1 )
   enddo
 
 !~~~~~~> boundary calculations start...
@@ -151,31 +151,31 @@ endif
      do j = layer(2,gp), layer(5,gp)
       do i = layer(1,gp), layer(4,gp)
 ! tc/sc*dT/r
-       r = (Lap0(i,j,k) + ONE)*dsqrt(ONE+chi0(i,j,k))*dT/dsqrt(X(i)**2+Y(j)**2+Z(k)**2)
+       r = (Lap0(i,j,k) + ONE)*sqrt(ONE+chi0(i,j,k))*dT/sqrt(X(i)**2+Y(j)**2+Z(k)**2)
        fac=ONE-r
        cx(1) = r*X(i)/dX
        cx(2) = r*Y(j)/dY
        cx(3) = r*Z(k)/dZ
        if(cx(1)>ZEO)then
-         cxB(1) = i-dint(cx(1))-ordn/2
+         cxB(1) = i-int(cx(1))-ordn/2
        else
-         cxB(1) = i-dint(cx(1))-ordn/2+1
+         cxB(1) = i-int(cx(1))-ordn/2+1
        endif
        if(cx(2)>ZEO)then
-         cxB(2) = j-dint(cx(2))-ordn/2
+         cxB(2) = j-int(cx(2))-ordn/2
        else
-         cxB(2) = j-dint(cx(2))-ordn/2+1
+         cxB(2) = j-int(cx(2))-ordn/2+1
        endif
        if(cx(3)>ZEO)then
-         cxB(3) = k-dint(cx(3))-ordn/2
+         cxB(3) = k-int(cx(3))-ordn/2
        else
-         cxB(3) = k-dint(cx(3))-ordn/2+1
+         cxB(3) = k-int(cx(3))-ordn/2+1
        endif
 
        where(cx>ZEO)
-         cx = dint(cx)-cx+ordn/2
+         cx = int(cx)-cx+ordn/2
        elsewhere
-         cx = dint(cx)-cx+ordn/2-1
+         cx = int(cx)-cx+ordn/2-1
        end where
 
        cxT = cxB+ordn-1
@@ -227,28 +227,28 @@ endif
  
 !~~~~~~> Input parameters:
   integer, intent(in):: ex(1:3),Symmetry
-  real*8, intent(in) :: velocity
-  real*8, dimension(ex(1)) :: X
-  real*8, dimension(ex(2)) :: Y
-  real*8, dimension(ex(3)) :: Z
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in)::f0
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::f_rhs
-  real*8,dimension(3),intent(in) ::SoA
+  real, intent(in) :: velocity
+  real, dimension(ex(1)) :: X
+  real, dimension(ex(2)) :: Y
+  real, dimension(ex(3)) :: Z
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
+  real, dimension(ex(1),ex(2),ex(3)),intent(in)::f0
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::f_rhs
+  real,dimension(3),intent(in) ::SoA
 !~~~~~~> Other variables:
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3)) :: fh
+  real,dimension(0:ex(1),0:ex(2),0:ex(3)) :: fh
   logical :: gont
-  real*8 :: dX,dY,dZ,R
+  real :: dX,dY,dZ,R
   integer :: i, j, k
-  real*8 :: d2dx,d2dy,d2dz
+  real :: d2dx,d2dy,d2dz
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: imin,jmin,kmin,imax,jmax,kmax
-  real*8 :: fx,fy,fz 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0
+  real :: fx,fy,fz 
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
 
-  real*8 :: wx,wy,wz
+  real :: wx,wy,wz
   
   dX = X(2) - X(1)
   dY = Y(2) - Y(1)
@@ -265,16 +265,16 @@ endif
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   call symmetry_bd(1,ex,f0,fh,SoA)
 
 layer(1:3,:) = 1
 layer(4:6,:) =-1
 
-if(dabs(X(ex(1))-xmax) < dX)then
+if(abs(X(ex(1))-xmax) < dX)then
    layer(1,1) = ex(1)
    layer(2,1) = 1
    layer(3,1) = 1
@@ -283,7 +283,7 @@ if(dabs(X(ex(1))-xmax) < dX)then
    layer(6,1) = ex(3)
 endif
 
-if(dabs(Y(ex(2))-ymax) < dY)then 
+if(abs(Y(ex(2))-ymax) < dY)then 
   layer(1,2) = 1
   layer(2,2) = ex(2)
   layer(3,2) = 1
@@ -292,7 +292,7 @@ if(dabs(Y(ex(2))-ymax) < dY)then
   layer(6,2) = ex(3)
 endif
  
-if(dabs(Z(ex(3))-zmax) < dZ)then
+if(abs(Z(ex(3))-zmax) < dZ)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(3,3) = ex(3)
@@ -301,7 +301,7 @@ if(dabs(Z(ex(3))-zmax) < dZ)then
   layer(6,3) = ex(3)
 endif
 ! lower boundary         but    not  symmetry boundary
-if(dabs(X(1)-xmin) < dX .and. (.not.(Symmetry==OCTANT.and.dabs(xmin)<dX/2)))then
+if(abs(X(1)-xmin) < dX .and. (.not.(Symmetry==OCTANT.and.abs(xmin)<dX/2)))then
    layer(1,4) = 1
    layer(2,4) = 1
    layer(3,4) = 1
@@ -310,7 +310,7 @@ if(dabs(X(1)-xmin) < dX .and. (.not.(Symmetry==OCTANT.and.dabs(xmin)<dX/2)))then
    layer(6,4) = ex(3)
 endif 
 
-if(dabs(Y(1)-ymin) < dY .and. (.not.(Symmetry==OCTANT.and.dabs(ymin)<dY/2)))then
+if(abs(Y(1)-ymin) < dY .and. (.not.(Symmetry==OCTANT.and.abs(ymin)<dY/2)))then
    layer(1,5) = 1
    layer(2,5) = 1
    layer(3,5) = 1
@@ -319,7 +319,7 @@ if(dabs(Y(1)-ymin) < dY .and. (.not.(Symmetry==OCTANT.and.dabs(ymin)<dY/2)))then
    layer(6,5) = ex(3)
 endif
 
-if(dabs(Z(1)-zmin) < dZ .and. (.not.(Symmetry>NO_SYMM.and.dabs(zmin)<dZ/2)))then
+if(abs(Z(1)-zmin) < dZ .and. (.not.(Symmetry>NO_SYMM.and.abs(zmin)<dZ/2)))then
    layer(1,6) = 1
    layer(2,6) = 1
    layer(3,6) = 1
@@ -373,12 +373,12 @@ endif
       
       endif
 
-      R = dsqrt(X(i)**2+Y(j)**2+Z(k)**2)
+      R = sqrt(X(i)**2+Y(j)**2+Z(k)**2)
       f_rhs(i,j,k) = -velocity*(fx*X(i) + fy*Y(j) + fz*Z(k) + f0(i,j,k))/R
 #else      
 !! new code, 2012dec26, based on bam 
 !! we always assume var0 = 0
-      R = dsqrt(X(i)**2+Y(j)**2+Z(k)**2)
+      R = sqrt(X(i)**2+Y(j)**2+Z(k)**2)
       wx = velocity*X(i)/R
       wy = velocity*Y(j)/R
       wz = velocity*Z(k)/R
@@ -455,25 +455,25 @@ endif
  
 !~~~~~~> Input parameters:
   integer, intent(in):: ex(1:3),Symmetry
-  real*8, intent(in) :: velocity
-  real*8, dimension(ex(1)) :: X
-  real*8, dimension(ex(2)) :: Y
+  real, intent(in) :: velocity
+  real, dimension(ex(1)) :: X
+  real, dimension(ex(2)) :: Y
 ! Z-> R  
-  real*8, dimension(ex(3)) :: Z
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in)::f0
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::f_rhs
-  real*8,dimension(3),intent(in) ::SoA
+  real, dimension(ex(3)) :: Z
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
+  real, dimension(ex(1),ex(2),ex(3)),intent(in)::f0
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::f_rhs
+  real,dimension(3),intent(in) ::SoA
 !~~~~~~> Other variables:
   logical :: gont
-  real*8 :: dZ
+  real :: dZ
   integer :: i, j, k
-  real*8 :: d2dz
+  real :: d2dz
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: kmin,kmax
-  real*8 :: fz 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0
+  real :: fz 
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0
   
   dZ = Z(2) - Z(1)
 
@@ -486,7 +486,7 @@ endif
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(Z(ex(3))-zmax) < dZ)then
+if(abs(Z(ex(3))-zmax) < dZ)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(4,3) = ex(1)
@@ -502,7 +502,7 @@ if(dabs(Z(ex(3))-zmax) < dZ)then
 #endif
 endif
 
-if(dabs(Z(1)-zmin) < dZ)then
+if(abs(Z(1)-zmin) < dZ)then
    layer(1,6) = 1
    layer(2,6) = 1
    layer(3,6) = 1
@@ -587,23 +587,23 @@ endif
  
 !~~~~~~> Input parameters:
   integer, intent(in):: ex(1:3),Symmetry,n
-  real*8, dimension(ex(1)) :: X
-  real*8, dimension(ex(2)) :: Y
+  real, dimension(ex(1)) :: X
+  real, dimension(ex(2)) :: Y
 ! Z-> R  
-  real*8, dimension(ex(3)) :: Z
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::f
-  real*8,dimension(3),intent(in) ::SoA
+  real, dimension(ex(3)) :: Z
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::f
+  real,dimension(3),intent(in) ::SoA
 !~~~~~~> Other variables:
   logical :: gont
-  real*8 :: dZ
+  real :: dZ
   integer :: i, j, k
-  real*8 :: d2dz
+  real :: d2dz
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: kmin,kmax
-  real*8 :: fz 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0
+  real :: fz 
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0
   
   dZ = Z(2) - Z(1)
 
@@ -616,7 +616,7 @@ endif
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(Z(ex(3))-zmax) < dZ)then
+if(abs(Z(ex(3))-zmax) < dZ)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(4,3) = ex(1)

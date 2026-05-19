@@ -16,19 +16,19 @@
 #endif
 
 template<int GW>
-__device__ __forceinline__ double d_lopsided_point(
-    const int ex[3], const int pex[3], const double* f,
-    const double* Sfx, const double* Sfy, const double* Sfz,
-    const double* X, const double* Y, const double* Z,
-    int symmetry, double SYM1, double SYM2, double SYM3,
+__device__ __forceinline__ float d_lopsided_point(
+    const int ex[3], const int pex[3], const float* f,
+    const float* Sfx, const float* Sfy, const float* Sfz,
+    const float* X, const float* Y, const float* Z,
+    int symmetry, float SYM1, float SYM2, float SYM3,
     int i, int j, int k
 ) {
     constexpr int NO_SYMM = 0, EQ_SYMM = 1;
     constexpr int ORD = GW - 1;
 
-    const double dX = X[1] - X[0];
-    const double dY = Y[1] - Y[0];
-    const double dZ = Z[1] - Z[0];
+    const float dX = X[1] - X[0];
+    const float dY = Y[1] - Y[0];
+    const float dZ = Z[1] - Z[0];
 
     const int imax = ex[0] - 1;
     const int jmax = ex[1] - 1;
@@ -41,7 +41,7 @@ __device__ __forceinline__ double d_lopsided_point(
     if (symmetry > EQ_SYMM && fabs(X[0]) < dX) imin = -ORD;
     if (symmetry > EQ_SYMM && fabs(Y[0]) < dY) jmin = -ORD;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(
             ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
             f, ii, jj, kk, SYM1, SYM2, SYM3
@@ -49,19 +49,19 @@ __device__ __forceinline__ double d_lopsided_point(
     };
 
     const int idx = IDX3D_PAD(i, j, k, pex[0], pex[1]);
-    const double vx = Sfx[idx];
-    const double vy = Sfy[idx];
-    const double vz = Sfz[idx];
+    const float vx = Sfx[idx];
+    const float vy = Sfy[idx];
+    const float vz = Sfz[idx];
 
-    double rhs_add = 0.0;
+    float rhs_add = 0.0;
 
     // ================================================================
     // GW=2: 2nd-order upwind advection
     // ================================================================
     if constexpr (GW == 2) {
-        const double d2dx = 0.5 / dX;
-        const double d2dy = 0.5 / dY;
-        const double d2dz = 0.5 / dZ;
+        const float d2dx = 0.5 / dX;
+        const float d2dy = 0.5 / dY;
+        const float d2dz = 0.5 / dZ;
 
         // --- X direction ---
         if (vx > 0.0) {
@@ -112,9 +112,9 @@ __device__ __forceinline__ double d_lopsided_point(
     // GW=3: 4th-order upwind advection
     // ================================================================
     } else if constexpr (GW == 3) {
-        const double d12dx = 1.0 / 12.0 / dX;
-        const double d12dy = 1.0 / 12.0 / dY;
-        const double d12dz = 1.0 / 12.0 / dZ;
+        const float d12dx = 1.0 / 12.0 / dX;
+        const float d12dy = 1.0 / 12.0 / dY;
+        const float d12dz = 1.0 / 12.0 / dZ;
 
         // --- X direction ---
         if (vx > 0.0) {
@@ -189,15 +189,15 @@ __device__ __forceinline__ double d_lopsided_point(
     // GW=4: 6th-order upwind advection
     // ================================================================
     } else if constexpr (GW == 4) {
-        const double d60dx = 1.0 / 60.0 / dX;
-        const double d60dy = 1.0 / 60.0 / dY;
-        const double d60dz = 1.0 / 60.0 / dZ;
-        const double d12dx = 1.0 / 12.0 / dX;
-        const double d12dy = 1.0 / 12.0 / dY;
-        const double d12dz = 1.0 / 12.0 / dZ;
-        const double d2dx = 0.5 / dX;
-        const double d2dy = 0.5 / dY;
-        const double d2dz = 0.5 / dZ;
+        const float d60dx = 1.0 / 60.0 / dX;
+        const float d60dy = 1.0 / 60.0 / dY;
+        const float d60dz = 1.0 / 60.0 / dZ;
+        const float d12dx = 1.0 / 12.0 / dX;
+        const float d12dy = 1.0 / 12.0 / dY;
+        const float d12dz = 1.0 / 12.0 / dZ;
+        const float d2dx = 0.5 / dX;
+        const float d2dy = 0.5 / dY;
+        const float d2dz = 0.5 / dZ;
 
         // --- X direction ---
         if (vx >= 0.0 && i + 4 <= imax && i - 2 >= imin) {
@@ -269,18 +269,18 @@ __device__ __forceinline__ double d_lopsided_point(
     // GW=5: 8th-order upwind advection
     // ================================================================
     } else if constexpr (GW == 5) {
-        const double d840dx = 1.0 / 840.0 / dX;
-        const double d840dy = 1.0 / 840.0 / dY;
-        const double d840dz = 1.0 / 840.0 / dZ;
-        const double d60dx = 1.0 / 60.0 / dX;
-        const double d60dy = 1.0 / 60.0 / dY;
-        const double d60dz = 1.0 / 60.0 / dZ;
-        const double d12dx = 1.0 / 12.0 / dX;
-        const double d12dy = 1.0 / 12.0 / dY;
-        const double d12dz = 1.0 / 12.0 / dZ;
-        const double d2dx = 0.5 / dX;
-        const double d2dy = 0.5 / dY;
-        const double d2dz = 0.5 / dZ;
+        const float d840dx = 1.0 / 840.0 / dX;
+        const float d840dy = 1.0 / 840.0 / dY;
+        const float d840dz = 1.0 / 840.0 / dZ;
+        const float d60dx = 1.0 / 60.0 / dX;
+        const float d60dy = 1.0 / 60.0 / dY;
+        const float d60dz = 1.0 / 60.0 / dZ;
+        const float d12dx = 1.0 / 12.0 / dX;
+        const float d12dy = 1.0 / 12.0 / dY;
+        const float d12dz = 1.0 / 12.0 / dZ;
+        const float d2dx = 0.5 / dX;
+        const float d2dy = 0.5 / dY;
+        const float d2dz = 0.5 / dZ;
 
         // --- X direction ---
         if (vx >= 0.0 && i + 5 <= imax && i - 3 >= imin) {

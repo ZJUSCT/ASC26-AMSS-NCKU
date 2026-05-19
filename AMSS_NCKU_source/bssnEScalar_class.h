@@ -40,9 +40,9 @@ using namespace std;
 class bssnEScalar_class : public bssn_class
 {
 public:
-     bssnEScalar_class(double Couranti, double StartTimei, double TotalTimei, double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
-                       int Symmetryi, int checkruni, char *checkfilenamei, double numepssi, double numepsbi, double numepshi,
-                       int a_levi, int maxli, int decni, double maxrexi, double drexi);
+     bssnEScalar_class(float Couranti, float StartTimei, float TotalTimei, float DumpTimei, float d2DumpTimei, float CheckTimei, float AnasTimei,
+                       int Symmetryi, int checkruni, char *checkfilenamei, float numepssi, float numepsbi, float numepshi,
+                       int a_levi, int maxli, int decni, float maxrexi, float drexi);
      ~bssnEScalar_class();
 
      void Initialize();
@@ -53,7 +53,7 @@ public:
 #ifdef USE_GPU
      void Step_GPU(int lev, int YN);
 #endif
-     void AnalysisStuff_EScalar(int lev, double dT_lev);
+     void AnalysisStuff_EScalar(int lev, float dT_lev);
      void Interp_Constraint();
      void Interp_Constraint(bool infg) override;
      void Constraint_Out();

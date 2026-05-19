@@ -8,19 +8,19 @@ class var
 public:
    char name[20];
    int sgfn; // storage grid function number
-   double SoA[3];
-   double propspeed;
+   float SoA[3];
+   float propspeed;
 
 public:
    var(const char *namei, int sgfni,
-       const double SYM1, const double SYM2, const double SYM3);
+       const float SYM1, const float SYM2, const float SYM3);
    // original interface:
    // var(char *namei, int sgfni,
-   //     const double SYM1, const double SYM2, const double SYM3);
+   //     const float SYM1, const float SYM2, const float SYM3);
 
    ~var();
 
-   void setpropspeed(const double vl);
+   void setpropspeed(const float vl);
 };
 
 #endif /* VAR_H */

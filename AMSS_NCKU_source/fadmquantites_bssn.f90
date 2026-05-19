@@ -13,31 +13,31 @@
  !~~~~~~= Input parameters:
  
   integer,intent(in) :: ex(1:3),symmetry
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: massx,massy,massz
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: massx,massy,massz
 ! local variables
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
 !  inverse metric
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
 !  partial derivative of chi, chi_i
-  real*8, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: f
-  real*8 :: PI, F1o2pi
-  real*8, parameter :: ONE = 1.d0, F1o8 = 1.d0/8.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8            :: dX, dY, dZ
+  real, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz
+  real, dimension(ex(1),ex(2),ex(3)) :: f
+  real :: PI, F1o2pi
+  real, parameter :: ONE = 1.e0, F1o8 = 1.e0/8.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real            :: dX, dY, dZ
 
   dX = X(2) - X(1)
   dY = Y(2) - Y(1)
   dZ = Z(2) - Z(1)
 
-       PI = dacos( - ONE )
-  F1o2pi = ONE / ( 2.d0 * PI )
+       PI = acos( - ONE )
+  F1o2pi = ONE / ( 2.e0 * PI )
 
   gxx = dxx + ONE
   gyy = dyy + ONE
@@ -54,7 +54,7 @@
 
   call fderivs(ex,chi,chix,chiy,chiz,X,Y,Z,SYM,SYM,SYM,Symmetry,0)
 
-  f=1/4.d0/(chi+ONE)**1.25d0
+  f=1/4.e0/(chi+ONE)**1.25e0
 ! mass_i = (Gami/8 + gupij*phi_j/(4*chi^1.25))/(2*Pi)
   massx = (F1o8*Gamx + f*(gupxx*chix+gupxy*chiy+gupxz*chiz))*F1o2pi
   massy = (F1o8*Gamy + f*(gupxy*chix+gupyy*chiy+gupyz*chiz))*F1o2pi
@@ -77,25 +77,25 @@
  !~~~~~~= Input parameters:
  
   integer,intent(in) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: pxx,pxy,pxz,pyy,pyz,pzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: pxx,pxy,pxz,pyy,pyz,pzz
 ! local variables
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz,chim4
-  real*8 :: PI, F1o8pi
-  real*8, parameter :: ONE = 1.d0, F1o3 = 1.d0/3.d0
+  real, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz,chim4
+  real :: PI, F1o8pi
+  real, parameter :: ONE = 1.e0, F1o3 = 1.e0/3.e0
 
        PI = acos( - ONE )
-  F1o8pi = ONE / ( 8.d0 * PI )
+  F1o8pi = ONE / ( 8.e0 * PI )
 
   gxx = dxx + ONE
   gyy = dyy + ONE
   gzz = dzz + ONE
 
-  chim4=1.d0/(chi+ONE)**4
+  chim4=1.e0/(chi+ONE)**4
   Kxx = chim4*(Axx+F1o3*gxx*trK)
   Kxy = chim4*(Axy+F1o3*gxy*trK)
   Kxz = chim4*(Axz+F1o3*gxz*trK)
@@ -124,11 +124,11 @@
  !~~~~~~= Input parameters:
  
   integer,intent(in) :: ex(1:3)
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pxx,pxy,pxz,pyy,pyz,pzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: sxx,sxy,sxz,syx,syy,syz,szx,szy,szz
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pxx,pxy,pxz,pyy,pyz,pzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: sxx,sxy,sxz,syx,syy,syz,szx,szy,szz
 !local variable
-  real*8, dimension(ex(1),ex(2),ex(3))::XX,YY,ZZ
+  real, dimension(ex(1),ex(2),ex(3))::XX,YY,ZZ
   integer::i,j,k
 
   do j = 1,ex(2)
@@ -181,40 +181,40 @@
  !~~~~~~= Input parameters:
  
   integer,intent(in) :: ex(1:3),symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: massx,massy,massz
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: massx,massy,massz
 ! local variables
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
 !  inverse metric
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
 !  partial derivative of chi, chi_i
-  real*8, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: f
-  real*8 :: PI, F1o2pi
-  real*8, parameter :: ONE = 1.d0, F1o8 = 1.d0/8.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8            :: dX, dY, dZ
+  real, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz
+  real, dimension(ex(1),ex(2),ex(3)) :: f
+  real :: PI, F1o2pi
+  real, parameter :: ONE = 1.e0, F1o8 = 1.e0/8.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real            :: dX, dY, dZ
 
   dX = X(2) - X(1)
   dY = Y(2) - Y(1)
   dZ = Z(2) - Z(1)
 
-       PI = dacos( - ONE )
-  F1o2pi = ONE / ( 2.d0 * PI )
+       PI = acos( - ONE )
+  F1o2pi = ONE / ( 2.e0 * PI )
 
   gxx = dxx + ONE
   gyy = dyy + ONE
@@ -234,7 +234,7 @@
                        dsigmadx,dsigmady,dsigmadz,                                           &
                        dRdx,dRdy,dRdz)
 
-  f=1/4.d0/(chi+ONE)**1.25d0
+  f=1/4.e0/(chi+ONE)**1.25e0
 ! mass_i = (Gami/8 + gupij*phi_j/(4*chi^1.25))/(2*Pi)
   massx = (F1o8*Gamx + f*(gupxx*chix+gupxy*chiy+gupxz*chiz))*F1o2pi
   massy = (F1o8*Gamy + f*(gupxy*chix+gupyy*chiy+gupyz*chiz))*F1o2pi

@@ -895,8 +895,8 @@ namespace AHFinderDirect
 							p.name(), q.name(),
 							local_coords::name_of_coords_set(common_coord_set),
 							int(common_is_p_rho), int(common_is_q_rho),
-							double(p.delta_dang(common_is_p_rho)),
-							double(q.delta_dang(common_is_q_rho))); /*NOTREACHED*/
+							float(p.delta_dang(common_is_p_rho)),
+							float(q.delta_dang(common_is_q_rho))); /*NOTREACHED*/
 
 		const fp doverlap = fp(patch_overlap_width - 1) * p.delta_dang(common_is_p_rho);
 
@@ -919,9 +919,9 @@ namespace AHFinderDirect
 							p.name(), q.name(),
 							local_coords::name_of_coords_set(common_coord_set),
 							int(common_is_p_rho), int(common_is_q_rho),
-							double(p.delta_dang(common_is_p_rho)),
-							double(q.delta_dang(common_is_q_rho)),
-							patch_overlap_width, double(doverlap),
+							float(p.delta_dang(common_is_p_rho)),
+							float(q.delta_dang(common_is_q_rho)),
+							patch_overlap_width, float(doverlap),
 							int(common_is_p_min_q_max), int(common_is_p_max_q_min));
 		/*NOTREACHED*/
 

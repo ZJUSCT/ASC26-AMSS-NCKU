@@ -20,32 +20,32 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ext(1:3),symmetry
-  real*8, intent(in ):: X(1:ext(1)),Y(1:ext(2)),Z(1:ext(3))
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
-  real*8, dimension(ext(1),ext(2),ext(3)), intent(out):: Rphi2,Iphi2
+  real, intent(in ):: X(1:ext(1)),Y(1:ext(2)),Z(1:ext(3))
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
+  real, dimension(ext(1),ext(2),ext(3)), intent(out):: Rphi2,Iphi2
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ext(1),ext(2),ext(3)) :: f,fx,fy,fz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: chipn1,chi3o2
-  real*8, dimension(ext(1),ext(2),ext(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: HEx,HEy,HEz,HBx,HBy,HBz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ext(1),ext(2),ext(3)) :: f,fx,fy,fz
+  real, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz
+  real, dimension(ext(1),ext(2),ext(3)) :: chipn1,chi3o2
+  real, dimension(ext(1),ext(2),ext(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ext(1),ext(2),ext(3)) :: HEx,HEy,HEz,HBx,HBy,HBz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO = 2.d0
-  real*8, parameter :: F1o3 = 1.d0/3.d0, FOUR = 4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO = 2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
   integer::i,j,k
-  real*8,parameter::TINYRR=1.d-14
+  real,parameter::TINYRR=1.d-14
 
   gxx = dxx + ONE
   gyy = dyy + ONE
   gzz = dzz + ONE
   chipn1= chi + ONE
-  chi3o2  = dsqrt(chipn1)**3
+  chi3o2  = sqrt(chipn1)**3
 
 ! invert tilted metric
   gupzz =  gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz - &
@@ -91,11 +91,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -109,7 +109,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -130,7 +130,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -166,11 +166,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -184,7 +184,7 @@
   uz = uz - fx*wz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -205,7 +205,7 @@
   vz = vz - fx*uz
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -248,11 +248,11 @@
   vy = gupxy*fx + gupyy*fy + gupyz*fz
   vz = gupxz*fx + gupyz*fy + gupzz*fz
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -266,7 +266,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -287,7 +287,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -298,7 +298,7 @@
   HEy = (gxy*Ex+gyy*Ey+gyz*Ez)*chipn1
   HEz = (gxz*Ex+gyz*Ey+gzz*Ez)*chipn1
 
-  f = dsqrt(f)**3
+  f = sqrt(f)**3
 ! \sqrt(gamma)r x B
   HBx = (vy*Bz - vz*By)*f
   HBy = (vz*Bx - vx*Bz)*f
@@ -322,8 +322,8 @@
   Iphi2 =  (HEx-HBx)*wx+(HEy-HBy)*wy+(HEz-HBz)*wz
 #endif  
 
-  Rphi2 = Rphi2/2.d0
-  Iphi2 = Iphi2/2.d0
+  Rphi2 = Rphi2/2.e0
+  Iphi2 = Iphi2/2.e0
 
   return
 
@@ -353,41 +353,41 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ext(1:3),symmetry,sst
-  double precision,intent(in),dimension(ext(1))::crho
-  double precision,intent(in),dimension(ext(2))::sigma
-  double precision,intent(in),dimension(ext(3))::R
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: X,Y,Z
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
-  real*8, dimension(ext(1),ext(2),ext(3)), intent(out):: Rphi2,Iphi2
+  real,intent(in),dimension(ext(1))::crho
+  real,intent(in),dimension(ext(2))::sigma
+  real,intent(in),dimension(ext(3))::R
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: X,Y,Z
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
+  real, dimension(ext(1),ext(2),ext(3)), intent(out):: Rphi2,Iphi2
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ext(1),ext(2),ext(3)) :: f,fx,fy,fz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: chipn1,chi3o2
-  real*8, dimension(ext(1),ext(2),ext(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: HEx,HEy,HEz,HBx,HBy,HBz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ext(1),ext(2),ext(3)) :: f,fx,fy,fz
+  real, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz
+  real, dimension(ext(1),ext(2),ext(3)) :: chipn1,chi3o2
+  real, dimension(ext(1),ext(2),ext(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ext(1),ext(2),ext(3)) :: HEx,HEy,HEz,HBx,HBy,HBz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO = 2.d0
-  real*8, parameter :: F1o3 = 1.d0/3.d0, FOUR = 4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO = 2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
   integer::i,j,k
-  real*8,parameter::TINYRR=1.d-14
+  real,parameter::TINYRR=1.d-14
 
   gxx = dxx + ONE
   gyy = dyy + ONE
   gzz = dzz + ONE
   chipn1= chi + ONE
-  chi3o2  = dsqrt(chipn1)**3
+  chi3o2  = sqrt(chipn1)**3
 
 ! invert tilted metric
   gupzz =  gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz - &
@@ -433,11 +433,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -451,7 +451,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -472,7 +472,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -508,11 +508,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -526,7 +526,7 @@
   uz = uz - fx*wz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -547,7 +547,7 @@
   vz = vz - fx*uz
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -590,11 +590,11 @@
   vy = gupxy*fx + gupyy*fy + gupyz*fz
   vz = gupxz*fx + gupyz*fy + gupzz*fz
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -608,7 +608,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -629,7 +629,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -640,7 +640,7 @@
   HEy = (gxy*Ex+gyy*Ey+gyz*Ez)*chipn1
   HEz = (gxz*Ex+gyz*Ey+gzz*Ez)*chipn1
 
-  f = dsqrt(f)**3
+  f = sqrt(f)**3
 !set m = (u + iw)/sqrt(2) following Frans, PRD 75, 124018(2007)
 
 ! \sqrt(gamma)r x B
@@ -666,8 +666,8 @@
   Iphi2 =  (HEx-HBx)*wx+(HEy-HBy)*wy+(HEz-HBz)*wz
 #endif  
                   
-  Rphi2 = Rphi2/2.d0
-  Iphi2 = Iphi2/2.d0
+  Rphi2 = Rphi2/2.e0
+  Iphi2 = Iphi2/2.e0
 
   return
 
@@ -687,31 +687,31 @@
   implicit none
 
 !~~~~~~> Input parameters:
-  real*8, intent(in ) :: X,Y,Z
-  real*8, intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
-  real*8, intent(out):: Rphi2,Iphi2
+  real, intent(in ) :: X,Y,Z
+  real, intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
+  real, intent(out):: Rphi2,Iphi2
 
 !~~~~~~> Other variables:
 
-  real*8 :: f,fx,fy,fz
-  real*8 :: gxx,gyy,gzz
-  real*8 :: chipn1,chi3o2
-  real*8 :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8 :: HEx,HEy,HEz,HBx,HBy,HBz
-  real*8 :: gupxx,gupxy,gupxz
-  real*8 :: gupyy,gupyz,gupzz
+  real :: f,fx,fy,fz
+  real :: gxx,gyy,gzz
+  real :: chipn1,chi3o2
+  real :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real :: HEx,HEy,HEz,HBx,HBy,HBz
+  real :: gupxx,gupxy,gupxz
+  real :: gupyy,gupyz,gupzz
 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO = 2.d0
-  real*8, parameter :: F1o3 = 1.d0/3.d0, FOUR = 4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8,parameter::TINYRR=1.d-14
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO = 2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real,parameter::TINYRR=1.d-14
 
   gxx = dxx + ONE
   gyy = dyy + ONE
   gzz = dzz + ONE
   chipn1= chi + ONE
-  chi3o2  = dsqrt(chipn1)**3
+  chi3o2  = sqrt(chipn1)**3
 
 ! invert tilted metric
   gupzz =  gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz - &
@@ -751,11 +751,11 @@
         wz = -(X*X + Y*Y)
      endif
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -769,7 +769,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -790,7 +790,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -820,11 +820,11 @@
         wz = -(X*X + Y*Y)
      endif
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -838,7 +838,7 @@
   uz = uz - fx*wz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -859,7 +859,7 @@
   vz = vz - fx*uz
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -896,11 +896,11 @@
   vy = gupxy*fx + gupyy*fy + gupyz*fz
   vz = gupxz*fx + gupyz*fy + gupzz*fz
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -914,7 +914,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -935,7 +935,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -946,7 +946,7 @@
   HEy = (gxy*Ex+gyy*Ey+gyz*Ez)*chipn1
   HEz = (gxz*Ex+gyz*Ey+gzz*Ez)*chipn1
 
-  f = dsqrt(f)**3
+  f = sqrt(f)**3
 !set m = (u + iw)/sqrt(2) following Frans, PRD 75, 124018(2007)
 
 ! \sqrt(gamma)r x B
@@ -972,8 +972,8 @@
   Iphi2 =  (HEx-HBx)*wx+(HEy-HBy)*wy+(HEz-HBz)*wz
 #endif  
          
-  Rphi2 = Rphi2/2.d0
-  Iphi2 = Iphi2/2.d0
+  Rphi2 = Rphi2/2.e0
+  Iphi2 = Iphi2/2.e0
 
   return
 
@@ -996,35 +996,35 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ext(1:3),symmetry
-  real*8, intent(in ):: X(1:ext(1)),Y(1:ext(2)),Z(1:ext(3))
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
-  real*8, dimension(ext(1),ext(2),ext(3)), intent(out):: Rphi1,Iphi1
+  real, intent(in ):: X(1:ext(1)),Y(1:ext(2)),Z(1:ext(3))
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
+  real, dimension(ext(1),ext(2),ext(3)), intent(out):: Rphi1,Iphi1
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ext(1),ext(2),ext(3)) :: f,fx,fy,fz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: chipn1,chi3o2
-  real*8, dimension(ext(1),ext(2),ext(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: HEx,HEy,HEz,HBx,HBy,HBz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ext(1),ext(2),ext(3)) :: f,fx,fy,fz
+  real, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz
+  real, dimension(ext(1),ext(2),ext(3)) :: chipn1,chi3o2
+  real, dimension(ext(1),ext(2),ext(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ext(1),ext(2),ext(3)) :: HEx,HEy,HEz,HBx,HBy,HBz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO = 2.d0
-  real*8, parameter :: F1o3 = 1.d0/3.d0, FOUR = 4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8            :: sqr2
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO = 2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real            :: sqr2
   integer::i,j,k
-  real*8,parameter::TINYRR=1.d-14
+  real,parameter::TINYRR=1.d-14
 
-  sqr2 = dsqrt(2.d0)
+  sqr2 = sqrt(2.e0)
 
   gxx = dxx + ONE
   gyy = dyy + ONE
   gzz = dzz + ONE
   chipn1= chi + ONE
-  chi3o2  = dsqrt(chipn1)**3
+  chi3o2  = sqrt(chipn1)**3
 
 ! invert tilted metric
   gupzz =  gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz - &
@@ -1069,11 +1069,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1087,7 +1087,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1108,7 +1108,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -1144,11 +1144,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -1162,7 +1162,7 @@
   uz = uz - fx*wz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1183,7 +1183,7 @@
   vz = vz - fx*uz
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1226,11 +1226,11 @@
   vy = gupxy*fx + gupyy*fy + gupyz*fz
   vz = gupxz*fx + gupyz*fy + gupzz*fz
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1244,7 +1244,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1265,13 +1265,13 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
 #endif
 
-  f = dsqrt(f)**3
+  f = sqrt(f)**3
 ! E_i
   HEx = (gxx*Ex+gxy*Ey+gxz*Ez)*chipn1
   HEy = (gxy*Ex+gyy*Ey+gyz*Ez)*chipn1
@@ -1285,8 +1285,8 @@
   HBz = (ux*wy - uy*wx)*f
   Iphi1 = HBx*Bx+HBy*By+HBz*Bz
 
-  Rphi1 = Rphi1/2.d0
-  Iphi1 = Iphi1/2.d0
+  Rphi1 = Rphi1/2.e0
+  Iphi1 = Iphi1/2.e0
 
   return
 
@@ -1316,44 +1316,44 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ext(1:3),symmetry,sst
-  double precision,intent(in),dimension(ext(1))::crho
-  double precision,intent(in),dimension(ext(2))::sigma
-  double precision,intent(in),dimension(ext(3))::R
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: X,Y,Z
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
-  real*8, dimension(ext(1),ext(2),ext(3)), intent(out):: Rphi1,Iphi1
+  real,intent(in),dimension(ext(1))::crho
+  real,intent(in),dimension(ext(2))::sigma
+  real,intent(in),dimension(ext(3))::R
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: X,Y,Z
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
+  real, dimension(ext(1),ext(2),ext(3)), intent(out):: Rphi1,Iphi1
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ext(1),ext(2),ext(3)) :: f,fx,fy,fz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: chipn1,chi3o2
-  real*8, dimension(ext(1),ext(2),ext(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: HEx,HEy,HEz,HBx,HBy,HBz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ext(1),ext(2),ext(3)) :: f,fx,fy,fz
+  real, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz
+  real, dimension(ext(1),ext(2),ext(3)) :: chipn1,chi3o2
+  real, dimension(ext(1),ext(2),ext(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ext(1),ext(2),ext(3)) :: HEx,HEy,HEz,HBx,HBy,HBz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO = 2.d0
-  real*8, parameter :: F1o3 = 1.d0/3.d0, FOUR = 4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8            :: sqr2
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO = 2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real            :: sqr2
   integer::i,j,k
-  real*8,parameter::TINYRR=1.d-14
+  real,parameter::TINYRR=1.d-14
 
-  sqr2 = dsqrt(2.d0)
+  sqr2 = sqrt(2.e0)
 
   gxx = dxx + ONE
   gyy = dyy + ONE
   gzz = dzz + ONE
   chipn1= chi + ONE
-  chi3o2  = dsqrt(chipn1)**3
+  chi3o2  = sqrt(chipn1)**3
 
 ! invert tilted metric
   gupzz =  gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz - &
@@ -1399,11 +1399,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1417,7 +1417,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1438,7 +1438,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -1474,11 +1474,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -1492,7 +1492,7 @@
   uz = uz - fx*wz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1513,7 +1513,7 @@
   vz = vz - fx*uz
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1556,11 +1556,11 @@
   vy = gupxy*fx + gupyy*fy + gupyz*fz
   vz = gupxz*fx + gupyz*fy + gupzz*fz
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1574,7 +1574,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1595,13 +1595,13 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
 #endif
 
-  f = dsqrt(f)**3
+  f = sqrt(f)**3
 ! E_i
   HEx = (gxx*Ex+gxy*Ey+gxz*Ez)*chipn1
   HEy = (gxy*Ex+gyy*Ey+gyz*Ez)*chipn1
@@ -1614,8 +1614,8 @@
   HBz = (ux*wy - uy*wx)*f
   Iphi1 = HBx*Bx+HBy*By+HBz*Bz
 
-  Rphi1 = Rphi1/2.d0
-  Iphi1 = Iphi1/2.d0
+  Rphi1 = Rphi1/2.e0
+  Iphi1 = Iphi1/2.e0
 
   return
 
@@ -1635,31 +1635,31 @@
   implicit none
 
 !~~~~~~> Input parameters:
-  real*8, intent(in ) :: X,Y,Z
-  real*8, intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
-  real*8, intent(out):: Rphi1,Iphi1
+  real, intent(in ) :: X,Y,Z
+  real, intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, intent(in ) :: chi,Ex,Ey,Ez,Bx,By,Bz
+  real, intent(out):: Rphi1,Iphi1
 
 !~~~~~~> Other variables:
 
-  real*8 :: f,fx,fy,fz
-  real*8 :: gxx,gyy,gzz
-  real*8 :: chipn1,chi3o2
-  real*8 :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8 :: HEx,HEy,HEz,HBx,HBy,HBz
-  real*8 :: gupxx,gupxy,gupxz
-  real*8 :: gupyy,gupyz,gupzz
+  real :: f,fx,fy,fz
+  real :: gxx,gyy,gzz
+  real :: chipn1,chi3o2
+  real :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real :: HEx,HEy,HEz,HBx,HBy,HBz
+  real :: gupxx,gupxy,gupxz
+  real :: gupyy,gupyz,gupzz
 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO = 2.d0
-  real*8, parameter :: F1o3 = 1.d0/3.d0, FOUR = 4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8,parameter::TINYRR=1.d-14
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO = 2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real,parameter::TINYRR=1.d-14
 
   gxx = dxx + ONE
   gyy = dyy + ONE
   gzz = dzz + ONE
   chipn1= chi + ONE
-  chi3o2  = dsqrt(chipn1)**3
+  chi3o2  = sqrt(chipn1)**3
 
 ! invert tilted metric
   gupzz =  gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz - &
@@ -1699,11 +1699,11 @@
         wz = -(X*X + Y*Y)
      endif
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1717,7 +1717,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1738,7 +1738,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -1768,11 +1768,11 @@
         wz = -(X*X + Y*Y)
      endif
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -1786,7 +1786,7 @@
   uz = uz - fx*wz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1807,7 +1807,7 @@
   vz = vz - fx*uz
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1844,11 +1844,11 @@
   vy = gupxy*fx + gupyy*fy + gupyz*fz
   vz = gupxz*fx + gupyz*fy + gupzz*fz
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1862,7 +1862,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1883,13 +1883,13 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
 #endif
 
-  f = dsqrt(f)**3
+  f = sqrt(f)**3
 ! E_i
   HEx = (gxx*Ex+gxy*Ey+gxz*Ez)*chipn1
   HEy = (gxy*Ex+gyy*Ey+gyz*Ez)*chipn1
@@ -1902,8 +1902,8 @@
   HBz = (ux*wy - uy*wx)*f
   Iphi1 = HBx*Bx+HBy*By+HBz*Bz
 
-  Rphi1 = Rphi1/2.d0
-  Iphi1 = Iphi1/2.d0
+  Rphi1 = Rphi1/2.e0
+  Iphi1 = Iphi1/2.e0
 
   return
 

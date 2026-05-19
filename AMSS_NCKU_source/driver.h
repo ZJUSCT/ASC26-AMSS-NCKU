@@ -64,8 +64,8 @@ namespace AHFinderDirect
 	struct horizon_buffers
 	{
 		int N_buffer;
-		double *send_buffer;
-		double *receive_buffer;
+		float *send_buffer;
+		float *receive_buffer;
 
 		horizon_buffers()
 			: N_buffer(0),
@@ -79,7 +79,7 @@ namespace AHFinderDirect
 	{
 		patch_system *ps_ptr;
 		Jacobian *Jac_ptr;
-		double surface_expansion;
+		float surface_expansion;
 
 		bool initial_find_flag;
 		bool recentering_flag, stop_finding, find_trigger;
@@ -102,7 +102,7 @@ namespace AHFinderDirect
 	// Newton.cc
 	void Newton(int N_procs, int N_active_procs, int my_proc,
 				horizon_sequence &hs, struct AH_data *const AH_data_array[],
-				struct iteration_status_buffers &isb, int *dumpid, double *);
+				struct iteration_status_buffers &isb, int *dumpid, float *);
 
 } // namespace AHFinderDirect
 #endif /*     DRIVER_H    */

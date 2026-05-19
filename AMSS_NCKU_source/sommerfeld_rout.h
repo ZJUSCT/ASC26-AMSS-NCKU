@@ -23,31 +23,31 @@
 
 extern "C"
 {
-	void f_sommerfeld_rout(int *, double *, double *, double *,
-						   double &, double &, double &, double &, double &, double &, double &, double *,
-						   double *, double *, double *, double *,
+	void f_sommerfeld_rout(int *, float *, float *, float *,
+						   float &, float &, float &, float &, float &, float &, float &, float *,
+						   float *, float *, float *, float *,
 						   int &, int &);
 }
 
 extern "C"
 {
-	void f_sommerfeld_routbam(int *, double *, double *, double *,
-							  double &, double &, double &, double &, double &, double &, double *,
-							  double *, double &, double *, int &);
+	void f_sommerfeld_routbam(int *, float *, float *, float *,
+							  float &, float &, float &, float &, float &, float &, float *,
+							  float *, float &, float *, int &);
 }
 
 extern "C"
 {
-	void f_sommerfeld_routbam_ss(int *, double *, double *, double *,
-								 double &, double &, double &, double &, double &, double &, double *,
-								 double *, double &, double *, int &);
+	void f_sommerfeld_routbam_ss(int *, float *, float *, float *,
+								 float &, float &, float &, float &, float &, float &, float *,
+								 float *, float &, float *, int &);
 }
 
 extern "C"
 {
-	void f_falloff_ss(int *, double *, double *, double *,
-					  double &, double &, double &, double &, double &, double &, double *,
-					  int &, double *, int &);
+	void f_falloff_ss(int *, float *, float *, float *,
+					  float &, float &, float &, float &, float &, float &, float *,
+					  int &, float *, int &);
 }
 
 #include <cuda_runtime.h>
@@ -55,22 +55,22 @@ extern "C"
 void gpu_sommerfeld_rout_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double dT, const double* d_chi0, const double* d_Lap0,
-    const double* d_f0, double* d_f, const double SoA[3],
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float dT, const float* d_chi0, const float* d_Lap0,
+    const float* d_f0, float* d_f, const float SoA[3],
     int Symmetry, int precor
 );
 
 void gpu_sommerfeld_routbam_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double* d_f_rhs, const double* d_f0,
-    double velocity, const double SoA[3], int Symmetry
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float* d_f_rhs, const float* d_f0,
+    float velocity, const float SoA[3], int Symmetry
 );
 
 #include "gpu_fusion.h"
@@ -78,10 +78,10 @@ void gpu_sommerfeld_routbam_launch(
 void gpu_fused_sommerfeld_rout_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double dT, const double* d_chi0, const double* d_Lap0,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float dT, const float* d_chi0, const float* d_Lap0,
     FusedSommerfeldVars vars,
     int Symmetry, int precor
 );
@@ -89,28 +89,28 @@ void gpu_fused_sommerfeld_rout_launch(
 void gpu_fused_sommerfeld_routbam_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
     FusedSommerfeldVars vars, int Symmetry
 );
 
 void gpu_sommerfeld_routbam_ss_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double* d_f_rhs, const double* d_f0,
-    double velocity, const double SoA[3], int Symmetry
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float* d_f_rhs, const float* d_f0,
+    float velocity, const float SoA[3], int Symmetry
 );
 
 void gpu_fused_sommerfeld_routbam_ss_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
     FusedSommerfeldVars vars, int Symmetry
 );
 

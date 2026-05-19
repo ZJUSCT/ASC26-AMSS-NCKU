@@ -20,7 +20,7 @@ using namespace std;
 #include "macrodef.h"
 #include "zbesh.h"
 
-#define PI M_PI
+#define PI ((float)M_PI)
 
 void misc::tillherecheck(int myrank)
 {
@@ -223,43 +223,43 @@ int misc::parse_parts(string str, string &sgrp, string &skey, string &sval, int 
   return 1;
 }
 // sent me from Roman Gold on 2010-10-8
-void misc::gaulegf(double x1, double x2, double *x, double *w, int n)
+void misc::gaulegf(float x1, float x2, float *x, float *w, int n)
 {
   int i, j, m;
-  double eps = 1.2E-16;
-  double p1, p2, p3, pp, xl, xm, z, z1;
+  float eps = 1.2E-16f;
+  float p1, p2, p3, pp, xl, xm, z, z1;
 
   m = (n + 1) / 2;
-  xm = 0.5 * (x2 + x1);
-  xl = 0.5 * (x2 - x1);
+  xm = 0.5f * (x2 + x1);
+  xl = 0.5f * (x2 - x1);
   for (i = 0; i < m; i++)
   {
-    z = cos(PI * ((double)i + 0.75) / ((double)n + 0.5));
+    z = cos(PI * ((float)i + 0.75f) / ((float)n + 0.5f));
     do
     {
-      p1 = 1.0;
-      p2 = 0.0;
+      p1 = 1.0f;
+      p2 = 0.0f;
       for (j = 0; j < n; j++)
       {
         p3 = p2;
         p2 = p1;
-        p1 = ((2 * (double)j + 1) * z * p2 - (double)j * p3) / ((double)j + 1);
+        p1 = ((2 * (float)j + 1) * z * p2 - (float)j * p3) / ((float)j + 1);
       }
-      pp = n * (z * p1 - p2) / (z * z - 1.0);
+      pp = n * (z * p1 - p2) / (z * z - 1.0f);
       z1 = z;
       z = z1 - p1 / pp;
     } while (fabs(z - z1) > eps);
     x[i] = xm - xl * z;
     x[n - 1 - i] = xm + xl * z;
-    w[i] = 2.0 * xl / ((1.0 - z * z) * pp * pp);
+    w[i] = 2.0f * xl / ((1.0f - z * z) * pp * pp);
     w[n - 1 - i] = w[i];
   }
 } /* end gaulegf */
-void misc::inversearray(double *aa, int NN)
+void misc::inversearray(float *aa, int NN)
 {
   int i, m;
   m = (NN + 1) / 2;
-  double rr;
+  float rr;
   for (i = 0; i < m; i++)
   {
     rr = aa[i];
@@ -268,13 +268,13 @@ void misc::inversearray(double *aa, int NN)
   }
 }
 // Eq.(42) of PRD 77, 024027 (2008)
-double misc::Wigner_d_function(int l, int m, int s, double costheta)
+float misc::Wigner_d_function(int l, int m, int s, float costheta)
 {
   // we consider only theta in [0,pi]
   int C1 = max(0, m - s), C2 = min(l + m, l - s);
 
-  double vv = 0;
-  double sinht = sqrt((1 - costheta) / 2.0), cosht = sqrt((1 + costheta) / 2.0);
+  float vv = 0;
+  float sinht = sqrt((1 - costheta) / 2.0f), cosht = sqrt((1 + costheta) / 2.0f);
   if (C1 % 2 == 0)
   {
     for (int t = C1; t < C2 + 1; t += 2)
@@ -295,11 +295,11 @@ double misc::Wigner_d_function(int l, int m, int s, double costheta)
   }
   return vv * sqrt(fact(l + m) * fact(l - m) * fact(l + s) * fact(l - s));
 }
-double misc::fact(int N)
+float misc::fact(int N)
 {
   if (N < 0)
     cout << "error input for factorial." << endl;
-  double f;
+  float f;
   if (N == 0)
     f = 1;
   else
@@ -335,10 +335,10 @@ int misc::num_of_str(char *c)
 }
 // MNRAS 411, 2461 (2010)
 // Eq.(20)-(22)
-void misc::TVDrungekutta3(const int N, const double dT, double *f0,
-                          double *f1, double *f_rhs, const int RK4)
+void misc::TVDrungekutta3(const int N, const float dT, float *f0,
+                          float *f1, float *f_rhs, const int RK4)
 {
-  const double F3o4 = 0.75, F1o4 = 0.25, F1o3 = 1.0 / 3, F2o3 = 2.0 / 3;
+  const float F3o4 = 0.75f, F1o4 = 0.25f, F1o3 = 1.0f / 3, F2o3 = 2.0f / 3;
   switch (RK4)
   {
   case 0:
@@ -367,10 +367,10 @@ void misc::TVDrungekutta3(const int N, const double dT, double *f0,
     cout << "misc::rungekutta4: something is wrong in RK4 counting!!" << endl;
   }
 }
-void misc::rungekutta4(const int N, const double dT, double *f0,
-                       double *f1, double *f_rhs, const int RK4)
+void misc::rungekutta4(const int N, const float dT, float *f0,
+                       float *f1, float *f_rhs, const int RK4)
 {
-  const double F1o6 = 1.0 / 6, HLF = 0.5, TWO = 2;
+  const float F1o6 = 1.0f / 6, HLF = 0.5f, TWO = 2;
   switch (RK4)
   {
   case 0:
@@ -399,11 +399,11 @@ void misc::rungekutta4(const int N, const double dT, double *f0,
     cout << "misc::rungekutta4: something is wrong in RK4 counting!!" << endl;
   }
 }
-void misc::rungekutta4(const double dT, const std::vector<double> &f0,
-                       std::vector<double> &f1, std::vector<double> &f_rhs, const int RK4)
+void misc::rungekutta4(const float dT, const std::vector<float> &f0,
+                       std::vector<float> &f1, std::vector<float> &f_rhs, const int RK4)
 {
   const int N = f0.size();
-  const double F1o6 = 1.0 / 6, HLF = 0.5, TWO = 2;
+  const float F1o6 = 1.0f / 6, HLF = 0.5f, TWO = 2;
   switch (RK4)
   {
   case 0:
@@ -432,7 +432,7 @@ void misc::rungekutta4(const double dT, const std::vector<double> &f0,
     cout << "misc::rungekutta4: something is wrong in RK4 counting!!" << endl;
   }
 }
-void misc::dividBlock(const int DIM, int *shape_here, double *bbox_here, const int pices, double *picef, int *shape_res, double *bbox_res,
+void misc::dividBlock(const int DIM, int *shape_here, float *bbox_here, const int pices, float *picef, int *shape_res, float *bbox_res,
                       const int min_width)
 {
   if (pices < 1)
@@ -451,7 +451,7 @@ void misc::dividBlock(const int DIM, int *shape_here, double *bbox_here, const i
     return;
   }
 
-  double dd = picef[0];
+  float dd = picef[0];
   for (int i = 1; i < pices; i++)
     dd += picef[i];
 
@@ -628,10 +628,10 @@ void misc::dividBlock(const int DIM, int *shape_here, double *bbox_here, const i
   }
 #endif
 }
-void misc::swapvector(std::vector<double> &f0, std::vector<double> &f1)
+void misc::swapvector(std::vector<float> &f0, std::vector<float> &f1)
 {
   const int N = f0.size();
-  double tt;
+  float tt;
   for (int i = 0; i < N; i++)
   {
     tt = f0[i];
@@ -639,34 +639,34 @@ void misc::swapvector(std::vector<double> &f0, std::vector<double> &f1)
     f1[i] = tt;
   }
 }
-complex<double> misc::complex_gamma(complex<double> z)
+complex<float> misc::complex_gamma(complex<float> z)
 {
-  const double p[9] = {0.99999999999980993, 676.5203681218851, -1259.1392167224028,
-                       771.32342877765313, -176.61502916214059, 12.507343278686905,
-                       -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7};
+  const float p[9] = {0.99999999999980993f, 676.5203681218851f, -1259.1392167224028f,
+                       771.32342877765313f, -176.61502916214059f, 12.507343278686905f,
+                       -0.13857109526572012f, 9.9843695780195716e-6f, 1.5056327351493116e-7f};
 
-  if (real(z) < 0.5)
+  if (real(z) < 0.5f)
   {
-    return PI / (sin(PI * z) * complex_gamma(1.0 - z));
+    return PI / (sin(PI * z) * complex_gamma(1.0f - z));
   }
-  z -= 1.0;
-  complex<double> x = p[0];
+  z -= 1.0f;
+  complex<float> x = p[0];
   for (int i = 1; i < 9; i++)
   {
-    x += p[i] / (z + complex<double>(i, 0));
+    x += p[i] / (z + complex<float>(i, 0));
   }
-  complex<double> t = z + (7 + 0.5);
-  t = sqrt(2 * PI) * pow(t, z + 0.5) * exp(-t) * x;
+  complex<float> t = z + (7 + 0.5f);
+  t = sqrt(2 * PI) * pow(t, z + 0.5f) * exp(-t) * x;
 
   return t;
 }
 // also called Kummer function,
 // Confluent hypergeometric function 1F1
 #if 1
-complex<double> misc::KummerComplex(const complex<double> a, const complex<double> b, complex<double> x)
+complex<float> misc::KummerComplex(const complex<float> a, const complex<float> b, complex<float> x)
 {
   // Default tolerance is tol = 1e-10.  Feel free to change this as needed.
-  const double tol = 1e-10;
+  const float tol = 1e-10;
 
   // Estimates the value by summing powers of the generalized hypergeometric
   // series:
@@ -675,19 +675,19 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
   //
   // until the specified tolerance is acheived.
 
-  complex<double> term = x * a / b;
-  complex<double> f = 1.0 + term;
+  complex<float> term = x * a / b;
+  complex<float> f = 1.0f + term;
   int n = 1;
-  complex<double> an = a;
-  complex<double> bn = b;
+  complex<float> an = a;
+  complex<float> bn = b;
   int nmin = 100000;
 
   while (n < nmin && (abs(term)) > tol)
   {
     n = n + 1;
-    an = an + 1.0;
-    bn = bn + 1.0;
-    term = x * term * an / bn / double(n);
+    an = an + 1.0f;
+    bn = bn + 1.0f;
+    term = x * term * an / bn / float(n);
     f = f + term;
   }
 
@@ -699,17 +699,17 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
 }
 // new code
 #else
-complex<double> misc::KummerComplex(const complex<double> a, const complex<double> b, complex<double> z)
+complex<float> misc::KummerComplex(const complex<float> a, const complex<float> b, complex<float> z)
 {
   // Default tolerance is tol = 1e-10.  Feel free to change this as needed.
   int precision = 15;
   int m, j, k;
-  complex<double> cr, chg;
-  double cMax;
-  complex<double> g1, g2, g3;
-  complex<double> ba;
-  complex<double> cs1, cs2, cr1, cr2;
-  double c1Max, c2Max;
+  complex<float> cr, chg;
+  float cMax;
+  complex<float> g1, g2, g3;
+  complex<float> ba;
+  complex<float> cs1, cs2, cr1, cr2;
+  float c1Max, c2Max;
 
   // Special cases
 
@@ -725,7 +725,7 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
 
       for (k = 1; k <= m; k++)
       {
-        cr = cr * (k - 1.0 + a) / double(k) / (k - 1.0 + b) * z;
+        cr = cr * (k - 1.0f + a) / float(k) / (k - 1.0f + b) * z;
         chg = chg + cr;
 
         cMax = max(cMax, max(abs(cr), abs(chg)));
@@ -746,25 +746,25 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
       chg = 0;
     }
   }
-  else if (a == 0.0 || z == 0.0)
+  else if (a == 0.0f || z == 0.0f)
   {
     chg = 1;
   }
-  else if (a == -1.0)
+  else if (a == -1.0f)
   {
-    chg = 1.0 - z / b;
+    chg = 1.0f - z / b;
   }
   else if (a == b)
   {
     chg = exp(z);
   }
-  else if ((a - b) == 1.0)
+  else if ((a - b) == 1.0f)
   {
-    chg = (1.0 + z / b) * exp(z);
+    chg = (1.0f + z / b) * exp(z);
   }
-  else if (a == 1.0 && b == 2.0)
+  else if (a == 1.0f && b == 2.0f)
   {
-    chg = (exp(z) - 1.0) / z;
+    chg = (exp(z) - 1.0f) / z;
   }
   // finite number of elements in a row
   else if (a.imag() == 0 && a.real() < 0 && a.real() == int(a.real()))
@@ -777,7 +777,7 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
 
     for (k = 1; k <= m; k++)
     {
-      cr = cr * (k - 1.0 + a) / double(k) / (k - 1.0 + b) * z;
+      cr = cr * (k - 1.0f + a) / float(k) / (k - 1.0f + b) * z;
       chg = chg + cr;
 
       cMax = max(cMax, max(abs(cr), abs(chg)));
@@ -785,7 +785,7 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
 
     precision = 15 - int(log10(cMax / abs(chg)));
   }
-  else if (abs(z) > 10 * abs(a) && abs(z) > 10 * abs(b)) // Abramowitz Stegun 13.5.1
+  else if (abs(z) > 10 * abs(a) && abs(z) > 10 * abs(b)) // Abramowitz Stegun 13.5f.1
   {
     g1 = complex_gamma(a);
     g2 = complex_gamma(b);
@@ -802,8 +802,8 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
 
     for (j = 1; j <= 500; j++)
     {
-      cr1 = -cr1 * (j - 1.0 + a) * (a - b + double(j)) / (z * double(j));
-      cr2 = cr2 * (j - 1.0 + b - a) * (double(j) - a) / (z * double(j));
+      cr1 = -cr1 * (j - 1.0f + a) * (a - b + float(j)) / (z * float(j));
+      cr2 = cr2 * (j - 1.0f + b - a) * (float(j) - a) / (z * float(j));
       cs1 = cs1 + cr1;
       cs2 = cs2 + cr2;
 
@@ -823,26 +823,26 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
 
     precision = 15 - int(log10(max(c1Max / abs(cs1), c2Max / abs(cs2))));
 
-    double x = z.real();
-    double y = z.imag();
-    double phi;
-    complex<double> cfac, chg1, chg2;
+    float x = z.real();
+    float y = z.imag();
+    float phi;
+    complex<float> cfac, chg1, chg2;
     int ns;
 
-    if (x == 0.0 && y >= 0.0)
-      phi = 0.5 * PI;
-    else if (x == 0.0 && y <= 0.0)
-      phi = -0.5 * PI;
+    if (x == 0.0f && y >= 0.0f)
+      phi = 0.5f * PI;
+    else if (x == 0.0f && y <= 0.0f)
+      phi = -0.5f * PI;
     else
       phi = atan(y / x);
 
-    if (phi > -0.5 * PI && phi < 1.5 * PI)
+    if (phi > -0.5f * PI && phi < 1.5f * PI)
       ns = 1;
 
-    if (phi > -1.5 * PI && phi <= -0.5 * PI)
+    if (phi > -1.5f * PI && phi <= -0.5f * PI)
       ns = -1;
 
-    cfac = exp(PI * ns * (complex<double>(0, 1)) * a);
+    cfac = exp(PI * ns * (complex<float>(0, 1)) * a);
 
     if (y == 0)
       cfac = cos(PI * a);
@@ -854,12 +854,12 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
   else // General case
   {
     chg = 1;
-    complex<double> crg = 1;
-    double cgMax = abs(crg);
+    complex<float> crg = 1;
+    float cgMax = abs(crg);
 
     for (j = 1; j <= 500; j++)
     {
-      crg = crg * (j - 1.0 + a) / (double(j) * (j - 1.0 + b)) * z; // Abramowitz Stegun 13.1.2
+      crg = crg * (j - 1.0f + a) / (float(j) * (j - 1.0f + b)) * z; // Abramowitz Stegun 13.1f.2
       chg = chg + crg;
 
       cgMax = max(cgMax, max(abs(crg), abs(chg)));
@@ -895,14 +895,14 @@ complex<double> misc::KummerComplex(const complex<double> a, const complex<doubl
 //
 //       sum(m=0-->Inf)(-1)^m/m!/Gamma(m+a+1) (x/2)^{2 m+a}
 //
-complex<double> misc::First_Bessel(const complex<double> a,complex<double> x)
+complex<float> misc::First_Bessel(const complex<float> a,complex<float> x)
 {
 // Default tolerance is tol = 1e-10.  Feel free to change this as needed.
-   const double tol = 1e-10;
+   const float tol = 1e-10;
 
-   x = x/2.0;
-   complex<double> term,term1=pow(x,a),term2=1.0/complex_gamma(a+1.0);
-   complex<double> f = term1*term2;
+   x = x/2.0f;
+   complex<float> term,term1=pow(x,a),term2=1.0f/complex_gamma(a+1.0f);
+   complex<float> f = term1*term2;
    int m = 0;
    const int mmax = 50;
 
@@ -911,7 +911,7 @@ complex<double> misc::First_Bessel(const complex<double> a,complex<double> x)
    {
      m++;
      term1 = x*x*term1;
-     term2 = -term2/double(m*m);
+     term2 = -term2/float(m*m);
      term = term1*term2;
      f = f + term;
    }
@@ -921,27 +921,27 @@ if((abs(term)) > tol && m == mmax) cout<<"misc::First_Bessel has m > "<<mmax<<" 
 return f;
 }
 #else
-complex<double> misc::First_Bessel(double a, complex<double> x)
+complex<float> misc::First_Bessel(float a, complex<float> x)
 {
-  double xr = x.real(), xi = x.imag();
-  double yr, yi;
+  float xr = x.real(), xi = x.imag();
+  float yr, yi;
   int IERR, NZ, N = 1, KODE = 1;
   f_zbesj(xr, xi, a, KODE, N, yr, yi, NZ, IERR);
-  complex<double> f(yr, yi);
+  complex<float> f(yr, yi);
 
   return f;
 }
 #endif
-complex<double> misc::Rec_Int(const double xmin, const double xmax, complex<double> fun(double x))
+complex<float> misc::Rec_Int(const float xmin, const float xmax, complex<float> fun(float x))
 {
   // Default tolerance is tol = 1e-10.  Feel free to change this as needed.
-  const double tol = 1e-8;
+  const float tol = 1e-8;
 
   int N = int(xmax - xmin) * 10;
   if (N < 1000)
     N = 1000;
-  double dx = (xmax - xmin) / (N - 1);
-  complex<double> sum = 0, sum2 = 0;
+  float dx = (xmax - xmin) / (N - 1);
+  complex<float> sum = 0, sum2 = 0;
   for (int i = 0; i < N; i++)
   {
     sum2 += fun(xmin + i * dx);
@@ -971,21 +971,21 @@ complex<double> misc::Rec_Int(const double xmin, const double xmax, complex<doub
 
   return sum2;
 }
-complex<double> misc::Simpson_Int(const double xmin, const double xmax, complex<double> fun(double x))
+complex<float> misc::Simpson_Int(const float xmin, const float xmax, complex<float> fun(float x))
 {
   // Default tolerance is tol = 1e-10.  Feel free to change this as needed.
-  const double tol = 1e-8;
+  const float tol = 1e-8;
 
   int N = 1000;
-  double dx = (xmax - xmin) / (N - 1);
-  complex<double> sum = 0, sum2 = 0;
-  sum2 = 17.0 * fun(xmin) + 59.0 * fun(xmin + dx) + 43.0 * fun(xmin + 2 * dx) + 49.0 * fun(xmin + 3 * dx);
+  float dx = (xmax - xmin) / (N - 1);
+  complex<float> sum = 0, sum2 = 0;
+  sum2 = 17.0f * fun(xmin) + 59.0f * fun(xmin + dx) + 43.0f * fun(xmin + 2 * dx) + 49.0f * fun(xmin + 3 * dx);
   for (int i = 4; i < N - 3; i++)
   {
-    sum2 += 48.0 * fun(xmin + i * dx);
+    sum2 += 48.0f * fun(xmin + i * dx);
   }
-  sum2 = sum2 + 17.0 * fun(xmax) + 59.0 * fun(xmax - dx) + 43.0 * fun(xmax - 2 * dx) + 49.0 * fun(xmax - 3 * dx);
-  sum2 = sum2 * dx / 48.0;
+  sum2 = sum2 + 17.0f * fun(xmax) + 59.0f * fun(xmax - dx) + 43.0f * fun(xmax - 2 * dx) + 49.0f * fun(xmax - 3 * dx);
+  sum2 = sum2 * dx / 48.0f;
 
   int j = 1;
   const int jmax = 50;
@@ -995,13 +995,13 @@ complex<double> misc::Simpson_Int(const double xmin, const double xmax, complex<
     N = N * 2;
     dx = (xmax - xmin) / (N - 1);
     sum = sum2;
-    sum2 = 17.0 * fun(xmin) + 59.0 * fun(xmin + dx) + 43.0 * fun(xmin + 2 * dx) + 49.0 * fun(xmin + 3 * dx);
+    sum2 = 17.0f * fun(xmin) + 59.0f * fun(xmin + dx) + 43.0f * fun(xmin + 2 * dx) + 49.0f * fun(xmin + 3 * dx);
     for (int i = 4; i < N - 3; i++)
     {
-      sum2 += 48.0 * fun(xmin + i * dx);
+      sum2 += 48.0f * fun(xmin + i * dx);
     }
-    sum2 = sum2 + 17.0 * fun(xmax) + 59.0 * fun(xmax - dx) + 43.0 * fun(xmax - 2 * dx) + 49.0 * fun(xmax - 3 * dx);
-    sum2 = sum2 * dx / 48.0;
+    sum2 = sum2 + 17.0f * fun(xmax) + 59.0f * fun(xmax - dx) + 43.0f * fun(xmax - 2 * dx) + 49.0f * fun(xmax - 3 * dx);
+    sum2 = sum2 * dx / 48.0f;
 
     //    cout<<"j = "<<j<<" error = "<<abs(sum2-sum)<<endl;
   }
@@ -1011,26 +1011,26 @@ complex<double> misc::Simpson_Int(const double xmin, const double xmax, complex<
 
   return sum2;
 }
-complex<double> misc::Simpson3o8_Int(const double xmin, const double xmax, complex<double> fun(double x))
+complex<float> misc::Simpson3o8_Int(const float xmin, const float xmax, complex<float> fun(float x))
 {
   // Default tolerance is tol = 1e-10.  Feel free to change this as needed.
-  const double tol = 1e-8;
+  const float tol = 1e-8;
 
   int m = 300, N;
   N = 3 * m + 2;
-  double dx = (xmax - xmin) / (N - 1);
-  complex<double> sum = 0, sum2;
+  float dx = (xmax - xmin) / (N - 1);
+  complex<float> sum = 0, sum2;
   sum2 = fun(xmin) + fun(xmax);
   for (int i = 0; i < m; i++)
   {
-    sum2 += 3.0 * (fun(xmin + (3 * i + 1) * dx) + fun(xmin + (3 * i + 2) * dx)) + 2.0 * fun(xmin + (3 * i + 3) * dx);
+    sum2 += 3.0f * (fun(xmin + (3 * i + 1) * dx) + fun(xmin + (3 * i + 2) * dx)) + 2.0f * fun(xmin + (3 * i + 3) * dx);
     //     cout<<sum2<<endl;
     //     cout<<fun(xmin+(3*i+1)*dx)<<endl;
     //     cout<<fun(xmin+(3*i+2)*dx)<<endl;
     //     cout<<fun(xmin+(3*i+3)*dx)<<endl;
     //     if(abs(sum2) != abs(sum2)) exit(0);
   }
-  sum2 = sum2 * dx * 3.0 / 8.0;
+  sum2 = sum2 * dx * 3.0f / 8.0f;
 
   int j = 1;
   const int jmax = 10;
@@ -1044,9 +1044,9 @@ complex<double> misc::Simpson3o8_Int(const double xmin, const double xmax, compl
     sum2 = fun(xmin) + fun(xmax);
     for (int i = 0; i < m; i++)
     {
-      sum2 += 3.0 * (fun(xmin + (3 * i + 1) * dx) + fun(xmin + (3 * i + 2) * dx)) + 2.0 * fun(xmin + (3 * i + 3) * dx);
+      sum2 += 3.0f * (fun(xmin + (3 * i + 1) * dx) + fun(xmin + (3 * i + 2) * dx)) + 2.0f * fun(xmin + (3 * i + 3) * dx);
     }
-    sum2 = sum2 * dx * 3.0 / 8.0;
+    sum2 = sum2 * dx * 3.0f / 8.0f;
 
     //    cout<<"j = "<<j<<" error = "<<abs(sum2-sum)<<endl;
   }
@@ -1057,20 +1057,20 @@ complex<double> misc::Simpson3o8_Int(const double xmin, const double xmax, compl
   return sum2;
 }
 #if 0
-complex<double> misc::Gauss_Int(const double xmin,const double xmax,complex<double> fun(double x))
+complex<float> misc::Gauss_Int(const float xmin,const float xmax,complex<float> fun(float x))
 {
 // Default tolerance is tol = 1e-10.  Feel free to change this as needed.
-  const double tol = 1e-8;
+  const float tol = 1e-8;
 
   int N=int(xmax-xmin)*10;
   if(N<1000) N = 1000;
-  double *arcostheta,*wtcostheta;
+  float *arcostheta,*wtcostheta;
 //  weight function cover all of [xmin,xmax]
-  arcostheta = new double[N];
-  wtcostheta = new double[N];
+  arcostheta = new float[N];
+  wtcostheta = new float[N];
 
   gaulegf(xmin,xmax,arcostheta,wtcostheta,N);
-  complex<double> sum=0,sum2=0;
+  complex<float> sum=0,sum2=0;
   for(int i =0;i<N;i++)
   {
      sum2 += fun(arcostheta[i])*wtcostheta[i];
@@ -1087,8 +1087,8 @@ complex<double> misc::Gauss_Int(const double xmin,const double xmax,complex<doub
   {
     j++;
     N = N*2;  
-    arcostheta = new double[N];
-    wtcostheta = new double[N];
+    arcostheta = new float[N];
+    wtcostheta = new float[N];
 
     gaulegf(xmin,xmax,arcostheta,wtcostheta,N);
     sum=sum2;
@@ -1108,16 +1108,16 @@ if(j == jmax) cout<<"misc::Gauss_Int has j > "<<jmax<<", error = "<<abs(sum2-sum
   return sum2;
 }
 #else
-complex<double> misc::Gauss_Int(const double xmin, const double xmax, complex<double> fun(double x))
+complex<float> misc::Gauss_Int(const float xmin, const float xmax, complex<float> fun(float x))
 {
   // Default tolerance is tol = 1e-10.  Feel free to change this as needed.
-  const double tol = 1e-8;
+  const float tol = 1e-8;
 
   //  int N=int(xmax-xmin)*10;
   //  if(N<1000) N = 1000;
 
   int N = 1000;
-  complex<double> sum = 0, sum2 = 0;
+  complex<float> sum = 0, sum2 = 0;
   sum2 = gaulegf(xmin, xmax, N, fun);
 
   int j = 1;
@@ -1138,38 +1138,38 @@ complex<double> misc::Gauss_Int(const double xmin, const double xmax, complex<do
   return sum2;
 }
 #endif
-complex<double> misc::gaulegf(double x1, double x2, int n, complex<double> fun(double x))
+complex<float> misc::gaulegf(float x1, float x2, int n, complex<float> fun(float x))
 {
   int i, j, m;
-  double eps = 1.2E-16;
-  double p1, p2, p3, pp, xl, xm, z, z1;
-  double w;
+  float eps = 1.2E-16f;
+  float p1, p2, p3, pp, xl, xm, z, z1;
+  float w;
 
   m = (n + 1) / 2;
-  xm = 0.5 * (x2 + x1);
-  xl = 0.5 * (x2 - x1);
-  complex<double> sum = 0;
+  xm = 0.5f * (x2 + x1);
+  xl = 0.5f * (x2 - x1);
+  complex<float> sum = 0;
   for (i = 0; i < m; i++)
   {
-    z = cos(PI * ((double)i + 0.75) / ((double)n + 0.5));
+    z = cos(PI * ((float)i + 0.75f) / ((float)n + 0.5f));
     do
     {
-      p1 = 1.0;
-      p2 = 0.0;
+      p1 = 1.0f;
+      p2 = 0.0f;
       for (j = 0; j < n; j++)
       {
         p3 = p2;
         p2 = p1;
-        p1 = ((2 * (double)j + 1) * z * p2 - (double)j * p3) / ((double)j + 1);
+        p1 = ((2 * (float)j + 1) * z * p2 - (float)j * p3) / ((float)j + 1);
       }
-      pp = n * (z * p1 - p2) / (z * z - 1.0);
+      pp = n * (z * p1 - p2) / (z * z - 1.0f);
       z1 = z;
       z = z1 - p1 / pp;
       //	cout<<"here"<<endl;
     } while (fabs(z - z1) > eps);
 
     //      cout<<"there"<<endl;
-    w = 2.0 * xl / ((1.0 - z * z) * pp * pp);
+    w = 2.0f * xl / ((1.0f - z * z) * pp * pp);
     sum += w * (fun(xm - xl * z) + fun(xm + xl * z));
 
     if (!isfinite(abs(sum)))
@@ -1190,10 +1190,10 @@ X(n) = 1/N sum_{k=0} ^{N-1} x(k) exp(-jk2 pi n/N) for n=0...N-1
    dir = -1 gives reverse transform
 x(n) =     sum_{k=0} ^{N-1} X(k) exp( jk2 pi n/N) for n=0...N-1
 */
-void misc::FFT(short int dir, long m, double *x, double *y)
+void misc::FFT(short int dir, long m, float *x, float *y)
 {
   long n, i, i1, j, k, i2, l, l1, l2;
-  double c1, c2, tx, ty, t1, t2, u1, u2, z;
+  float c1, c2, tx, ty, t1, t2, u1, u2, z;
 
   /* Calculate the number of points */
   n = 1;
@@ -1224,15 +1224,15 @@ void misc::FFT(short int dir, long m, double *x, double *y)
   }
 
   /* Compute the FFT */
-  c1 = -1.0;
-  c2 = 0.0;
+  c1 = -1.0f;
+  c2 = 0.0f;
   l2 = 1;
   for (l = 0; l < m; l++)
   {
     l1 = l2;
     l2 <<= 1;
-    u1 = 1.0;
-    u2 = 0.0;
+    u1 = 1.0f;
+    u2 = 0.0f;
     for (j = 0; j < l1; j++)
     {
       for (i = j; i < n; i += l2)
@@ -1249,10 +1249,10 @@ void misc::FFT(short int dir, long m, double *x, double *y)
       u2 = u1 * c2 + u2 * c1;
       u1 = z;
     }
-    c2 = sqrt((1.0 - c1) / 2.0);
+    c2 = sqrt((1.0f - c1) / 2.0f);
     if (dir == 1)
       c2 = -c2;
-    c1 = sqrt((1.0 + c1) / 2.0);
+    c1 = sqrt((1.0f + c1) / 2.0f);
   }
 
   /* Scaling for forward transform */
@@ -1271,7 +1271,7 @@ void misc::FFT(short int dir, long m, double *x, double *y)
 //         ^ ^ ^ o ^ ^
 //         0 1 2 3
 //         ^ ^ o ^
-void misc::Low_Pass_Filt(const int NN, double *a)
+void misc::Low_Pass_Filt(const int NN, float *a)
 {
   // we use 2/3 law, NN/2 * 2/3 = NN/3
   for (int i = 0; i < NN / 3; i++)
@@ -1280,7 +1280,7 @@ void misc::Low_Pass_Filt(const int NN, double *a)
     a[NN / 2 - i] = 0;
   }
 }
-void misc::polyinterp(double t, double &rr, double *ti, double *ri, const int ORD)
+void misc::polyinterp(float t, float &rr, float *ti, float *ri, const int ORD)
 {
   //  (x  -x_1)...(x  -x_i-1)(x  -x_i+1)...(x  -x_N)
   // ------------------------------------------------f_i
@@ -1289,7 +1289,7 @@ void misc::polyinterp(double t, double &rr, double *ti, double *ri, const int OR
   rr = 0;
   for (int i = 0; i < ORD; i++)
   {
-    double ss = 1, xx = 1;
+    float ss = 1, xx = 1;
     for (int j = 0; j < ORD; j++)
     {
       if (j != i)
@@ -1309,7 +1309,7 @@ void misc::polyinterp(double t, double &rr, double *ti, double *ri, const int OR
    }
 #endif
 }
-void misc::polyinterp_d1(double t, double &rr, double *ti, double *ri, const int ORD)
+void misc::polyinterp_d1(float t, float &rr, float *ti, float *ri, const int ORD)
 {
   //  sum_{j != i}[(x  -x_1)...(x  -x_j-1)(x  -x_j+1)...(x  -x_i-1)(x  -x_i+1)...(x  -x_N)]
   // ----------------------------------------------------------------------------------------f_i
@@ -1318,12 +1318,12 @@ void misc::polyinterp_d1(double t, double &rr, double *ti, double *ri, const int
   rr = 0;
   for (int i = 0; i < ORD; i++)
   {
-    double ss = 0, xx = 1;
+    float ss = 0, xx = 1;
     for (int j = 0; j < ORD; j++)
     {
       if (j != i)
       {
-        double tt = 1;
+        float tt = 1;
         for (int k = 0; k < ORD; k++)
         {
           if (k != j)

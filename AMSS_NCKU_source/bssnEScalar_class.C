@@ -42,12 +42,12 @@ using namespace std;
 //================================================================================================
 
 #ifndef USE_GPU
-bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double TotalTimei, 
-                                     double DumpTimei, double d2DumpTimei,
-                                     double CheckTimei, double AnasTimei,
+bssnEScalar_class::bssnEScalar_class(float Couranti, float StartTimei, float TotalTimei, 
+                                     float DumpTimei, float d2DumpTimei,
+                                     float CheckTimei, float AnasTimei,
                                      int Symmetryi, int checkruni, char *checkfilenamei, 
-                                     double numepssi, double numepsbi, double numepshi,
-                                     int a_levi, int maxli, int decni, double maxrexi, double drexi) 
+                                     float numepssi, float numepsbi, float numepshi,
+                                     int a_levi, int maxli, int decni, float maxrexi, float drexi) 
                                      : bssn_class(Couranti, StartTimei, TotalTimei, 
                                                   DumpTimei, d2DumpTimei, CheckTimei, AnasTimei,
                                                   Symmetryi, checkruni, checkfilenamei, numepssi, numepsbi, numepshi,
@@ -154,7 +154,7 @@ void bssnEScalar_class::Initialize()
     CheckPoint->readcheck_sh(SH, myrank);
 #endif
 
-  double h = GH->PatL[0]->data->blb->data->getdX(0);
+  float h = GH->PatL[0]->data->blb->data->getdX(0);
   for (int i = 1; i < dim; i++)
     h = Mymin(h, GH->PatL[0]->data->blb->data->getdX(i));
   dT = Courant * h;
@@ -235,7 +235,7 @@ void bssnEScalar_class::Read_Ansorg()
       }
     }
     int BH_NM;
-    double *Porg_here;
+    float *Porg_here;
     // read parameter from file
     {
       const int LEN = 256;
@@ -276,10 +276,10 @@ void bssnEScalar_class::Read_Ansorg()
       inf.close();
     }
 
-    Porg_here = new double[3 * BH_NM];
-    Pmom = new double[3 * BH_NM];
-    Spin = new double[3 * BH_NM];
-    Mass = new double[BH_NM];
+    Porg_here = new float[3 * BH_NM];
+    Pmom = new float[3 * BH_NM];
+    Spin = new float[3 * BH_NM];
+    Mass = new float[BH_NM];
     // read parameter from file
     {
       const int LEN = 256;
@@ -460,7 +460,7 @@ void bssnEScalar_class::Read_Pablo()
       }
     }
     int BH_NM;
-    double *Porg_here;
+    float *Porg_here;
     // read parameter from file
     {
       const int LEN = 256;
@@ -501,10 +501,10 @@ void bssnEScalar_class::Read_Pablo()
       inf.close();
     }
 
-    Porg_here = new double[3 * BH_NM];
-    Pmom = new double[3 * BH_NM];
-    Spin = new double[3 * BH_NM];
-    Mass = new double[BH_NM];
+    Porg_here = new float[3 * BH_NM];
+    Pmom = new float[3 * BH_NM];
+    Spin = new float[3 * BH_NM];
+    Mass = new float[BH_NM];
     // read parameter from file
     {
       const int LEN = 256;
@@ -571,7 +571,7 @@ void bssnEScalar_class::Read_Pablo()
       int grd = 0;
       while (Pp)
       {
-        double *databuffer = (double *)malloc(sizeof(double) 
+        float *databuffer = (float *)malloc(sizeof(float) 
                              * Pp->data->shape[0] * Pp->data->shape[1] * Pp->data->shape[2]);
         if (!databuffer)
         {
@@ -633,7 +633,7 @@ void bssnEScalar_class::Read_Pablo()
     MyList<ss_patch> *Pp = SH->PatL;
     while (Pp)
     {
-      double *databuffer = (double *)malloc(sizeof(double) * Pp->data->shape[0] * Pp->data->shape[1] * Pp->data->shape[2]);
+      float *databuffer = (float *)malloc(sizeof(float) * Pp->data->shape[0] * Pp->data->shape[1] * Pp->data->shape[2]);
       if (!databuffer)
       {
         cout << "bssnEScalar_class::Read_Pablo: on node# " << myrank << ", out of memory when reading Pablo's data in" << endl;
@@ -713,15 +713,15 @@ void bssnEScalar_class::Read_Pablo()
 
 void bssnEScalar_class::Step(int lev, int YN)
 {
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 #ifdef With_AHF
   AH_Step_Find(lev, dT_lev);
 #endif
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double ndeps = numepss;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -1013,7 +1013,7 @@ void bssnEScalar_class::Step(int lev, int YN)
       prev_clock = curr_clock;
       curr_clock = clock();
       cout << " Shell stuff synchronization used " 
-           << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+           << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -1369,7 +1369,7 @@ void bssnEScalar_class::Step(int lev, int YN)
         prev_clock = curr_clock;
         curr_clock = clock();
         cout << " Shell stuff synchronization used " 
-             << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+             << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
              << " seconds! " << endl;
       }
     }
@@ -1470,7 +1470,7 @@ void bssnEScalar_class::Step(int lev, int YN)
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+      cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -1737,7 +1737,7 @@ void bssnEScalar_class::Compute_Psi4(int lev)
 
 //================================================================================================
 
-void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
+void bssnEScalar_class::AnalysisStuff_EScalar(int lev, float dT_lev)
 {
   LastAnas += dT_lev;
   
@@ -1753,9 +1753,9 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
   if (LastAnas >= AnasTime)
   {
     MyList<var> *DG_List = new MyList<var>(Sphi0);
-    double XX[3], maxs[1];
+    float XX[3], maxs[1];
 
-    double XXh[3], maxsh[1];
+    float XXh[3], maxsh[1];
     for (int levh = GH->levels - 1; levh >= 0; levh--)
     {
       MyList<Patch> *Pp = GH->PatL[levh];
@@ -1763,7 +1763,7 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
       maxsh[0] = -1; // for sure be rewriten
       while (Pp)
       {
-        double XXhh[3], maxshh[1];
+        float XXhh[3], maxshh[1];
         Pp->data->Find_Maximum(DG_List, XXhh, maxshh);
         if (maxsh[0] < maxshh[0])
         {
@@ -1823,7 +1823,7 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
     }
 #endif
 
-    double RD[4];
+    float RD[4];
     for (int i = 0; i < 3; i++)
       RD[i] = XX[i];
     RD[3] = maxs[0];
@@ -1864,8 +1864,8 @@ void bssnEScalar_class::Interp_Constraint()
   {
     // make sure the data consistent for higher levels
     {
-      double TRK4 = PhysTime;
-      double ndeps = numepsb;
+      float TRK4 = PhysTime;
+      float ndeps = numepsb;
       int pre = 0;
       MyList<Patch> *Pp = GH->PatL[lev];
       while (Pp)
@@ -1972,9 +1972,9 @@ void bssnEScalar_class::Interp_Constraint()
   SH->Synch(ConstraintList, Symmetry);
 #endif
   //    interpolate
-  double *x1, *y1, *z1;
+  float *x1, *y1, *z1;
   const int n = 1000;
-  double lmax, lmin, dd;
+  float lmax, lmin, dd;
   lmin = 0;
 #ifdef WithShell
   lmax = SH->Rrange[1];
@@ -1993,9 +1993,9 @@ void bssnEScalar_class::Interp_Constraint()
 #error Not define Vertex nor Cell
 #endif
 #endif
-  x1 = new double[n];
-  y1 = new double[n];
-  z1 = new double[n];
+  x1 = new float[n];
+  y1 = new float[n];
+  z1 = new float[n];
   for (int i = 0; i < n; i++)
   {
     x1[i] = 0;
@@ -2022,11 +2022,11 @@ void bssnEScalar_class::Interp_Constraint()
     InList++;
     varl = varl->next;
   }
-  double *shellf;
-  shellf = new double[n * InList];
+  float *shellf;
+  shellf = new float[n * InList];
   for (int i = 0; i < n; i++)
   {
-    double XX[3];
+    float XX[3];
     XX[0] = x1[i];
     XX[1] = y1[i];
     XX[2] = z1[i];
@@ -2090,8 +2090,8 @@ void bssnEScalar_class::Constraint_Out()
     {
       // make sure the data consistent for higher levels
       {
-        double TRK4 = PhysTime;
-        double ndeps = numepsb;
+        float TRK4 = PhysTime;
+        float ndeps = numepsb;
         int pre = 0;
         MyList<Patch> *Pp = GH->PatL[lev];
         while (Pp)
@@ -2198,7 +2198,7 @@ void bssnEScalar_class::Constraint_Out()
     SH->Synch(ConstraintList, Symmetry);
 #endif
 
-    double ConV[8];
+    float ConV[8];
 
 #ifdef WithShell
     ConV[0] = SH->L2Norm(Cons_Ham);
@@ -2265,7 +2265,7 @@ extern "C"
       void set_escalar_parameter_
 #endif
   
-  (double &a2, double &phi0, double &r0, double &sigma0, double &l2)
+  (float &a2, float &phi0, float &r0, float &sigma0, float &l2)
   {
 
     static bool file_status = true;  
@@ -2273,11 +2273,11 @@ extern "C"
     // This kind of variable appears to be shared; once read, other processes remember its state
     // After reading the parameter file, `file_status` is automatically set to false
 
-    static double aa2;
-    static double ll2;
-    static double pphi0;
-    static double rr0;
-    static double ssigma0;
+    static float aa2;
+    static float ll2;
+    static float pphi0;
+    static float rr0;
+    static float ssigma0;
     
     int myrank = 0;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -2379,10 +2379,10 @@ extern "C"
       void
       seta2_
 #endif
-      (double &a2)
+      (float &a2)
   {
     static bool fga2 = true;
-    static double aa2;
+    static float aa2;
 
     if (fga2)
     {
@@ -2445,10 +2445,10 @@ extern "C"
       void
       setphi0_
 #endif
-      (double &phi0)
+      (float &phi0)
   {
     static bool fgphi0 = true;
-    static double pphi0;
+    static float pphi0;
 
     if (fgphi0)
     {

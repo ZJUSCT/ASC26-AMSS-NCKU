@@ -13,7 +13,7 @@ using namespace std;
 
 __global__ void normalize_shellf_kernel(
     int NN, int num_var,
-    double* d_Shellf,
+    float* d_Shellf,
     const int* d_Weight,
     int* d_err_flag
 ) {
@@ -23,7 +23,7 @@ __global__ void normalize_shellf_kernel(
     int w = d_Weight[i];
     if (w > 1) {
         for (int j = 0; j < num_var; j++) {
-            d_Shellf[j + i * num_var] /= (double)w;
+            d_Shellf[j + i * num_var] /= (float)w;
         }
         // printf("\33[1;33mWARNING: normalize_shellf_kernel meets multiple weight at point %d\33[0m\n", i);
     } else if (w == 0) {
@@ -34,7 +34,7 @@ __global__ void normalize_shellf_kernel(
 void gpu_normalize_shellf_launch(
     cudaStream_t stream,
     int NN, int num_var,
-    double* d_Shellf,
+    float* d_Shellf,
     const int* d_Weight,
     int* d_err_flag
 ) {
@@ -52,14 +52,14 @@ void gpu_normalize_shellf_launch(
 __global__ void find_maximum_kernel(
     int shape_0, int shape_1, int shape_2,
     int pshape_0, int pshape_1, int pshape_2,
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_fun,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_fun,
     int llb_0, int llb_1, int llb_2,
     int uub_0, int uub_1, int uub_2,
-    double* d_max_val, double* d_max_pos_x, double* d_max_pos_y, double* d_max_pos_z
+    float* d_max_val, float* d_max_pos_x, float* d_max_pos_y, float* d_max_pos_z
 ) {
     // Grid-stride loop with single block of 256 threads
-    double thread_max = 0.0;
+    float thread_max = 0.0;
     int thread_max_i = llb_0;
     int thread_max_j = llb_1;
     int thread_max_k = llb_2;
@@ -80,7 +80,7 @@ __global__ void find_maximum_kernel(
         int j = dj + llb_1;
         int k = dk + llb_2;
 
-        double val = fabs(d_fun[i + j * pshape_0 + k * pshape_0 * pshape_1]);
+        float val = fabs(d_fun[i + j * pshape_0 + k * pshape_0 * pshape_1]);
         if (val > thread_max) {
             thread_max = val;
             thread_max_i = i;
@@ -90,7 +90,7 @@ __global__ void find_maximum_kernel(
     }
 
     // Block-level reduction using shared memory
-    __shared__ double smem_val[256];
+    __shared__ float smem_val[256];
     __shared__ int smem_i[256];
     __shared__ int smem_j[256];
     __shared__ int smem_k[256];
@@ -126,11 +126,11 @@ void gpu_find_maximum_launch(
     cudaStream_t stream,
     int shape_0, int shape_1, int shape_2,
     int pshape_0, int pshape_1, int pshape_2,
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_fun,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_fun,
     int llb_0, int llb_1, int llb_2,
     int uub_0, int uub_1, int uub_2,
-    double* d_max_val, double* d_max_pos_x, double* d_max_pos_y, double* d_max_pos_z
+    float* d_max_val, float* d_max_pos_x, float* d_max_pos_y, float* d_max_pos_z
 ) {
     find_maximum_kernel<<<1, 256, 0, stream>>>(
         shape_0, shape_1, shape_2,
@@ -149,8 +149,8 @@ void gpu_find_maximum_launch(
 void Patch::Interp_Points_GPU(
     cudaStream_t stream,
     MyList<var> *VarList,
-    int NN, double **d_XX,
-    double *d_Shellf, int Symmetry)
+    int NN, float **d_XX,
+    float *d_Shellf, int Symmetry)
 {
     Interp_Points_GPU(stream, VarList, NN, d_XX, d_Shellf, Symmetry, MPI_COMM_WORLD);
 }
@@ -162,8 +162,8 @@ void Patch::Interp_Points_GPU(
 void Patch::Interp_Points_GPU(
     cudaStream_t stream,
     MyList<var> *VarList,
-    int NN, double **d_XX,
-    double *d_Shellf, int Symmetry, MPI_Comm Comm_here)
+    int NN, float **d_XX,
+    float *d_Shellf, int Symmetry, MPI_Comm Comm_here)
 {
     int myrank, lmyrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -177,12 +177,12 @@ void Patch::Interp_Points_GPU(
         varl = varl->next;
     }
 
-    double *DH = new double[dim];
+    float *DH = new float[dim];
     for (int i = 0; i < dim; i++) DH[i] = getdX(i);
-    double *llb = new double[dim];
-    double *uub = new double[dim];
+    float *llb = new float[dim];
+    float *uub = new float[dim];
 
-    double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
+    float *d_local_shellf = GPUManager::getInstance().allocate_device_memory<float>(NN * num_var);
     int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
     GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var);
     GPUManager::getInstance().memset_device_memory(d_local_weight, NN);
@@ -220,8 +220,8 @@ void Patch::Interp_Points_GPU(
             int shape_pad_1 = (dim > 1) ? BP->shape_pad[1] : 1;
             int shape_pad_2 = (dim > 2) ? BP->shape_pad[2] : 1;
 
-            double llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
-            double uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
+            float llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
+            float uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
 
             varl = VarList;
             int k = 0;
@@ -236,6 +236,7 @@ void Patch::Interp_Points_GPU(
                     BP->d_fgfs[varl->data->sgfn],
                     llb_0, llb_1, llb_2,
                     uub_0, uub_1, uub_2,
+                    DH[0], DH[1], DH[2],
                     ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
                     Symmetry, k, num_var, d_local_shellf, d_local_weight
                 );
@@ -250,20 +251,20 @@ void Patch::Interp_Points_GPU(
     GPUManager::getInstance().synchronize_all();
 
 #if MPI_CUDA_AWARE
-    MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, Comm_here);
     MPI_Allreduce(d_local_weight, d_global_weight, NN, MPI_INT, MPI_SUM, Comm_here);
 #else
-    double *h_local_shellf = new double[NN * num_var];
+    float *h_local_shellf = new float[NN * num_var];
     int    *h_local_weight = new int[NN];
     GPUManager::getInstance().sync_to_cpu(h_local_shellf, d_local_shellf, NN * num_var);
     GPUManager::getInstance().sync_to_cpu(h_local_weight, d_local_weight, NN);
 
-    double *h_global_shellf = new double[NN * num_var];
+    float *h_global_shellf = new float[NN * num_var];
     int    *h_global_weight = new int[NN];
 
     GPUManager::getInstance().synchronize_memory();
 
-    MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_FLOAT, MPI_SUM, Comm_here);
     MPI_Allreduce(h_local_weight, h_global_weight, NN, MPI_INT, MPI_SUM, Comm_here);
 
     GPUManager::getInstance().sync_to_gpu(h_global_shellf, d_Shellf, NN * num_var, stream);
@@ -286,9 +287,9 @@ void Patch::Interp_Points_GPU(
             int *h_temp_weight = new int[NN];
             GPUManager::getInstance().sync_to_cpu(h_temp_weight, d_global_weight, NN);
 
-            double *h_XX[3];
+            float *h_XX[3];
             for (int i = 0; i < dim; i++) {
-                h_XX[i] = new double[NN];
+                h_XX[i] = new float[NN];
                 GPUManager::getInstance().sync_to_cpu(h_XX[i], d_XX[i], NN);
             }
             GPUManager::synchronize_stream(stream);
@@ -325,8 +326,8 @@ void Patch::Interp_Points_GPU(
 
 bool Patch::Interp_N_Points_GPU(
     MyList<var> *VarList,
-    int NN, double *d_XX_0, double *d_XX_1, double *d_XX_2,
-    double *d_shellf, int *d_weight, int Symmetry
+    int NN, float *d_XX_0, float *d_XX_1, float *d_XX_2,
+    float *d_shellf, int *d_weight, int Symmetry
 ) {
     int myrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -339,7 +340,7 @@ bool Patch::Interp_N_Points_GPU(
         varl = varl->next;
     }
 
-    double DH[3];
+    float DH[3];
     for (int i = 0; i < dim; i++) {
         DH[i] = getdX(i);
     }
@@ -348,7 +349,7 @@ bool Patch::Interp_N_Points_GPU(
     while (Bp) {
         Block *BP = Bp->data;
         if (myrank == BP->rank) {
-            double llb[3], uub[3];
+            float llb[3], uub[3];
             for (int i = 0; i < dim; i++) {
 #ifdef Vertex
 #ifdef Cell
@@ -377,6 +378,7 @@ bool Patch::Interp_N_Points_GPU(
                     BP->d_X[0], BP->d_X[1], BP->d_X[2],
                     BP->d_fgfs[varl->data->sgfn],
                     llb[0], llb[1], llb[2], uub[0], uub[1], uub[2],
+                    DH[0], DH[1], DH[2],
                     ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
                     Symmetry, k, num_var, d_shellf, d_weight
                 );
@@ -390,11 +392,11 @@ bool Patch::Interp_N_Points_GPU(
     GPUManager::getInstance().synchronize_all();
 
 #if MPI_CUDA_AWARE
-    MPI_Allreduce(MPI_IN_PLACE, d_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     MPI_Allreduce(MPI_IN_PLACE, d_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 #else
-    double *h_shellf_local = new double[NN * num_var];
-    double *h_shellf_global = new double[NN * num_var];
+    float *h_shellf_local = new float[NN * num_var];
+    float *h_shellf_global = new float[NN * num_var];
     int *h_weight_local = new int[NN];
     int *h_weight_global = new int[NN];
 
@@ -402,7 +404,7 @@ bool Patch::Interp_N_Points_GPU(
     GPUManager::getInstance().sync_to_cpu(h_weight_local, d_weight, NN);
     GPUManager::getInstance().synchronize_memory();
 
-    MPI_Allreduce(h_shellf_local, h_shellf_global, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_shellf_local, h_shellf_global, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     MPI_Allreduce(h_weight_local, h_weight_global, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 
     GPUManager::getInstance().sync_to_gpu(h_shellf_global, d_shellf, NN * num_var);
@@ -425,8 +427,8 @@ bool Patch::Interp_N_Points_GPU(
 bool Patch::Interp_ONE_Point_GPU(
     cudaStream_t stream,
     MyList<var> *VarList,
-    double *d_XX_0, double *d_XX_1, double *d_XX_2,
-    double *d_Shellf, int Symmetry)
+    float *d_XX_0, float *d_XX_1, float *d_XX_2,
+    float *d_Shellf, int Symmetry)
 {
     return Interp_ONE_Point_GPU(stream, VarList, d_XX_0, d_XX_1, d_XX_2, d_Shellf, Symmetry, MPI_COMM_WORLD);
 }
@@ -438,8 +440,8 @@ bool Patch::Interp_ONE_Point_GPU(
 bool Patch::Interp_ONE_Point_GPU(
     cudaStream_t stream,
     MyList<var> *VarList,
-    double *d_XX_0, double *d_XX_1, double *d_XX_2,
-    double *d_Shellf, int Symmetry, MPI_Comm Comm_here)
+    float *d_XX_0, float *d_XX_1, float *d_XX_2,
+    float *d_Shellf, int Symmetry, MPI_Comm Comm_here)
 {
     int myrank, lmyrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -453,13 +455,13 @@ bool Patch::Interp_ONE_Point_GPU(
         varl = varl->next;
     }
 
-    double *DH = new double[dim];
+    float *DH = new float[dim];
     for (int i = 0; i < dim; i++) DH[i] = getdX(i);
-    double *llb = new double[dim];
-    double *uub = new double[dim];
+    float *llb = new float[dim];
+    float *uub = new float[dim];
 
     int NN = 1;
-    double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
+    float *d_local_shellf = GPUManager::getInstance().allocate_device_memory<float>(NN * num_var);
     int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
     GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var);
     GPUManager::getInstance().memset_device_memory(d_local_weight, NN);
@@ -494,8 +496,8 @@ bool Patch::Interp_ONE_Point_GPU(
             int shape_pad_1 = (dim > 1) ? BP->shape_pad[1] : 1;
             int shape_pad_2 = (dim > 2) ? BP->shape_pad[2] : 1;
 
-            double llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
-            double uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
+            float llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
+            float uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
 
             varl = VarList;
             int k = 0;
@@ -510,6 +512,7 @@ bool Patch::Interp_ONE_Point_GPU(
                     BP->d_fgfs[varl->data->sgfn],
                     llb_0, llb_1, llb_2,
                     uub_0, uub_1, uub_2,
+                    DH[0], DH[1], DH[2],
                     ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
                     Symmetry, k, num_var, d_local_shellf, d_local_weight
                 );
@@ -525,21 +528,21 @@ bool Patch::Interp_ONE_Point_GPU(
 
     // MPI reduction for single point
 #if MPI_CUDA_AWARE
-    MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, Comm_here);
     int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
     MPI_Allreduce(d_local_weight, d_global_weight, NN, MPI_INT, MPI_SUM, Comm_here);
 #else
-    double *h_local_shellf = new double[NN * num_var];
+    float *h_local_shellf = new float[NN * num_var];
     int    *h_local_weight = new int[NN];
     GPUManager::getInstance().sync_to_cpu(h_local_shellf, d_local_shellf, NN * num_var);
     GPUManager::getInstance().sync_to_cpu(h_local_weight, d_local_weight, NN);
 
-    double *h_global_shellf = new double[NN * num_var];
+    float *h_global_shellf = new float[NN * num_var];
     int    *h_global_weight = new int[NN];
 
     GPUManager::getInstance().synchronize_memory();
 
-    MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_FLOAT, MPI_SUM, Comm_here);
     MPI_Allreduce(h_local_weight, h_global_weight, NN, MPI_INT, MPI_SUM, Comm_here);
 
     GPUManager::getInstance().sync_to_gpu(h_global_shellf, d_Shellf, NN * num_var, stream);
@@ -565,7 +568,7 @@ bool Patch::Interp_ONE_Point_GPU(
 
     if (h_err_flag > 0 || h_global_weight_val == 0) {
         if (lmyrank == 0) {
-            double h_XX[3];
+            float h_XX[3];
             GPUManager::getInstance().sync_to_cpu(&h_XX[0], d_XX_0, 1, stream);
             GPUManager::getInstance().sync_to_cpu(&h_XX[1], d_XX_1, 1, stream);
             GPUManager::getInstance().sync_to_cpu(&h_XX[2], d_XX_2, 1, stream);
@@ -609,7 +612,7 @@ bool Patch::Interp_ONE_Point_GPU(
 void Patch::Find_Maximum_GPU(
     cudaStream_t stream,
     MyList<var> *VarList,
-    double *d_XX, double *d_Shellf)
+    float *d_XX, float *d_Shellf)
 {
     Find_Maximum_GPU(stream, VarList, d_XX, d_Shellf, MPI_COMM_WORLD);
 }
@@ -621,7 +624,7 @@ void Patch::Find_Maximum_GPU(
 void Patch::Find_Maximum_GPU(
     cudaStream_t stream,
     MyList<var> *VarList,
-    double *d_XX, double *d_Shellf, MPI_Comm Comm_here)
+    float *d_XX, float *d_Shellf, MPI_Comm Comm_here)
 {
     int myrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -634,19 +637,19 @@ void Patch::Find_Maximum_GPU(
     }
 
     // Host arrays for reduction
-    double *shellf = new double[num_var];
-    double *xx = new double[dim * num_var];
-    memset(shellf, 0, sizeof(double) * num_var);
-    memset(xx, 0, sizeof(double) * dim * num_var);
+    float *shellf = new float[num_var];
+    float *xx = new float[dim * num_var];
+    memset(shellf, 0, sizeof(float) * num_var);
+    memset(xx, 0, sizeof(float) * dim * num_var);
 
-    double *DH = new double[dim];
+    float *DH = new float[dim];
     for (int i = 0; i < dim; i++) DH[i] = getdX(i);
 
     // Device buffers (reused across blocks/variables)
-    double *d_max_val = GPUManager::getInstance().allocate_device_memory<double>(1);
-    double *d_max_pos_x = GPUManager::getInstance().allocate_device_memory<double>(1);
-    double *d_max_pos_y = GPUManager::getInstance().allocate_device_memory<double>(1);
-    double *d_max_pos_z = GPUManager::getInstance().allocate_device_memory<double>(1);
+    float *d_max_val = GPUManager::getInstance().allocate_device_memory<float>(1);
+    float *d_max_pos_x = GPUManager::getInstance().allocate_device_memory<float>(1);
+    float *d_max_pos_y = GPUManager::getInstance().allocate_device_memory<float>(1);
+    float *d_max_pos_z = GPUManager::getInstance().allocate_device_memory<float>(1);
 
     MyList<Block> *Bp = blb;
     while (Bp) {
@@ -688,8 +691,8 @@ void Patch::Find_Maximum_GPU(
                 // Sync and copy results to host
                 GPUManager::synchronize_stream(BP->stream);
 
-                double h_max_val = 0.0;
-                double h_max_pos[3] = {0.0, 0.0, 0.0};
+                float h_max_val = 0.0;
+                float h_max_pos[3] = {0.0, 0.0, 0.0};
                 GPUManager::getInstance().sync_to_cpu(&h_max_val, d_max_val, 1, BP->stream);
                 GPUManager::getInstance().sync_to_cpu(&h_max_pos[0], d_max_pos_x, 1, BP->stream);
                 GPUManager::getInstance().sync_to_cpu(&h_max_pos[1], d_max_pos_y, 1, BP->stream);
@@ -711,9 +714,9 @@ void Patch::Find_Maximum_GPU(
         Bp = Bp->next;
     }
 
-    // MPI_Allreduce with MPI_DOUBLE_INT MPI_MAXLOC
+    // MPI_Allreduce with MPI_FLOAT_INT MPI_MAXLOC
     struct mloc {
-        double val;
+        float val;
         int rank;
     };
 
@@ -724,7 +727,7 @@ void Patch::Find_Maximum_GPU(
         IN[i].rank = myrank;
     }
 
-    MPI_Allreduce(IN, OUT, num_var, MPI_DOUBLE_INT, MPI_MAXLOC, Comm_here);
+    MPI_Allreduce(IN, OUT, num_var, MPI_FLOAT_INT, MPI_MAXLOC, Comm_here);
 
     // Zero out positions for non-winning ranks
     for (int i = 0; i < num_var; i++) {
@@ -736,8 +739,8 @@ void Patch::Find_Maximum_GPU(
     }
 
     // Sum positions (only the winning rank has non-zero)
-    double *global_xx = new double[dim * num_var];
-    MPI_Allreduce(xx, global_xx, dim * num_var, MPI_DOUBLE, MPI_SUM, Comm_here);
+    float *global_xx = new float[dim * num_var];
+    MPI_Allreduce(xx, global_xx, dim * num_var, MPI_FLOAT, MPI_SUM, Comm_here);
 
     // Copy results to device
     GPUManager::getInstance().sync_to_gpu(shellf, d_Shellf, num_var, stream);

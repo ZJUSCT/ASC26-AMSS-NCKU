@@ -14,7 +14,7 @@
 
 extern "C"
 {
-	int f_zbesj(double &, double &, double &, int &,
-				int &, double &, double &, int &, int &);
+	int f_zbesj(float &, float &, float &, int &,
+				int &, float &, float &, int &, int &);
 }
 #endif /* ZBESH_H */

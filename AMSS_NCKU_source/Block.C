@@ -18,7 +18,7 @@ using namespace std;
 
 constexpr int pad_x_left = (ghost_width + GPU_ALIGNMENT_DOUBLE - 1) / GPU_ALIGNMENT_DOUBLE * GPU_ALIGNMENT_DOUBLE;
 
-Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fngfsi, int levi, const int cgpui) : rank(ranki), ingfs(ingfsi), fngfs(fngfsi), lev(levi), cgpu(cgpui)
+Block::Block(int DIM, int *shapei, float *bboxi, int ranki, int ingfsi, int fngfsi, int levi, const int cgpui) : rank(ranki), ingfs(ingfsi), fngfs(fngfsi), lev(levi), cgpu(cgpui)
 {
 	for (int i = 0; i < dim; i++)
 		X[i] = 0;
@@ -58,37 +58,37 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 	{
 		for (int i = 0; i < dim; i++)
 		{
-			X[i] = new double[shape[i]];
-			double h = (bbox[dim + i] - bbox[i]) / shape[i];
+			X[i] = new float[shape[i]];
+			float h = (bbox[dim + i] - bbox[i]) / shape[i];
 			for (int j = 0; j < shape[i]; j++)
 				X[i][j] = bbox[i] + (j + 0.5) * h;
-            d_X[i] = GPUManager::getInstance().allocate_device_memory<double>(shape[i], 0, false);
+            d_X[i] = GPUManager::getInstance().allocate_device_memory<float>(shape[i], 0, false);
             GPUManager::getInstance().sync_to_gpu(X[i], d_X[i], shape[i]);
 		}
 
 		int nn = shape[0] * shape[1] * shape[2];
 		int nn_pad = shape_pad[0] * shape_pad[1] * shape_pad[2] + GPU_DIM_X - 1;
-		fgfs = new double *[fngfs];
+		fgfs = new float *[fngfs];
 		
 		// initialize GPU shadow pointers and valid flags
-		d_fgfs = new double *[fngfs];
-		d_fgfs_base = new double *[fngfs];
+		d_fgfs = new float *[fngfs];
+		d_fgfs_base = new float *[fngfs];
 		cpu_valid = new bool[fngfs];
 		gpu_valid = new bool[fngfs];
 
 		int offset = (ghost_width * shape_pad[1] + ghost_width) * shape_pad[0] + pad_x_left;
-		d_fgfs_transfer_buffer = GPUManager::getInstance().allocate_device_memory<double>(nn, 0, false);
+		d_fgfs_transfer_buffer = GPUManager::getInstance().allocate_device_memory<float>(nn, 0, false);
 
 		for (int i = 0; i < fngfs; i++) {
-			fgfs[i] = (double *)malloc(sizeof(double) * nn);
+			fgfs[i] = (float *)malloc(sizeof(float) * nn);
 			if (!(fgfs[i]))
 			{
 				cout << "on node#" << rank << ", out of memory when constructing Block." << endl;
 				MPI_Abort(MPI_COMM_WORLD, 1);
 			}
-			memset(fgfs[i], 0, sizeof(double) * nn);
+			memset(fgfs[i], 0, sizeof(float) * nn);
             
-            d_fgfs_base[i] = GPUManager::getInstance().allocate_device_memory<double>(nn_pad, 0, false);
+            d_fgfs_base[i] = GPUManager::getInstance().allocate_device_memory<float>(nn_pad, 0, false);
 			d_fgfs[i] = d_fgfs_base[i] + offset; // point to the start of the actual data region, skipping ghost zones
 			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs[i]) % 32 == 0);
 			// assert(reinterpret_cast<std::uintptr_t>(d_fgfs_base[i]) % 128 == 0);
@@ -181,17 +181,17 @@ void Block::checkBlock()
 			else
 				cout << ")" << endl;
 		}
-		cout << "has " << ingfs << " int type grids functions," << fngfs << " double type grids functions" << endl;
+		cout << "has " << ingfs << " int type grids functions," << fngfs << " float type grids functions" << endl;
 	}
 }
-double Block::getdX(int dir)
+float Block::getdX(int dir)
 {
 	if (dir < 0 || dir >= dim)
 	{
 		cout << "Block::getdX: error input dir = " << dir << ", this Block has direction (0," << dim - 1 << ")" << endl;
 		MPI_Abort(MPI_COMM_WORLD, 1);
 	}
-	double h;
+	float h;
 	h = (bbox[dim + dir] - bbox[dir]) / shape[dir];
 	return h;
 }
@@ -202,9 +202,9 @@ void Block::swapList(MyList<var> *VarList1, MyList<var> *VarList2, int myrank)
 		MyList<var> *varl1 = VarList1, *varl2 = VarList2;
 		while (varl1 && varl2)
 		{
-			misc::swap<double *>(fgfs[varl1->data->sgfn], fgfs[varl2->data->sgfn]);
-			misc::swap<double *>(d_fgfs[varl1->data->sgfn], d_fgfs[varl2->data->sgfn]);
-			misc::swap<double *>(d_fgfs_base[varl1->data->sgfn], d_fgfs_base[varl2->data->sgfn]);
+			misc::swap<float *>(fgfs[varl1->data->sgfn], fgfs[varl2->data->sgfn]);
+			misc::swap<float *>(d_fgfs[varl1->data->sgfn], d_fgfs[varl2->data->sgfn]);
+			misc::swap<float *>(d_fgfs_base[varl1->data->sgfn], d_fgfs_base[varl2->data->sgfn]);
 			misc::swap<bool>(cpu_valid[varl1->data->sgfn], cpu_valid[varl2->data->sgfn]);
 			misc::swap<bool>(gpu_valid[varl1->data->sgfn], gpu_valid[varl2->data->sgfn]);
 			varl1 = varl1->next;

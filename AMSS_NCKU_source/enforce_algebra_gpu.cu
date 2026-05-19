@@ -12,14 +12,14 @@
 __global__ void enforce_ga_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
-    double* dxx, double* gxy, double* gxz,
-    double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz,
-    double* Ayy, double* Ayz, double* Azz
+    float* dxx, float* gxy, float* gxz,
+    float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz,
+    float* Ayy, float* Ayz, float* Azz
 ) {
-    constexpr double ONE = 1.0;
-    constexpr double F1o3 = 1.0 / 3.0;
-    constexpr double TWO = 2.0;
+    constexpr float ONE = 1.0;
+    constexpr float F1o3 = 1.0 / 3.0;
+    constexpr float TWO = 2.0;
 
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -30,18 +30,18 @@ __global__ void enforce_ga_kernel(
     int idx = i + pex0 * (j + pex1 * k);
 
     // Build conformal metric
-    double gxx = dxx[idx] + ONE;
-    double gyy = dyy[idx] + ONE;
-    double gzz = dzz[idx] + ONE;
-    double gxyv = gxy[idx];
-    double gxzv = gxz[idx];
-    double gyzv = gyz[idx];
+    float gxx = dxx[idx] + ONE;
+    float gyy = dyy[idx] + ONE;
+    float gzz = dzz[idx] + ONE;
+    float gxyv = gxy[idx];
+    float gxzv = gxz[idx];
+    float gyzv = gyz[idx];
 
     // Enforce det(gamma~) = 1: scale metric by detg^(-1/3)
-    double detg = gxx * gyy * gzz + gxyv * gyzv * gxzv + gxzv * gxyv * gyzv
+    float detg = gxx * gyy * gzz + gxyv * gyzv * gxzv + gxzv * gxyv * gyzv
                 - gxzv * gyy * gxzv - gxyv * gxyv * gzz - gxx * gyzv * gyzv;
 
-    double scale = ONE / cbrt(detg);
+    float scale = ONE / cbrt(detg);
 
     gxx *= scale; gxyv *= scale; gxzv *= scale;
     gyy *= scale; gyzv *= scale; gzz *= scale;
@@ -54,14 +54,14 @@ __global__ void enforce_ga_kernel(
     gyz[idx] = gyzv;
 
     // Enforce tr(A~) = 0: compute trace and subtract
-    double gupxx =   ( gyy * gzz - gyzv * gyzv );
-    double gupxy = - ( gxyv * gzz - gyzv * gxzv );
-    double gupxz =   ( gxyv * gyzv - gyy * gxzv );
-    double gupyy =   ( gxx * gzz - gxzv * gxzv );
-    double gupyz = - ( gxx * gyzv - gxyv * gxzv );
-    double gupzz =   ( gxx * gyy - gxyv * gxyv );
+    float gupxx =   ( gyy * gzz - gyzv * gyzv );
+    float gupxy = - ( gxyv * gzz - gyzv * gxzv );
+    float gupxz =   ( gxyv * gyzv - gyy * gxzv );
+    float gupyy =   ( gxx * gzz - gxzv * gxzv );
+    float gupyz = - ( gxx * gyzv - gxyv * gxzv );
+    float gupzz =   ( gxx * gyy - gxyv * gxyv );
 
-    double trA = gupxx * Axx[idx] + gupyy * Ayy[idx] + gupzz * Azz[idx]
+    float trA = gupxx * Axx[idx] + gupyy * Ayy[idx] + gupzz * Azz[idx]
                 + TWO * (gupxy * Axy[idx] + gupxz * Axz[idx] + gupyz * Ayz[idx]);
 
     Axx[idx] -= F1o3 * gxx * trA;
@@ -75,10 +75,10 @@ __global__ void enforce_ga_kernel(
 void gpu_enforce_ga_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double* d_dxx, double* d_gxy, double* d_gxz,
-    double* d_dyy, double* d_gyz, double* d_dzz,
-    double* d_Axx, double* d_Axy, double* d_Axz,
-    double* d_Ayy, double* d_Ayz, double* d_Azz
+    float* d_dxx, float* d_gxy, float* d_gxz,
+    float* d_dyy, float* d_gyz, float* d_dzz,
+    float* d_Axx, float* d_Axy, float* d_Axz,
+    float* d_Ayy, float* d_Ayz, float* d_Azz
 ) {
     dim3 block(32, 4, 2);
     dim3 grid(
@@ -104,14 +104,14 @@ void gpu_enforce_ga_launch(
 __global__ void enforce_ag_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
-    double* dxx, double* gxy, double* gxz,
-    double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz,
-    double* Ayy, double* Ayz, double* Azz
+    float* dxx, float* gxy, float* gxz,
+    float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz,
+    float* Ayy, float* Ayz, float* Azz
 ) {
-    constexpr double ONE = 1.0;
-    constexpr double F1o3 = 1.0 / 3.0;
-    constexpr double TWO = 2.0;
+    constexpr float ONE = 1.0;
+    constexpr float F1o3 = 1.0 / 3.0;
+    constexpr float TWO = 2.0;
 
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -122,25 +122,25 @@ __global__ void enforce_ag_kernel(
     int idx = i + pex0 * (j + pex1 * k);
 
     // Build conformal metric
-    double gxx = dxx[idx] + ONE;
-    double gyy = dyy[idx] + ONE;
-    double gzz = dzz[idx] + ONE;
-    double gxyv = gxy[idx];
-    double gxzv = gxz[idx];
-    double gyzv = gyz[idx];
+    float gxx = dxx[idx] + ONE;
+    float gyy = dyy[idx] + ONE;
+    float gzz = dzz[idx] + ONE;
+    float gxyv = gxy[idx];
+    float gxzv = gxz[idx];
+    float gyzv = gyz[idx];
 
     // Step 1: Compute detg and inverse metric, then enforce tr(A~) = 0
-    double detg = gxx * gyy * gzz + gxyv * gyzv * gxzv + gxzv * gxyv * gyzv
+    float detg = gxx * gyy * gzz + gxyv * gyzv * gxzv + gxzv * gxyv * gyzv
                 - gxzv * gyy * gxzv - gxyv * gxyv * gzz - gxx * gyzv * gyzv;
 
-    double gupxx =   ( gyy * gzz - gyzv * gyzv ) / detg;
-    double gupxy = - ( gxyv * gzz - gyzv * gxzv ) / detg;
-    double gupxz =   ( gxyv * gyzv - gyy * gxzv ) / detg;
-    double gupyy =   ( gxx * gzz - gxzv * gxzv ) / detg;
-    double gupyz = - ( gxx * gyzv - gxyv * gxzv ) / detg;
-    double gupzz =   ( gxx * gyy - gxyv * gxyv ) / detg;
+    float gupxx =   ( gyy * gzz - gyzv * gyzv ) / detg;
+    float gupxy = - ( gxyv * gzz - gyzv * gxzv ) / detg;
+    float gupxz =   ( gxyv * gyzv - gyy * gxzv ) / detg;
+    float gupyy =   ( gxx * gzz - gxzv * gxzv ) / detg;
+    float gupyz = - ( gxx * gyzv - gxyv * gxzv ) / detg;
+    float gupzz =   ( gxx * gyy - gxyv * gxyv ) / detg;
 
-    double trA = gupxx * Axx[idx] + gupyy * Ayy[idx] + gupzz * Azz[idx]
+    float trA = gupxx * Axx[idx] + gupyy * Ayy[idx] + gupzz * Azz[idx]
                 + TWO * (gupxy * Axy[idx] + gupxz * Axz[idx] + gupyz * Ayz[idx]);
 
     Axx[idx] -= F1o3 * gxx * trA;
@@ -151,7 +151,7 @@ __global__ void enforce_ag_kernel(
     Azz[idx] -= F1o3 * gzz * trA;
 
     // Step 2: Enforce det(gamma~) = 1
-    double scale = ONE / cbrt(detg);
+    float scale = ONE / cbrt(detg);
 
     gxx *= scale; gxyv *= scale; gxzv *= scale;
     gyy *= scale; gyzv *= scale; gzz *= scale;
@@ -167,10 +167,10 @@ __global__ void enforce_ag_kernel(
 void gpu_enforce_ag_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double* d_dxx, double* d_gxy, double* d_gxz,
-    double* d_dyy, double* d_gyz, double* d_dzz,
-    double* d_Axx, double* d_Axy, double* d_Axz,
-    double* d_Ayy, double* d_Ayz, double* d_Azz
+    float* d_dxx, float* d_gxy, float* d_gxz,
+    float* d_dyy, float* d_gyz, float* d_dzz,
+    float* d_Axx, float* d_Axy, float* d_Axz,
+    float* d_Ayy, float* d_Ayz, float* d_Azz
 ) {
     dim3 block(32, 4, 2);
     dim3 grid(

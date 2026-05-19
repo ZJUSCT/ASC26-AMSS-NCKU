@@ -32,7 +32,6 @@ namespace AHFinderDirect
               }
 
               template class round<float>;
-              template class round<double>;
 
        } // namespace jtutil
 } // namespace AHFinderDirect

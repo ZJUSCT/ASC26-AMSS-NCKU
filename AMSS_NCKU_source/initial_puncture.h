@@ -59,191 +59,191 @@
 
 extern "C"
 {
-    void f_get_initial_kerrschild(int *, double *, double *, double *,
-                                  double *, double *,
-                                  double *, double *, double *, double *, double *, double *,
-                                  double *, double *, double *, double *, double *, double *,
-                                  double *, double *, double *,
-                                  double *, double *, double *, double *,
-                                  double *, double *, double *);
+    void f_get_initial_kerrschild(int *, float *, float *, float *,
+                                  float *, float *,
+                                  float *, float *, float *, float *, float *, float *,
+                                  float *, float *, float *, float *, float *, float *,
+                                  float *, float *, float *,
+                                  float *, float *, float *, float *,
+                                  float *, float *, float *);
 }
 
 extern "C"
 {
-    void f_get_initial_kerrschild_ss(int *, double *, double *, double *,
-                                     double *, double *,
-                                     double *, double *, double *, double *, double *, double *,
-                                     double *, double *, double *, double *, double *, double *,
-                                     double *, double *, double *,
-                                     double *, double *, double *, double *,
-                                     double *, double *, double *);
+    void f_get_initial_kerrschild_ss(int *, float *, float *, float *,
+                                     float *, float *,
+                                     float *, float *, float *, float *, float *, float *,
+                                     float *, float *, float *, float *, float *, float *,
+                                     float *, float *, float *,
+                                     float *, float *, float *, float *,
+                                     float *, float *, float *);
 }
 
 extern "C"
 {
-    void f_get_initial_single(int *, double *, double *, double *,
-                              double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double &, double *, double *, double *);
+    void f_get_initial_single(int *, float *, float *, float *,
+                              float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float &, float *, float *, float *);
 }
 
 extern "C"
 {
-    void f_get_initial_binary(int *, double *, double *, double *,
-                              double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double *, double *, double *, double *);
+    void f_get_initial_binary(int *, float *, float *, float *,
+                              float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float *, float *, float *, float *);
 }
 
 extern "C"
 {
-    void f_get_ansorg_single(int *, double *, double *, double *,
-                             double *, double *,
-                             double *, double *, double *, double *, double *, double *,
-                             double *, double *, double *, double *, double *, double *,
-                             double *, double *, double *,
-                             double *, double *, double *, double *,
-                             double *, double *, double *,
-                             double &, double *, double *, double *);
+    void f_get_ansorg_single(int *, float *, float *, float *,
+                             float *, float *,
+                             float *, float *, float *, float *, float *, float *,
+                             float *, float *, float *, float *, float *, float *,
+                             float *, float *, float *,
+                             float *, float *, float *, float *,
+                             float *, float *, float *,
+                             float &, float *, float *, float *);
 }
 
 extern "C"
 {
-    void f_get_ansorg_binary(int *, double *, double *, double *,
-                             double *, double *,
-                             double *, double *, double *, double *, double *, double *,
-                             double *, double *, double *, double *, double *, double *,
-                             double *, double *, double *,
-                             double *, double *, double *, double *,
-                             double *, double *, double *,
-                             double *, double *, double *, double *);
+    void f_get_ansorg_binary(int *, float *, float *, float *,
+                             float *, float *,
+                             float *, float *, float *, float *, float *, float *,
+                             float *, float *, float *, float *, float *, float *,
+                             float *, float *, float *,
+                             float *, float *, float *, float *,
+                             float *, float *, float *,
+                             float *, float *, float *, float *);
 }
 
 extern "C"
 {
-    void f_get_ansorg_nbhs(int *, double *, double *, double *,
-                           double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *, double *, int &);
+    void f_get_ansorg_nbhs(int *, float *, float *, float *,
+                           float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_ansorg_nbhs_ss(int *, double *, double *, double *,
-                              double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double *, double *, double *, double *, int &);
+    void f_get_ansorg_nbhs_ss(int *, float *, float *, float *,
+                              float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_initial_postdeal(int *, double *, double *, double *,
-                                double *, double *,
-                                double *, double *, double *, double *, double *, double *,
-                                double *, double *, double *, double *, double *, double *,
-                                double *, double *, double *,
-                                double *, double *, double *, double *,
-                                double *, double *, double *);
+    void f_get_initial_postdeal(int *, float *, float *, float *,
+                                float *, float *,
+                                float *, float *, float *, float *, float *, float *,
+                                float *, float *, float *, float *, float *, float *,
+                                float *, float *, float *,
+                                float *, float *, float *, float *,
+                                float *, float *, float *);
 }
 
 extern "C"
 {
-    void f_get_lousto_nbhs(int *, double *, double *, double *,
-                           double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *, double *, int &);
+    void f_get_lousto_nbhs(int *, float *, float *, float *,
+                           float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_initial_nbhs(int *, double *, double *, double *,
-                            double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *,
-                            double *, double *, double *, double *,
-                            double *, double *, double *,
-                            double *, double *, double *, double *, int &);
+    void f_get_initial_nbhs(int *, float *, float *, float *,
+                            float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *,
+                            float *, float *, float *, float *,
+                            float *, float *, float *,
+                            float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_pablo_nbhs(int *, double *, double *, double *,
-                          double *, double *,
-                          double *, double *, double *, double *, double *, double *,
-                          double *, double *, double *, double *, double *, double *,
-                          double *, double *, double *,
-                          double *, double *, double *, double *,
-                          double *, double *, double *,
-                          double *, double *, double *, double *, int &);
+    void f_get_pablo_nbhs(int *, float *, float *, float *,
+                          float *, float *,
+                          float *, float *, float *, float *, float *, float *,
+                          float *, float *, float *, float *, float *, float *,
+                          float *, float *, float *,
+                          float *, float *, float *, float *,
+                          float *, float *, float *,
+                          float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_shapiro(int *, double *, double *, double *,
-                       double *, double *,
-                       double *, double *, double *, double *, double *, double *,
-                       double *, double *, double *, double *, double *, double *,
-                       double *, double *, double *,
-                       double *, double *, double *, double *,
-                       double *, double *, double *, int &);
+    void f_get_shapiro(int *, float *, float *, float *,
+                       float *, float *,
+                       float *, float *, float *, float *, float *, float *,
+                       float *, float *, float *, float *, float *, float *,
+                       float *, float *, float *,
+                       float *, float *, float *, float *,
+                       float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_niall_minkowski(int *, double *, double *, double *,
-                               double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *,
-                               double *, double *, double *, double *,
-                               double *, double *, double *);
+    void f_get_niall_minkowski(int *, float *, float *, float *,
+                               float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *,
+                               float *, float *, float *, float *,
+                               float *, float *, float *);
 }
 
 extern "C"
 {
-    void f_get_ansorg_nbhs_escalar(int *, double *, double *, double *,
-                                   double *, double *,
-                                   double *, double *, double *, double *, double *, double *,
-                                   double *, double *, double *, double *, double *, double *,
-                                   double *, double *, double *,
-                                   double *, double *, double *, double *,
-                                   double *, double *, double *,
-                                   double *, double *,
-                                   double *, double *, double *, double *, int &);
+    void f_get_ansorg_nbhs_escalar(int *, float *, float *, float *,
+                                   float *, float *,
+                                   float *, float *, float *, float *, float *, float *,
+                                   float *, float *, float *, float *, float *, float *,
+                                   float *, float *, float *,
+                                   float *, float *, float *, float *,
+                                   float *, float *, float *,
+                                   float *, float *,
+                                   float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_ansorg_nbhs_ss_escalar(int *, double *, double *, double *,
-                                      double *, double *,
-                                      double *, double *, double *, double *, double *, double *,
-                                      double *, double *, double *, double *, double *, double *,
-                                      double *, double *, double *,
-                                      double *, double *, double *, double *,
-                                      double *, double *, double *,
-                                      double *, double *,
-                                      double *, double *, double *, double *, int &);
+    void f_get_ansorg_nbhs_ss_escalar(int *, float *, float *, float *,
+                                      float *, float *,
+                                      float *, float *, float *, float *, float *, float *,
+                                      float *, float *, float *, float *, float *, float *,
+                                      float *, float *, float *,
+                                      float *, float *, float *, float *,
+                                      float *, float *, float *,
+                                      float *, float *,
+                                      float *, float *, float *, float *, int &);
 }
 
 #endif /* GET_INITIAL_H */

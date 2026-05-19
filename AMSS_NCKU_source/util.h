@@ -47,11 +47,11 @@ namespace AHFinderDirect
 
 		// in miscfp.cc
 		//-----------------------------------------------------
-		double signum(double x);
-		double hypot3(double x, double y, double z);
-		double arctan_xy(double x, double y);
+		float signum(float x);
+		float hypot3(float x, float y, float z);
+		float arctan_xy(float x, float y);
 
-		double modulo_reduce(double x, double xmod, double xmin, double xmax);
+		float modulo_reduce(float x, float xmod, float xmin, float xmax);
 
 		template <typename fp_t>
 		void zero_C_array(int N, fp_t array[]);

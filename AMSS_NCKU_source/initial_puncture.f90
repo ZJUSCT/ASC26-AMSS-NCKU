@@ -11,14 +11,14 @@ subroutine get_initial_kerrschild(ex,XX,YY,ZZ,&
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3)
-real*8, intent(in ):: XX(1:ex(1)),YY(1:ex(2)),ZZ(1:ex(3))
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::chi,trK,dxx,gxy,gxz,dyy,gyz,dzz
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::Axx,Axy,Axz,Ayy,Ayz,Azz
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::Gmx,Gmy,Gmz,Lap,Sfx,Sfy,Sfz,dtSfx,dtSfy,dtSfz
+real, intent(in ):: XX(1:ex(1)),YY(1:ex(2)),ZZ(1:ex(3))
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::chi,trK,dxx,gxy,gxz,dyy,gyz,dzz
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::Axx,Axy,Axz,Ayy,Ayz,Azz
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::Gmx,Gmy,Gmz,Lap,Sfx,Sfy,Sfz,dtSfx,dtSfy,dtSfz
 
 integer :: i,j,k
-real*8 ::x,y,z
-real*8,parameter :: M = 1.d0,ZEO=0.d0,mF1o3=-1.d0/3.d0
+real ::x,y,z
+real,parameter :: M = 1.e0,ZEO=0.e0,mF1o3=-1.e0/3.e0
 
 !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,x,y,z)
 do i=1,ex(1)
@@ -27,53 +27,53 @@ do j=1,ex(2)
   y = YY(j)
 do k=1,ex(3)
   z = ZZ(k)
-  chi(i,j,k) = ((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**mF1o3 - 1.d0
+  chi(i,j,k) = ((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**mF1o3 - 1.e0
 
   trK(i,j,k) = 2*(sqrt(x**2+y**2+z**2)+3*M)*M/(x**2+y**2+z**2)/(sqrt(x**2+y**2+z**2)+2*M)&
               /sqrt((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))
 
   dxx(i,j,k) = (sqrt(x**2+y**2+z**2)*x**2+sqrt(x**2+y**2+z**2)*y**2+sqrt(x**2+y**2+z**2)*z**2&
-               +2*x**2*M)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)/&
+               +2*x**2*M)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)/&
                sqrt(x**2+y**2+z**2)**3 - 1.0
-  gxy(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)*M*x*y/&
+  gxy(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)*M*x*y/&
                sqrt(x**2+y**2+z**2)**3
-  gxz(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)*M*x*z/&
+  gxz(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)*M*x*z/&
                sqrt(x**2+y**2+z**2)**3
   dyy(i,j,k) = (sqrt(x**2+y**2+z**2)*x**2+sqrt(x**2+y**2+z**2)*y**2+sqrt(x**2+y**2+z**2)&
-               *z**2+2*M*y**2)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)&
+               *z**2+2*M*y**2)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)&
                /sqrt(x**2+y**2+z**2)**3 - 1.0
-  gyz(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)*M*y*z/&
+  gyz(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)*M*y*z/&
                sqrt(x**2+y**2+z**2)**3
   dzz(i,j,k) = (sqrt(x**2+y**2+z**2)*x**2+sqrt(x**2+y**2+z**2)*y**2+sqrt(x**2+y**2+z**2)*&
-               z**2+2*M*z**2)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)&
+               z**2+2*M*z**2)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)&
                /sqrt(x**2+y**2+z**2)**3 - 1.0
-  Axx(i,j,k) = -2.D0/3.D0*M*(4*x**4+2*x**2*y**2+12*x**2*M**2+2*x**2*z**2+14*x**2*sqrt(x**2+y**2+z**2)&
+  Axx(i,j,k) = -2.e0/3.e0*M*(4*x**4+2*x**2*y**2+12*x**2*M**2+2*x**2*z**2+14*x**2*sqrt(x**2+y**2+z**2)&
                *M-4*y**2*z**2-2*z**4-2*y**4-3*sqrt(x**2+y**2+z**2)*M*y**2-3*sqrt(x**2+y**2+z**2)*M*z**2)&
                /sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Axy(i,j,k) = -2.D0/3.D0*M*x*y*(6*x**2+12*M**2+6*z**2+6*y**2+17*sqrt(x**2+y**2+z**2)*M)/&
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Axy(i,j,k) = -2.e0/3.e0*M*x*y*(6*x**2+12*M**2+6*z**2+6*y**2+17*sqrt(x**2+y**2+z**2)*M)/&
                sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Axz(i,j,k) = -2.D0/3.D0*z*M*x*(6*x**2+12*M**2+6*z**2+6*y**2+17*M*sqrt(x**2+y**2+z**2))/&
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Axz(i,j,k) = -2.e0/3.e0*z*M*x*(6*x**2+12*M**2+6*z**2+6*y**2+17*M*sqrt(x**2+y**2+z**2))/&
                sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Ayy(i,j,k) = 2.D0/3.D0*M*(2*x**4+3*x**2*sqrt(x**2+y**2+z**2)*M-2*x**2*y**2+4*x**2*z**2-2*y**2*z**2&
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Ayy(i,j,k) = 2.e0/3.e0*M*(2*x**4+3*x**2*sqrt(x**2+y**2+z**2)*M-2*x**2*y**2+4*x**2*z**2-2*y**2*z**2&
                +2*z**4-4*y**4+3*sqrt(x**2+y**2+z**2)*M*z**2-14*sqrt(x**2+y**2+z**2)*M*y**2-12*M**2*y**2)&
                /sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Ayz(i,j,k) = -2.D0/3.D0*z*y*M*(6*x**2+6*z**2+17*sqrt(x**2+y**2+z**2)*M+12*M**2+6*y**2)/&
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Ayz(i,j,k) = -2.e0/3.e0*z*y*M*(6*x**2+6*z**2+17*sqrt(x**2+y**2+z**2)*M+12*M**2+6*y**2)/&
                sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Azz(i,j,k) = 2.D0/3.D0*M*(2*x**4-2*x**2*z**2+4*x**2*y**2+3*x**2*sqrt(x**2+y**2+z**2)*M- &
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Azz(i,j,k) = 2.e0/3.e0*M*(2*x**4-2*x**2*z**2+4*x**2*y**2+3*x**2*sqrt(x**2+y**2+z**2)*M- &
                2*y**2*z**2-4*z**4+2*y**4-12*M**2*z**2-14*sqrt(x**2+y**2+z**2)*M*z**2+3*&
                sqrt(x**2+y**2+z**2)*M*y**2)/sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/&
-               ((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Gmx(i,j,k) = 8.D0/3.D0*x*M*(x**2+6*M**2+z**2+5*M*sqrt(x**2+y**2+z**2)+y**2)/(sqrt(x**2+y**2+z**2) &
-               +2*M)**2/sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.D0/3.D0)
-  Gmy(i,j,k) = 8.D0/3.D0*M*y*(x**2+6*M**2+z**2+y**2+5*M*sqrt(x**2+y**2+z**2))/(sqrt(x**2+y**2+z**2)+2*M)**2/&
-               sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.D0/3.D0)
-  Gmz(i,j,k) = 8.D0/3.D0*M*z*(x**2+z**2+5*M*sqrt(x**2+y**2+z**2)+y**2+6*M**2)/(sqrt(x**2+y**2+z**2)+2*M)**2/&
-               sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.D0/3.D0)
+               ((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Gmx(i,j,k) = 8.e0/3.e0*x*M*(x**2+6*M**2+z**2+5*M*sqrt(x**2+y**2+z**2)+y**2)/(sqrt(x**2+y**2+z**2) &
+               +2*M)**2/sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.e0/3.e0)
+  Gmy(i,j,k) = 8.e0/3.e0*M*y*(x**2+6*M**2+z**2+y**2+5*M*sqrt(x**2+y**2+z**2))/(sqrt(x**2+y**2+z**2)+2*M)**2/&
+               sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.e0/3.e0)
+  Gmz(i,j,k) = 8.e0/3.e0*M*z*(x**2+z**2+5*M*sqrt(x**2+y**2+z**2)+y**2+6*M**2)/(sqrt(x**2+y**2+z**2)+2*M)**2/&
+               sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.e0/3.e0)
   Lap(i,j,k) = sqrt(sqrt(x**2+y**2+z**2)/(sqrt(x**2+y**2+z**2)+2*M)) - 1.0
   Sfx(i,j,k) = 2/sqrt(x**2+y**2+z**2)*x*M/(sqrt(x**2+y**2+z**2)+2*M)
   Sfy(i,j,k) = 2/sqrt(x**2+y**2+z**2)*M*y/(sqrt(x**2+y**2+z**2)+2*M)
@@ -100,14 +100,14 @@ subroutine get_initial_kerrschild_ss(ex,XX,YY,ZZ,&
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3)
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in ):: XX,YY,ZZ
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::chi,trK,dxx,gxy,gxz,dyy,gyz,dzz
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::Axx,Axy,Axz,Ayy,Ayz,Azz
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::Gmx,Gmy,Gmz,Lap,Sfx,Sfy,Sfz,dtSfx,dtSfy,dtSfz
+real,dimension(ex(1),ex(2),ex(3)),intent(in ):: XX,YY,ZZ
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::chi,trK,dxx,gxy,gxz,dyy,gyz,dzz
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::Axx,Axy,Axz,Ayy,Ayz,Azz
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::Gmx,Gmy,Gmz,Lap,Sfx,Sfy,Sfz,dtSfx,dtSfy,dtSfz
 
 integer :: i,j,k
-real*8 ::x,y,z
-real*8,parameter :: M = 1.d0,ZEO=0.d0,mF1o3=-1.d0/3.d0
+real ::x,y,z
+real,parameter :: M = 1.e0,ZEO=0.e0,mF1o3=-1.e0/3.e0
 
 !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,x,y,z)
 do i=1,ex(1)
@@ -116,53 +116,53 @@ do k=1,ex(3)
   x = XX(i,j,k)
   y = YY(i,j,k)
   z = ZZ(i,j,k)
-  chi(i,j,k) = ((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**mF1o3 - 1.d0
+  chi(i,j,k) = ((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**mF1o3 - 1.e0
 
   trK(i,j,k) = 2*(sqrt(x**2+y**2+z**2)+3*M)*M/(x**2+y**2+z**2)/(sqrt(x**2+y**2+z**2)+2*M)&
               /sqrt((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))
 
   dxx(i,j,k) = (sqrt(x**2+y**2+z**2)*x**2+sqrt(x**2+y**2+z**2)*y**2+sqrt(x**2+y**2+z**2)*z**2&
-               +2*x**2*M)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)/&
+               +2*x**2*M)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)/&
                sqrt(x**2+y**2+z**2)**3 - 1.0
-  gxy(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)*M*x*y/&
+  gxy(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)*M*x*y/&
                sqrt(x**2+y**2+z**2)**3
-  gxz(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)*M*x*z/&
+  gxz(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)*M*x*z/&
                sqrt(x**2+y**2+z**2)**3
   dyy(i,j,k) = (sqrt(x**2+y**2+z**2)*x**2+sqrt(x**2+y**2+z**2)*y**2+sqrt(x**2+y**2+z**2)&
-               *z**2+2*M*y**2)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)&
+               *z**2+2*M*y**2)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)&
                /sqrt(x**2+y**2+z**2)**3 - 1.0
-  gyz(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)*M*y*z/&
+  gyz(i,j,k) = 2/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)*M*y*z/&
                sqrt(x**2+y**2+z**2)**3
   dzz(i,j,k) = (sqrt(x**2+y**2+z**2)*x**2+sqrt(x**2+y**2+z**2)*y**2+sqrt(x**2+y**2+z**2)*&
-               z**2+2*M*z**2)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.D0/3.D0)&
+               z**2+2*M*z**2)/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(1.e0/3.e0)&
                /sqrt(x**2+y**2+z**2)**3 - 1.0
-  Axx(i,j,k) = -2.D0/3.D0*M*(4*x**4+2*x**2*y**2+12*x**2*M**2+2*x**2*z**2+14*x**2*sqrt(x**2+y**2+z**2)&
+  Axx(i,j,k) = -2.e0/3.e0*M*(4*x**4+2*x**2*y**2+12*x**2*M**2+2*x**2*z**2+14*x**2*sqrt(x**2+y**2+z**2)&
                *M-4*y**2*z**2-2*z**4-2*y**4-3*sqrt(x**2+y**2+z**2)*M*y**2-3*sqrt(x**2+y**2+z**2)*M*z**2)&
                /sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Axy(i,j,k) = -2.D0/3.D0*M*x*y*(6*x**2+12*M**2+6*z**2+6*y**2+17*sqrt(x**2+y**2+z**2)*M)/&
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Axy(i,j,k) = -2.e0/3.e0*M*x*y*(6*x**2+12*M**2+6*z**2+6*y**2+17*sqrt(x**2+y**2+z**2)*M)/&
                sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Axz(i,j,k) = -2.D0/3.D0*z*M*x*(6*x**2+12*M**2+6*z**2+6*y**2+17*M*sqrt(x**2+y**2+z**2))/&
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Axz(i,j,k) = -2.e0/3.e0*z*M*x*(6*x**2+12*M**2+6*z**2+6*y**2+17*M*sqrt(x**2+y**2+z**2))/&
                sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Ayy(i,j,k) = 2.D0/3.D0*M*(2*x**4+3*x**2*sqrt(x**2+y**2+z**2)*M-2*x**2*y**2+4*x**2*z**2-2*y**2*z**2&
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Ayy(i,j,k) = 2.e0/3.e0*M*(2*x**4+3*x**2*sqrt(x**2+y**2+z**2)*M-2*x**2*y**2+4*x**2*z**2-2*y**2*z**2&
                +2*z**4-4*y**4+3*sqrt(x**2+y**2+z**2)*M*z**2-14*sqrt(x**2+y**2+z**2)*M*y**2-12*M**2*y**2)&
                /sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Ayz(i,j,k) = -2.D0/3.D0*z*y*M*(6*x**2+6*z**2+17*sqrt(x**2+y**2+z**2)*M+12*M**2+6*y**2)/&
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Ayz(i,j,k) = -2.e0/3.e0*z*y*M*(6*x**2+6*z**2+17*sqrt(x**2+y**2+z**2)*M+12*M**2+6*y**2)/&
                sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/((sqrt(x**2+y**2+z**2)+2*M)/&
-               sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Azz(i,j,k) = 2.D0/3.D0*M*(2*x**4-2*x**2*z**2+4*x**2*y**2+3*x**2*sqrt(x**2+y**2+z**2)*M- &
+               sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Azz(i,j,k) = 2.e0/3.e0*M*(2*x**4-2*x**2*z**2+4*x**2*y**2+3*x**2*sqrt(x**2+y**2+z**2)*M- &
                2*y**2*z**2-4*z**4+2*y**4-12*M**2*z**2-14*sqrt(x**2+y**2+z**2)*M*z**2+3*&
                sqrt(x**2+y**2+z**2)*M*y**2)/sqrt(x**2+y**2+z**2)**5/(sqrt(x**2+y**2+z**2)+2*M)/&
-               ((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(5.D0/6.D0)
-  Gmx(i,j,k) = 8.D0/3.D0*x*M*(x**2+6*M**2+z**2+5*M*sqrt(x**2+y**2+z**2)+y**2)/(sqrt(x**2+y**2+z**2) &
-               +2*M)**2/sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.D0/3.D0)
-  Gmy(i,j,k) = 8.D0/3.D0*M*y*(x**2+6*M**2+z**2+y**2+5*M*sqrt(x**2+y**2+z**2))/(sqrt(x**2+y**2+z**2)+2*M)**2/&
-               sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.D0/3.D0)
-  Gmz(i,j,k) = 8.D0/3.D0*M*z*(x**2+z**2+5*M*sqrt(x**2+y**2+z**2)+y**2+6*M**2)/(sqrt(x**2+y**2+z**2)+2*M)**2/&
-               sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.D0/3.D0)
+               ((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(5.e0/6.e0)
+  Gmx(i,j,k) = 8.e0/3.e0*x*M*(x**2+6*M**2+z**2+5*M*sqrt(x**2+y**2+z**2)+y**2)/(sqrt(x**2+y**2+z**2) &
+               +2*M)**2/sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.e0/3.e0)
+  Gmy(i,j,k) = 8.e0/3.e0*M*y*(x**2+6*M**2+z**2+y**2+5*M*sqrt(x**2+y**2+z**2))/(sqrt(x**2+y**2+z**2)+2*M)**2/&
+               sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.e0/3.e0)
+  Gmz(i,j,k) = 8.e0/3.e0*M*z*(x**2+z**2+5*M*sqrt(x**2+y**2+z**2)+y**2+6*M**2)/(sqrt(x**2+y**2+z**2)+2*M)**2/&
+               sqrt(x**2+y**2+z**2)**3/((sqrt(x**2+y**2+z**2)+2*M)/sqrt(x**2+y**2+z**2))**(2.e0/3.e0)
   Lap(i,j,k) = sqrt(sqrt(x**2+y**2+z**2)/(sqrt(x**2+y**2+z**2)+2*M)) - 1.0
   Sfx(i,j,k) = 2/sqrt(x**2+y**2+z**2)*x*M/(sqrt(x**2+y**2+z**2)+2*M)
   Sfy(i,j,k) = 2/sqrt(x**2+y**2+z**2)*M*y/(sqrt(x**2+y**2+z**2)+2*M)
@@ -199,25 +199,25 @@ end subroutine get_initial_kerrschild_ss
 !------= input arguments
  
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  intent(in) :: M,Porg(3),Pmom(3),Spin(3)
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  intent(in) :: M,Porg(3),Pmom(3),Spin(3)
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k
-  real*8 :: Px,Py,Pz,PP,Sx,Sy,Sz,SS
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8 :: u,u1,u2,u3,u4
-  real*8 :: mup,mus,b,ell
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
+  real :: Px,Py,Pz,PP,Sx,Sy,Sz,SS
+  real :: nx,ny,nz,rr,tmp
+  real :: u,u1,u2,u3,u4
+  real :: mup,mus,b,ell
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
 
   Px = Pmom(1)
   Py = Pmom(2)
@@ -227,8 +227,8 @@ end subroutine get_initial_kerrschild_ss
   Sy = Spin(2)
   Sz = Spin(3)
 
-  PP = dsqrt(Px**2 + Py**2 + Pz**2)
-  SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
+  PP = sqrt(Px**2 + Py**2 + Pz**2)
+  SS = sqrt(Sx**2 + Sy**2 + Sz**2)
 
   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ex(3)
@@ -238,34 +238,34 @@ end subroutine get_initial_kerrschild_ss
       nx = X(i)-Porg(1)
       ny = Y(j)-Porg(2)
       nz = Z(k)-Porg(3)
-      rr = dsqrt(nx**2+ny**2+nz**2)
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      rr = sqrt(nx**2+ny**2+nz**2)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      if(PP .gt. 0.d0) then
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      if(SS .gt. 0.d0) then
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = ONE + u + HLF*M/rr
 
@@ -356,26 +356,26 @@ end subroutine get_initial_kerrschild_ss
 !------= input arguments
  
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(2), intent(in) :: Mass
-  real*8,  dimension(6), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(2), intent(in) :: Mass
+  real,  dimension(6), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k
-  real*8 :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8 :: u,u1,u2,u3,u4
-  real*8 :: mup,mus,b,ell
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
+  real :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
+  real :: nx,ny,nz,rr,tmp
+  real :: u,u1,u2,u3,u4
+  real :: mup,mus,b,ell
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
 
   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,M,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ex(3)
@@ -393,35 +393,35 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = ONE + u + HLF*M/rr
 
@@ -462,35 +462,35 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(5)
       Sz = Spin(6)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = psi(i,j,k) + u + HLF*M/rr
 
@@ -586,22 +586,22 @@ end subroutine get_initial_kerrschild_ss
 !------= input arguments
 ! for chi: input phi, output chi
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi,trK
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi,trK
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: dtSfx,dtSfy,dtSfz
 
 !------= local variables
 
-  real*8,parameter :: ZEO = 0.d0, ONE = 1.d0
+  real,parameter :: ZEO = 0.e0, ONE = 1.e0
 
 ! psi=exp(phi)  
-  chi = dexp( chi )
+  chi = exp( chi )
 ! Lap=exp(-2*phi)  
   Lap = ONE / ( chi * chi ) - ONE
 ! chi=exp(-4*phi)  
@@ -651,25 +651,25 @@ end subroutine get_initial_kerrschild_ss
 !------= input arguments
  
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
 ! in u, out chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  intent(in) :: M,Porg(3),Pmom(3),Spin(3)
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  intent(in) :: M,Porg(3),Pmom(3),Spin(3)
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k
-  real*8 :: Px,Py,Pz,Sx,Sy,Sz
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: Px,Py,Pz,Sx,Sy,Sz
+  real :: nx,ny,nz,rr,tmp
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter::TINYRR=1.d-14
 
   Px = Pmom(1)
   Py = Pmom(2)
@@ -687,8 +687,8 @@ end subroutine get_initial_kerrschild_ss
       nx = X(i)-Porg(1)
       ny = Y(j)-Porg(2)
       nz = Z(k)-Porg(3)
-      rr = dsqrt(nx**2+ny**2+nz**2)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx**2+ny**2+nz**2)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
 
       nx = nx / rr
       ny = ny / rr
@@ -784,26 +784,26 @@ end subroutine get_initial_kerrschild_ss
 !------= input arguments
  
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
 ! in u, out chi  
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(2), intent(in) :: Mass
-  real*8,  dimension(6), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(2), intent(in) :: Mass
+  real,  dimension(6), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k
-  real*8 :: M,Px,Py,Pz,Sx,Sy,Sz
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Px,Py,Pz,Sx,Sy,Sz
+  real :: nx,ny,nz,rr,tmp
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter::TINYRR=1.d-14
 
   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
@@ -821,8 +821,8 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -866,8 +866,8 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(5)
       Sz = Spin(6)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -970,26 +970,26 @@ end subroutine get_initial_kerrschild_ss
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k,bhi
-  real*8 :: M,Px,Py,Pz,Sx,Sy,Sz
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter :: TINYRR=1.d-14
-  real*8,parameter :: phi0=1.d0,r0=120.d0,sigma=8.d0
+  real :: M,Px,Py,Pz,Sx,Sy,Sz
+  real :: nx,ny,nz,rr,tmp
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter :: TINYRR=1.d-14
+  real,parameter :: phi0=1.e0,r0=120.e0,sigma=8.e0
 
   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
@@ -1007,8 +1007,8 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -1053,8 +1053,8 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -1159,23 +1159,23 @@ end subroutine get_initial_kerrschild_ss
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in) :: X,Y,Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in) :: X,Y,Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k,bhi
-  real*8 :: M,Px,Py,Pz,Sx,Sy,Sz
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter :: TINYRR=1.d-14
+  real :: M,Px,Py,Pz,Sx,Sy,Sz
+  real :: nx,ny,nz,rr,tmp
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter :: TINYRR=1.d-14
 
   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
@@ -1193,7 +1193,7 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr
@@ -1239,7 +1239,7 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr
@@ -1344,27 +1344,27 @@ end subroutine get_initial_kerrschild_ss
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k,bhi
-  real*8 :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8 :: u,u1,u2,u3,u4
-  real*8 :: mup,mus,b,ell
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
+  real :: nx,ny,nz,rr,tmp
+  real :: u,u1,u2,u3,u4
+  real :: mup,mus,b,ell
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter::TINYRR=1.d-14
 
   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ex(3)
@@ -1382,36 +1382,36 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = ONE + u + HLF*M/rr
 
@@ -1453,36 +1453,36 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = psi(i,j,k) + u + HLF*M/rr
 
@@ -1581,25 +1581,25 @@ end subroutine get_initial_kerrschild_ss
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in) :: X,Y,Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in) :: X,Y,Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k,bhi
-  real*8 :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8 :: u,u1,u2,u3,u4
-  real*8 :: mup,mus,b,ell
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
+  real :: nx,ny,nz,rr,tmp
+  real :: u,u1,u2,u3,u4
+  real :: mup,mus,b,ell
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter::TINYRR=1.d-14
 
   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,mup,mus,b,ell)
   do k = 1,ex(3)
@@ -1617,36 +1617,36 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = ONE + u + HLF*M/rr
 
@@ -1688,36 +1688,36 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = psi(i,j,k) + u + HLF*M/rr
 
@@ -1816,26 +1816,26 @@ end subroutine get_initial_kerrschild_ss
 
   integer,intent(in) :: N 
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
 ! in u, out chi  
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k,bhi
-  real*8 :: M,Px,Py,Pz,Sx,Sy,Sz
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Px,Py,Pz,Sx,Sy,Sz
+  real :: nx,ny,nz,rr,tmp
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter::TINYRR=1.d-14
 
   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ex(3)
@@ -1853,8 +1853,8 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -1899,8 +1899,8 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -2003,27 +2003,27 @@ end subroutine get_initial_kerrschild_ss
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k,bhi
-  real*8 :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8 :: u,u1,u2,u3,u4,u5
-  real*8 :: mup,mus,b,ell
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
+  real :: nx,ny,nz,rr,tmp
+  real :: u,u1,u2,u3,u4,u5
+  real :: mup,mus,b,ell
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter::TINYRR=1.d-14
 
   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Px,Py,Pz,PP,Sx,Sy,Sz,SS,nx,ny,nz,rr,tmp,u,u1,u2,u3,u4,u5,mup,mus,b,ell)
   do k = 1,ex(3)
@@ -2041,37 +2041,37 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-      u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-          +8.4d1*dlog(ell)/b)/4.d1/b**2
-      u3 = ell+ell**2+ell**3-4.d0*ell**4+2.d0*ell**5
+      u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+          +8.4d1*log(ell)/b)/4.d1/b**2
+      u3 = ell+ell**2+ell**3-4.e0*ell**4+2.e0*ell**5
       u4 = -b**2*ell**5
-      u5 = b*(1.d0+5.d0*b+1.d1*b**2)*ell**5/8.d1
+      u5 = b*(1.e0+5.e0*b+1.d1*b**2)*ell**5/8.d1
 
       tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-      u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-          2.d0*SS**2/5.d0/M**4*(u3 + u4*(3.d0*mus**2-ONE)) + &
+      u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+          2.e0*SS**2/5.e0/M**4*(u3 + u4*(3.e0*mus**2-ONE)) + &
           u5*tmp
 
      psi(i,j,k) = ONE + u + HLF*M/rr
@@ -2114,37 +2114,37 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-      u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-          +8.4d1*dlog(ell)/b)/4.d1/b**2
-      u3 = ell+ell**2+ell**3-4.d0*ell**4+2.d0*ell**5
+      u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+          +8.4d1*log(ell)/b)/4.d1/b**2
+      u3 = ell+ell**2+ell**3-4.e0*ell**4+2.e0*ell**5
       u4 = -b**2*ell**5
-      u5 = b*(1.d0+5.d0*b+1.d1*b**2)*ell**5/8.d1
+      u5 = b*(1.e0+5.e0*b+1.d1*b**2)*ell**5/8.d1
 
       tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-      u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-          2.d0*SS**2/5.d0/M**4*(u3 + u4*(3.d0*mus**2-ONE)) + &
+      u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+          2.e0*SS**2/5.e0/M**4*(u3 + u4*(3.e0*mus**2-ONE)) + &
           u5*tmp
 
      psi(i,j,k) = psi(i,j,k) + u + HLF*M/rr
@@ -2247,30 +2247,30 @@ end subroutine get_initial_kerrschild_ss
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1)), intent(in) :: X
-  real*8,  dimension(ex(2)), intent(in) :: Y
-  real*8,  dimension(ex(3)), intent(in) :: Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Sphi,Spi
-  real*8,  dimension(N), intent(in) :: Mass
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1)), intent(in) :: X
+  real,  dimension(ex(2)), intent(in) :: Y
+  real,  dimension(ex(3)), intent(in) :: Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Sphi,Spi
+  real,  dimension(N), intent(in) :: Mass
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k,bhi
-  real*8 :: M,Px,Py,Pz,Sx,Sy,Sz
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter :: TINYRR=1.d-14
+  real :: M,Px,Py,Pz,Sx,Sy,Sz
+  real :: nx,ny,nz,rr,tmp
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter :: TINYRR=1.d-14
 
-  real*8 :: phi0,r0,sigma,a2,l2
+  real :: phi0,r0,sigma,a2,l2
 
-  real*8 :: phi  ! in Set_Rho_ADM.f90
+  real :: phi  ! in Set_Rho_ADM.f90
 
   call setparameters(a2,r0,phi0,sigma,l2)
 
@@ -2290,8 +2290,8 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -2336,8 +2336,8 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -2447,28 +2447,28 @@ end subroutine get_initial_kerrschild_ss
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in) :: X,Y,Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Sphi,Spi
-  real*8,  dimension(N), intent(in) :: Mass
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in) :: X,Y,Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(inout) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Sphi,Spi
+  real,  dimension(N), intent(in) :: Mass
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k,bhi
-  real*8 :: M,Px,Py,Pz,Sx,Sy,Sz
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter :: TINYRR=1.d-14
+  real :: M,Px,Py,Pz,Sx,Sy,Sz
+  real :: nx,ny,nz,rr,tmp
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter :: TINYRR=1.d-14
 
-  real*8 :: phi0,r0,sigma,a2,l2
+  real :: phi0,r0,sigma,a2,l2
 
-  real*8 :: phi  ! in Set_Rho_ADM.f90
+  real :: phi  ! in Set_Rho_ADM.f90
 
   call setparameters(a2,r0,phi0,sigma,l2)
 
@@ -2488,7 +2488,7 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr
@@ -2534,7 +2534,7 @@ end subroutine get_initial_kerrschild_ss
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr

@@ -2,7 +2,7 @@ subroutine fout3D(ftag,matrix,msize)
   
   implicit none
   integer,intent(in ):: ftag,msize(1:3)
-  double precision,intent(in),dimension(msize(1),msize(2),msize(3))::matrix
+  real,intent(in),dimension(msize(1),msize(2),msize(3))::matrix
   integer mat_size
   mat_size = msize(1)*msize(2)*msize(3)
   
@@ -15,7 +15,7 @@ subroutine fout1D(ftag,matrix,msize)
   
   implicit none
   integer,intent(in ):: ftag,msize
-  double precision,intent(in),dimension(1:msize)::matrix
+  real,intent(in),dimension(1:msize)::matrix
  
   call writefile_f(ftag,matrix,msize)
   return

@@ -65,161 +65,161 @@
 
 extern "C"
 {
-	void f_setup_dyad(int *, double *, double *, double *,
-					  double *, double *, double *, double *,
-					  double *, double *, double *, double *,
-					  double *, double *,
-					  double *, double *, double *, double *,
-					  double *, double *, double *, double *,
-					  double *, double *, double *, double *,
-					  double *, double *, double *,
-					  int &, double &);
+	void f_setup_dyad(int *, float *, float *, float *,
+					  float *, float *, float *, float *,
+					  float *, float *, float *, float *,
+					  float *, float *,
+					  float *, float *, float *, float *,
+					  float *, float *, float *, float *,
+					  float *, float *, float *, float *,
+					  float *, float *, float *,
+					  int &, float &);
 }
 
 extern "C"
 {
-	void f_eth_derivs(int *, double *, double *,
-					  double *, double *,
-					  double *, double *,
+	void f_eth_derivs(int *, float *, float *,
+					  float *, float *,
+					  float *, float *,
 					  int &, int &,
-					  double *, double *, double *, double *, double *, double *);
+					  float *, float *, float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	void f_eth_dderivs(int *, double *, double *,
-					   double *, double *,
-					   double *, double *,
+	void f_eth_dderivs(int *, float *, float *,
+					   float *, float *,
+					   float *, float *,
 					   int &, int &, int &,
-					   double *, double *, double *, double *, double *, double *,
-					   double *, double *, double *, double *,
-					   double *, double *, double *, double *,
-					   double *, double *, double *, double *);
+					   float *, float *, float *, float *, float *, float *,
+					   float *, float *, float *, float *,
+					   float *, float *, float *, float *,
+					   float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	void f_fill_symmetric_boundarybuffer(int *, double *, double *, double *,
-										 double &, double &,
-										 double *, double *, double *, double *, double *, double *, double *, double *,
-										 double *, double *, int &, int &, int &);
+	void f_fill_symmetric_boundarybuffer(int *, float *, float *, float *,
+										 float &, float &,
+										 float *, float *, float *, float *, float *, float *, float *, float *,
+										 float *, float *, int &, int &, int &);
 }
 
 extern "C"
 {
-	void f_fill_symmetric_boundarybuffer2(int *, double *, double *, double *,
-										  double &, double &,
-										  double *, int &, int &, double *);
+	void f_fill_symmetric_boundarybuffer2(int *, float *, float *, float *,
+										  float &, float &,
+										  float *, int &, int &, float *);
 }
 
 extern "C"
 {
-	void f_calculate_K(int *, double *, double *, double *,
-					   double *, double *,
-					   double *, double *, double *, double *);
+	void f_calculate_K(int *, float *, float *, float *,
+					   float *, float *,
+					   float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	int f_NullEvol_beta(int *, double *, double *, double *,
-						double *, double *, double *, double *, double *);
+	int f_NullEvol_beta(int *, float *, float *, float *,
+						float *, float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	int f_NullEvol_Q(int *, double *, double *, double *,
-					 double *, double *, double *, double *, double *, double *,
-					 double *, double *, double *, double *,
-					 double *, double *, double *, double *,
-					 double *, double *, double *, double *, double *, double *, double *, double *, double *, double *);
+	int f_NullEvol_Q(int *, float *, float *, float *,
+					 float *, float *, float *, float *, float *, float *,
+					 float *, float *, float *, float *,
+					 float *, float *, float *, float *,
+					 float *, float *, float *, float *, float *, float *, float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	int f_NullEvol_U(int *, double *, double *, double *,
-					 double *, double *, double *, double *,
-					 double *, double *, double *,
-					 double *, double *, double &);
+	int f_NullEvol_U(int *, float *, float *, float *,
+					 float *, float *, float *, float *,
+					 float *, float *, float *,
+					 float *, float *, float &);
 }
 
 extern "C"
 {
-	int f_NullEvol_W(int *, double *, double *, double *,
-					 double *, double *, double *, double *, double *, double *, double *, double *,
-					 double *, double *, double *, double *,
-					 double *, double *, double *, double *, double &,
-					 double *, double *, double *, double *, double *, double *, double *, double *, double *, double *);
+	int f_NullEvol_W(int *, float *, float *, float *,
+					 float *, float *, float *, float *, float *, float *, float *, float *,
+					 float *, float *, float *, float *,
+					 float *, float *, float *, float *, float &,
+					 float *, float *, float *, float *, float *, float *, float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	int f_NullEvol_Theta(int *, double *, double *, double *,
-						 double *, double *, double *, double *, double *, double *, double *,
-						 double *, double *, double *, double *, double *, double *, double *,
-						 double *, double *, double *, double *,
-						 double &,
-						 double *, double *, double *, double *, double *, double *, double *, double *, double *, double *);
+	int f_NullEvol_Theta(int *, float *, float *, float *,
+						 float *, float *, float *, float *, float *, float *, float *,
+						 float *, float *, float *, float *, float *, float *, float *,
+						 float *, float *, float *, float *,
+						 float &,
+						 float *, float *, float *, float *, float *, float *, float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	int f_NullEvol_Theta_givenx(int *, double *, double *, double *,
-								double *, double *, double *, double *, double *, double *, double *,
-								double *, double *, double *, double *, double *, double *, double *,
-								double *, double *, double *, double *,
-								double &,
-								double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
-								double *, double *, double *, double *,
-								double *, double *, double *, double *,
-								double *, double *, double *, double *,
-								double &, int &);
+	int f_NullEvol_Theta_givenx(int *, float *, float *, float *,
+								float *, float *, float *, float *, float *, float *, float *,
+								float *, float *, float *, float *, float *, float *, float *,
+								float *, float *, float *, float *,
+								float &,
+								float *, float *, float *, float *, float *, float *, float *, float *, float *, float *,
+								float *, float *, float *, float *,
+								float *, float *, float *, float *,
+								float *, float *, float *, float *,
+								float &, int &);
 }
 
 extern "C"
 {
-	int f_Eq_Theta(int *, double *, double *, double *,
-				   double *, double *, double *, double *, double *, double *, double *,
-				   double *, double *, double *, double *, double *, double *, double *, double &,
-				   double *, double *, double *, double *, double *, double *, double *, double *, double *, double *);
+	int f_Eq_Theta(int *, float *, float *, float *,
+				   float *, float *, float *, float *, float *, float *, float *,
+				   float *, float *, float *, float *, float *, float *, float *, float &,
+				   float *, float *, float *, float *, float *, float *, float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	int f_Eq_Theta_2(int *, double *, double *, double *,
-					 double *, double *, double *, double *, double *, double *, double *,
-					 double *, double *, double *, double *, double *, double *, double *, double &,
-					 double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
-					 double &, int &);
+	int f_Eq_Theta_2(int *, float *, float *, float *,
+					 float *, float *, float *, float *, float *, float *, float *,
+					 float *, float *, float *, float *, float *, float *, float *, float &,
+					 float *, float *, float *, float *, float *, float *, float *, float *, float *, float *,
+					 float &, int &);
 }
 
 extern "C"
 {
-	int f_NullEvol_g01(int *, double *, double *, double *,
-					   double *, double *, double *, double *,
-					   double &);
+	int f_NullEvol_g01(int *, float *, float *, float *,
+					   float *, float *, float *, float *,
+					   float &);
 }
 
 extern "C"
 {
-	int f_NullEvol_pg0A(int *, double *, double *, double *,
-						double *, double *, double *, double *,
-						double *, double *, double *, double *,
-						double &);
+	int f_NullEvol_pg0A(int *, float *, float *, float *,
+						float *, float *, float *, float *,
+						float *, float *, float *, float *,
+						float &);
 }
 
 extern "C"
 {
-	int f_NullEvol_Theta2(int *, double *, double *, double *,
-						  double *, double *, double *, double *, double *, double *, double *, double *, double *,
-						  double *, double *, double *,
-						  double &);
+	int f_NullEvol_Theta2(int *, float *, float *, float *,
+						  float *, float *, float *, float *, float *, float *, float *, float *, float *,
+						  float *, float *, float *,
+						  float &);
 }
 
 extern "C"
 {
-	int f_NullEvol_Thetag00(int *, double *, double *, double *,
-							double *, double *, double *, double *, double *, double *, double *, double *, double *,
-							double *, double *, double *,
-							double &);
+	int f_NullEvol_Thetag00(int *, float *, float *, float *,
+							float *, float *, float *, float *, float *, float *, float *, float *, float *,
+							float *, float *, float *,
+							float &);
 }
 #endif /* NULLEVOL_H */

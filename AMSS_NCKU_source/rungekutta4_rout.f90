@@ -10,12 +10,12 @@
 !~~~~~~% Input parameters:
 
   integer ,intent(in):: RK4
-  real*8  ,intent(in):: dT,f0
-  real*8  ,intent(inout):: f1,f_rhs
+  real  ,intent(in):: dT,f0
+  real  ,intent(inout):: f1,f_rhs
 
 !~~~~~~% Local parameter
 
-  real*8, parameter :: F1o6=1.d0/6.d0, HLF=5.d-1, TWO=2.d0
+  real, parameter :: F1o6=1.e0/6.e0, HLF=5.d-1, TWO=2.e0
 
   if( RK4 == 0 ) then
 
@@ -54,13 +54,13 @@
 !~~~~~~% Input parameters:
 
   integer ,intent(in):: RK4
-  real*8  ,intent(in):: dT
-  double complex  ,intent(in):: f0
-  double complex  ,intent(inout):: f1,f_rhs
+  real  ,intent(in):: dT
+  complex  ,intent(in):: f0
+  complex  ,intent(inout):: f1,f_rhs
 
 !~~~~~~% Local parameter
 
-  real*8, parameter :: F1o6=1.d0/6.d0, HLF=5.d-1, TWO=2.d0
+  real, parameter :: F1o6=1.e0/6.e0, HLF=5.d-1, TWO=2.e0
 
   if( RK4 == 0 ) then
 
@@ -98,14 +98,14 @@
 !~~~~~~% Input parameters:
 
   integer ,intent(in):: ex(1:3),RK4
-  real*8  ,intent(in):: dT
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) ::f0
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) ::f_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) ::f1
+  real  ,intent(in):: dT
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) ::f0
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) ::f_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) ::f1
 
 !~~~~~~% Local parameter
 
-  real*8, parameter :: F1o6=1.d0/6.d0, HLF=5.d-1, TWO=2.d0
+  real, parameter :: F1o6=1.e0/6.e0, HLF=5.d-1, TWO=2.e0
 
   if( RK4 == 0 ) then
 
@@ -146,12 +146,12 @@
 !~~~~~~% Input parameters:
 
   integer ,intent(in):: RK4
-  real*8  ,intent(in):: dT,f0
-  real*8  ,intent(inout):: f1,f_rhs
+  real  ,intent(in):: dT,f0
+  real  ,intent(inout):: f1,f_rhs
 
 !~~~~~~% Local parameter
 
-  real*8, parameter :: HLF=5.d-1
+  real, parameter :: HLF=5.d-1
 
   if( RK4 == 0 ) then
 
@@ -175,13 +175,13 @@
 !~~~~~~% Input parameters:
 
   integer ,intent(in):: RK4
-  real*8  ,intent(in):: dT
-  double complex  ,intent(in):: f0
-  double complex  ,intent(inout):: f1,f_rhs
+  real  ,intent(in):: dT
+  complex  ,intent(in):: f0
+  complex  ,intent(inout):: f1,f_rhs
 
 !~~~~~~% Local parameter
 
-  real*8, parameter :: HLF=5.d-1
+  real, parameter :: HLF=5.d-1
 
   if( RK4 == 0 ) then
 
@@ -204,14 +204,14 @@
 !~~~~~~% Input parameters:
 
   integer ,intent(in):: ex(1:3),RK4
-  real*8  ,intent(in):: dT
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) ::f0
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) ::f_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) ::f1
+  real  ,intent(in):: dT
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) ::f0
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) ::f_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) ::f1
 
 !~~~~~~% Local parameter
 
-  real*8, parameter :: HLF=5.d-1
+  real, parameter :: HLF=5.d-1
 
   if( RK4 == 0 ) then
 
@@ -234,10 +234,10 @@
 !~~~~~~% Input parameters:
 
   integer ,intent(in):: ex(1:3)
-  real*8  ,intent(in):: dT
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) ::f0
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) ::f_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) ::f1
+  real  ,intent(in):: dT
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) ::f0
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) ::f_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) ::f1
 
    f1 = f0 + dT * f_rhs
 

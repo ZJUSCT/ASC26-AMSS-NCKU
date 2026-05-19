@@ -20,7 +20,7 @@ int Parallel::partition2(int *nxy, int split_size, int *min_width, int cpusize, 
   int mnx, mny;
   int dn, hmin_width, cmin_width;
   int cnx, cny;
-  double fx, fy;
+  float fx, fy;
   int block_size;
   int n;
 
@@ -31,10 +31,10 @@ int Parallel::partition2(int *nxy, int split_size, int *min_width, int cpusize, 
   maxnx = Mymin(cpusize, maxnx);
   maxny = Mymax(1, shape[1] / min_width[1]);
   maxny = Mymin(cpusize, maxny);
-  fx = (double)shape[0] / (shape[0] + shape[1]);
-  fy = (double)shape[1] / (shape[0] + shape[1]);
-  nx = mnx = Mymax(1, Mymin(maxnx, (int)(sqrt(double(n)) * fx / fy)));
-  ny = mny = Mymax(1, Mymin(maxny, (int)(sqrt(double(n)) * fy / fx)));
+  fx = (float)shape[0] / (shape[0] + shape[1]);
+  fy = (float)shape[1] / (shape[0] + shape[1]);
+  nx = mnx = Mymax(1, Mymin(maxnx, (int)(sqrt(float(n)) * fx / fy)));
+  ny = mny = Mymax(1, Mymin(maxny, (int)(sqrt(float(n)) * fy / fx)));
   dn = abs(n - nx * ny);
   hmin_width = Mymin(shape[0] / nx, shape[1] / ny);
   for (cny = Mymax(1, mny - SEARCH_SIZE); cny <= (Mymin(mny + SEARCH_SIZE, maxny)); cny++)
@@ -67,7 +67,7 @@ int Parallel::partition3(int *nxyz, int split_size, int *min_width, int cpusize,
   int mnx, mny, mnz;
   int dn, hmin_width, cmin_width;
   int cnx, cny, cnz;
-  double fx, fy, fz, max_fxfy, max_fxfz, max_fyfz;
+  float fx, fy, fz, max_fxfy, max_fxfz, max_fyfz;
   int block_size;
   int n;
 
@@ -80,9 +80,9 @@ int Parallel::partition3(int *nxyz, int split_size, int *min_width, int cpusize,
   maxny = Mymin(cpusize, maxny);
   maxnz = Mymax(1, shape[2] / min_width[2]);
   maxnz = Mymin(cpusize, maxnz);
-  fx = (double)shape[0] / (shape[0] + shape[1] + shape[2]);
-  fy = (double)shape[1] / (shape[0] + shape[1] + shape[2]);
-  fz = (double)shape[2] / (shape[0] + shape[1] + shape[2]);
+  fx = (float)shape[0] / (shape[0] + shape[1] + shape[2]);
+  fy = (float)shape[1] / (shape[0] + shape[1] + shape[2]);
+  fz = (float)shape[2] / (shape[0] + shape[1] + shape[2]);
   max_fxfy = Mymax(fx, fy);
   max_fxfz = Mymax(fx, fz);
   max_fyfz = Mymax(fy, fz);
@@ -177,8 +177,8 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
                                     bool periodic, int nodes)
 {
 #ifdef USE_GPU_DIVIDE
-  double cpu_part, gpu_part;
-  map<string, double>::iterator iter;
+  float cpu_part, gpu_part;
+  map<string, float>::iterator iter;
   iter = parameters::dou_par.find("cpu part");
   if (iter != parameters::dou_par.end())
   {
@@ -235,7 +235,7 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
     }
     inf.close();
 
-    parameters::dou_par.insert(map<string, double>::value_type("cpu part", cpu_part));
+    parameters::dou_par.insert(map<string, float>::value_type("cpu part", cpu_part));
   }
   iter = parameters::dou_par.find("gpu part");
   if (iter != parameters::dou_par.end())
@@ -293,7 +293,7 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
     }
     inf.close();
 
-    parameters::dou_par.insert(map<string, double>::value_type("gpu part", gpu_part));
+    parameters::dou_par.insert(map<string, float>::value_type("gpu part", gpu_part));
   }
 
   if (nodes == 0)
@@ -363,7 +363,7 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
 
     Block *ng0, *ng;
     int shape_here[dim], ibbox_here[2 * dim];
-    double bbox_here[2 * dim], dd;
+    float bbox_here[2 * dim], dd;
 
     // ibbox : 0,...N-1
     for (int i = 0; i < nxyz[0]; i++)
@@ -437,11 +437,11 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
 #ifdef USE_GPU_DIVIDE
           {
             const int pices = 2;
-            double picef[pices];
+            float picef[pices];
             picef[0] = cpu_part;
             picef[1] = gpu_part;
             int shape_res[dim * pices];
-            double bbox_res[2 * dim * pices];
+            float bbox_res[2 * dim * pices];
             misc::dividBlock(dim, shape_here, bbox_here, pices, picef, shape_res, bbox_res, min_width);
             ng = ng0 = new Block(dim, shape_res, bbox_res, n_rank++, ingfsi, fngfsi, PP->lev, 0); // delete through KillBlocks
 
@@ -505,8 +505,8 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
                                     bool periodic, int start_rank, int end_rank, int nodes)
 {
 #ifdef USE_GPU_DIVIDE
-  double cpu_part, gpu_part;
-  map<string, double>::iterator iter;
+  float cpu_part, gpu_part;
+  map<string, float>::iterator iter;
   iter = parameters::dou_par.find("cpu part");
   if (iter != parameters::dou_par.end())
   {
@@ -563,7 +563,7 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
     }
     inf.close();
 
-    parameters::dou_par.insert(map<string, double>::value_type("cpu part", cpu_part));
+    parameters::dou_par.insert(map<string, float>::value_type("cpu part", cpu_part));
   }
   iter = parameters::dou_par.find("gpu part");
   if (iter != parameters::dou_par.end())
@@ -621,7 +621,7 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
     }
     inf.close();
 
-    parameters::dou_par.insert(map<string, double>::value_type("gpu part", gpu_part));
+    parameters::dou_par.insert(map<string, float>::value_type("gpu part", gpu_part));
   }
 
   if (nodes == 0)
@@ -691,7 +691,7 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
 
     Block *ng, *ng0;
     int shape_here[dim], ibbox_here[2 * dim];
-    double bbox_here[2 * dim], dd;
+    float bbox_here[2 * dim], dd;
 
     // ibbox : 0,...N-1
     for (int i = 0; i < nxyz[0]; i++)
@@ -765,11 +765,11 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
 #ifdef USE_GPU_DIVIDE
           {
             const int pices = 2;
-            double picef[pices];
+            float picef[pices];
             picef[0] = cpu_part;
             picef[1] = gpu_part;
             int shape_res[dim * pices];
-            double bbox_res[2 * dim * pices];
+            float bbox_res[2 * dim * pices];
             misc::dividBlock(dim, shape_here, bbox_here, pices, picef, shape_res, bbox_res, min_width);
             ng = ng0 = new Block(dim, shape_res, bbox_res, n_rank++, ingfsi, fngfsi, PP->lev, 0); // delete through KillBlocks
             //	       ng->checkBlock();
@@ -826,14 +826,14 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
   return BlL;
 }
 #endif
-void Parallel::setfunction(MyList<Block> *BlL, var *vn, double func(double x, double y, double z))
+void Parallel::setfunction(MyList<Block> *BlL, var *vn, float func(float x, float y, float z))
 {
   while (BlL)
   {
     if (BlL->data->X[0])
     {
       int nn = BlL->data->shape[0] * BlL->data->shape[1] * BlL->data->shape[2];
-      double *p = BlL->data->fgfs[vn->sgfn];
+      float *p = BlL->data->fgfs[vn->sgfn];
       for (int i = 0; i < nn; i++)
       {
         int ind[3];
@@ -845,14 +845,14 @@ void Parallel::setfunction(MyList<Block> *BlL, var *vn, double func(double x, do
   }
 }
 // set function only for cpu rank
-void Parallel::setfunction(int rank, MyList<Block> *BlL, var *vn, double func(double x, double y, double z))
+void Parallel::setfunction(int rank, MyList<Block> *BlL, var *vn, float func(float x, float y, float z))
 {
   while (BlL)
   {
     if (BlL->data->X[0] && BlL->data->rank == rank)
     {
       int nn = BlL->data->shape[0] * BlL->data->shape[1] * BlL->data->shape[2];
-      double *p = BlL->data->fgfs[vn->sgfn];
+      float *p = BlL->data->fgfs[vn->sgfn];
       for (int i = 0; i < nn; i++)
       {
         int ind[3];
@@ -892,8 +892,8 @@ int Parallel::getarraylocation(int DIM, int *shape, int *index)
 
   return n;
 }
-void Parallel::copy(int DIM, double *llbout, double *uubout, int *Dshape, double *DD, double *llbin, double *uubin,
-                    int *shape, double *datain, double *llb, double *uub)
+void Parallel::copy(int DIM, float *llbout, float *uubout, int *Dshape, float *DD, float *llbin, float *uubin,
+                    int *shape, float *datain, float *llb, float *uub)
 {
   // for 3 dimensional case, based on simple test, I found this is half slower than f90 code
   int *illi, *iuui;
@@ -909,7 +909,7 @@ void Parallel::copy(int DIM, double *llbout, double *uubout, int *Dshape, double
   int ial = 1;
   for (int i = 0; i < DIM; i++)
   {
-    double ho, hi;
+    float ho, hi;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -1046,8 +1046,8 @@ void Parallel::copy(int DIM, double *llbout, double *uubout, int *Dshape, double
   delete[] indi;
   delete[] indo;
 }
-void Parallel::writefile(double time, int nx, int ny, int nz, double xmin, double xmax, double ymin, double ymax,
-                         double zmin, double zmax, char *filename, double *data_out)
+void Parallel::writefile(float time, int nx, int ny, int nz, float xmin, float xmax, float ymin, float ymax,
+                         float zmin, float zmax, char *filename, float *data_out)
 {
   ofstream outfile;
   outfile.open(filename, ios::out | ios::trunc);
@@ -1056,27 +1056,27 @@ void Parallel::writefile(double time, int nx, int ny, int nz, double xmin, doubl
     cout << "Can't open " << filename << " for output." << endl;
     MPI_Abort(MPI_COMM_WORLD, 1);
   }
-  outfile.write((char *)&time, sizeof(double));
+  outfile.write((char *)&time, sizeof(float));
   outfile.write((char *)&nx, sizeof(int));
   outfile.write((char *)&ny, sizeof(int));
   outfile.write((char *)&nz, sizeof(int));
-  outfile.write((char *)&xmin, sizeof(double));
-  outfile.write((char *)&xmax, sizeof(double));
-  outfile.write((char *)&ymin, sizeof(double));
-  outfile.write((char *)&ymax, sizeof(double));
-  outfile.write((char *)&zmin, sizeof(double));
-  outfile.write((char *)&zmax, sizeof(double));
-  outfile.write((char *)data_out, nx * ny * nz * sizeof(double));
+  outfile.write((char *)&xmin, sizeof(float));
+  outfile.write((char *)&xmax, sizeof(float));
+  outfile.write((char *)&ymin, sizeof(float));
+  outfile.write((char *)&ymax, sizeof(float));
+  outfile.write((char *)&zmin, sizeof(float));
+  outfile.write((char *)&zmax, sizeof(float));
+  outfile.write((char *)data_out, nx * ny * nz * sizeof(float));
   outfile.close();
 }
-void Parallel::writefile(double time, int nx, int ny, double xmin, double xmax, double ymin, double ymax,
-                         char *filename, double *datain)
+void Parallel::writefile(float time, int nx, int ny, float xmin, float xmax, float ymin, float ymax,
+                         char *filename, float *datain)
 {
   int i, j;
-  double *X, *Y;
-  X = new double[nx];
-  Y = new double[ny];
-  double dd;
+  float *X, *Y;
+  X = new float[nx];
+  Y = new float[ny];
+  float dd;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -1124,7 +1124,7 @@ void Parallel::writefile(double time, int nx, int ny, double xmin, double xmax, 
   delete[] X;
   delete[] Y;
 }
-void Parallel::Dump_CPU_Data(MyList<Block> *BlL, MyList<var> *DumpList, char *tag, double time, double dT)
+void Parallel::Dump_CPU_Data(MyList<Block> *BlL, MyList<var> *DumpList, char *tag, float time, float dT)
 {
   int myrank;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -1218,7 +1218,7 @@ void Parallel::Dump_CPU_Data(MyList<Block> *BlL, MyList<var> *DumpList, char *ta
   }
 }
 // Now we dump the data including buffer points
-void Parallel::Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double time, double dT, int grd)
+void Parallel::Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, float time, float dT, int grd)
 {
   int myrank;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -1227,13 +1227,13 @@ void Parallel::Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double tim
 
   MPI_Status sta;
   int DIM = 3;
-  double llb[3], uub[3];
-  double DX, DY, DZ;
+  float llb[3], uub[3];
+  float DX, DY, DZ;
 
-  double *databuffer = 0;
+  float *databuffer = 0;
   if (myrank == 0)
   {
-    databuffer = (double *)malloc(sizeof(double) * PP->shape[0] * PP->shape[1] * PP->shape[2]);
+    databuffer = (float *)malloc(sizeof(float) * PP->shape[0] * PP->shape[1] * PP->shape[2]);
     if (!databuffer)
     {
       cout << "Parallel::Dump_Data: out of memory when dumping data." << endl;
@@ -1267,13 +1267,13 @@ void Parallel::Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double tim
         int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
         if (myrank == 0)
         {
-          double *bufferhere = (double *)malloc(sizeof(double) * nnn);
+          float *bufferhere = (float *)malloc(sizeof(float) * nnn);
           if (!bufferhere)
           {
             cout << "on node#" << myrank << ", out of memory when dumping data." << endl;
             MPI_Abort(MPI_COMM_WORLD, 1);
           }
-          MPI_Recv(bufferhere, nnn, MPI_DOUBLE, BP->rank, 0, MPI_COMM_WORLD, &sta);
+          MPI_Recv(bufferhere, nnn, MPI_FLOAT, BP->rank, 0, MPI_COMM_WORLD, &sta);
           DX = BP->getdX(0);
           DY = BP->getdX(1);
           DZ = BP->getdX(2);
@@ -1288,7 +1288,7 @@ void Parallel::Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double tim
         }
         else if (myrank == BP->rank)
         {
-          MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+          MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_FLOAT, 0, 0, MPI_COMM_WORLD);
         }
       }
       if (Bp == PP->ble)
@@ -1372,7 +1372,7 @@ void Parallel::Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double tim
   if (myrank == 0)
     free(databuffer);
 }
-void Parallel::Dump_Data(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, double time, double dT)
+void Parallel::Dump_Data(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, float time, float dT)
 {
   MyList<Patch> *Pp;
   Pp = PL;
@@ -1386,20 +1386,20 @@ void Parallel::Dump_Data(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, do
   }
 }
 // collect the data including buffer points
-double *Parallel::Collect_Data(Patch *PP, var *VP)
+float *Parallel::Collect_Data(Patch *PP, var *VP)
 {
   int myrank;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
   MPI_Status sta;
   int DIM = 3;
-  double llb[3], uub[3];
-  double DX, DY, DZ;
+  float llb[3], uub[3];
+  float DX, DY, DZ;
 
-  double *databuffer = 0;
+  float *databuffer = 0;
   if (myrank == 0)
   {
-    databuffer = (double *)malloc(sizeof(double) * PP->shape[0] * PP->shape[1] * PP->shape[2]);
+    databuffer = (float *)malloc(sizeof(float) * PP->shape[0] * PP->shape[1] * PP->shape[2]);
     if (!databuffer)
     {
       cout << "Parallel::Collect_Data: out of memory when dumping data." << endl;
@@ -1429,13 +1429,13 @@ double *Parallel::Collect_Data(Patch *PP, var *VP)
       int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
       if (myrank == 0)
       {
-        double *bufferhere = (double *)malloc(sizeof(double) * nnn);
+        float *bufferhere = (float *)malloc(sizeof(float) * nnn);
         if (!bufferhere)
         {
           cout << "on node#" << myrank << ", out of memory when dumping data." << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
-        MPI_Recv(bufferhere, nnn, MPI_DOUBLE, BP->rank, 0, MPI_COMM_WORLD, &sta);
+        MPI_Recv(bufferhere, nnn, MPI_FLOAT, BP->rank, 0, MPI_COMM_WORLD, &sta);
         DX = BP->getdX(0);
         DY = BP->getdX(1);
         DZ = BP->getdX(2);
@@ -1450,7 +1450,7 @@ double *Parallel::Collect_Data(Patch *PP, var *VP)
       }
       else if (myrank == BP->rank)
       {
-        MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+        MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_FLOAT, 0, 0, MPI_COMM_WORLD);
       }
     }
     if (Bp == PP->ble)
@@ -1462,7 +1462,7 @@ double *Parallel::Collect_Data(Patch *PP, var *VP)
 }
 // Now we dump the data including buffer points
 // dump z = 0 plane
-void Parallel::d2Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double time, double dT, int grd)
+void Parallel::d2Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, float time, float dT, int grd)
 {
   int myrank;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -1471,14 +1471,14 @@ void Parallel::d2Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double t
 
   MPI_Status sta;
   int DIM = 3;
-  double llb[3], uub[3];
-  double DX, DY, DZ;
+  float llb[3], uub[3];
+  float DX, DY, DZ;
 
-  double *databuffer = 0, *databuffer2 = 0;
+  float *databuffer = 0, *databuffer2 = 0;
   if (myrank == 0)
   {
-    databuffer = (double *)malloc(sizeof(double) * PP->shape[0] * PP->shape[1] * PP->shape[2]);
-    databuffer2 = (double *)malloc(sizeof(double) * PP->shape[0] * PP->shape[1]);
+    databuffer = (float *)malloc(sizeof(float) * PP->shape[0] * PP->shape[1] * PP->shape[2]);
+    databuffer2 = (float *)malloc(sizeof(float) * PP->shape[0] * PP->shape[1]);
     if (!databuffer || !databuffer2)
     {
       cout << "Parallel::d2Dump_Data: out of memory when dumping data." << endl;
@@ -1512,13 +1512,13 @@ void Parallel::d2Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double t
         int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
         if (myrank == 0)
         {
-          double *bufferhere = (double *)malloc(sizeof(double) * nnn);
+          float *bufferhere = (float *)malloc(sizeof(float) * nnn);
           if (!bufferhere)
           {
             cout << "on node#" << myrank << ", out of memory when dumping data." << endl;
             MPI_Abort(MPI_COMM_WORLD, 1);
           }
-          MPI_Recv(bufferhere, nnn, MPI_DOUBLE, BP->rank, 0, MPI_COMM_WORLD, &sta);
+          MPI_Recv(bufferhere, nnn, MPI_FLOAT, BP->rank, 0, MPI_COMM_WORLD, &sta);
           DX = BP->getdX(0);
           DY = BP->getdX(1);
           DZ = BP->getdX(2);
@@ -1533,7 +1533,7 @@ void Parallel::d2Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double t
         }
         else if (myrank == BP->rank)
         {
-          MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+          MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_FLOAT, 0, 0, MPI_COMM_WORLD);
         }
       }
       if (Bp == PP->ble)
@@ -1622,7 +1622,7 @@ void Parallel::d2Dump_Data(Patch *PP, MyList<var> *DumpList, char *tag, double t
     free(databuffer2);
   }
 }
-void Parallel::d2Dump_Data(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, double time, double dT)
+void Parallel::d2Dump_Data(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, float time, float dT)
 {
   MyList<Patch> *Pp;
   Pp = PL;
@@ -1636,7 +1636,7 @@ void Parallel::d2Dump_Data(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, 
   }
 }
 // Now we dump the data including buffer points and ghost points of the given patch
-void Parallel::Dump_Data0(Patch *PP, MyList<var> *DumpList, char *tag, double time, double dT)
+void Parallel::Dump_Data0(Patch *PP, MyList<var> *DumpList, char *tag, float time, float dT)
 {
   int myrank;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -1645,23 +1645,23 @@ void Parallel::Dump_Data0(Patch *PP, MyList<var> *DumpList, char *tag, double ti
 
   MPI_Status sta;
   int DIM = 3;
-  double llb[3], uub[3], tllb[3], tuub[3];
+  float llb[3], uub[3], tllb[3], tuub[3];
   int tshape[3];
-  double DX, DY, DZ;
+  float DX, DY, DZ;
 
   for (int i = 0; i < 3; i++)
   {
-    double DX = PP->blb->data->getdX(i);
+    float DX = PP->blb->data->getdX(i);
     tshape[i] = PP->shape[i] + 2 * ghost_width;
     tllb[i] = PP->bbox[i] - ghost_width * DX;
     tuub[i] = PP->bbox[i + dim] + ghost_width * DX;
   }
 
   int NN = tshape[0] * tshape[1] * tshape[2];
-  double *databuffer = 0;
+  float *databuffer = 0;
   if (myrank == 0)
   {
-    databuffer = (double *)malloc(sizeof(double) * NN);
+    databuffer = (float *)malloc(sizeof(float) * NN);
     if (!databuffer)
     {
       cout << "on node# " << myrank << ", out of memory when dumping data." << endl;
@@ -1694,13 +1694,13 @@ void Parallel::Dump_Data0(Patch *PP, MyList<var> *DumpList, char *tag, double ti
         if (myrank == 0)
         {
           int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
-          double *bufferhere = (double *)malloc(sizeof(double) * nnn);
+          float *bufferhere = (float *)malloc(sizeof(float) * nnn);
           if (!bufferhere)
           {
             cout << "on node#" << myrank << ", out of memory when dumping data." << endl;
             MPI_Abort(MPI_COMM_WORLD, 1);
           }
-          MPI_Recv(bufferhere, nnn, MPI_DOUBLE, BP->rank, 0, MPI_COMM_WORLD, &sta);
+          MPI_Recv(bufferhere, nnn, MPI_FLOAT, BP->rank, 0, MPI_COMM_WORLD, &sta);
           DX = BP->getdX(0);
           DY = BP->getdX(1);
           DZ = BP->getdX(2);
@@ -1716,7 +1716,7 @@ void Parallel::Dump_Data0(Patch *PP, MyList<var> *DumpList, char *tag, double ti
         else if (myrank == BP->rank)
         {
           int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
-          MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+          MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_FLOAT, 0, 0, MPI_COMM_WORLD);
         }
       }
       if (Bp == PP->ble)
@@ -1803,17 +1803,17 @@ void Parallel::Dump_Data0(Patch *PP, MyList<var> *DumpList, char *tag, double ti
 // Map point is much easier than maping data itself
 // But the main problem is about the points near the boundary
 // worst case is -ghost -ghost+1 .... 0 * ......
-double Parallel::global_interp(int DIM, int *ext, double **CoX, double *datain,
-                               double *poXb, int ordn, double *SoA, int Symmetry)
+float Parallel::global_interp(int DIM, int *ext, float **CoX, float *datain,
+                               float *poXb, int ordn, float *SoA, int Symmetry)
 {
   if (DIM != 3)
   {
     cout << "Parallel::global_interp does not suport DIM = " << DIM << " for Symmetry." << endl;
     MPI_Abort(MPI_COMM_WORLD, 1);
   }
-  double resu;
-  double poX[3];
-  double asgn = 1;
+  float resu;
+  float poX[3];
+  float asgn = 1;
 
   for (int i = 0; i < 3; i++)
     poX[i] = poXb[i];
@@ -1873,14 +1873,14 @@ double Parallel::global_interp(int DIM, int *ext, double **CoX, double *datain,
 
   if (extb[0] > ext[0] || extb[1] > ext[1] || extb[2] > ext[2])
   {
-    double *CoXb[3];
+    float *CoXb[3];
     int Nb = extb[0] * extb[1] * extb[2];
-    double *datab;
-    datab = new double[Nb];
+    float *datab;
+    datab = new float[Nb];
     for (int i = 0; i < 3; i++)
     {
-      CoXb[i] = new double[extb[i]];
-      double DH = CoX[i][1] - CoX[i][0];
+      CoXb[i] = new float[extb[i]];
+      float DH = CoX[i][1] - CoX[i][0];
       if (extb[i] > ext[i])
       {
         if (CoX[i][0] > DH)
@@ -1918,7 +1918,7 @@ double Parallel::global_interp(int DIM, int *ext, double **CoX, double *datain,
     {
       int ind[3], indb[3];
       getarrayindex(3, extb, indb, i);
-      double sgn = 1;
+      float sgn = 1;
       for (int j = 0; j < 3; j++)
       {
         if (extb[j] > ext[j])
@@ -1972,8 +1972,8 @@ double Parallel::global_interp(int DIM, int *ext, double **CoX, double *datain,
 
   return resu * asgn;
 }
-double Parallel::global_interp(int DIM, int *ext, double **CoX, double *datain,
-                               double *poX, int ordn)
+float Parallel::global_interp(int DIM, int *ext, float **CoX, float *datain,
+                               float *poX, int ordn)
 {
   if (ordn > 2 * ghost_width)
   {
@@ -1981,9 +1981,9 @@ double Parallel::global_interp(int DIM, int *ext, double **CoX, double *datain,
     MPI_Abort(MPI_COMM_WORLD, 1);
   }
 
-  double *bbox, *datainbbox;
-  bbox = new double[2 * DIM];
-  datainbbox = new double[2 * DIM];
+  float *bbox, *datainbbox;
+  bbox = new float[2 * DIM];
+  datainbbox = new float[2 * DIM];
 
   int *NN, *ind, *shape;
   NN = new int[DIM];
@@ -2025,12 +2025,12 @@ double Parallel::global_interp(int DIM, int *ext, double **CoX, double *datain,
   for (int i = DIM - 2; i >= 0; i--)
     NN[i] = NN[i + 1] * ordn;
 
-  double *xpts, *funcvals;
-  xpts = new double[ordn];
-  funcvals = new double[ordn];
-  double *DDd, *DDd1, rr;
+  float *xpts, *funcvals;
+  xpts = new float[ordn];
+  funcvals = new float[ordn];
+  float *DDd, *DDd1, rr;
 
-  DDd = new double[NN[0]];
+  DDd = new float[NN[0]];
 
   copy(DIM, bbox, bbox + DIM, shape, DDd, datainbbox, datainbbox + DIM, ext, datain, bbox, bbox + DIM);
 
@@ -2043,7 +2043,7 @@ double Parallel::global_interp(int DIM, int *ext, double **CoX, double *datain,
 
     if (i < DIM - 1)
     {
-      DDd1 = new double[NN[i + 1]];
+      DDd1 = new float[NN[i + 1]];
       for (int j = 0; j < NN[i + 1]; j++)
       {
         for (int k = 0; k < ordn; k++)
@@ -2072,18 +2072,18 @@ double Parallel::global_interp(int DIM, int *ext, double **CoX, double *datain,
 
   return rr;
 }
-double Parallel::Lagrangian_Int(double x, int npts, double *xpts, double *funcvals)
+float Parallel::Lagrangian_Int(float x, int npts, float *xpts, float *funcvals)
 {
-  double sum = 0;
+  float sum = 0;
   for (int i = 0; i < npts; i++)
   {
     sum = sum + funcvals[i] * LagrangePoly(x, i, npts, xpts);
   }
   return sum;
 }
-double Parallel::LagrangePoly(double x, int pt, int npts, double *xpts)
+float Parallel::LagrangePoly(float x, int pt, int npts, float *xpts)
 {
-  double h = 1;
+  float h = 1;
   int i;
 
   for (i = 0; i < pt; i++)
@@ -2206,7 +2206,7 @@ MyList<Parallel::gridseg> *Parallel::build_complete_gsl_virtual2(MyList<Patch> *
 
     for (int i = 0; i < dim; i++)
     {
-      double DH = PatL->data->getdX(i);
+      float DH = PatL->data->getdX(i);
       gs->data->llb[i] = PatL->data->bbox[i] + PatL->data->lli[i] * DH;
       gs->data->uub[i] = PatL->data->bbox[dim + i] - PatL->data->uui[i] * DH;
       gs->data->shape[i] = PatL->data->shape[i] - PatL->data->lli[i] - PatL->data->uui[i];
@@ -2241,7 +2241,7 @@ MyList<Parallel::gridseg> *Parallel::build_bulk_gsl(Patch *Pat)
 
     for (int i = 0; i < dim; i++)
     {
-      double DH = bp->getdX(i);
+      float DH = bp->getdX(i);
       gs->data->uub[i] = (feq(bp->bbox[dim + i], Pat->bbox[dim + i], DH / 2)) ? bp->bbox[dim + i] : bp->bbox[dim + i] - ghost_width * DH;
       gs->data->llb[i] = (feq(bp->bbox[i], Pat->bbox[i], DH / 2)) ? bp->bbox[i] : bp->bbox[i] + ghost_width * DH;
 #ifdef Vertex
@@ -2277,7 +2277,7 @@ MyList<Parallel::gridseg> *Parallel::build_bulk_gsl(Block *bp, Patch *Pat)
 
   for (int i = 0; i < dim; i++)
   {
-    double DH = bp->getdX(i);
+    float DH = bp->getdX(i);
     gs->data->uub[i] = (feq(bp->bbox[dim + i], Pat->bbox[dim + i], DH / 2)) ? bp->bbox[dim + i] : bp->bbox[dim + i] - ghost_width * DH;
     gs->data->llb[i] = (feq(bp->bbox[i], Pat->bbox[i], DH / 2)) ? bp->bbox[i] : bp->bbox[i] + ghost_width * DH;
 #ifdef Vertex
@@ -2334,7 +2334,7 @@ MyList<Parallel::gridseg> *Parallel::gs_subtract(MyList<Parallel::gridseg> *A, M
   if (!B)
     return clone_gsl(A, true);
 
-  double cut_plane[2 * dim], DH[dim];
+  float cut_plane[2 * dim], DH[dim];
 
   for (int i = 0; i < dim; i++)
   {
@@ -2531,7 +2531,7 @@ MyList<Parallel::gridseg> *Parallel::gs_and(MyList<Parallel::gridseg> *A, MyList
   if (!A || !B)
     return 0;
 
-  double llb[dim], uub[dim];
+  float llb[dim], uub[dim];
   bool flag = false;
   for (int i = 0; i < dim; i++)
   {
@@ -2674,7 +2674,7 @@ MyList<Parallel::gridseg> *Parallel::build_owned_gsl0(Patch *Pat, int rank_in)
 
       for (int i = 0; i < dim; i++)
       {
-        double DH = bp->getdX(i);
+        float DH = bp->getdX(i);
         gs->data->uub[i] = (feq(bp->bbox[dim + i], Pat->bbox[dim + i], DH / 2)) ? bp->bbox[dim + i] : bp->bbox[dim + i] - ghost_width * DH;
         gs->data->llb[i] = (feq(bp->bbox[i], Pat->bbox[i], DH / 2)) ? bp->bbox[i] : bp->bbox[i] + ghost_width * DH;
 #ifdef Vertex
@@ -2725,7 +2725,7 @@ MyList<Parallel::gridseg> *Parallel::build_owned_gsl1(Patch *Pat, int rank_in)
 
       for (int i = 0; i < dim; i++)
       {
-        double DH = bp->getdX(i);
+        float DH = bp->getdX(i);
         gs->data->uub[i] = (feq(bp->bbox[dim + i], Pat->bbox[dim + i], DH / 2)) ? bp->bbox[dim + i] : bp->bbox[dim + i] - ghost_width * DH;
 #ifdef Vertex
 #ifdef Cell
@@ -2782,7 +2782,7 @@ MyList<Parallel::gridseg> *Parallel::build_owned_gsl2(Patch *Pat, int rank_in)
 
       for (int i = 0; i < dim; i++)
       {
-        double DH = bp->getdX(i);
+        float DH = bp->getdX(i);
         gs->data->uub[i] = (feq(bp->bbox[dim + i], Pat->bbox[dim + i], DH / 2)) ? bp->bbox[dim + i] - Pat->uui[i] * DH : bp->bbox[dim + i] - ghost_width * DH;
 #ifdef Vertex
 #ifdef Cell
@@ -2839,7 +2839,7 @@ MyList<Parallel::gridseg> *Parallel::build_owned_gsl3(Patch *Pat, int rank_in, i
 
       for (int i = 0; i < dim; i++)
       {
-        double DH = bp->getdX(i);
+        float DH = bp->getdX(i);
         gs->data->uub[i] = bp->bbox[dim + i] - ghost_width * DH;
 #ifdef Vertex
 #ifdef Cell
@@ -2864,7 +2864,7 @@ MyList<Parallel::gridseg> *Parallel::build_owned_gsl3(Patch *Pat, int rank_in, i
       // Symmetry consideration
       if (Symmetry > 0)
       {
-        double DH = bp->getdX(2);
+        float DH = bp->getdX(2);
         if (feq(bp->bbox[2], 0, DH / 2))
         {
           gs->data->llb[2] = bp->bbox[2];
@@ -2942,7 +2942,7 @@ MyList<Parallel::gridseg> *Parallel::build_owned_gsl4(Patch *Pat, int rank_in, i
 
       for (int i = 0; i < dim; i++)
       {
-        double DH = bp->getdX(i);
+        float DH = bp->getdX(i);
         gs->data->uub[i] = (feq(bp->bbox[dim + i], Pat->bbox[dim + i], DH / 2)) ? bp->bbox[dim + i] - Pat->uui[i] * DH : bp->bbox[dim + i];
         gs->data->uub[i] -= ghost_width * DH;
 #ifdef Vertex
@@ -2970,7 +2970,7 @@ MyList<Parallel::gridseg> *Parallel::build_owned_gsl4(Patch *Pat, int rank_in, i
       // Symmetry consideration
       if (Symmetry > 0)
       {
-        double DH = bp->getdX(2);
+        float DH = bp->getdX(2);
         if (feq(bp->bbox[2], 0, DH / 2))
         {
           gs->data->llb[2] = bp->bbox[2];
@@ -3047,7 +3047,7 @@ MyList<Parallel::gridseg> *Parallel::build_owned_gsl5(Patch *Pat, int rank_in)
 
       for (int i = 0; i < dim; i++)
       {
-        double DH = bp->getdX(i);
+        float DH = bp->getdX(i);
         gs->data->uub[i] = (feq(bp->bbox[dim + i], Pat->bbox[dim + i], DH / 2)) ? bp->bbox[dim + i] - Pat->uui[i] * DH : bp->bbox[dim + i] - ghost_width * DH;
         gs->data->llb[i] = (feq(bp->bbox[i], Pat->bbox[i], DH / 2)) ? bp->bbox[i] + Pat->lli[i] * DH : bp->bbox[i] + ghost_width * DH;
 #ifdef Vertex
@@ -3196,7 +3196,7 @@ void Parallel::build_gstl(MyList<Parallel::gridseg> *srci, MyList<Parallel::grid
   MyList<Parallel::gridseg> *s, *d;
   MyList<Parallel::gridseg> *s2, *d2;
 
-  double llb[dim], uub[dim];
+  float llb[dim], uub[dim];
 
   s = srci;
   while (s)
@@ -3209,12 +3209,12 @@ void Parallel::build_gstl(MyList<Parallel::gridseg> *srci, MyList<Parallel::grid
       bool flag = true;
       for (int i = 0; i < dim; i++)
       {
-        double SH = sd->Bg->getdX(i), DH = dd->Bg->getdX(i);
+        float SH = sd->Bg->getdX(i), DH = dd->Bg->getdX(i);
         llb[i] = Mymax(sd->llb[i], dd->llb[i]);
         uub[i] = Mymin(sd->uub[i], dd->uub[i]);
         // make sure the region boundary is consistent to the grids
         // here we only judge if the domain is empty, so do not need to adjust the align
-        double lb = llb[i], ub = uub[i];
+        float lb = llb[i], ub = uub[i];
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -3272,7 +3272,7 @@ void Parallel::build_gstl(MyList<Parallel::gridseg> *srci, MyList<Parallel::grid
 
         for (int i = 0; i < dim; i++)
         {
-          double SH = sd->Bg->getdX(i), DH = dd->Bg->getdX(i);
+          float SH = sd->Bg->getdX(i), DH = dd->Bg->getdX(i);
           s2->data->llb[i] = d2->data->llb[i] = llb[i];
           s2->data->uub[i] = d2->data->uub[i] = uub[i];
 // using float method to count point, we do not need following consideration (2012 nov 17)
@@ -3333,7 +3333,7 @@ void Parallel::build_gstl(MyList<Parallel::gridseg> *srci, MyList<Parallel::grid
 }
 //   PACK: prepare target data in 'data'
 // UNPACK: copy target data from 'data' to corresponding numerical grids
-int Parallel::data_packer(double *data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
+int Parallel::data_packer(float *data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
                           MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry)
 {
   int myrank;
@@ -3422,7 +3422,7 @@ int Parallel::data_packer(double *data, MyList<Parallel::gridseg> *src, MyList<P
 
   return size_out;
 }
-int Parallel::data_packermix(double *data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
+int Parallel::data_packermix(float *data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
                              MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry)
 {
   int myrank;
@@ -3521,9 +3521,9 @@ void Parallel::transfer(MyList<Parallel::gridseg> **src, MyList<Parallel::gridse
   stats = new MPI_Status[2 * cpusize];
   int req_no = 0;
 
-  double **send_data, **rec_data;
-  send_data = new double *[cpusize];
-  rec_data = new double *[cpusize];
+  float **send_data, **rec_data;
+  send_data = new float *[cpusize];
+  rec_data = new float *[cpusize];
   int length;
 
   for (node = 0; node < cpusize; node++)
@@ -3533,7 +3533,7 @@ void Parallel::transfer(MyList<Parallel::gridseg> **src, MyList<Parallel::gridse
     {
       if (length = data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 1" << endl;
@@ -3547,25 +3547,25 @@ void Parallel::transfer(MyList<Parallel::gridseg> **src, MyList<Parallel::gridse
       // send from this cpu to cpu#node
       if (length = data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry))
       {
-        send_data[node] = new double[length];
+        send_data[node] = new float[length];
         if (!send_data[node])
         {
           cout << "out of memory when new in short transfer, place 2" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
         data_packer(send_data[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-        MPI_Isend((void *)send_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Isend((void *)send_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
       // receive from cpu#node to this cpu
       if (length = data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 3" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
-        MPI_Irecv((void *)rec_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Irecv((void *)rec_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
     }
   }
@@ -3606,9 +3606,9 @@ void Parallel::transfermix(MyList<Parallel::gridseg> **src, MyList<Parallel::gri
   stats = new MPI_Status[2 * cpusize];
   int req_no = 0;
 
-  double **send_data, **rec_data;
-  send_data = new double *[cpusize];
-  rec_data = new double *[cpusize];
+  float **send_data, **rec_data;
+  send_data = new float *[cpusize];
+  rec_data = new float *[cpusize];
   int length;
 
   for (node = 0; node < cpusize; node++)
@@ -3618,7 +3618,7 @@ void Parallel::transfermix(MyList<Parallel::gridseg> **src, MyList<Parallel::gri
     {
       if (length = data_packermix(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 1" << endl;
@@ -3632,25 +3632,25 @@ void Parallel::transfermix(MyList<Parallel::gridseg> **src, MyList<Parallel::gri
       // send from this cpu to cpu#node
       if (length = data_packermix(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry))
       {
-        send_data[node] = new double[length];
+        send_data[node] = new float[length];
         if (!send_data[node])
         {
           cout << "out of memory when new in short transfer, place 2" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
         data_packermix(send_data[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-        MPI_Isend((void *)send_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Isend((void *)send_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
       // receive from cpu#node to this cpu
       if (length = data_packermix(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 3" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
-        MPI_Irecv((void *)rec_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Irecv((void *)rec_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
     }
   }
@@ -3780,7 +3780,7 @@ MyList<Parallel::gridseg> *Parallel::build_PhysBD_gsl(Patch *Pat)
        gsc = build_ghost_gsl(Pat);
        for(int i=0;i<dim;i++)
        {
-         double DH = gsc->data->Bg->getdX(i);
+         float DH = gsc->data->Bg->getdX(i);
 // lower boundary
          if(gsb)
    {
@@ -3914,14 +3914,14 @@ MyList<Parallel::gridseg> *Parallel::divide_gsl(MyList<Parallel::gridseg> *p, Pa
 // or totally inside it. It's usefull for periodic boundary condition
 MyList<Parallel::gridseg> *Parallel::divide_gs(MyList<Parallel::gridseg> *p, Patch *Pat)
 {
-  double DH[dim];
+  float DH[dim];
   for (int i = 0; i < dim; i++)
   {
     DH[i] = p->data->Bg->getdX(i);
   }
 
   int num[dim];
-  double llb[3][dim], uub[3][dim];
+  float llb[3][dim], uub[3][dim];
   for (int i = 0; i < dim; i++)
   {
     if (p->data->llb[i] < Pat->bbox[i] - DH[i] / 2)
@@ -4057,7 +4057,7 @@ void Parallel::build_PhysBD_gstl(Patch *Pat, MyList<Parallel::gridseg> *srci, My
   MyList<Parallel::gridseg> *s, *d;
   MyList<Parallel::gridseg> *s2, *d2;
 
-  double llb[dim], uub[dim];
+  float llb[dim], uub[dim];
 
   s = srci;
   while (s)
@@ -4070,7 +4070,7 @@ void Parallel::build_PhysBD_gstl(Patch *Pat, MyList<Parallel::gridseg> *srci, My
       bool flag = true;
       for (int i = 0; i < dim; i++)
       {
-        double SH = sd->Bg->getdX(i), DH = dd->Bg->getdX(i);
+        float SH = sd->Bg->getdX(i), DH = dd->Bg->getdX(i);
         if (!feq(SH, DH, SH / 2))
         {
           cout << "Parallel::build_PhysBD_gstl meets different grid space SH = " << SH << ", DH = " << DH << endl;
@@ -4133,7 +4133,7 @@ void Parallel::build_PhysBD_gstl(Patch *Pat, MyList<Parallel::gridseg> *srci, My
 
         for (int i = 0; i < dim; i++)
         {
-          double SH = sd->Bg->getdX(i), DH = dd->Bg->getdX(i);
+          float SH = sd->Bg->getdX(i), DH = dd->Bg->getdX(i);
           s2->data->llb[i] = llb[i];
           s2->data->uub[i] = uub[i];
 
@@ -4211,12 +4211,12 @@ void Parallel::PeriodicBD(Patch *Pat, MyList<var> *VarList, int Symmetry)
   delete[] transfer_src;
   delete[] transfer_dst;
 }
-double Parallel::L2Norm(Patch *Pat, var *vf)
+float Parallel::L2Norm(Patch *Pat, var *vf)
 {
   int myrank;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-  double tvf, dtvf = 0;
+  float tvf, dtvf = 0;
   int BDW = ghost_width;
 
   MyList<Block> *BP = Pat->blb;
@@ -4236,18 +4236,18 @@ double Parallel::L2Norm(Patch *Pat, var *vf)
     BP = BP->next;
   }
 
-  MPI_Allreduce(&dtvf, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&dtvf, &tvf, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
   tvf = sqrt(tvf);
 
   return tvf;
 }
-double Parallel::L2Norm(Patch *Pat, var *vf, MPI_Comm Comm_here)
+float Parallel::L2Norm(Patch *Pat, var *vf, MPI_Comm Comm_here)
 {
   int myrank;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-  double tvf, dtvf = 0;
+  float tvf, dtvf = 0;
   int BDW = ghost_width;
 
   MyList<Block> *BP = Pat->blb;
@@ -4267,7 +4267,7 @@ double Parallel::L2Norm(Patch *Pat, var *vf, MPI_Comm Comm_here)
     BP = BP->next;
   }
 
-  MPI_Allreduce(&dtvf, &tvf, 1, MPI_DOUBLE, MPI_SUM, Comm_here);
+  MPI_Allreduce(&dtvf, &tvf, 1, MPI_FLOAT, MPI_SUM, Comm_here);
 
   tvf = sqrt(tvf);
 
@@ -4802,7 +4802,7 @@ MyList<Parallel::gridseg> *Parallel::build_buffer_gsl(Patch *Pat)
 
   for (int i = 0; i < dim; i++)
   {
-    double DH = Pat->blb->data->getdX(i);
+    float DH = Pat->blb->data->getdX(i);
     gsb->data->uub[i] = Pat->bbox[dim + i] - Pat->uui[i] * DH;
     gsb->data->llb[i] = Pat->bbox[i] + Pat->lli[i] * DH;
 #ifdef Vertex
@@ -4832,7 +4832,7 @@ MyList<Parallel::gridseg> *Parallel::build_buffer_gsl(Patch *Pat)
   {
     for (int i = 0; i < dim; i++)
     {
-      double DH = Pat->blb->data->getdX(i);
+      float DH = Pat->blb->data->getdX(i);
       gsb->data->iuub[i] = Pat->bbox[dim + i] - Pat->uui[i] * DH;
       gsb->data->illb[i] = Pat->bbox[i] + Pat->lli[i] * DH;
     }
@@ -4896,9 +4896,9 @@ void Parallel::Prolongint(Patch *Patc, Patch *Patf,
     if (myrank == BP->data->rank)
       Npts = BP->data->shape[0] * BP->data->shape[1] * BP->data->shape[2];
     MPI_Bcast(&Npts, 1, MPI_INT, BP->data->rank, MPI_COMM_WORLD);
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-      pox[i] = new double[Npts];
+      pox[i] = new float[Npts];
     if (myrank == BP->data->rank)
     {
       for (int i = 0; i < Npts; i++)
@@ -4911,9 +4911,9 @@ void Parallel::Prolongint(Patch *Patc, Patch *Patf,
       }
     }
     for (int i = 0; i < 3; i++)
-      MPI_Bcast(pox[i], Npts, MPI_DOUBLE, BP->data->rank, MPI_COMM_WORLD);
-    double *res;
-    res = new double[num_var * Npts];
+      MPI_Bcast(pox[i], Npts, MPI_FLOAT, BP->data->rank, MPI_COMM_WORLD);
+    float *res;
+    res = new float[num_var * Npts];
     Patc->Interp_Points(VarList1, Npts, pox, res, Symmetry); // because this operation is a global operation (for all processors)
                                                              // we have to isolate it out of myrank==BP->data->rank
     if (myrank == BP->data->rank)
@@ -4938,7 +4938,7 @@ void Parallel::Prolongint(Patch *Patc, Patch *Patf,
   }
 }
 //
-void Parallel::merge_gsl(MyList<gridseg> *&A, const double ratio)
+void Parallel::merge_gsl(MyList<gridseg> *&A, const float ratio)
 {
   if (!A)
     return;
@@ -4994,16 +4994,16 @@ void Parallel::merge_gsl(MyList<gridseg> *&A, const double ratio)
   }
 }
 //
-bool Parallel::merge_gs(MyList<gridseg> *D, MyList<gridseg> *B, MyList<gridseg> *&C, const double ratio)
+bool Parallel::merge_gs(MyList<gridseg> *D, MyList<gridseg> *B, MyList<gridseg> *&C, const float ratio)
 {
   if (!B || !D)
     return false;
 
   C = 0;
-  double llb[dim], uub[dim], DH[dim];
+  float llb[dim], uub[dim], DH[dim];
   for (int i = 0; i < dim; i++)
   {
-    double tdh;
+    float tdh;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -5038,7 +5038,7 @@ bool Parallel::merge_gs(MyList<gridseg> *D, MyList<gridseg> *B, MyList<gridseg> 
   // vd: volume of D
   // vo: volume of overlap
   // vt: volume of smallest common box (virtual merged box)
-  double vd = 1, vb = 1, vt = 1, vo = 1;
+  float vd = 1, vb = 1, vt = 1, vo = 1;
   for (int i = 0; i < dim; i++)
   {
     vt = vt * (Mymax(D->data->uub[i], B->data->uub[i]) - Mymin(D->data->llb[i], B->data->llb[i]));
@@ -5090,7 +5090,7 @@ void Parallel::add_ghost_touch(MyList<gridseg> *&A)
   if (!A || !(A->next))
     return;
 
-  double DH[dim];
+  float DH[dim];
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -5244,10 +5244,10 @@ void Parallel::cut_gsl(MyList<gridseg> *&A)
 bool Parallel::cut_gs(MyList<gridseg> *D, MyList<gridseg> *B, MyList<gridseg> *&C)
 {
   C = 0;
-  double llb[dim], uub[dim], DH[dim];
+  float llb[dim], uub[dim], DH[dim];
   for (int i = 0; i < dim; i++)
   {
-    double tdh;
+    float tdh;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -5325,11 +5325,11 @@ MyList<Parallel::gridseg> *Parallel::gs_subtract_virtual(MyList<Parallel::gridse
   if (!B)
     return clone_gsl(A, true);
 
-  double cut_plane[2 * dim], DH[dim];
+  float cut_plane[2 * dim], DH[dim];
 
   for (int i = 0; i < dim; i++)
   {
-    double tdh;
+    float tdh;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -5612,8 +5612,8 @@ void Parallel::KillBlocks(MyList<Patch> *PatchLIST)
   }
 }
 bool Parallel::PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
-                                     int NN, double **XX,
-                                     double *Shellf, int Symmetry)
+                                     int NN, float **XX,
+                                     float *Shellf, int Symmetry)
 {
   MyList<var> *varl;
   int num_var = 0;
@@ -5624,11 +5624,11 @@ bool Parallel::PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
     varl = varl->next;
   }
 
-  double lld[dim], uud[dim];
-  double **pox;
-  pox = new double *[dim];
+  float lld[dim], uud[dim];
+  float **pox;
+  pox = new float *[dim];
   for (int j = 0; j < dim; j++)
-    pox[j] = new double[1];
+    pox[j] = new float[1];
   for (int i = 0; i < NN; i++)
   {
     MyList<Patch> *PL = PatL;
@@ -5637,7 +5637,7 @@ bool Parallel::PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
       bool flag = true;
       for (int j = 0; j < dim; j++)
       {
-        double h = PL->data->getdX(j);
+        float h = PL->data->getdX(j);
         lld[j] = PL->data->lli[j] * h;
         uud[j] = PL->data->uui[j] * h;
         if (XX[j][i] < PL->data->bbox[j] + lld[j] || XX[j][i] > PL->data->bbox[j + dim] - uud[j])
@@ -5667,8 +5667,8 @@ bool Parallel::PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
   return true;
 }
 bool Parallel::PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
-                                     int NN, double **XX,
-                                     double *Shellf, int Symmetry, MPI_Comm Comm_here)
+                                     int NN, float **XX,
+                                     float *Shellf, int Symmetry, MPI_Comm Comm_here)
 {
   MyList<var> *varl;
   int num_var = 0;
@@ -5679,11 +5679,11 @@ bool Parallel::PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
     varl = varl->next;
   }
 
-  double lld[dim], uud[dim];
-  double **pox;
-  pox = new double *[dim];
+  float lld[dim], uud[dim];
+  float **pox;
+  pox = new float *[dim];
   for (int j = 0; j < dim; j++)
-    pox[j] = new double[1];
+    pox[j] = new float[1];
   for (int i = 0; i < NN; i++)
   {
     MyList<Patch> *PL = PatL;
@@ -5692,7 +5692,7 @@ bool Parallel::PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
       bool flag = true;
       for (int j = 0; j < dim; j++)
       {
-        double h = PL->data->getdX(j);
+        float h = PL->data->getdX(j);
         lld[j] = PL->data->lli[j] * h;
         uud[j] = PL->data->uui[j] * h;
         if (XX[j][i] < PL->data->bbox[j] + lld[j] || XX[j][i] > PL->data->bbox[j + dim] - uud[j])
@@ -5721,10 +5721,10 @@ bool Parallel::PatList_Interp_Points(MyList<Patch> *PatL, MyList<var> *VarList,
 
   return true;
 }
-void Parallel::aligncheck(double *bbox0, double *bboxl, int lev, double *DH0, int *shape)
+void Parallel::aligncheck(float *bbox0, float *bboxl, int lev, float *DH0, int *shape)
 {
-  const double aligntiny = 0.1;
-  double DHl, rr;
+  const float aligntiny = 0.1;
+  float DHl, rr;
   int NN;
   for (int i = 0; i < dim; i++)
   {
@@ -5758,7 +5758,7 @@ void Parallel::aligncheck(double *bbox0, double *bboxl, int lev, double *DH0, in
     }
   }
 }
-bool Parallel::point_locat_gsl(double *pox, MyList<Parallel::gridseg> *gsl)
+bool Parallel::point_locat_gsl(float *pox, MyList<Parallel::gridseg> *gsl)
 {
   bool flag = false;
   while (gsl)

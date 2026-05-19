@@ -25,49 +25,49 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3),symmetry
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
 ! physical second kind of connection  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamxxx, Gamxxy, Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamxyy, Gamxyz, Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamyxx, Gamyxy, Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamyyy, Gamyyz, Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamzxx, Gamzxy, Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamzyy, Gamzyz, Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamxxx, Gamxxy, Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamxyy, Gamxyz, Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamyxx, Gamyxy, Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamyyy, Gamyyz, Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamzxx, Gamzxy, Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamzyy, Gamzyz, Gamzzz
 ! physical Ricci tensor  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out):: Rpsi4,Ipsi4
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out):: Rpsi4,Ipsi4
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: f,fx,fy,fz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz,chipn1
-  real*8, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Exx,Exy,Exz,Eyy,Eyz,Ezz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Bxx,Bxy,Bxz,Byy,Byz,Bzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Axxx,Axxy,Axxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Axyx,Axyy,Axyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Axzx,Axzy,Axzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Ayyx,Ayyy,Ayyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Ayzx,Ayzy,Ayzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Azzx,Azzy,Azzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: uuwwxx,uuwwxy,uuwwxz,uuwwyy,uuwwyz,uuwwzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: uwxx,uwxy,uwxz,uwyy,uwyz,uwzz
+  real, dimension(ex(1),ex(2),ex(3)) :: f,fx,fy,fz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz,chipn1
+  real, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)) :: Exx,Exy,Exz,Eyy,Eyz,Ezz
+  real, dimension(ex(1),ex(2),ex(3)) :: Bxx,Bxy,Bxz,Byy,Byz,Bzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Axxx,Axxy,Axxz
+  real, dimension(ex(1),ex(2),ex(3)) :: Axyx,Axyy,Axyz
+  real, dimension(ex(1),ex(2),ex(3)) :: Axzx,Axzy,Axzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Ayyx,Ayyy,Ayyz
+  real, dimension(ex(1),ex(2),ex(3)) :: Ayzx,Ayzy,Ayzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Azzx,Azzy,Azzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: uuwwxx,uuwwxy,uuwwxz,uuwwyy,uuwwyz,uuwwzz
+  real, dimension(ex(1),ex(2),ex(3)) :: uwxx,uwxy,uwxz,uwyy,uwyz,uwzz
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: adm_dxx,adm_gxy,adm_gxz,adm_dyy,adm_gyz,adm_dzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
+  real, dimension(ex(1),ex(2),ex(3)) :: adm_dxx,adm_gxy,adm_gxz,adm_dyy,adm_gyz,adm_dzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO = 2.d0
-  real*8, parameter :: F1o3 = 1.d0/3.d0, FOUR = 4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8            :: dX, dY, dZ
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO = 2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real            :: dX, dY, dZ
   integer::i,j,k
-  real*8,parameter::TINYRR=1.d-14
+  real,parameter::TINYRR=1.d-14
 
   dX = X(2) - X(1)
   dY = Y(2) - Y(1)
@@ -138,11 +138,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -156,7 +156,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -177,7 +177,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -213,11 +213,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -231,7 +231,7 @@
   uz = uz - fx*wz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -252,7 +252,7 @@
   vz = vz - fx*uz
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -295,11 +295,11 @@
   vy = gupxy*fx + gupyy*fy + gupyz*fz
   vz = gupxz*fx + gupyz*fy + gupzz*fz
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -313,7 +313,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -334,7 +334,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -479,57 +479,57 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3),symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
 ! physical second kind of connection  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamxxx, Gamxxy, Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamxyy, Gamxyz, Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamyxx, Gamyxy, Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamyyy, Gamyyz, Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamzxx, Gamzxy, Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamzyy, Gamzyz, Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamxxx, Gamxxy, Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamxyy, Gamxyz, Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamyxx, Gamyxy, Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamyyy, Gamyyz, Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamzxx, Gamzxy, Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamzyy, Gamzyz, Gamzzz
 ! physical Ricci tensor  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out):: Rpsi4,Ipsi4
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out):: Rpsi4,Ipsi4
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: f,fx,fy,fz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz,chipn1
-  real*8, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Exx,Exy,Exz,Eyy,Eyz,Ezz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Bxx,Bxy,Bxz,Byy,Byz,Bzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Axxx,Axxy,Axxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Axyx,Axyy,Axyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Axzx,Axzy,Axzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Ayyx,Ayyy,Ayyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Ayzx,Ayzy,Ayzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Azzx,Azzy,Azzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: uuwwxx,uuwwxy,uuwwxz,uuwwyy,uuwwyz,uuwwzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: uwxx,uwxy,uwxz,uwyy,uwyz,uwzz
+  real, dimension(ex(1),ex(2),ex(3)) :: f,fx,fy,fz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz,chipn1
+  real, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)) :: Exx,Exy,Exz,Eyy,Eyz,Ezz
+  real, dimension(ex(1),ex(2),ex(3)) :: Bxx,Bxy,Bxz,Byy,Byz,Bzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Axxx,Axxy,Axxz
+  real, dimension(ex(1),ex(2),ex(3)) :: Axyx,Axyy,Axyz
+  real, dimension(ex(1),ex(2),ex(3)) :: Axzx,Axzy,Axzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Ayyx,Ayyy,Ayyz
+  real, dimension(ex(1),ex(2),ex(3)) :: Ayzx,Ayzy,Ayzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Azzx,Azzy,Azzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: uuwwxx,uuwwxy,uuwwxz,uuwwyy,uuwwyz,uuwwzz
+  real, dimension(ex(1),ex(2),ex(3)) :: uwxx,uwxy,uwxz,uwyy,uwyz,uwzz
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: adm_dxx,adm_gxy,adm_gxz,adm_dyy,adm_gyz,adm_dzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
+  real, dimension(ex(1),ex(2),ex(3)) :: adm_dxx,adm_gxy,adm_gxz,adm_dyy,adm_gyz,adm_dzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO = 2.d0
-  real*8, parameter :: F1o3 = 1.d0/3.d0, FOUR = 4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO = 2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
   integer::i,j,k
-  real*8,parameter::TINYRR=1.d-14
+  real,parameter::TINYRR=1.d-14
 
   gxx = dxx + ONE
   gyy = dyy + ONE
@@ -602,11 +602,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -620,7 +620,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -641,7 +641,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -677,11 +677,11 @@
   enddo
   enddo
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -695,7 +695,7 @@
   uz = uz - fx*wz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -716,7 +716,7 @@
   vz = vz - fx*uz
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -759,11 +759,11 @@
   vy = gupxy*fx + gupyy*fy + gupyz*fz
   vz = gupxz*fx + gupyz*fy + gupzz*fz
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -777,7 +777,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -798,7 +798,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -968,46 +968,46 @@
 
 !~~~~~~> Input parameters:
 
-  real*8, intent(in ) :: X,Y,Z
-  real*8,intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8,intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,intent(in ) :: chi,trK
-  real*8,intent(in ) :: chix,chiy,chiz
-  real*8,intent(in ) :: trKx,trKy,trKz
+  real, intent(in ) :: X,Y,Z
+  real,intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real,intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,intent(in ) :: chi,trK
+  real,intent(in ) :: chix,chiy,chiz
+  real,intent(in ) :: trKx,trKy,trKz
 ! covariant derivatives when out  
-  real*8,intent(inout) :: Axxx,Axxy,Axxz
-  real*8,intent(inout) :: Axyx,Axyy,Axyz
-  real*8,intent(inout) :: Axzx,Axzy,Axzz
-  real*8,intent(inout) :: Ayyx,Ayyy,Ayyz
-  real*8,intent(inout) :: Ayzx,Ayzy,Ayzz
-  real*8,intent(inout) :: Azzx,Azzy,Azzz
+  real,intent(inout) :: Axxx,Axxy,Axxz
+  real,intent(inout) :: Axyx,Axyy,Axyz
+  real,intent(inout) :: Axzx,Axzy,Axzz
+  real,intent(inout) :: Ayyx,Ayyy,Ayyz
+  real,intent(inout) :: Ayzx,Ayzy,Ayzz
+  real,intent(inout) :: Azzx,Azzy,Azzz
 ! physical second kind of connection  
-  real*8,intent(in) :: Gamxxx, Gamxxy, Gamxxz
-  real*8,intent(in) :: Gamxyy, Gamxyz, Gamxzz
-  real*8,intent(in) :: Gamyxx, Gamyxy, Gamyxz
-  real*8,intent(in) :: Gamyyy, Gamyyz, Gamyzz
-  real*8,intent(in) :: Gamzxx, Gamzxy, Gamzxz
-  real*8,intent(in) :: Gamzyy, Gamzyz, Gamzzz
+  real,intent(in) :: Gamxxx, Gamxxy, Gamxxz
+  real,intent(in) :: Gamxyy, Gamxyz, Gamxzz
+  real,intent(in) :: Gamyxx, Gamyxy, Gamyxz
+  real,intent(in) :: Gamyyy, Gamyyz, Gamyzz
+  real,intent(in) :: Gamzxx, Gamzxy, Gamzxz
+  real,intent(in) :: Gamzyy, Gamzyz, Gamzzz
 ! physical Ricci tensor  
-  real*8,intent(in) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
-  real*8, intent(out):: Rpsi4,Ipsi4
+  real,intent(in) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
+  real, intent(out):: Rpsi4,Ipsi4
 
 !~~~~~~> Other variables:
 
-  real*8 :: f,fx,fy,fz
-  real*8 :: gxx,gyy,gzz,chipn1
-  real*8 :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8 :: Exx,Exy,Exz,Eyy,Eyz,Ezz
-  real*8 :: Bxx,Bxy,Bxz,Byy,Byz,Bzz
-  real*8 :: gupxx,gupxy,gupxz
-  real*8 :: gupyy,gupyz,gupzz
-  real*8 :: uuwwxx,uuwwxy,uuwwxz,uuwwyy,uuwwyz,uuwwzz
-  real*8 :: uwxx,uwxy,uwxz,uwyy,uwyz,uwzz
+  real :: f,fx,fy,fz
+  real :: gxx,gyy,gzz,chipn1
+  real :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real :: Exx,Exy,Exz,Eyy,Eyz,Ezz
+  real :: Bxx,Bxy,Bxz,Byy,Byz,Bzz
+  real :: gupxx,gupxy,gupxz
+  real :: gupyy,gupyz,gupzz
+  real :: uuwwxx,uuwwxy,uuwwxz,uuwwyy,uuwwyz,uuwwzz
+  real :: uwxx,uwxy,uwxz,uwyy,uwyz,uwzz
 
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO = 2.d0
-  real*8, parameter :: F1o3 = 1.d0/3.d0, FOUR = 4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8,parameter::TINYRR=1.d-14
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO = 2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real,parameter::TINYRR=1.d-14
 
   gxx = dxx + ONE
   gyy = dyy + ONE
@@ -1052,11 +1052,11 @@
         wz = -(X*X + Y*Y)
      endif
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1070,7 +1070,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1091,7 +1091,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -1121,11 +1121,11 @@
         wz = -(X*X + Y*Y)
      endif
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -1139,7 +1139,7 @@
   uz = uz - fx*wz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1160,7 +1160,7 @@
   vz = vz - fx*uz
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1197,11 +1197,11 @@
   vy = gupxy*fx + gupyy*fy + gupyz*fz
   vz = gupxz*fx + gupyz*fy + gupzz*fz
 
-  f = 1.d0/chipn1
+  f = 1.e0/chipn1
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1215,7 +1215,7 @@
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx*f) 
+  fx = sqrt(fx*f) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1236,7 +1236,7 @@
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx*f)
+  fx = sqrt(fx*f)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx

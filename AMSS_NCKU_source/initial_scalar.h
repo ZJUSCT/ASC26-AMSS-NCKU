@@ -17,15 +17,15 @@
 
 extern "C"
 {
-    void f_get_initial_scalar(int *, double *, double *, double *,
-                              double *, double *,
-                              double &, double &, double &);
+    void f_get_initial_scalar(int *, float *, float *, float *,
+                              float *, float *,
+                              float &, float &, float &);
 }
 
 extern "C"
 {
-    void f_get_initial_scalar_sh(int *, double *, double *, double *,
-                                 double *, double *,
-                                 double &, double &, double &);
+    void f_get_initial_scalar_sh(int *, float *, float *, float *,
+                                 float *, float *,
+                                 float &, float &, float &);
 }
 #endif /* GET_INITIAL_SCALAR_H */

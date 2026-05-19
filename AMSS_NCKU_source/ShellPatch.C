@@ -26,7 +26,7 @@ using namespace std;
 // so we need half of that
 #define overghost ((ghost_width + 1) / 2 + ghost_width)
 
-ss_patch::ss_patch(int ingfsi, int fngfsi, int *shapei, double *bboxi, int myranki) : ingfs(ingfsi), fngfs(fngfsi), myrank(myranki), blb(0), ble(0)
+ss_patch::ss_patch(int ingfsi, int fngfsi, int *shapei, float *bboxi, int myranki) : ingfs(ingfsi), fngfs(fngfsi), myrank(myranki), blb(0), ble(0)
 {
   for (int i = 0; i < dim; i++)
   {
@@ -64,7 +64,7 @@ MyList<Parallel::gridseg> *ss_patch::build_bulk_gsl(Block *bp)
 
   for (int i = 0; i < dim; i++)
   {
-    double DH = bp->getdX(i);
+    float DH = bp->getdX(i);
     gs->data->uub[i] = (feq(bp->bbox[dim + i], bbox[dim + i], DH / 2)) ? bp->bbox[dim + i] : bp->bbox[dim + i] - ghost_width * DH;
     gs->data->llb[i] = (feq(bp->bbox[i], bbox[i], DH / 2)) ? bp->bbox[i] : bp->bbox[i] + ghost_width * DH;
 #ifdef Vertex
@@ -146,7 +146,7 @@ MyList<Parallel::gridseg> *ss_patch::build_owned_gsl0(int rank_in)
 
       for (int i = 0; i < dim; i++)
       {
-        double DH = bp->getdX(i);
+        float DH = bp->getdX(i);
         gs->data->uub[i] = (feq(bp->bbox[dim + i], bbox[dim + i], DH / 2)) ? bp->bbox[dim + i] : bp->bbox[dim + i] - ghost_width * DH;
         gs->data->llb[i] = (feq(bp->bbox[i], bbox[i], DH / 2)) ? bp->bbox[i] : bp->bbox[i] + ghost_width * DH;
 #ifdef Vertex
@@ -375,7 +375,7 @@ void zm_patch::setupcordtrans()
 ShellPatch::ShellPatch(int ingfsi, int fngfsi, char *filename, int Symmetry, int myranki, monitor *ErrorMonitor) : ingfs(ingfsi), fngfs(fngfsi), myrank(myranki), PatL(0)
 {
   int shapei[dim];
-  double Rrangei[2];
+  float Rrangei[2];
   // read parameter from file
   {
     const int LEN = 256;
@@ -442,7 +442,7 @@ ShellPatch::ShellPatch(int ingfsi, int fngfsi, char *filename, int Symmetry, int
   Rrange[0] -= buffer_width * getdX(2);
   shape[2] += buffer_width;
 
-  // extend ghost_width points at lower boundary for double cover region
+  // extend ghost_width points at lower boundary for float cover region
   // in input.par we do not ask shell and box have over lap
   Rrange[0] -= ghost_width * getdX(2);
   shape[2] += ghost_width;
@@ -455,7 +455,7 @@ ShellPatch::ShellPatch(int ingfsi, int fngfsi, char *filename, int Symmetry, int
 
 #endif
 
-  double bbox[2 * dim];
+  float bbox[2 * dim];
   int shape_here[dim];
   bbox[2] = Rrange[0];
   bbox[5] = Rrange[1];
@@ -608,25 +608,25 @@ void ShellPatch::destroypsuList(MyList<pointstru> *ct)
     ct = n;
   }
 }
-double ShellPatch::getR(double r)
+float ShellPatch::getR(float r)
 {
-  double A = 1, B = 0, r0 = 0, eps = 1;
+  float A = 1, B = 0, r0 = 0, eps = 1;
   f_shellcordpar(A, B, r0, eps);
-  double f = A * (r - r0) + B * sqrt(1 + (r - r0) * (r - r0) / eps);
+  float f = A * (r - r0) + B * sqrt(1 + (r - r0) * (r - r0) / eps);
   return f + A * r0 - B * sqrt(1 + r0 * r0 / eps);
 }
-double ShellPatch::getsr(double R)
+float ShellPatch::getsr(float R)
 {
-  double A = 1, B = 0, r0 = 0, eps = 1;
+  float A = 1, B = 0, r0 = 0, eps = 1;
   f_shellcordpar(A, B, r0, eps);
-  double f = R + B;
+  float f = R + B;
   return r0 + (A * f - B * sqrt(A * A + (f * f - B * B) / eps)) / (A * A - B * B / eps);
 }
 MyList<Block> *ShellPatch::compose_sh(int cpusize, int nodes)
 {
 #ifdef USE_GPU_DIVIDE
-  double cpu_part, gpu_part;
-  map<string, double>::iterator iter;
+  float cpu_part, gpu_part;
+  map<string, float>::iterator iter;
   iter = parameters::dou_par.find("cpu part");
   if (iter != parameters::dou_par.end())
   {
@@ -681,7 +681,7 @@ MyList<Block> *ShellPatch::compose_sh(int cpusize, int nodes)
     }
     inf.close();
 
-    parameters::dou_par.insert(map<string, double>::value_type("cpu part", cpu_part));
+    parameters::dou_par.insert(map<string, float>::value_type("cpu part", cpu_part));
   }
   iter = parameters::dou_par.find("gpu part");
   if (iter != parameters::dou_par.end())
@@ -737,7 +737,7 @@ MyList<Block> *ShellPatch::compose_sh(int cpusize, int nodes)
     }
     inf.close();
 
-    parameters::dou_par.insert(map<string, double>::value_type("gpu part", gpu_part));
+    parameters::dou_par.insert(map<string, float>::value_type("gpu part", gpu_part));
   }
 
   if (nodes == 0)
@@ -807,7 +807,7 @@ MyList<Block> *ShellPatch::compose_sh(int cpusize, int nodes)
 
     Block *ng, *ng0;
     int shape_here[dim], ibbox_here[2 * dim];
-    double bbox_here[2 * dim], dd;
+    float bbox_here[2 * dim], dd;
 
     // ibbox : 0,...N-1
     for (int i = 0; i < nxyz[0]; i++)
@@ -879,11 +879,11 @@ MyList<Block> *ShellPatch::compose_sh(int cpusize, int nodes)
 #ifdef USE_GPU_DIVIDE
           {
             const int pices = 2;
-            double picef[pices];
+            float picef[pices];
             picef[0] = cpu_part;
             picef[1] = gpu_part;
             int shape_res[dim * pices];
-            double bbox_res[2 * dim * pices];
+            float bbox_res[2 * dim * pices];
             misc::dividBlock(dim, shape_here, bbox_here, pices, picef, shape_res, bbox_res, min_width);
             ng = ng0 = new Block(dim, shape_res, bbox_res, n_rank++, ingfs, fngfs + dRdzz + 1, 0, 0); // delete through KillBlocks
             //	       ng->checkBlock();
@@ -942,8 +942,8 @@ MyList<Block> *ShellPatch::compose_sh(int cpusize, int nodes)
 MyList<Block> *ShellPatch::compose_shr(int cpusize, int nodes)
 {
 #ifdef USE_GPU_DIVIDE
-  double cpu_part, gpu_part;
-  map<string, double>::iterator iter;
+  float cpu_part, gpu_part;
+  map<string, float>::iterator iter;
   iter = parameters::dou_par.find("cpu part");
   if (iter != parameters::dou_par.end())
   {
@@ -998,7 +998,7 @@ MyList<Block> *ShellPatch::compose_shr(int cpusize, int nodes)
     }
     inf.close();
 
-    parameters::dou_par.insert(map<string, double>::value_type("cpu part", cpu_part));
+    parameters::dou_par.insert(map<string, float>::value_type("cpu part", cpu_part));
   }
   iter = parameters::dou_par.find("gpu part");
   if (iter != parameters::dou_par.end())
@@ -1054,7 +1054,7 @@ MyList<Block> *ShellPatch::compose_shr(int cpusize, int nodes)
     }
     inf.close();
 
-    parameters::dou_par.insert(map<string, double>::value_type("gpu part", gpu_part));
+    parameters::dou_par.insert(map<string, float>::value_type("gpu part", gpu_part));
   }
 
   if (nodes == 0)
@@ -1093,7 +1093,7 @@ MyList<Block> *ShellPatch::compose_shr(int cpusize, int nodes)
 
     Block *ng, *ng0;
     int shape_here[dim], ibbox_here[2 * dim];
-    double bbox_here[2 * dim], dd;
+    float bbox_here[2 * dim], dd;
 
     // ibbox : 0,...N-1
     for (int i = 0; i < nxyz[0]; i++)
@@ -1165,11 +1165,11 @@ MyList<Block> *ShellPatch::compose_shr(int cpusize, int nodes)
 #ifdef USE_GPU_DIVIDE
           {
             const int pices = 2;
-            double picef[pices];
+            float picef[pices];
             picef[0] = cpu_part;
             picef[1] = gpu_part;
             int shape_res[dim * pices];
-            double bbox_res[2 * dim * pices];
+            float bbox_res[2 * dim * pices];
             misc::dividBlock(dim, shape_here, bbox_here, pices, picef, shape_res, bbox_res, min_size);
             ng = ng0 = new Block(dim, shape_res, bbox_res, n_rank++, ingfs, fngfs + dRdzz + 1, 0, 0); // delete through KillBlocks
             //	       ng->checkBlock();
@@ -1224,9 +1224,9 @@ MyList<Block> *ShellPatch::compose_shr(int cpusize, int nodes)
 
   return BlL;
 }
-void ShellPatch::getlocalpox(double x, double y, double z, int &sst, double &lx, double &ly, double &lz)
+void ShellPatch::getlocalpox(float x, float y, float z, int &sst, float &lx, float &ly, float &lz)
 {
-  double r;
+  float r;
   r = sqrt(x * x + y * y + z * z);
   lz = getR(r);
   if (fabs(x) <= z && fabs(y) <= z)
@@ -1270,9 +1270,9 @@ void ShellPatch::getlocalpox(double x, double y, double z, int &sst, double &lx,
     cout << "ShellPatch::getlocalpox should not come here, something wrong" << endl;
   }
 }
-void ShellPatch::getlocalpoxsst(double x, double y, double z, int sst, double &lx, double &ly, double &lz)
+void ShellPatch::getlocalpoxsst(float x, float y, float z, int sst, float &lx, float &ly, float &lz)
 {
-  double r;
+  float r;
   r = sqrt(x * x + y * y + z * z);
   lz = getR(r);
   switch (sst)
@@ -1310,9 +1310,9 @@ void ShellPatch::getlocalpoxsst(double x, double y, double z, int sst, double &l
     cout << "ShellPatch::getlocalpoxsst should not come here, something wrong" << endl;
   }
 }
-void ShellPatch::getglobalpox(double &x, double &y, double &z, int sst, double lx, double ly, double lz)
+void ShellPatch::getglobalpox(float &x, float &y, float &z, int sst, float lx, float ly, float lz)
 {
-  double r = getsr(lz);
+  float r = getsr(lz);
   switch (sst)
   {
   case 0:
@@ -1429,16 +1429,16 @@ int ShellPatch::getdumydimension(int acsst, int posst) // -1 means no dumy dimen
 }
 // used by _dst construction, so these x,y,z must coinside with grid point
 // we have considered ghost points now
-void ShellPatch::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch> *sPpi, double DH[dim],
-                                  MyList<Patch> *Ppi, double CDH[dim], MyList<pointstru> *pss)
+void ShellPatch::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch> *sPpi, float DH[dim],
+                                  MyList<Patch> *Ppi, float CDH[dim], MyList<pointstru> *pss)
 {
   int n_dst = 0;
   MyList<ss_patch> *sPp = sPpi;
   MyList<Patch> *Pp = Ppi;
   MyList<Block> *Bgl;
   Block *Bg;
-  double llb[dim], uub[dim];
-  double lx, ly, lz;
+  float llb[dim], uub[dim];
+  float lx, ly, lz;
 
   if (pss->data->tsst >= 0)
   {
@@ -1601,13 +1601,13 @@ void ShellPatch::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch> *sP
   }
 }
 // used by _src construction, so these x,y,z do not coinside with grid point
-bool ShellPatch::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int tsst, MyList<ss_patch> *sPp, double DH[dim],
-                                  MyList<Patch> *Pp, double CDH[dim], double x, double y, double z, int Symmetry, int rank_in)
+bool ShellPatch::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int tsst, MyList<ss_patch> *sPp, float DH[dim],
+                                  MyList<Patch> *Pp, float CDH[dim], float x, float y, float z, int Symmetry, int rank_in)
 {
   MyList<Block> *Bgl;
   Block *Bg;
-  double llb[dim], uub[dim];
-  double lx, ly, lz;
+  float llb[dim], uub[dim];
+  float lx, ly, lz;
 
   if (ssyn)
   {
@@ -1798,8 +1798,8 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
   MyList<Block> *Bgl;
   MyList<Patch> *Pp;
   Block *Bg;
-  double CDH[dim], DH[dim], llb[dim], uub[dim];
-  double x, y, z;
+  float CDH[dim], DH[dim], llb[dim], uub[dim];
+  float x, y, z;
 
   for (int i = 0; i < dim; i++)
   {
@@ -1842,7 +1842,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
 #endif
           if (z < sPp->data->bbox[2] + (SC_width + 0.0001) * DH[2])
           {
-            double gx, gy, gz;
+            float gx, gy, gz;
             getglobalpox(gx, gy, gz, sPp->data->sst, x, y, z);
             bool flag = false;
             for (int i = 0; i < cpusize; i++)
@@ -1868,7 +1868,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
           if (x < -PI / 4 - (overghost - ghost_width - 0.0001) * DH[0] || x > PI / 4 + (overghost - ghost_width - 0.0001) * DH[0] ||
               y < -PI / 4 - (overghost - ghost_width - 0.0001) * DH[1] || y > PI / 4 + (overghost - ghost_width - 0.0001) * DH[1])
           {
-            double gx, gy, gz;
+            float gx, gy, gz;
             getglobalpox(gx, gy, gz, sPp->data->sst, x, y, z);
             bool flag = false;
             for (int i = 0; i < cpusize; i++)
@@ -1898,7 +1898,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
   Pp = CPatL;
   while (Pp)
   {
-    double llb[dim], uub[dim];
+    float llb[dim], uub[dim];
     if (Symmetry > 0)
       llb[2] = Pp->data->bbox[2] - 0.0001 * CDH[2];
     else
@@ -1937,7 +1937,7 @@ void ShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetr
               z < llb[2] || z > uub[2])
           {
             int sst;
-            double lx, ly, lz;
+            float lx, ly, lz;
             bool flag = false;
             getlocalpox(x, y, z, sst, lx, ly, lz);
             for (int i = 0; i < cpusize; i++)
@@ -2076,14 +2076,14 @@ void ShellPatch::checkBlock(int sst)
   }
 }
 
-double ShellPatch::getdX(int dir)
+float ShellPatch::getdX(int dir)
 {
   if (dir < 0 || dir >= dim)
   {
     cout << "ShellPatch::getdX: error input dir = " << dir << ", this Patch has direction (0," << dim - 1 << ")" << endl;
     MPI_Abort(MPI_COMM_WORLD, 1);
   }
-  double h;
+  float h;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -2135,7 +2135,7 @@ void ShellPatch::shellname(char *sn, int i)
   }
 }
 // Now we dump the data including overlap points
-void ShellPatch::Dump_xyz(char *tag, double time, double dT)
+void ShellPatch::Dump_xyz(char *tag, float time, float dT)
 {
   MyList<ss_patch> *PP = PatL;
   while (PP)
@@ -2145,13 +2145,13 @@ void ShellPatch::Dump_xyz(char *tag, double time, double dT)
 
     MPI_Status sta;
     int DIM = 3;
-    double llb[3], uub[3];
-    double DX, DY, DZ;
+    float llb[3], uub[3];
+    float DX, DY, DZ;
 
-    double *databuffer = 0;
+    float *databuffer = 0;
     if (myrank == 0)
     {
-      databuffer = (double *)malloc(sizeof(double) * PP->data->shape[0] * PP->data->shape[1] * PP->data->shape[2]);
+      databuffer = (float *)malloc(sizeof(float) * PP->data->shape[0] * PP->data->shape[1] * PP->data->shape[2]);
       if (!databuffer)
       {
         cout << "ShellPatch::Dump_xyz: out of memory when dumping data." << endl;
@@ -2183,13 +2183,13 @@ void ShellPatch::Dump_xyz(char *tag, double time, double dT)
           int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
           if (myrank == 0)
           {
-            double *bufferhere = (double *)malloc(sizeof(double) * nnn);
+            float *bufferhere = (float *)malloc(sizeof(float) * nnn);
             if (!bufferhere)
             {
               cout << "on node#" << myrank << ", out of memory when dumping data." << endl;
               MPI_Abort(MPI_COMM_WORLD, 1);
             }
-            MPI_Recv(bufferhere, nnn, MPI_DOUBLE, BP->rank, 0, MPI_COMM_WORLD, &sta);
+            MPI_Recv(bufferhere, nnn, MPI_FLOAT, BP->rank, 0, MPI_COMM_WORLD, &sta);
             DX = BP->getdX(0);
             DY = BP->getdX(1);
             DZ = BP->getdX(2);
@@ -2204,7 +2204,7 @@ void ShellPatch::Dump_xyz(char *tag, double time, double dT)
           }
           else if (myrank == BP->rank)
           {
-            MPI_Send(BP->fgfs[DumpList], nnn, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+            MPI_Send(BP->fgfs[DumpList], nnn, MPI_FLOAT, 0, 0, MPI_COMM_WORLD);
           }
         }
         if (Bp == PP->data->ble)
@@ -2311,7 +2311,7 @@ void ShellPatch::Dump_xyz(char *tag, double time, double dT)
   }
 }
 
-void ShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, double time, double dT)
+void ShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, float time, float dT)
 {
   MyList<ss_patch> *PP = PatL;
   while (PP)
@@ -2321,13 +2321,13 @@ void ShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, double time, doubl
 
     MPI_Status sta;
     int DIM = 3;
-    double llb[3], uub[3];
-    double DX, DY, DZ;
+    float llb[3], uub[3];
+    float DX, DY, DZ;
 
-    double *databuffer = 0;
+    float *databuffer = 0;
     if (myrank == 0)
     {
-      databuffer = (double *)malloc(sizeof(double) * PP->data->shape[0] * PP->data->shape[1] * PP->data->shape[2]);
+      databuffer = (float *)malloc(sizeof(float) * PP->data->shape[0] * PP->data->shape[1] * PP->data->shape[2]);
       if (!databuffer)
       {
         cout << "ShellPatch::Dump_Data: out of memory when dumping data." << endl;
@@ -2362,13 +2362,13 @@ void ShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, double time, doubl
           int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
           if (myrank == 0)
           {
-            double *bufferhere = (double *)malloc(sizeof(double) * nnn);
+            float *bufferhere = (float *)malloc(sizeof(float) * nnn);
             if (!bufferhere)
             {
               cout << "on node#" << myrank << ", out of memory when dumping data." << endl;
               MPI_Abort(MPI_COMM_WORLD, 1);
             }
-            MPI_Recv(bufferhere, nnn, MPI_DOUBLE, BP->rank, 0, MPI_COMM_WORLD, &sta);
+            MPI_Recv(bufferhere, nnn, MPI_FLOAT, BP->rank, 0, MPI_COMM_WORLD, &sta);
             DX = BP->getdX(0);
             DY = BP->getdX(1);
             DZ = BP->getdX(2);
@@ -2383,7 +2383,7 @@ void ShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, double time, doubl
           }
           else if (myrank == BP->rank)
           {
-            MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+            MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_FLOAT, 0, 0, MPI_COMM_WORLD);
           }
         }
         if (Bp == PP->data->ble)
@@ -2474,17 +2474,17 @@ void ShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, double time, doubl
   }
 }
 
-double *ShellPatch::Collect_Data(ss_patch *PP, var *VP)
+float *ShellPatch::Collect_Data(ss_patch *PP, var *VP)
 {
   MPI_Status sta;
   int DIM = 3;
-  double llb[3], uub[3];
-  double DX, DY, DZ;
+  float llb[3], uub[3];
+  float DX, DY, DZ;
 
-  double *databuffer = 0;
+  float *databuffer = 0;
   if (myrank == 0)
   {
-    databuffer = (double *)malloc(sizeof(double) * PP->shape[0] * PP->shape[1] * PP->shape[2]);
+    databuffer = (float *)malloc(sizeof(float) * PP->shape[0] * PP->shape[1] * PP->shape[2]);
     if (!databuffer)
     {
       cout << "ShellPatch::Collect_Data: out of memory when dumping data." << endl;
@@ -2514,13 +2514,13 @@ double *ShellPatch::Collect_Data(ss_patch *PP, var *VP)
       int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
       if (myrank == 0)
       {
-        double *bufferhere = (double *)malloc(sizeof(double) * nnn);
+        float *bufferhere = (float *)malloc(sizeof(float) * nnn);
         if (!bufferhere)
         {
           cout << "on node#" << myrank << ", out of memory when dumping data." << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
-        MPI_Recv(bufferhere, nnn, MPI_DOUBLE, BP->rank, 0, MPI_COMM_WORLD, &sta);
+        MPI_Recv(bufferhere, nnn, MPI_FLOAT, BP->rank, 0, MPI_COMM_WORLD, &sta);
         DX = BP->getdX(0);
         DY = BP->getdX(1);
         DZ = BP->getdX(2);
@@ -2535,7 +2535,7 @@ double *ShellPatch::Collect_Data(ss_patch *PP, var *VP)
       }
       else if (myrank == BP->rank)
       {
-        MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+        MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_FLOAT, 0, 0, MPI_COMM_WORLD);
       }
     }
     if (Bp == PP->ble)
@@ -2562,9 +2562,9 @@ void ShellPatch::intertransfer(MyList<pointstru> **src, MyList<pointstru> **dst,
   stats = new MPI_Status[2 * cpusize];
   int req_no = 0;
 
-  double **send_data, **rec_data;
-  send_data = new double *[cpusize];
-  rec_data = new double *[cpusize];
+  float **send_data, **rec_data;
+  send_data = new float *[cpusize];
+  rec_data = new float *[cpusize];
   int length;
 
   for (node = 0; node < cpusize; node++)
@@ -2574,7 +2574,7 @@ void ShellPatch::intertransfer(MyList<pointstru> **src, MyList<pointstru> **dst,
     {
       if (length = interdata_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 1" << endl;
@@ -2588,25 +2588,25 @@ void ShellPatch::intertransfer(MyList<pointstru> **src, MyList<pointstru> **dst,
       // send from this cpu to cpu#node
       if (length = interdata_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry))
       {
-        send_data[node] = new double[length];
+        send_data[node] = new float[length];
         if (!send_data[node])
         {
           cout << "out of memory when new in short transfer, place 2" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
         interdata_packer(send_data[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
-        MPI_Isend((void *)send_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Isend((void *)send_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
       // receive from cpu#node to this cpu
       if (length = interdata_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 3" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
-        MPI_Irecv((void *)rec_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Irecv((void *)rec_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
     }
   }
@@ -2632,7 +2632,7 @@ void ShellPatch::intertransfer(MyList<pointstru> **src, MyList<pointstru> **dst,
 }
 //   PACK: prepare target data in 'data'
 // UNPACK: copy target data from 'data' to corresponding numerical grids
-int ShellPatch::interdata_packer(double *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
+int ShellPatch::interdata_packer(float *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
                                  MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry)
 {
   int myrank;
@@ -2689,16 +2689,16 @@ int ShellPatch::interdata_packer(double *data, MyList<pointstru> *src, MyList<po
             int DIMh = (src->data->dumyd == -1) ? dim : 1;
             if (src->data->coef == 0)
             {
-              src->data->coef = new double[ordn * DIMh];
+              src->data->coef = new float[ordn * DIMh];
               src->data->sind = new int[dim];
               if (DIMh == 3)
               {
                 for (int i = 0; i < DIMh; i++)
                 {
-                  double dd = src->data->Bg->getdX(i);
+                  float dd = src->data->Bg->getdX(i);
                   // 0.001 instead of 0.4 makes the point locate more center
                   src->data->sind[i] = int((src->data->lpox[i] - src->data->Bg->X[i][0]) / dd) - ordn / 2 + 1;
-                  double h1, h2;
+                  float h1, h2;
                   for (int j = 0; j < ordn; j++)
                   {
                     h1 = src->data->Bg->X[i][0] + (src->data->sind[i] + j) * dd;
@@ -2719,9 +2719,9 @@ int ShellPatch::interdata_packer(double *data, MyList<pointstru> *src, MyList<po
               else
               {
                 int actd = 1 - src->data->dumyd;
-                double dd = src->data->Bg->getdX(actd);
+                float dd = src->data->Bg->getdX(actd);
                 src->data->sind[0] = int((src->data->lpox[actd] - src->data->Bg->X[actd][0]) / dd) - ordn / 2 + 1;
-                double h1, h2;
+                float h1, h2;
                 for (int j = 0; j < ordn; j++)
                 {
                   h1 = src->data->Bg->X[actd][0] + (src->data->sind[0] + j) * dd;
@@ -2927,11 +2927,11 @@ void ShellPatch::check_pointstrul2(MyList<pointstru> *pp, int first_last_only)
 
 void ShellPatch::matchcheck(MyList<Patch> *CPatL)
 {
-  double cbd = CPatL->data->bbox[dim];
+  float cbd = CPatL->data->bbox[dim];
   for (int i = 1; i < dim; i++)
     cbd = Mymin(cbd, CPatL->data->bbox[dim + i]);
   cbd = cbd - getsr(Rrange[0]);
-  double dr, dc;
+  float dr, dc;
   dc = CPatL->data->getdX(0);
   dr = getdX(2);
   for (int i = 1; i < dim; i++)
@@ -2943,7 +2943,7 @@ void ShellPatch::matchcheck(MyList<Patch> *CPatL)
   int ir, ic;
   ir = int(cbd / dr);
   ic = int(cbd / dc);
-  if (Mymin(ir, ic) < 3 * ghost_width) // 3 because we need 1 for double cover region
+  if (Mymin(ir, ic) < 3 * ghost_width) // 3 because we need 1 for float cover region
   {
     int myrank = 0;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -2957,8 +2957,8 @@ void ShellPatch::matchcheck(MyList<Patch> *CPatL)
 }
 
 void ShellPatch::Interp_Points(MyList<var> *VarList,
-                               int NN, double **XX, /*input global Cartesian coordinate*/
-                               double *Shellf, int Symmetry)
+                               int NN, float **XX, /*input global Cartesian coordinate*/
+                               float *Shellf, int Symmetry)
 {
   // NOTE: we do not Synchnize variables here, make sure of that before calling this routine
   int myrank;
@@ -2974,28 +2974,28 @@ void ShellPatch::Interp_Points(MyList<var> *VarList,
     varl = varl->next;
   }
 
-  double *shellf;
-  shellf = new double[NN * num_var];
-  memset(shellf, 0, sizeof(double) * NN * num_var);
+  float *shellf;
+  shellf = new float[NN * num_var];
+  memset(shellf, 0, sizeof(float) * NN * num_var);
 
   // we use weight to monitor code, later some day we can move it for optimization
   int *weight;
   weight = new int[NN];
   memset(weight, 0, sizeof(int) * NN);
 
-  double *DH, *llb, *uub;
-  DH = new double[dim];
+  float *DH, *llb, *uub;
+  DH = new float[dim];
 
   for (int i = 0; i < dim; i++)
   {
     DH[i] = getdX(i);
   }
-  llb = new double[dim];
-  uub = new double[dim];
+  llb = new float[dim];
+  uub = new float[dim];
 
   for (int j = 0; j < NN; j++) // run along points
   {
-    double pox[dim];
+    float pox[dim];
     int sst;
     getlocalpox(XX[0][j], XX[1][j], XX[2][j], sst, pox[0], pox[1], pox[2]);
 
@@ -3082,7 +3082,7 @@ void ShellPatch::Interp_Points(MyList<var> *VarList,
     }
   }
 
-  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
   int *Weight;
   Weight = new int[NN];
   MPI_Allreduce(weight, Weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
@@ -3168,8 +3168,8 @@ void ShellPatch::Interp_Points(MyList<var> *VarList,
 void ShellPatch::Interp_Points_GPU(
     cudaStream_t stream,
     MyList<var> *VarList,
-    int NN, double **d_XX,
-    double *d_Shellf, int Symmetry
+    int NN, float **d_XX,
+    float *d_Shellf, int Symmetry
 ) {
   int myrank;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -3181,18 +3181,18 @@ void ShellPatch::Interp_Points_GPU(
   while (varl) { num_var++; varl = varl->next; }
 
   // CPU-side: call getlocalpox for each point to get local coords + sst
-  double **XX = new double*[dim];
+  float **XX = new float*[dim];
   for (int i = 0; i < dim; i++) {
-    XX[i] = new double[NN];
+    XX[i] = new float[NN];
     GPUManager::getInstance().sync_to_cpu(XX[i], d_XX[i], NN, stream);
   }
   GPUManager::synchronize_stream(stream);
 
-  double *h_lx = new double[NN];
-  double *h_ly = new double[NN];
-  double *h_lz = new double[NN];
+  float *h_lx = new float[NN];
+  float *h_ly = new float[NN];
+  float *h_lz = new float[NN];
   for (int j = 0; j < NN; j++) {
-    double pox[dim];
+    float pox[dim];
     int sst_unused;
     getlocalpox(XX[0][j], XX[1][j], XX[2][j], sst_unused, pox[0], pox[1], pox[2]);
     h_lx[j] = pox[0];
@@ -3203,15 +3203,15 @@ void ShellPatch::Interp_Points_GPU(
   delete[] XX;
 
   // Copy local coords to GPU
-  double *d_lx = GPUManager::getInstance().allocate_device_memory<double>(NN, stream);
-  double *d_ly = GPUManager::getInstance().allocate_device_memory<double>(NN, stream);
-  double *d_lz = GPUManager::getInstance().allocate_device_memory<double>(NN, stream);
+  float *d_lx = GPUManager::getInstance().allocate_device_memory<float>(NN, stream);
+  float *d_ly = GPUManager::getInstance().allocate_device_memory<float>(NN, stream);
+  float *d_lz = GPUManager::getInstance().allocate_device_memory<float>(NN, stream);
   GPUManager::getInstance().sync_to_gpu(h_lx, d_lx, NN, stream);
   GPUManager::getInstance().sync_to_gpu(h_ly, d_ly, NN, stream);
   GPUManager::getInstance().sync_to_gpu(h_lz, d_lz, NN, stream);
   delete[] h_lx; delete[] h_ly; delete[] h_lz;
 
-  double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
+  float *d_local_shellf = GPUManager::getInstance().allocate_device_memory<float>(NN * num_var);
   int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
   GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var, stream);
   GPUManager::getInstance().memset_device_memory(d_local_weight, NN, stream);
@@ -3220,7 +3220,7 @@ void ShellPatch::Interp_Points_GPU(
   GPUManager::getInstance().memset_device_memory(d_global_weight, NN, stream);
   GPUManager::getInstance().synchronize_memory();
 
-  double *DH = new double[dim];
+  float *DH = new float[dim];
   for (int i = 0; i < dim; i++) DH[i] = getdX(i);
 
   // For each ss_patch, launch interpolation using full NN arrays.
@@ -3234,7 +3234,7 @@ void ShellPatch::Interp_Points_GPU(
     while (Bp) {
       Block *BP = Bp->data;
       if (myrank == BP->rank) {
-        double llb[dim], uub[dim];
+        float llb[dim], uub[dim];
         for (int i = 0; i < dim; i++) {
 #ifdef Vertex
 #ifdef Cell
@@ -3259,13 +3259,13 @@ void ShellPatch::Interp_Points_GPU(
         int pshape_1 = BP->shape_pad[1];
         int pshape_2 = BP->shape_pad[2];
 
-        double llb_0 = llb[0], llb_1 = llb[1], llb_2 = llb[2];
-        double uub_0 = uub[0], uub_1 = uub[1], uub_2 = uub[2];
+        float llb_0 = llb[0], llb_1 = llb[1], llb_2 = llb[2];
+        float uub_0 = uub[0], uub_1 = uub[1], uub_2 = uub[2];
 
         varl = VarList;
         int k = 0;
         while (varl) {
-          double SoAh[3];
+          float SoAh[3];
           if (sst_val == 2 || sst_val == 3) {
             SoAh[0] = varl->data->SoA[1]; SoAh[1] = varl->data->SoA[2]; SoAh[2] = 0.0;
           } else if (sst_val == 4 || sst_val == 5) {
@@ -3300,19 +3300,19 @@ void ShellPatch::Interp_Points_GPU(
   GPUManager::getInstance().synchronize_all();
 
 #if MPI_CUDA_AWARE
-  MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
   MPI_Allreduce(d_local_weight, d_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 #else
-  double *h_local_shellf = new double[NN * num_var];
+  float *h_local_shellf = new float[NN * num_var];
   int *h_local_weight = new int[NN];
   GPUManager::getInstance().sync_to_cpu(h_local_shellf, d_local_shellf, NN * num_var);
   GPUManager::getInstance().sync_to_cpu(h_local_weight, d_local_weight, NN);
 
-  double *h_global_shellf = new double[NN * num_var];
+  float *h_global_shellf = new float[NN * num_var];
   int *h_global_weight = new int[NN];
   GPUManager::getInstance().synchronize_memory();
 
-  MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
   MPI_Allreduce(h_local_weight, h_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 
   GPUManager::getInstance().sync_to_gpu(h_global_shellf, d_Shellf, NN * num_var, stream);
@@ -3337,9 +3337,9 @@ void ShellPatch::Interp_Points_GPU(
       GPUManager::getInstance().sync_to_cpu(h_temp_weight, d_global_weight, NN);
       GPUManager::synchronize_stream(stream);
 
-      double *h_XX[3];
+      float *h_XX[3];
       for (int i = 0; i < dim; i++) {
-        h_XX[i] = new double[NN];
+        h_XX[i] = new float[NN];
         GPUManager::getInstance().sync_to_cpu(h_XX[i], d_XX[i], NN);
       }
       GPUManager::synchronize_stream(stream);
@@ -3374,8 +3374,8 @@ void ShellPatch::Interp_Points_GPU(
 }
 
 bool ShellPatch::Interp_One_Point(MyList<var> *VarList,
-                                  double *XX, /*input global Cartesian coordinate*/
-                                  double *Shellf, int Symmetry)
+                                  float *XX, /*input global Cartesian coordinate*/
+                                  float *Shellf, int Symmetry)
 {
   const int NN = 1;
   // NOTE: we do not Synchnize variables here, make sure of that before calling this routine
@@ -3392,28 +3392,28 @@ bool ShellPatch::Interp_One_Point(MyList<var> *VarList,
     varl = varl->next;
   }
 
-  double *shellf;
-  shellf = new double[NN * num_var];
-  memset(shellf, 0, sizeof(double) * NN * num_var);
+  float *shellf;
+  shellf = new float[NN * num_var];
+  memset(shellf, 0, sizeof(float) * NN * num_var);
 
   // we use weight to monitor code, later some day we can move it for optimization
   int *weight;
   weight = new int[NN];
   memset(weight, 0, sizeof(int) * NN);
 
-  double *DH, *llb, *uub;
-  DH = new double[dim];
+  float *DH, *llb, *uub;
+  DH = new float[dim];
 
   for (int i = 0; i < dim; i++)
   {
     DH[i] = getdX(i);
   }
-  llb = new double[dim];
-  uub = new double[dim];
+  llb = new float[dim];
+  uub = new float[dim];
 
   for (int j = 0; j < NN; j++) // run along points
   {
-    double pox[dim];
+    float pox[dim];
     int sst;
     getlocalpox(XX[0], XX[1], XX[2], sst, pox[0], pox[1], pox[2]);
 
@@ -3500,7 +3500,7 @@ bool ShellPatch::Interp_One_Point(MyList<var> *VarList,
     }
   }
 
-  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
   int *Weight;
   Weight = new int[NN];
   MPI_Allreduce(weight, Weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
@@ -3585,16 +3585,16 @@ bool ShellPatch::Interp_One_Point(MyList<var> *VarList,
   return true;
 }
 
-void ShellPatch::write_Pablo_file_ss(int *ext, double xmin, double xmax, double ymin, double ymax, double zmin, double zmax,
+void ShellPatch::write_Pablo_file_ss(int *ext, float xmin, float xmax, float ymin, float ymax, float zmin, float zmax,
                                      char *filename, int sst)
 {
   int nx = ext[0], ny = ext[1], nz = ext[2];
   int i, j, k;
-  double *X, *Y, *Z;
-  X = new double[nx];
-  Y = new double[ny];
-  Z = new double[nz];
-  double dX, dY, dZ;
+  float *X, *Y, *Z;
+  X = new float[nx];
+  Y = new float[ny];
+  Z = new float[nz];
+  float dX, dY, dZ;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -3631,7 +3631,7 @@ void ShellPatch::write_Pablo_file_ss(int *ext, double xmin, double xmax, double 
     cout << "bssn_class: write_Pablo_file can't open " << filename << " for output." << endl;
     MPI_Abort(MPI_COMM_WORLD, 1);
   }
-  double gx, gy, gz;
+  float gx, gy, gz;
   outfile.setf(ios::scientific, ios::floatfield);
   outfile.precision(16);
   for (k = 0; k < nz; k++)
@@ -3649,9 +3649,9 @@ void ShellPatch::write_Pablo_file_ss(int *ext, double xmin, double xmax, double 
   delete[] Z;
 }
 
-double ShellPatch::L2Norm(var *vf)
+float ShellPatch::L2Norm(var *vf)
 {
-  double tvf, dtvf = 0;
+  float tvf, dtvf = 0;
   int BDW = overghost;
 
   MyList<ss_patch> *sPp = PatL;
@@ -3676,7 +3676,7 @@ double ShellPatch::L2Norm(var *vf)
     sPp = sPp->next;
   }
 
-  MPI_Allreduce(&dtvf, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&dtvf, &tvf, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
   tvf = sqrt(tvf);
 
@@ -3684,8 +3684,8 @@ double ShellPatch::L2Norm(var *vf)
 }
 
 // find maximum of abstract value, XX store position for maximum, Shellf store maximum themselvs
-void ShellPatch::Find_Maximum(MyList<var> *VarList, double *XX,
-                              double *Shellf)
+void ShellPatch::Find_Maximum(MyList<var> *VarList, float *XX,
+                              float *Shellf)
 {
   MyList<var> *varl;
   int num_var = 0;
@@ -3696,16 +3696,16 @@ void ShellPatch::Find_Maximum(MyList<var> *VarList, double *XX,
     varl = varl->next;
   }
 
-  double *shellf, *xx;
-  shellf = new double[num_var];
-  xx = new double[3 * num_var];
+  float *shellf, *xx;
+  shellf = new float[num_var];
+  xx = new float[3 * num_var];
   for (int i = 0; i < num_var; i++)
     shellf[i] = -1; // make sure be rewriten
-  memset(xx, 0, sizeof(double) * 3 * num_var);
+  memset(xx, 0, sizeof(float) * 3 * num_var);
 
-  double *DH;
+  float *DH;
   int *llb, *uub;
-  DH = new double[3];
+  DH = new float[3];
 
   for (int i = 0; i < 3; i++)
   {
@@ -3736,7 +3736,7 @@ void ShellPatch::Find_Maximum(MyList<var> *VarList, double *XX,
 
         varl = VarList;
         int k = 0;
-        double tmp, tmpx[3];
+        float tmp, tmpx[3];
         while (varl) // run along variables
         {
           f_find_maximum(BP->shape, BP->X[0], BP->X[1], BP->X[2], BP->fgfs[varl->data->sgfn], tmp, tmpx, llb, uub);
@@ -3759,7 +3759,7 @@ void ShellPatch::Find_Maximum(MyList<var> *VarList, double *XX,
 
   struct mloc
   {
-    double val;
+    float val;
     int rank;
   };
 
@@ -3772,7 +3772,7 @@ void ShellPatch::Find_Maximum(MyList<var> *VarList, double *XX,
     IN[i].rank = myrank;
   }
 
-  MPI_Allreduce(IN, OUT, num_var, MPI_DOUBLE_INT, MPI_MAXLOC, MPI_COMM_WORLD);
+  MPI_Allreduce(IN, OUT, num_var, MPI_FLOAT_INT, MPI_MAXLOC, MPI_COMM_WORLD);
 
   for (int i = 0; i < num_var; i++)
   {
@@ -3782,7 +3782,7 @@ void ShellPatch::Find_Maximum(MyList<var> *VarList, double *XX,
         xx[3 * i + k] = 0;
   }
 
-  MPI_Allreduce(xx, XX, 3 * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(xx, XX, 3 * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
   delete[] IN;
   delete[] OUT;

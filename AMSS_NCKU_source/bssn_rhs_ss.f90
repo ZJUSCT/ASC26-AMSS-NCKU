@@ -35,88 +35,88 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3), Symmetry,Lev,sst,co
-  real*8, intent(in ):: T
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: chi,dxx,dyy,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxy,gxz,gyz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap, betax, betay, betaz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtSfx,  dtSfy,  dtSfz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: chi_rhs,trK_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxx_rhs,gxy_rhs,gxz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gyy_rhs,gyz_rhs,gzz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Axx_rhs,Axy_rhs,Axz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Ayy_rhs,Ayz_rhs,Azz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamx_rhs,Gamy_rhs,Gamz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Lap_rhs, betax_rhs, betay_rhs, betaz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: dtSfx_rhs,dtSfy_rhs,dtSfz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: rho,Sx,Sy,Sz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Sxx,Sxy,Sxz,Syy,Syz,Szz
+  real, intent(in ):: T
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: chi,dxx,dyy,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxy,gxz,gyz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap, betax, betay, betaz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtSfx,  dtSfy,  dtSfz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: chi_rhs,trK_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxx_rhs,gxy_rhs,gxz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gyy_rhs,gyz_rhs,gzz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Axx_rhs,Axy_rhs,Axz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Ayy_rhs,Ayz_rhs,Azz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamx_rhs,Gamy_rhs,Gamz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Lap_rhs, betax_rhs, betay_rhs, betaz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: dtSfx_rhs,dtSfy_rhs,dtSfz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: rho,Sx,Sy,Sz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Sxx,Sxy,Sxz,Syy,Syz,Szz
 ! when out, physical second kind of connection  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamxxx, Gamxxy, Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamxyy, Gamxyz, Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamyxx, Gamyxy, Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamyyy, Gamyyz, Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamzxx, Gamzxy, Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamzyy, Gamzyz, Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamxxx, Gamxxy, Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamxyy, Gamxyz, Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamyxx, Gamyxy, Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamyyy, Gamyyz, Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamzxx, Gamzxy, Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gamzyy, Gamzyz, Gamzzz
 ! when out, physical Ricci tensor  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
-  real*8,intent(in) :: eps
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: ham_Res, movx_Res, movy_Res, movz_Res
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gmx_Res, Gmy_Res, Gmz_Res
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
+  real,intent(in) :: eps
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: ham_Res, movx_Res, movy_Res, movz_Res
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Gmx_Res, Gmy_Res, Gmz_Res
 !  gont = 0: success; gont = 1: something wrong
   integer::gont
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxxx,gxyx,gxzx,gyyx,gyzx,gzzx
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxxy,gxyy,gxzy,gyyy,gyzy,gzzy
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxxz,gxyz,gxzz,gyyz,gyzz,gzzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Lapx,Lapy,Lapz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: betaxx,betaxy,betaxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: betayx,betayy,betayz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: betazx,betazy,betazz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamxx,Gamxy,Gamxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamyx,Gamyy,Gamyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamzx,Gamzy,Gamzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Kx,Ky,Kz,div_beta,S
-  real*8, dimension(ex(1),ex(2),ex(3)) :: f,fxx,fxy,fxz,fyy,fyz,fzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamxa,Gamya,Gamza,alpn1,chin1
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: chix,chiy,chiz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxxx,gxyx,gxzx,gyyx,gyzx,gzzx
+  real, dimension(ex(1),ex(2),ex(3)) :: gxxy,gxyy,gxzy,gyyy,gyzy,gzzy
+  real, dimension(ex(1),ex(2),ex(3)) :: gxxz,gxyz,gxzz,gyyz,gyzz,gzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Lapx,Lapy,Lapz
+  real, dimension(ex(1),ex(2),ex(3)) :: betaxx,betaxy,betaxz
+  real, dimension(ex(1),ex(2),ex(3)) :: betayx,betayy,betayz
+  real, dimension(ex(1),ex(2),ex(3)) :: betazx,betazy,betazz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamxx,Gamxy,Gamxz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamyx,Gamyy,Gamyz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamzx,Gamzy,Gamzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Kx,Ky,Kz,div_beta,S
+  real, dimension(ex(1),ex(2),ex(3)) :: f,fxx,fxy,fxz,fyy,fyz,fzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamxa,Gamya,Gamza,alpn1,chin1
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
 
-  real*8,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
-  real*8            :: dX, dY, dZ, PI
-  real*8, parameter :: ZEO = 0.d0,ONE = 1.D0, TWO = 2.D0, FOUR = 4.D0
-  real*8, parameter :: EIGHT = 8.D0, HALF = 0.5D0, THR = 3.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  double precision,parameter::FF = 0.75d0,eta=2.d0
-  real*8, parameter :: F1o3 = 1.D0/3.D0, F2o3 = 2.D0/3.D0,F3o2=1.5d0, F1o6 = 1.D0/6.D0
-  real*8, parameter :: F16=1.6d1,F8=8.d0
+  real,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
+  real            :: dX, dY, dZ, PI
+  real, parameter :: ZEO = 0.e0,ONE = 1.e0, TWO = 2.e0, FOUR = 4.e0
+  real, parameter :: EIGHT = 8.e0, HALF = 0.5e0, THR = 3.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real,parameter::FF = 0.75e0,eta=2.e0
+  real, parameter :: F1o3 = 1.e0/3.e0, F2o3 = 2.e0/3.e0,F3o2=1.5e0, F1o6 = 1.e0/6.e0
+  real, parameter :: F16=1.6d1,F8=8.e0
 
 #if (GAUGE == 2 || GAUGE == 3 || GAUGE == 4 || GAUGE == 5)
-  real*8, dimension(ex(1),ex(2),ex(3)) :: reta
+  real, dimension(ex(1),ex(2),ex(3)) :: reta
 #endif
 
 #if (GAUGE == 6 || GAUGE == 7)
   integer :: BHN,i,j,k
-  real*8, dimension(9) :: Porg
-  real*8, dimension(3) :: Mass
-  real*8 :: r1,r2,M,A,w1,w2,C1,C2
-  real*8, dimension(ex(1),ex(2),ex(3)) :: reta
+  real, dimension(9) :: Porg
+  real, dimension(3) :: Mass
+  real :: r1,r2,M,A,w1,w2,C1,C2
+  real, dimension(ex(1),ex(2),ex(3)) :: reta
 
   call getpbh(BHN,Porg,Mass)
 #endif
@@ -152,7 +152,7 @@
      return
   endif
 
-  PI = dacos(-ONE)
+  PI = acos(-ONE)
 
   dX = crho(2) - crho(1)
   dY = sigma(2) - sigma(1)
@@ -898,7 +898,7 @@
                        dRdx,dRdy,dRdz)
   reta = gupxx * dtSfx_rhs * dtSfx_rhs + gupyy * dtSfy_rhs * dtSfy_rhs + gupzz * dtSfz_rhs * dtSfz_rhs + &
        TWO * (gupxy * dtSfx_rhs * dtSfy_rhs + gupxz * dtSfx_rhs * dtSfz_rhs + gupyz * dtSfy_rhs * dtSfz_rhs)
-  reta = 1.31d0/2*dsqrt(reta/chin1)/(1-dsqrt(chin1))**2
+  reta = 1.31e0/2*sqrt(reta/chin1)/(1-sqrt(chin1))**2
   dtSfx_rhs = Gamx_rhs - reta*dtSfx
   dtSfy_rhs = Gamy_rhs - reta*dtSfy
   dtSfz_rhs = Gamz_rhs - reta*dtSfz
@@ -913,7 +913,7 @@
                        dRdx,dRdy,dRdz)
   reta = gupxx * dtSfx_rhs * dtSfx_rhs + gupyy * dtSfy_rhs * dtSfy_rhs + gupzz * dtSfz_rhs * dtSfz_rhs + &
        TWO * (gupxy * dtSfx_rhs * dtSfy_rhs + gupxz * dtSfx_rhs * dtSfz_rhs + gupyz * dtSfy_rhs * dtSfz_rhs)
-  reta = 1.31d0/2*dsqrt(reta/chin1)/(1-chin1)**2
+  reta = 1.31e0/2*sqrt(reta/chin1)/(1-chin1)**2
   dtSfx_rhs = Gamx_rhs - reta*dtSfx
   dtSfy_rhs = Gamy_rhs - reta*dtSfy
   dtSfz_rhs = Gamz_rhs - reta*dtSfz
@@ -924,7 +924,7 @@
                        dRdx,dRdy,dRdz)
   reta = gupxx * dtSfx_rhs * dtSfx_rhs + gupyy * dtSfy_rhs * dtSfy_rhs + gupzz * dtSfz_rhs * dtSfz_rhs + &
        TWO * (gupxy * dtSfx_rhs * dtSfy_rhs + gupxz * dtSfx_rhs * dtSfz_rhs + gupyz * dtSfy_rhs * dtSfz_rhs)
-  reta = 1.31d0/2*dsqrt(reta/chin1)/(1-dsqrt(chin1))**2
+  reta = 1.31e0/2*sqrt(reta/chin1)/(1-sqrt(chin1))**2
   betax_rhs = FF*Gamx - reta*betax
   betay_rhs = FF*Gamy - reta*betay
   betaz_rhs = FF*Gamz - reta*betaz
@@ -939,7 +939,7 @@
                        dRdx,dRdy,dRdz)
   reta = gupxx * dtSfx_rhs * dtSfx_rhs + gupyy * dtSfy_rhs * dtSfy_rhs + gupzz * dtSfz_rhs * dtSfz_rhs + &
        TWO * (gupxy * dtSfx_rhs * dtSfy_rhs + gupxz * dtSfx_rhs * dtSfz_rhs + gupyz * dtSfy_rhs * dtSfz_rhs)
-  reta = 1.31d0/2*dsqrt(reta/chin1)/(1-chin1)**2
+  reta = 1.31e0/2*sqrt(reta/chin1)/(1-chin1)**2
   betax_rhs = FF*Gamx - reta*betax
   betay_rhs = FF*Gamy - reta*betay
   betaz_rhs = FF*Gamz - reta*betaz
@@ -950,11 +950,11 @@
 #elif (GAUGE == 6)
   if(BHN==2)then
    M = Mass(1)+Mass(2)
-   A = 2.d0/M
+   A = 2.e0/M
    w1 = 1.2d1
    w2 = w1
-   C1 = 1.d0/Mass(1) - A
-   C2 = 1.d0/Mass(2) - A
+   C1 = 1.e0/Mass(1) - A
+   C2 = 1.e0/Mass(2) - A
 
    do k=1,ex(3)
    do j=1,ex(2)
@@ -980,11 +980,11 @@
 #elif (GAUGE == 7)
   if(BHN==2)then
    M = Mass(1)+Mass(2)
-   A = 2.d0/M
+   A = 2.e0/M
    w1 = 1.2d1
    w2 = w1
-   C1 = 1.d0/Mass(1) - A
-   C2 = 1.d0/Mass(2) - A
+   C1 = 1.e0/Mass(1) - A
+   C2 = 1.e0/Mass(2) - A
 
    do k=1,ex(3)
    do j=1,ex(2)
@@ -993,7 +993,7 @@
           ((Porg(1)-Porg(4))**2+(Porg(2)-Porg(5))**2+(Porg(3)-Porg(6))**2)
      r2 = ((Porg(4)-X(i,j,k))**2+(Porg(5)-Y(i,j,k))**2+(Porg(6)-Z(i,j,k))**2)/ &
           ((Porg(1)-Porg(4))**2+(Porg(2)-Porg(5))**2+(Porg(3)-Porg(6))**2)
-     reta(i,j,k) = A + C1*dexp(-w1*r1) + C2*dexp(-w2*r2)
+     reta(i,j,k) = A + C1*exp(-w1*r1) + C2*exp(-w2*r2)
     enddo
     enddo
     enddo

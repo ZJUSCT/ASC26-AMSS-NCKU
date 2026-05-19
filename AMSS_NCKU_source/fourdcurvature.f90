@@ -22,25 +22,25 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3)
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK,rho
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK,rho
 ! physical Ricci tensor  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
 ! matter 
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: Sxx,Sxy,Sxz,Syy,Syz,Szz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out):: RR
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: Sxx,Sxy,Sxz,Syy,Syz,Szz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out):: RR
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz,chipn1
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
-  real*8, parameter :: ONE = 1.d0, TWO = 2.d0, THR = 3.d0, F8 = 8.d0, F2o3 = 2.d0/3.d0
-  real*8 :: PI
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz,chipn1
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, parameter :: ONE = 1.e0, TWO = 2.e0, THR = 3.e0, F8 = 8.e0, F2o3 = 2.e0/3.e0
+  real :: PI
 
-  PI = dacos(-ONE)
+  PI = acos(-ONE)
 
   gxx = dxx + ONE
   gyy = dyy + ONE

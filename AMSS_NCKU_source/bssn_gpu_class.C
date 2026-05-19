@@ -41,11 +41,11 @@ using namespace std;
 
 //================================================================================================
 
-bssn_class::bssn_class(double Couranti, double StartTimei, double TotalTimei, 
-                                             double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
+bssn_class::bssn_class(float Couranti, float StartTimei, float TotalTimei, 
+                                             float DumpTimei, float d2DumpTimei, float CheckTimei, float AnasTimei,
                                              int Symmetryi, int checkruni, char *checkfilenamei, 
-                                             double numepssi, double numepsbi, double numepshi,
-                                             int a_levi, int maxli, int decni, double maxrexi, double drexi) 
+                                             float numepssi, float numepsbi, float numepshi,
+                                             int a_levi, int maxli, int decni, float maxrexi, float drexi) 
                                              : Courant(Couranti), StartTime(StartTimei), TotalTime(TotalTimei), 
                                                  DumpTime(DumpTimei), d2DumpTime(d2DumpTimei), CheckTime(CheckTimei), AnasTime(AnasTimei),
                                                  Symmetry(Symmetryi), checkrun(checkruni), numepss(numepssi), numepsb(numepsbi), numepsh(numepshi),
@@ -330,7 +330,7 @@ bssn_class::bssn_class(double Couranti, double StartTimei, double TotalTimei,
 
     // specific properspeed for 1+log slice
     {
-        const double vl = sqrt(2);
+        const float vl = sqrt(2);
         trKo->setpropspeed(vl);
         trK0->setpropspeed(vl);
         trK->setpropspeed(vl);
@@ -545,7 +545,7 @@ void bssn_class::Initialize()
         GH->compose_cgh(nprocs);
     SH = 0;
 
-    double h = GH->PatL[0]->data->blb->data->getdX(0);
+    float h = GH->PatL[0]->data->blb->data->getdX(0);
     for (int i = 1; i < dim; i++)
         h = Mymin(h, GH->PatL[0]->data->blb->data->getdX(i));
     dT = Courant * h;
@@ -810,7 +810,7 @@ void bssn_class::Setup_Initial_Data_Lousto()
         char filename[50];
         strcpy(filename, "input.par");
         int BH_NM;
-        double *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
+        float *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
         // read parameter from file
         {
             const int LEN = 256;
@@ -850,10 +850,10 @@ void bssn_class::Setup_Initial_Data_Lousto()
             inf.close();
         }
 
-        Porg_here = new double[3 * BH_NM];
-        Pmom_here = new double[3 * BH_NM];
-        Spin_here = new double[3 * BH_NM];
-        Mass_here = new double[BH_NM];
+        Porg_here = new float[3 * BH_NM];
+        Pmom_here = new float[3 * BH_NM];
+        Spin_here = new float[3 * BH_NM];
+        Mass_here = new float[BH_NM];
         // read parameter from file
         {
             const int LEN = 256;
@@ -974,7 +974,7 @@ void bssn_class::Setup_Initial_Data_Cao()
         char filename[50];
         strcpy(filename, "input.par");
         int BH_NM;
-        double *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
+        float *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
         // read parameter from file
         {
             const int LEN = 256;
@@ -1014,10 +1014,10 @@ void bssn_class::Setup_Initial_Data_Cao()
             inf.close();
         }
 
-        Porg_here = new double[3 * BH_NM];
-        Pmom_here = new double[3 * BH_NM];
-        Spin_here = new double[3 * BH_NM];
-        Mass_here = new double[BH_NM];
+        Porg_here = new float[3 * BH_NM];
+        Pmom_here = new float[3 * BH_NM];
+        Spin_here = new float[3 * BH_NM];
+        Mass_here = new float[BH_NM];
         // read parameter from file
         {
             const int LEN = 256;
@@ -1197,11 +1197,11 @@ void bssn_class::Setup_KerrSchild()
 //|----------------------------------------------------------------------------
 //  read ASCII file with the style of Pablo
 //|----------------------------------------------------------------------------
-bool bssn_class::read_Pablo_file(int *ext, double *datain, char *filename)
+bool bssn_class::read_Pablo_file(int *ext, float *datain, char *filename)
 {
     int nx = ext[0], ny = ext[1], nz = ext[2];
     int i, j, k;
-    double x, y, z;
+    float x, y, z;
     //|--->open in put file
     ifstream infile;
     infile.open(filename);
@@ -1235,16 +1235,16 @@ bool bssn_class::read_Pablo_file(int *ext, double *datain, char *filename)
 //|----------------------------------------------------------------------------
 //  write ASCII file with the style of Pablo
 //|----------------------------------------------------------------------------
-void bssn_class::write_Pablo_file(int *ext, double xmin, double xmax, double ymin, double ymax, double zmin, double zmax,
+void bssn_class::write_Pablo_file(int *ext, float xmin, float xmax, float ymin, float ymax, float zmin, float zmax,
                                                                     char *filename)
 {
     int nx = ext[0], ny = ext[1], nz = ext[2];
     int i, j, k;
-    double *X, *Y, *Z;
-    X = new double[nx];
-    Y = new double[ny];
-    Z = new double[nz];
-    double dX, dY, dZ;
+    float *X, *Y, *Z;
+    X = new float[nx];
+    Y = new float[ny];
+    Z = new float[nz];
+    float dX, dY, dZ;
 
     dX = (xmax - xmin) / nx;
     for (i = 0; i < nx; i++)
@@ -1303,7 +1303,7 @@ void bssn_class::Read_Ansorg()
         char filename[50];
         strcpy(filename, "input.par");
         int BH_NM;
-        double *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
+        float *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
         // read parameter from file
         {
             const int LEN = 256;
@@ -1343,10 +1343,10 @@ void bssn_class::Read_Ansorg()
             inf.close();
         }
 
-        Porg_here = new double[3 * BH_NM];
-        Pmom_here = new double[3 * BH_NM];
-        Spin_here = new double[3 * BH_NM];
-        Mass_here = new double[BH_NM];
+        Porg_here = new float[3 * BH_NM];
+        Pmom_here = new float[3 * BH_NM];
+        Spin_here = new float[3 * BH_NM];
+        Mass_here = new float[BH_NM];
         // read parameter from file
         {
             const int LEN = 256;
@@ -1489,11 +1489,11 @@ void bssn_class::move_to_cpu() {
 void bssn_class::Evolve(int Steps)
 {
 
-    double prev_clock, curr_clock = MPI_Wtime();
-    double LastDump = 0.0, LastCheck = 0.0, Last2dDump = 0.0;
+    float prev_clock, curr_clock = MPI_Wtime();
+    float LastDump = 0.0, LastCheck = 0.0, Last2dDump = 0.0;
     LastAnas = 0;
 
-    double beg_time;
+    float beg_time;
     beg_time = MPI_Wtime();
     use_gpu = 1;
     // if (myrank % 2 == 1)
@@ -1506,7 +1506,7 @@ void bssn_class::Evolve(int Steps)
     if (checkrun)
         CheckPoint->read_bssn(LastDump, Last2dDump, LastAnas);
 
-    double dT_mon = dT * pow(0.5, Mymax(0, trfls));
+    float dT_mon = dT * pow(0.5, Mymax(0, trfls));
     perf bssn_perf;
     size_t current_min, current_avg, current_max, peak_min, peak_avg, peak_max;
 
@@ -1565,7 +1565,7 @@ void bssn_class::Evolve(int Steps)
             curr_clock = MPI_Wtime();// clock();
             cout << "Timestep # " << ncount << ": integrating to time: " << PhysTime << endl;
             cout << "used " << curr_clock - prev_clock << " seconds!" << endl;
-            // cout << "used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+            // cout << "used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds!" << endl;
         }
 
         if (PhysTime >= TotalTime)
@@ -1576,12 +1576,12 @@ void bssn_class::Evolve(int Steps)
         if (myrank == 0)
             printf("Memory usage: current %0.4lg/%0.4lg/%0.4lgMB, "
                          "peak %0.4lg/%0.4lg/%0.4lgMB\n",
-                         (double)current_min / (1024.0 * 1024.0),
-                         (double)current_avg / (1024.0 * 1024.0),
-                         (double)current_max / (1024.0 * 1024.0),
-                         (double)peak_min / (1024.0 * 1024.0),
-                         (double)peak_avg / (1024.0 * 1024.0),
-                         (double)peak_max / (1024.0 * 1024.0));
+                         (float)current_min / (1024.0 * 1024.0),
+                         (float)current_avg / (1024.0 * 1024.0),
+                         (float)current_max / (1024.0 * 1024.0),
+                         (float)peak_min / (1024.0 * 1024.0),
+                         (float)peak_avg / (1024.0 * 1024.0),
+                         (float)peak_max / (1024.0 * 1024.0));
 
         if (LastCheck >= CheckTime) {
             LastCheck = 0;
@@ -1605,7 +1605,7 @@ void bssn_class::Evolve(int Steps)
 
 void bssn_class::RecursiveStep(int lev)
 {
-    double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+    float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
     int NoIterations = 1, YN;
     if (lev <= trfls)
@@ -1653,7 +1653,7 @@ void bssn_class::Step(int lev, int YN)
 {
     setpbh(BH_num, Porg0, Mass, BH_num_input);
 
-    double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+    float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
 // new code 2013-2-15, zjcao
     // for black hole position
@@ -1695,10 +1695,10 @@ void bssn_class::Step(int lev, int YN)
     }
 
     bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-    double ndeps = numepss;
+    float ndeps = numepss;
     if (lev < GH->movls)
         ndeps = numepsb;
-    double TRK4 = PhysTime;
+    float TRK4 = PhysTime;
     int iter_count = 0; // count RK4 substeps
     int pre = 0, cor = 1;
     int ERROR = 0;
@@ -2205,7 +2205,7 @@ void bssn_class::RestrictProlong_aux(int lev, int YN, bool BB,
 
 void bssn_class::RestrictProlong(int lev, int YN, bool BB)
 {
-    double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+    float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
     // we assume  for fine
     // SynchList_cor 1   -----------
     //
@@ -2446,21 +2446,21 @@ void bssn_class::Setup_Black_Hole_position()
     }
     // set up the data for black holes
     // these arrays will be deleted when bssn_class is deleted
-    Pmom = new double[3 * BH_num];
-    Spin = new double[3 * BH_num];
-    Mass = new double[BH_num];
-    Porg0 = new double *[BH_num];
-    Porgbr = new double *[BH_num];
-    Porg = new double *[BH_num];
-    Porg1 = new double *[BH_num];
-    Porg_rhs = new double *[BH_num];
+    Pmom = new float[3 * BH_num];
+    Spin = new float[3 * BH_num];
+    Mass = new float[BH_num];
+    Porg0 = new float *[BH_num];
+    Porgbr = new float *[BH_num];
+    Porg = new float *[BH_num];
+    Porg1 = new float *[BH_num];
+    Porg_rhs = new float *[BH_num];
     for (int i = 0; i < BH_num; i++)
     {
-        Porg0[i] = new double[3];
-        Porgbr[i] = new double[3];
-        Porg[i] = new double[3];
-        Porg1[i] = new double[3];
-        Porg_rhs[i] = new double[3];
+        Porg0[i] = new float[3];
+        Porgbr[i] = new float[3];
+        Porg[i] = new float[3];
+        Porg1[i] = new float[3];
+        Porg_rhs[i] = new float[3];
     }
     // read parameter from file
     {
@@ -2551,7 +2551,7 @@ void bssn_class::Setup_Black_Hole_position()
     int maxl = 1;
     int levels;
     int *grids;
-    double bbox[6];
+    float bbox[6];
     // read parameter from file
     {
         const int LEN = 256;
@@ -2647,10 +2647,10 @@ void bssn_class::Setup_Black_Hole_position()
         {
             maxl = BH_numc;
             int bhi;
-            double *tmp;
+            float *tmp;
 
             tmp = Pmom;
-            Pmom = new double[3 * maxl];
+            Pmom = new float[3 * maxl];
             bhi = 0;
             for (int i = 0; i < BH_num; i++)
                 if (Porg0[i])
@@ -2662,7 +2662,7 @@ void bssn_class::Setup_Black_Hole_position()
             delete[] tmp;
 
             tmp = Spin;
-            Spin = new double[3 * maxl];
+            Spin = new float[3 * maxl];
             bhi = 0;
             for (int i = 0; i < BH_num; i++)
                 if (Porg0[i])
@@ -2674,7 +2674,7 @@ void bssn_class::Setup_Black_Hole_position()
             delete[] tmp;
 
             tmp = Mass;
-            Mass = new double[3 * maxl];
+            Mass = new float[3 * maxl];
             bhi = 0;
             for (int i = 0; i < BH_num; i++)
                 if (Porg0[i])
@@ -2684,9 +2684,9 @@ void bssn_class::Setup_Black_Hole_position()
                 }
             delete[] tmp;
 
-            double **ttmp;
+            float **ttmp;
             ttmp = Porg0;
-            Porg0 = new double *[maxl];
+            Porg0 = new float *[maxl];
             bhi = 0;
             for (int i = 0; i < BH_num; i++)
                 if (ttmp[i])
@@ -2710,17 +2710,17 @@ void bssn_class::Setup_Black_Hole_position()
 
             BH_num = maxl;
 
-            Porgbr = new double *[BH_num];
-            Porg = new double *[BH_num];
-            Porg1 = new double *[BH_num];
-            Porg_rhs = new double *[BH_num];
+            Porgbr = new float *[BH_num];
+            Porg = new float *[BH_num];
+            Porg1 = new float *[BH_num];
+            Porg_rhs = new float *[BH_num];
 
             for (int i = 0; i < BH_num; i++)
             {
-                Porgbr[i] = new double[3];
-                Porg[i] = new double[3];
-                Porg1[i] = new double[3];
-                Porg_rhs[i] = new double[3];
+                Porgbr[i] = new float[3];
+                Porg[i] = new float[3];
+                Porg1[i] = new float[3];
+                Porg_rhs[i] = new float[3];
             }
         }
     }
@@ -2743,22 +2743,22 @@ void bssn_class::Setup_Black_Hole_position()
 //================================================================================================
 
 // new code considering diferent levels for different black hole
-void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, var *fory, var *forz, int ilev) {
+void bssn_class::compute_Porg_rhs(float **BH_PS, float **BH_RHS, var *forx, var *fory, var *forz, int ilev) {
     const int InList = 3;
 
     MyList<var> *DG_List = new MyList<var>(forx);
     DG_List->insert(fory);
     DG_List->insert(forz);
 
-    double *d_pox[3];
+    float *d_pox[3];
     for (int i = 0; i < 3; i++) {
-        d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(1);
+        d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(1);
     }
-    double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(InList);
-    double h_shellf[3] = {0.0, 0.0, 0.0};
+    float *d_shellf = GPUManager::getInstance().allocate_device_memory<float>(InList);
+    float h_shellf[3] = {0.0, 0.0, 0.0};
 
     for (int n = 0; n < BH_num; n++) {
-        double h_pox[3] = { BH_PS[n][0], BH_PS[n][1], BH_PS[n][2] };
+        float h_pox[3] = { BH_PS[n][0], BH_PS[n][1], BH_PS[n][2] };
         
         GPUManager::getInstance().sync_to_gpu(&h_pox[0], d_pox[0], 1);
         GPUManager::getInstance().sync_to_gpu(&h_pox[1], d_pox[1], 1);
@@ -2794,7 +2794,7 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
     // 清理资源
     DG_List->clearList();
 }
-// void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, var *fory, var *forz, int ilev)
+// void bssn_class::compute_Porg_rhs(float **BH_PS, float **BH_RHS, var *forx, var *fory, var *forz, int ilev)
 // {
 //     const int InList = 3;
 
@@ -2802,12 +2802,12 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
 //     DG_List->insert(fory);
 //     DG_List->insert(forz);
 
-//     double *x1, *y1, *z1;
-//     double *shellf;
-//     shellf = new double[3];
-//     double *pox[3];
+//     float *x1, *y1, *z1;
+//     float *shellf;
+//     shellf = new float[3];
+//     float *pox[3];
 //     for (int i = 0; i < 3; i++)
-//         pox[i] = new double[1];
+//         pox[i] = new float[1];
 
 //     for (int n = 0; n < BH_num; n++)
 //     {
@@ -2853,20 +2853,20 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
 
 //================================================================================================
 
-void bssn_class::AnalysisStuff(int lev, double dT_lev) {
+void bssn_class::AnalysisStuff(int lev, float dT_lev) {
     LastAnas += dT_lev;
 
     if (LastAnas >= AnasTime) {
         Compute_Psi4(lev);
-        double *RP, *IP, *RoutMAP;
+        float *RP, *IP, *RoutMAP;
         int NN = 0;
         for (int pl = 2; pl < maxl + 1; pl++)
             for (int pm = -pl; pm < pl + 1; pm++)
                 NN++;
-        RP = new double[NN];
-        IP = new double[NN];
-        RoutMAP = new double[7];
-        double Rex = maxrex;
+        RP = new float[NN];
+        IP = new float[NN];
+        RoutMAP = new float[7];
+        float Rex = maxrex;
         for (int i = 0; i < decn; i++) {
             Waveshell->gpu_surf_Wave(Rex, lev, GH, Rpsi4, Ipsi4, 2, maxl, NN, RP, IP, ErrorMonitor);
             Waveshell->gpu_surf_MassPAng(
@@ -2889,8 +2889,8 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev) {
 
         // black hole's position
         {
-            double *pox;
-            pox = new double[dim * BH_num];
+            float *pox;
+            pox = new float[dim * BH_num];
             for (int bhi = 0; bhi < BH_num; bhi++)
                 for (int i = 0; i < dim; i++)
                     pox[dim * bhi + i] = Porg0[bhi][i];
@@ -2925,8 +2925,8 @@ void bssn_class::Constraint_Out()
             // make sure the data consistent for higher levels
             if (lev > 0) // if the constrait quantities can be reused from the step rhs calculation
             {
-                double TRK4 = PhysTime;
-                double ndeps = numepsb;
+                float TRK4 = PhysTime;
+                float ndeps = numepsb;
                 int pre = 0;
                 MyList<Patch> *Pp = GH->PatL[lev];
                 while (Pp)
@@ -3002,7 +3002,7 @@ void bssn_class::Constraint_Out()
             Parallel::Sync_GPU(GH->PatL[lev], ConstraintList, Symmetry);
         }
 
-        double ConV[7];
+        float ConV[7];
         for (int levi = 0; levi < GH->levels; levi++)
         {
             ConV[0] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_Ham);
@@ -3034,8 +3034,8 @@ void bssn_class::Constraint_Out()
 //             // make sure the data consistent for higher levels
 //             if (lev > 0) // if the constrait quantities can be reused from the step rhs calculation
 //             {
-//                 double TRK4 = PhysTime;
-//                 double ndeps = numepsb;
+//                 float TRK4 = PhysTime;
+//                 float ndeps = numepsb;
 //                 int pre = 0;
 //                 MyList<Patch> *Pp = GH->PatL[lev];
 //                 while (Pp)
@@ -3100,7 +3100,7 @@ void bssn_class::Constraint_Out()
 //             Parallel::Sync(GH->PatL[lev], ConstraintList, Symmetry);
 //         }
 
-//         double ConV[7];
+//         float ConV[7];
 //         for (int levi = 0; levi < GH->levels; levi++)
 //         {
 //             ConV[0] = Parallel::L2Norm(GH->PatL[levi]->data, Cons_Ham);
@@ -3144,8 +3144,8 @@ void bssn_class::Interp_Constraint(bool infg)
             // make sure the data consistent for higher levels
             if (lev > 0) // if the constrait quantities can be reused from the step rhs calculation
             {
-                double TRK4 = PhysTime;
-                double ndeps = numepsb;
+                float TRK4 = PhysTime;
+                float ndeps = numepsb;
                 int pre = 0;
                 MyList<Patch> *Pp = GH->PatL[lev];
                 while (Pp)
@@ -3224,13 +3224,13 @@ void bssn_class::Interp_Constraint(bool infg)
     //    interpolate
     // 1. 准备插值点坐标
     int ordn = 2 * ghost_width;
-    double *x1, *y1, *z1;
+    float *x1, *y1, *z1;
     const int n = 1000;
-    double lmax, lmin, dd;
+    float lmax, lmin, dd;
     lmin = 0;
     lmax = GH->bbox[0][0][4];
     dd = (lmax - lmin) / n;
-    x1 = new double[n]; y1 = new double[n]; z1 = new double[n];
+    x1 = new float[n]; y1 = new float[n]; z1 = new float[n];
     for (int i = 0; i < n; i++)
     {
         x1[i] = 0;
@@ -3242,15 +3242,15 @@ void bssn_class::Interp_Constraint(bool infg)
     MyList<var> *varl = ConstraintList;
     while (varl) { InList++; varl = varl->next; }
 
-    double *d_x1, *d_y1, *d_z1, *d_shellf;
-    d_x1 = GPUManager::getInstance().allocate_device_memory<double>(n);
-    d_y1 = GPUManager::getInstance().allocate_device_memory<double>(n);
-    d_z1 = GPUManager::getInstance().allocate_device_memory<double>(n);
+    float *d_x1, *d_y1, *d_z1, *d_shellf;
+    d_x1 = GPUManager::getInstance().allocate_device_memory<float>(n);
+    d_y1 = GPUManager::getInstance().allocate_device_memory<float>(n);
+    d_z1 = GPUManager::getInstance().allocate_device_memory<float>(n);
     GPUManager::getInstance().sync_to_gpu(x1, d_x1, n);
     GPUManager::getInstance().sync_to_gpu(y1, d_y1, n);
     GPUManager::getInstance().sync_to_gpu(z1, d_z1, n);
 
-    d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n * InList);
+    d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n * InList);
 
     // ==========================================
     // 2. 核心修正：CPU 上执行全局几何归属判定
@@ -3260,7 +3260,7 @@ void bssn_class::Interp_Constraint(bool infg)
     for(int i = 0; i < n; i++) assigned_bp[i] = nullptr;
 
     for (int i = 0; i < n; i++) {
-        double XX[3] = {x1[i], y1[i], z1[i]};
+        float XX[3] = {x1[i], y1[i], z1[i]};
         bool found = false;
         
         // 严格按照 CPU 从细到粗的逻辑进行优先级判定
@@ -3268,7 +3268,7 @@ void bssn_class::Interp_Constraint(bool infg)
             MyList<Patch> *Pp = GH->PatL[lev];
             while (Pp && !found) {
                 int pdim = dim; // 通常是3
-                double DH[3];
+                float DH[3];
                 for(int d = 0; d < pdim; d++) DH[d] = Pp->data->getdX(d);
                 
                 // 判断是否在 Patch 的 Bounding Box 内
@@ -3286,9 +3286,9 @@ void bssn_class::Interp_Constraint(bool infg)
                         Block *BP = Bp->data;
                         bool in_block = true;
                         for (int d = 0; d < pdim; d++) {
-                            double llb = (feq(BP->bbox[d], Pp->data->bbox[d], DH[d] / 2)) ? 
+                            float llb = (feq(BP->bbox[d], Pp->data->bbox[d], DH[d] / 2)) ? 
                                     BP->bbox[d] + Pp->data->lli[d] * DH[d] : BP->bbox[d] + ghost_width * DH[d];
-                            double uub = (feq(BP->bbox[pdim + d], Pp->data->bbox[pdim + d], DH[d] / 2)) ? 
+                            float uub = (feq(BP->bbox[pdim + d], Pp->data->bbox[pdim + d], DH[d] / 2)) ? 
                                     BP->bbox[pdim + d] - Pp->data->uui[d] * DH[d] : BP->bbox[pdim + d] - ghost_width * DH[d];
                             
                             if (XX[d] - llb < -DH[d] / 2 || XX[d] - uub > DH[d] / 2) {
@@ -3364,18 +3364,18 @@ void bssn_class::Interp_Constraint(bool infg)
     // 5. 规约与同步
 #if MPI_CUDA_AWARE
     // 使用 MPI_IN_PLACE 在显存上就地规约
-    MPI_Allreduce(MPI_IN_PLACE, d_shellf, n * InList, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_shellf, n * InList, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     
     // 规约完毕后，仅分配一个 CPU 数组拉回结果用于写文件
-    double *global_shellf = new double[n * InList];
+    float *global_shellf = new float[n * InList];
     GPUManager::getInstance().sync_to_cpu(global_shellf, d_shellf, n * InList);
 #else
     // 传统 MPI 回退逻辑
-    double *shellf = new double[n * InList];
+    float *shellf = new float[n * InList];
     GPUManager::getInstance().sync_to_cpu(shellf, d_shellf, n * InList);
     
-    double *global_shellf = new double[n * InList];
-    MPI_Allreduce(shellf, global_shellf, n * InList, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    float *global_shellf = new float[n * InList];
+    MPI_Allreduce(shellf, global_shellf, n * InList, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     delete[] shellf;
 #endif
 
@@ -3400,10 +3400,10 @@ void bssn_class::Interp_Constraint(bool infg)
         outfile.close();
     }
 
-    GPUManager::getInstance().free_device_memory(d_x1, n * sizeof(double));
-    GPUManager::getInstance().free_device_memory(d_y1, n * sizeof(double));
-    GPUManager::getInstance().free_device_memory(d_z1, n * sizeof(double));
-    GPUManager::getInstance().free_device_memory(d_shellf, n * InList * sizeof(double));
+    GPUManager::getInstance().free_device_memory(d_x1, n * sizeof(float));
+    GPUManager::getInstance().free_device_memory(d_y1, n * sizeof(float));
+    GPUManager::getInstance().free_device_memory(d_z1, n * sizeof(float));
+    GPUManager::getInstance().free_device_memory(d_shellf, n * InList * sizeof(float));
     delete[] global_shellf;
     delete[] x1; delete[] y1; delete[] z1;
 }
@@ -3420,8 +3420,8 @@ void bssn_class::Interp_Constraint(bool infg)
 
 void bssn_class::Compute_Constraint()
 {
-    double TRK4 = PhysTime;
-    double ndeps = numepsb;
+    float TRK4 = PhysTime;
+    float ndeps = numepsb;
     int pre = 0;
     int lev;
 
@@ -3515,7 +3515,7 @@ void bssn_class::testRestrict()
 {
     MyList<var> *DG_List = new MyList<var>(phi0);
     int lev = 0;
-    double ZEO = 0, ONE = 1;
+    float ZEO = 0, ONE = 1;
     MyList<Patch> *Pp = GH->PatL[lev];
     while (Pp)
     {
@@ -3573,7 +3573,7 @@ void bssn_class::testOutBd()
 {
     MyList<var> *DG_List = new MyList<var>(phi0);
     int lev = 1;
-    double ZEO = 0, ONE = 1;
+    float ZEO = 0, ONE = 1;
     MyList<Patch> *Pp = GH->PatL[lev];
     while (Pp)
     {

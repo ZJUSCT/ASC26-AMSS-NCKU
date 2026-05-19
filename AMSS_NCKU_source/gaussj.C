@@ -22,9 +22,9 @@ containing the right-hand side vectors. On output a is
 replaced by its matrix inverse, and b is replaced by the
 corresponding set of solution vectors */
 
-int gaussj(double *a, double *b, int n)
+int gaussj(float *a, float *b, int n)
 {
-  double swap;
+  float swap;
 
   int *indxc, *indxr, *ipiv;
   indxc = new int[n];
@@ -32,7 +32,7 @@ int gaussj(double *a, double *b, int n)
   ipiv = new int[n];
 
   int i, icol, irow, j, k, l, ll;
-  double big, dum, pivinv, temp;
+  float big, dum, pivinv, temp;
 
   for (j = 0; j < n; j++)
     ipiv[j] = 0;
@@ -132,9 +132,9 @@ int gaussj(double *a, double *b, int n)
 /*
 int main()
 {
-  double *A,*b;
-  A=new double[9];
-  b=new double[3];
+  float *A,*b;
+  A=new float[9];
+  b=new float[3];
 
   A[0]=0.5; A[1]=1.0/3; A[2]=1;
   A[3]=1;   A[4]=5.0/3; A[5]=3;

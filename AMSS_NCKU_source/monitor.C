@@ -134,7 +134,7 @@ monitor::~monitor()
   if (I_Print)
     outfile.close();
 }
-void monitor::writefile(double time, int NN, double *DDAT)
+void monitor::writefile(float time, int NN, float *DDAT)
 {
   if (I_Print)
   {
@@ -148,7 +148,7 @@ void monitor::writefile(double time, int NN, double *DDAT)
     flush(outfile);
   }
 }
-void monitor::writefile(double time, int NN, double *DDAT1, double *DDAT2)
+void monitor::writefile(float time, int NN, float *DDAT1, float *DDAT2)
 {
   if (I_Print)
   {

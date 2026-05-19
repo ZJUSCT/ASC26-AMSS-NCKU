@@ -12,17 +12,17 @@
 !~~~~~~> Input parameters:
 
   integer,                              intent(in)    :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: dxx,dyy,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: gxy,gxz,gyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Axx,Axy,Axz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: dxx,dyy,dzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: gxy,gxz,gyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Axx,Axy,Axz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Ayy,Ayz,Azz
 
 !~~~~~~~> Local variable:
   
-  real*8, dimension(ex(1),ex(2),ex(3)) :: trA,detg
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
-  real*8, parameter :: F1o3 = 1.D0 / 3.D0, ONE = 1.D0, TWO = 2.D0
+  real, dimension(ex(1),ex(2),ex(3)) :: trA,detg
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz 
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
+  real, parameter :: F1o3 = 1.e0 / 3.e0, ONE = 1.e0, TWO = 2.e0
 
 !~~~~~~>
 
@@ -76,17 +76,17 @@
 !~~~~~~> Input parameters:
 
   integer,                              intent(in)    :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: dxx,dyy,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: gxy,gxz,gyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Axx,Axy,Axz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: dxx,dyy,dzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: gxy,gxz,gyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Axx,Axy,Axz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Ayy,Ayz,Azz
 
 !~~~~~~~> Local variable:
   
-  real*8, dimension(ex(1),ex(2),ex(3)) :: trA
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
-  real*8, parameter :: F1o3 = 1.D0 / 3.D0, ONE = 1.D0, TWO = 2.D0
+  real, dimension(ex(1),ex(2),ex(3)) :: trA
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz 
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
+  real, parameter :: F1o3 = 1.e0 / 3.e0, ONE = 1.e0, TWO = 2.e0
 
 !~~~~~~>
 
@@ -142,17 +142,17 @@
 !~~~~~~> Input parameters:
 
   integer,                              intent(in)    :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: dxx,dyy,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: gxy,gxz,gyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Axx,Axy,Axz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: dxx,dyy,dzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: gxy,gxz,gyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Axx,Axy,Axz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: Ayy,Ayz,Azz
 
 !~~~~~~~> Local variable:
   
-  real*8, dimension(ex(1),ex(2),ex(3)) :: trA
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: aux,detginv
-  real*8, parameter :: oot = 1.D0 / 3.D0, ONE = 1.D0, TWO = 2.D0
+  real, dimension(ex(1),ex(2),ex(3)) :: trA
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz 
+  real, dimension(ex(1),ex(2),ex(3)) :: aux,detginv
+  real, parameter :: oot = 1.e0 / 3.e0, ONE = 1.e0, TWO = 2.e0
 
 !~~~~~~>
 
@@ -160,7 +160,7 @@
   gyy = dyy + ONE
   gzz = dzz + ONE
 ! for g
-aux = (2.d0*gxy*gxz*gyz + gxx*gyy*gzz &
+aux = (2.e0*gxy*gxz*gyz + gxx*gyy*gzz &
     - gzz*gxy**2 - gyy*gxz**2 - gxx*gyz**2)**(-oot)
 
   gxx = gxx * aux
@@ -175,11 +175,11 @@ aux = (2.d0*gxy*gxz*gyz + gxx*gyy*gzz &
   dzz = gzz - ONE
 ! for A  
 
-detginv = 1/(2.d0*gxy*gxz*gyz + gxx*gyy*gzz &
+detginv = 1/(2.e0*gxy*gxz*gyz + gxx*gyy*gzz &
     - gzz*gxy**2 - gyy*gxz**2 - gxx*gyz**2)
 
-trA = detginv*(-2.d0*Ayz*gxx*gyz + Axx*gyy*gzz + &
-    gxx*(Azz*gyy + Ayy*gzz) + 2.d0*(gxz*(Ayz*gxy - Axz*gyy + &
+trA = detginv*(-2.e0*Ayz*gxx*gyz + Axx*gyy*gzz + &
+    gxx*(Azz*gyy + Ayy*gzz) + 2.e0*(gxz*(Ayz*gxy - Axz*gyy + &
     Axy*gyz) + gxy*(Axz*gyz - Axy*gzz)) - Azz*gxy**2 - Ayy*gxz**2 - &
     Axx*gyz**2)
 

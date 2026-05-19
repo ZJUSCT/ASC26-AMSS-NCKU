@@ -21,10 +21,10 @@ namespace Parallel
 {
   struct pointstru_bam
   {
-    double pox[dim]; // cordinate
+    float pox[dim]; // cordinate
     Block *Bgs;      // interplate from
     Block *Bgd;      // interplate for
-    double *coef;    // interpolation coefficients
+    float *coef;    // interpolation coefficients
     int sind[dim];   // interpolation starting array index
   };
   void destroypsuList_bam(MyList<pointstru_bam> *ct);
@@ -47,7 +47,7 @@ namespace Parallel
   void intertransfer(MyList<Parallel::pointstru_bam> *&sul,
                      MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /*target */,
                      int Symmetry);
-  int interdata_packer(double *data, MyList<Parallel::pointstru_bam> *sul, int myrank, int node, int dir,
+  int interdata_packer(float *data, MyList<Parallel::pointstru_bam> *sul, int myrank, int node, int dir,
                        MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry);
 }
 #endif /*PARALLEL_BAM_H */

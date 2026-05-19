@@ -15,10 +15,10 @@
 extern "C"
 {
 	void f_ilucg(const int &N,
-				 const int *IA, const int *JA, const double *A,
-				 const double *B, double *X,
-				 int *ITEMP, double *RTEMP,
-				 const double &EPS, const int &ITER, int &ISTATUS);
+				 const int *IA, const int *JA, const float *A,
+				 const float *B, float *X,
+				 int *ITEMP, float *RTEMP,
+				 const float &EPS, const int &ITER, int &ISTATUS);
 }
 
 #endif /* ILUCG_H */

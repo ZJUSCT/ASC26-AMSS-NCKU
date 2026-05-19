@@ -11,51 +11,51 @@
 //              2 = V raised to contravariant, order V->U->W
 template<int TETRAD>
 __device__ __forceinline__ void d_getnp4_point(
-    double X, double Y, double Z,
-    double chi, double trK,
-    double dxx, double gxy, double gxz, double dyy, double gyz, double dzz,
-    double Axx, double Axy, double Axz, double Ayy, double Ayz, double Azz,
-    double chix, double chiy, double chiz,
-    double trKx, double trKy, double trKz,
-    double& Axxx, double& Axxy, double& Axxz,
-    double& Axyx, double& Axyy, double& Axyz,
-    double& Axzx, double& Axzy, double& Axzz,
-    double& Ayyx, double& Ayyy, double& Ayyz,
-    double& Ayzx, double& Ayzy, double& Ayzz,
-    double& Azzx, double& Azzy, double& Azzz,
-    double Gamxxx, double Gamxxy, double Gamxxz,
-    double Gamxyy, double Gamxyz, double Gamxzz,
-    double Gamyxx, double Gamyxy, double Gamyxz,
-    double Gamyyy, double Gamyyz, double Gamyzz,
-    double Gamzxx, double Gamzxy, double Gamzxz,
-    double Gamzyy, double Gamzyz, double Gamzzz,
-    double Rxx, double Rxy, double Rxz,
-    double Ryy, double Ryz, double Rzz,
-    double& Rpsi4, double& Ipsi4
+    float X, float Y, float Z,
+    float chi, float trK,
+    float dxx, float gxy, float gxz, float dyy, float gyz, float dzz,
+    float Axx, float Axy, float Axz, float Ayy, float Ayz, float Azz,
+    float chix, float chiy, float chiz,
+    float trKx, float trKy, float trKz,
+    float& Axxx, float& Axxy, float& Axxz,
+    float& Axyx, float& Axyy, float& Axyz,
+    float& Axzx, float& Axzy, float& Axzz,
+    float& Ayyx, float& Ayyy, float& Ayyz,
+    float& Ayzx, float& Ayzy, float& Ayzz,
+    float& Azzx, float& Azzy, float& Azzz,
+    float Gamxxx, float Gamxxy, float Gamxxz,
+    float Gamxyy, float Gamxyz, float Gamxzz,
+    float Gamyxx, float Gamyxy, float Gamyxz,
+    float Gamyyy, float Gamyyz, float Gamyzz,
+    float Gamzxx, float Gamzxy, float Gamzxz,
+    float Gamzyy, float Gamzyz, float Gamzzz,
+    float Rxx, float Rxy, float Rxz,
+    float Ryy, float Ryz, float Rzz,
+    float& Rpsi4, float& Ipsi4
 ) {
-    const double ZEO = 0.0;
-    const double ONE = 1.0;
-    const double TWO = 2.0;
-    const double F1o3 = 1.0 / 3.0;
-    const double TINYRR = 1e-14;
+    const float ZEO = 0.0;
+    const float ONE = 1.0;
+    const float TWO = 2.0;
+    const float F1o3 = 1.0 / 3.0;
+    const float TINYRR = 1e-14;
 
-    double gxx = dxx + ONE;
-    double gyy = dyy + ONE;
-    double gzz = dzz + ONE;
-    double chipn1 = chi + ONE;
+    float gxx = dxx + ONE;
+    float gyy = dyy + ONE;
+    float gzz = dzz + ONE;
+    float chipn1 = chi + ONE;
 
     // Invert metric
-    double gupzz = gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz
+    float gupzz = gxx * gyy * gzz + gxy * gyz * gxz + gxz * gxy * gyz
                  - gxz * gyy * gxz - gxy * gxy * gzz - gxx * gyz * gyz;
-    double gupxx =  (gyy * gzz - gyz * gyz) / gupzz;
-    double gupxy = -(gxy * gzz - gyz * gxz) / gupzz;
-    double gupxz =  (gxy * gyz - gyy * gxz) / gupzz;
-    double gupyy =  (gxx * gzz - gxz * gxz) / gupzz;
-    double gupyz = -(gxx * gyz - gxy * gxz) / gupzz;
-    double gupzz_ = (gxx * gyy - gxy * gxy) / gupzz;
+    float gupxx =  (gyy * gzz - gyz * gyz) / gupzz;
+    float gupxy = -(gxy * gzz - gyz * gxz) / gupzz;
+    float gupxz =  (gxy * gyz - gyy * gxz) / gupzz;
+    float gupyy =  (gxx * gzz - gxz * gxz) / gupzz;
+    float gupyz = -(gxx * gyz - gxy * gxz) / gupzz;
+    float gupzz_ = (gxx * gyy - gxy * gxy) / gupzz;
 
     // Initialize tetrad vectors
-    double vx, vy, vz, ux, uy, uz, wx, wy, wz;
+    float vx, vy, vz, ux, uy, uz, wx, wy, wz;
 
     if (fabs(X) < TINYRR && fabs(Y) < TINYRR && fabs(Z) < TINYRR) {
         vx = TINYRR; vy = TINYRR; vz = TINYRR;
@@ -71,11 +71,11 @@ __device__ __forceinline__ void d_getnp4_point(
         wx = X * Z; wy = Y * Z; wz = -(X * X + Y * Y);
     }
 
-    double f = ONE / chipn1;
+    float f = ONE / chipn1;
 
     // Gram-Schmidt orthogonalization
     if constexpr (TETRAD == 2) {
-        double fxt = vx, fyt = vy, fzt = vz;
+        float fxt = vx, fyt = vy, fzt = vz;
         vx = gupxx * fxt + gupxy * fyt + gupxz * fzt;
         vy = gupxy * fxt + gupyy * fyt + gupyz * fzt;
         vz = gupxz * fxt + gupyz * fyt + gupzz_ * fzt;
@@ -83,7 +83,7 @@ __device__ __forceinline__ void d_getnp4_point(
 
     if constexpr (TETRAD == 1) {
         // W first
-        double temp;
+        float temp;
         temp = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz + (gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO;
         temp = sqrt(temp*f);
         wx /= temp; wy /= temp; wz /= temp;
@@ -116,7 +116,7 @@ __device__ __forceinline__ void d_getnp4_point(
 
     } else {
         // tetradtype == 0 or 2: V -> U -> W order
-        double temp;
+        float temp;
         temp = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz + (gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO;
         temp = sqrt(temp*f);
         vx /= temp; vy /= temp; vz /= temp;
@@ -169,37 +169,37 @@ __device__ __forceinline__ void d_getnp4_point(
     Ayzz = Ayzz - (Gamxzz*Axy + Gamyzz*Ayy + Gamzzz*Ayz + Gamxyz*Axz + Gamyyz*Ayz + Gamzyz*Azz) - chiz/chipn1*Ayz + F1o3*gyz*trKz;
 
     // Symmetrize B_ij
-    double Bxx = (vy*(Axxy - Axyx) + vz*(Axxz - Axzx)) * f;
-    double Byy = (vx*(Ayyx - Axyy) + vz*(Ayyz - Ayzy)) * f;
-    double Bzz = (vx*(Azzx - Axzz) + vy*(Azzy - Ayzz)) * f;
-    double Bxy = (vx*(Axyx - (Axxy+Axyx)/TWO) + vy*(Axyy-Ayyx)/TWO + vz*(Axyz - (Axzy+Ayzx)/TWO)) * f;
-    double Bxz = (vx*(Axzx - (Axxz+Axzx)/TWO) + vy*(Axzy - (Axyz+Ayzx)/TWO) + vz*(Axzz-Azzx)/TWO) * f;
-    double Byz = (vx*(Ayzx - (Axyz+Axzy)/TWO) + vy*(Ayzy - (Ayyz+Ayzy)/TWO) + vz*(Ayzz-Azzy)/TWO) * f;
+    float Bxx = (vy*(Axxy - Axyx) + vz*(Axxz - Axzx)) * f;
+    float Byy = (vx*(Ayyx - Axyy) + vz*(Ayyz - Ayzy)) * f;
+    float Bzz = (vx*(Azzx - Axzz) + vy*(Azzy - Ayzz)) * f;
+    float Bxy = (vx*(Axyx - (Axxy+Axyx)/TWO) + vy*(Axyy-Ayyx)/TWO + vz*(Axyz - (Axzy+Ayzx)/TWO)) * f;
+    float Bxz = (vx*(Axzx - (Axxz+Axzx)/TWO) + vy*(Axzy - (Axyz+Ayzx)/TWO) + vz*(Axzz-Azzx)/TWO) * f;
+    float Byz = (vx*(Ayzx - (Axyz+Axzy)/TWO) + vy*(Ayzy - (Ayyz+Ayzy)/TWO) + vz*(Ayzz-Azzy)/TWO) * f;
 
     // Physical K_ij = A_ij + (1/3)*trK*g_ij
-    double Kxx_c = Axx + F1o3 * trK * gxx;
-    double Kxy_c = Axy + F1o3 * trK * gxy;
-    double Kxz_c = Axz + F1o3 * trK * gxz;
-    double Kyy_c = Ayy + F1o3 * trK * gyy;
-    double Kyz_c = Ayz + F1o3 * trK * gyz;
-    double Kzz_c = Azz + F1o3 * trK * gzz;
+    float Kxx_c = Axx + F1o3 * trK * gxx;
+    float Kxy_c = Axy + F1o3 * trK * gxy;
+    float Kxz_c = Axz + F1o3 * trK * gxz;
+    float Kyy_c = Ayy + F1o3 * trK * gyy;
+    float Kyz_c = Ayz + F1o3 * trK * gyz;
+    float Kzz_c = Azz + F1o3 * trK * gzz;
 
     // Compute E_ij
-    double Exx = gupxx*Kxx_c*Kxx_c + gupyy*Kxy_c*Kxy_c + gupzz_*Kxz_c*Kxz_c +
+    float Exx = gupxx*Kxx_c*Kxx_c + gupyy*Kxy_c*Kxy_c + gupzz_*Kxz_c*Kxz_c +
                  TWO*(gupxy*Kxx_c*Kxy_c + gupxz*Kxx_c*Kxz_c + gupyz*Kxy_c*Kxz_c);
-    double Eyy = gupxx*Kxy_c*Kxy_c + gupyy*Kyy_c*Kyy_c + gupzz_*Kyz_c*Kyz_c +
+    float Eyy = gupxx*Kxy_c*Kxy_c + gupyy*Kyy_c*Kyy_c + gupzz_*Kyz_c*Kyz_c +
                  TWO*(gupxy*Kxy_c*Kyy_c + gupxz*Kxy_c*Kyz_c + gupyz*Kyy_c*Kyz_c);
-    double Ezz = gupxx*Kxz_c*Kxz_c + gupyy*Kyz_c*Kyz_c + gupzz_*Kzz_c*Kzz_c +
+    float Ezz = gupxx*Kxz_c*Kxz_c + gupyy*Kyz_c*Kyz_c + gupzz_*Kzz_c*Kzz_c +
                  TWO*(gupxy*Kxz_c*Kyz_c + gupxz*Kxz_c*Kzz_c + gupyz*Kyz_c*Kzz_c);
-    double Exy = gupxx*Kxx_c*Kxy_c + gupyy*Kxy_c*Kyy_c + gupzz_*Kxz_c*Kyz_c +
+    float Exy = gupxx*Kxx_c*Kxy_c + gupyy*Kxy_c*Kyy_c + gupzz_*Kxz_c*Kyz_c +
                  gupxy*(Kxx_c*Kyy_c + Kxy_c*Kxy_c) +
                  gupxz*(Kxx_c*Kyz_c + Kxz_c*Kxy_c) +
                  gupyz*(Kxy_c*Kyz_c + Kxz_c*Kyy_c);
-    double Exz = gupxx*Kxx_c*Kxz_c + gupyy*Kxy_c*Kyz_c + gupzz_*Kxz_c*Kzz_c +
+    float Exz = gupxx*Kxx_c*Kxz_c + gupyy*Kxy_c*Kyz_c + gupzz_*Kxz_c*Kzz_c +
                  gupxy*(Kxx_c*Kyz_c + Kxy_c*Kxz_c) +
                  gupxz*(Kxx_c*Kzz_c + Kxz_c*Kxz_c) +
                  gupyz*(Kxy_c*Kzz_c + Kxz_c*Kyz_c);
-    double Eyz = gupxx*Kxy_c*Kxz_c + gupyy*Kyy_c*Kyz_c + gupzz_*Kyz_c*Kzz_c +
+    float Eyz = gupxx*Kxy_c*Kxz_c + gupyy*Kyy_c*Kyz_c + gupzz_*Kyz_c*Kzz_c +
                  gupxy*(Kxy_c*Kyz_c + Kyy_c*Kxz_c) +
                  gupxz*(Kxy_c*Kzz_c + Kyz_c*Kxz_c) +
                  gupyz*(Kyy_c*Kzz_c + Kyz_c*Kyz_c);
@@ -212,19 +212,19 @@ __device__ __forceinline__ void d_getnp4_point(
     Ezz = Rzz - (Ezz - Kzz_c*trK)*f - Bzz;
 
     // Projection tensors
-    double uuwwxx = ux * ux - wx * wx;
-    double uuwwxy = ux * uy - wx * wy;
-    double uuwwxz = ux * uz - wx * wz;
-    double uuwwyy = uy * uy - wy * wy;
-    double uuwwyz = uy * uz - wy * wz;
-    double uuwwzz = uz * uz - wz * wz;
+    float uuwwxx = ux * ux - wx * wx;
+    float uuwwxy = ux * uy - wx * wy;
+    float uuwwxz = ux * uz - wx * wz;
+    float uuwwyy = uy * uy - wy * wy;
+    float uuwwyz = uy * uz - wy * wz;
+    float uuwwzz = uz * uz - wz * wz;
 
-    double uwxx = ux * wx + wx * ux;
-    double uwxy = ux * wy + wx * uy;
-    double uwxz = ux * wz + wx * uz;
-    double uwyy = uy * wy + wy * uy;
-    double uwyz = uy * wz + wy * uz;
-    double uwzz = uz * wz + wz * uz;
+    float uwxx = ux * wx + wx * ux;
+    float uwxy = ux * wy + wx * uy;
+    float uwxz = ux * wz + wx * uz;
+    float uwyy = uy * wy + wy * uy;
+    float uwyz = uy * wz + wy * uz;
+    float uwzz = uz * wz + wz * uz;
 
     // Combine Psi4
     Rpsi4 = -(Exx*uuwwxx + Eyy*uuwwyy + Ezz*uuwwzz + (Exy*uuwwxy + Exz*uuwwxz + Eyz*uuwwyz)*TWO) / TWO;

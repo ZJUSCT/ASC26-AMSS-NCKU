@@ -11,20 +11,20 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3), Symmetry,Lev
-  real*8, intent(in ):: T,X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Sphi,Spi
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Sphi_rhs,Spi_rhs
-  real*8,intent(in) :: eps
+  real, intent(in ):: T,X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Sphi,Spi
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Sphi_rhs,Spi_rhs
+  real,intent(in) :: eps
 !  gont = 0: success; gont = 1: something wrong
   integer::gont
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: fxx,fxy,fxz,fyy,fyz,fzz
-  real*8,dimension(3) ::SSS
-  real*8, parameter :: HALF = 0.5d0, ONE = 1.D0, TWO = 2.D0, FOUR = 4.D0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8 :: tt
+  real, dimension(ex(1),ex(2),ex(3)) :: fxx,fxy,fxz,fyy,fyz,fzz
+  real,dimension(3) ::SSS
+  real, parameter :: HALF = 0.5e0, ONE = 1.e0, TWO = 2.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real :: tt
 
 !!! sanity check
   tt = sum(Sphi)+sum(Spi)
@@ -76,30 +76,30 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3), Symmetry,Lev,sst
-  real*8, intent(in ):: T
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Sphi,Spi
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Sphi_rhs,Spi_rhs
-  real*8,intent(in) :: eps
+  real, intent(in ):: T
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Sphi,Spi
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Sphi_rhs,Spi_rhs
+  real,intent(in) :: eps
 !  gont = 0: success; gont = 1: something wrong
   integer::gont
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: fxx,fxy,fxz,fyy,fyz,fzz
-  real*8,dimension(3) ::SSS
-  real*8, parameter :: HALF = 0.5d0, ONE = 1.D0, TWO = 2.D0, FOUR = 4.D0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8 :: tt
+  real, dimension(ex(1),ex(2),ex(3)) :: fxx,fxy,fxz,fyy,fyz,fzz
+  real,dimension(3) ::SSS
+  real, parameter :: HALF = 0.5e0, ONE = 1.e0, TWO = 2.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real :: tt
 
 !!! sanity check
   tt = sum(Sphi)+sum(Spi)

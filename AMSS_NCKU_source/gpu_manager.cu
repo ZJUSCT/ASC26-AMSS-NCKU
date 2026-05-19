@@ -242,19 +242,19 @@ void GPUManager::set_buffer_pool_cap(size_t bytes) {
     pimpl->pool_cap_bytes = bytes;
 }
 
-template double* GPUManager::allocate_device_memory<double>(size_t num_elements, cudaStream_t stream, bool pooled);
+template float* GPUManager::allocate_device_memory<float>(size_t num_elements, cudaStream_t stream, bool pooled);
 template int* GPUManager::allocate_device_memory<int>(size_t num_elements, cudaStream_t stream, bool pooled);
-template void GPUManager::free_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
+template void GPUManager::free_device_memory<float>(float* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
 template void GPUManager::free_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
-template void GPUManager::memset_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::memset_device_memory<float>(float* d_ptr, size_t num_elements, cudaStream_t stream);
 template void GPUManager::memset_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
-template void GPUManager::sync_to_gpu<double>(const double* h_ptr, double* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::sync_to_gpu<float>(const float* h_ptr, float* d_ptr, size_t num_elements, cudaStream_t stream);
 template void GPUManager::sync_to_gpu<int>(const int* h_ptr, int* d_ptr, size_t num_elements, cudaStream_t stream);
-template void GPUManager::sync_to_cpu<double>(double* h_ptr, const double* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::sync_to_cpu<float>(float* h_ptr, const float* d_ptr, size_t num_elements, cudaStream_t stream);
 template void GPUManager::sync_to_cpu<int>(int* h_ptr, const int* d_ptr, size_t num_elements, cudaStream_t stream);
 
 __global__ void unpack_padding_kernel(
-    const double* __restrict__ src_unpadded, double* __restrict__ dst_shifted,
+    const float* __restrict__ src_unpadded, float* __restrict__ dst_shifted,
     int nx, int ny, int nz, int px, int py
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
@@ -266,7 +266,7 @@ __global__ void unpack_padding_kernel(
 }
 
 __global__ void pack_padding_kernel(
-    const double* __restrict__ src_shifted, double* __restrict__ dst_unpadded,
+    const float* __restrict__ src_shifted, float* __restrict__ dst_unpadded,
     int nx, int ny, int nz, int px, int py
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
@@ -277,7 +277,7 @@ __global__ void pack_padding_kernel(
     dst_unpadded[(k * ny + j) * nx + i] = src_shifted[(k * py + j) * px + i];
 }
 
-void GPUManager::unpack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream) {
+void GPUManager::unpack_to_pad(const float* src, float* dst, int shape[3], int shape_pad[3], cudaStream_t stream) {
     if (stream == 0) {
         stream = pimpl->memory_stream;
     }
@@ -293,7 +293,7 @@ void GPUManager::unpack_to_pad(const double* src, double* dst, int shape[3], int
     );
 }
 
-void GPUManager::pack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream) {
+void GPUManager::pack_to_pad(const float* src, float* dst, int shape[3], int shape_pad[3], cudaStream_t stream) {
     if (stream == 0) {
         stream = pimpl->memory_stream;
     }

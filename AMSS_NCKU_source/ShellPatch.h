@@ -22,12 +22,12 @@ public:
    int sst; // ss_patch type: 0:zp, 1:zm, 2:xp, 3:xm, 4:yp, 5:ym
    int myrank;
    int shape[dim];
-   double bbox[2 * dim]; // this bbox includes nominal points and overlap points
+   float bbox[2 * dim]; // this bbox includes nominal points and overlap points
    MyList<Block> *blb, *ble;
    int ingfs, fngfs;
 
    ss_patch() {};
-   ss_patch(int ingfsi, int fngfsi, int *shapei, double *bboxi, int myranki);
+   ss_patch(int ingfsi, int fngfsi, int *shapei, float *bboxi, int myranki);
 
    ~ss_patch();
 
@@ -41,44 +41,44 @@ public:
 class xp_patch : public ss_patch
 {
 public:
-   xp_patch(int ingfsi, int fngfsi, int *shapei, double *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 2; };
+   xp_patch(int ingfsi, int fngfsi, int *shapei, float *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 2; };
    void setupcordtrans();
 };
 
 class xm_patch : public ss_patch
 {
 public:
-   xm_patch(int ingfsi, int fngfsi, int *shapei, double *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 3; };
+   xm_patch(int ingfsi, int fngfsi, int *shapei, float *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 3; };
    void setupcordtrans();
 };
 class yp_patch : public ss_patch
 {
 public:
-   yp_patch(int ingfsi, int fngfsi, int *shapei, double *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 4; };
+   yp_patch(int ingfsi, int fngfsi, int *shapei, float *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 4; };
    void setupcordtrans();
 };
 
 class ym_patch : public ss_patch
 {
 public:
-   ym_patch(int ingfsi, int fngfsi, int *shapei, double *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 5; };
+   ym_patch(int ingfsi, int fngfsi, int *shapei, float *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 5; };
    void setupcordtrans();
 };
 class zp_patch : public ss_patch
 {
 public:
-   zp_patch(int ingfsi, int fngfsi, int *shapei, double *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 0; };
+   zp_patch(int ingfsi, int fngfsi, int *shapei, float *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 0; };
    void setupcordtrans();
 };
 
 class zm_patch : public ss_patch
 {
 public:
-   zm_patch(int ingfsi, int fngfsi, int *shapei, double *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 1; };
+   zm_patch(int ingfsi, int fngfsi, int *shapei, float *bboxi, int myranki) : ss_patch(ingfsi, fngfsi, shapei, bboxi, myranki) { sst = 1; };
    void setupcordtrans();
 };
 // Shell Patch system
-// for derivatives usage we ask 27 more double type grid functions
+// for derivatives usage we ask 27 more float type grid functions
 // here we use **sngfs corresponding to fngfs to store them:
 //                    drho/dx, drho/dy, drho/dz
 //                    dsigma/dx, dsigma/dy, dsigma/dz
@@ -92,12 +92,12 @@ class ShellPatch
 public:
    struct pointstru
    {
-      double gpox[dim]; // global cordinate
-      double lpox[dim]; // local cordinate
+      float gpox[dim]; // global cordinate
+      float lpox[dim]; // local cordinate
       Block *Bg;
       int ssst; //-1: cardisian, others as sst of ss_patch source sst
       int tsst; //-1: cardisian, others as sst of ss_patch target sst
-      double *coef;
+      float *coef;
       int *sind;
       int dumyd; // the dimension which has common lines, only useful in interdata_packer
                  //-1: means no dumy dimension at all; 0: means rho; 1: means sigma
@@ -105,7 +105,7 @@ public:
 
    int myrank;
    int shape[dim];   // for (rho, sigma, R), for rho and sigma means number of points for every pi/2
-   double Rrange[2]; // for Rmin and Rmax
+   float Rrange[2]; // for Rmin and Rmax
    int Symmetry;
    int ingfs, fngfs;
 
@@ -159,28 +159,28 @@ public:
    MyList<Block> *compose_sh(int cpusize, int nodes = 0);
    MyList<Block> *compose_shr(int cpusize, int nodes = 0);
    void setupcordtrans();
-   double getR(double r);
-   double getsr(double R);
+   float getR(float r);
+   float getsr(float R);
    void checkPatch();
    void checkBlock(int sst);
    void check_pointstrul(MyList<pointstru> *pp, bool first_only);
    void check_pointstrul2(MyList<pointstru> *pp, int first_last_only);
-   double getdX(int dir); //(rho, sigma, R)
-   void Dump_xyz(char *tag, double time, double dT);
-   void Dump_Data(MyList<var> *DumpList, char *tag, double time, double dT);
-   double *Collect_Data(ss_patch *PP, var *VP);
-   void getlocalpoxsst(double gx, double gy, double gz, int sst, double &lx, double &ly, double &lz);
-   void getlocalpox(double gx, double gy, double gz, int &sst, double &lx, double &ly, double &lz);
-   void getglobalpox(double &x, double &y, double &z, int sst, double lx, double ly, double lz);
-   void prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch> *sPp, double DH[dim],
-                         MyList<Patch> *Pp, double CDH[dim], MyList<pointstru> *pss);
-   bool prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int tsst, MyList<ss_patch> *sPp, double DH[dim],
-                         MyList<Patch> *Pp, double CDH[dim], double x, double y, double z, int Symmetry, int rank_in);
+   float getdX(int dir); //(rho, sigma, R)
+   void Dump_xyz(char *tag, float time, float dT);
+   void Dump_Data(MyList<var> *DumpList, char *tag, float time, float dT);
+   float *Collect_Data(ss_patch *PP, var *VP);
+   void getlocalpoxsst(float gx, float gy, float gz, int sst, float &lx, float &ly, float &lz);
+   void getlocalpox(float gx, float gy, float gz, int &sst, float &lx, float &ly, float &lz);
+   void getglobalpox(float &x, float &y, float &z, int sst, float lx, float ly, float lz);
+   void prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch> *sPp, float DH[dim],
+                         MyList<Patch> *Pp, float CDH[dim], MyList<pointstru> *pss);
+   bool prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int tsst, MyList<ss_patch> *sPp, float DH[dim],
+                         MyList<Patch> *Pp, float CDH[dim], float x, float y, float z, int Symmetry, int rank_in);
    void setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Symmetry);
    void intertransfer(MyList<pointstru> **src, MyList<pointstru> **dst,
                       MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /*target */,
                       int Symmetry);
-   int interdata_packer(double *data, MyList<pointstru> *src, MyList<pointstru> *dst,
+   int interdata_packer(float *data, MyList<pointstru> *src, MyList<pointstru> *dst,
                         int rank_in, int dir,
                         MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */,
                         int Symmetry);
@@ -191,21 +191,21 @@ public:
    void matchcheck(MyList<Patch> *CPatL);
    void shellname(char *sn, int i);
    void Interp_Points(MyList<var> *VarList,
-                      int NN, double **XX, /*input global Cartesian coordinate*/
-                      double *Shellf, int Symmetry);
+                      int NN, float **XX, /*input global Cartesian coordinate*/
+                      float *Shellf, int Symmetry);
    void Interp_Points_GPU(
        cudaStream_t stream,
        MyList<var> *VarList,
-       int NN, double **d_XX,
-       double *d_Shellf, int Symmetry
+       int NN, float **d_XX,
+       float *d_Shellf, int Symmetry
    );
    bool Interp_One_Point(MyList<var> *VarList,
-                         double *XX, /*input global Cartesian coordinate*/
-                         double *Shellf, int Symmetry);
-   void write_Pablo_file_ss(int *ext, double xmin, double xmax, double ymin, double ymax, double zmin, double zmax,
+                         float *XX, /*input global Cartesian coordinate*/
+                         float *Shellf, int Symmetry);
+   void write_Pablo_file_ss(int *ext, float xmin, float xmax, float ymin, float ymax, float zmin, float zmax,
                             char *filename, int sst);
-   double L2Norm(var *vf);
-   void Find_Maximum(MyList<var> *VarList, double *XX, double *Shellf);
+   float L2Norm(var *vf);
+   void Find_Maximum(MyList<var> *VarList, float *XX, float *Shellf);
 };
 
 #endif /* SHELLPATCH_H */

@@ -20,74 +20,74 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3),symmetry
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gmx,Gmy,Gmz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Rpsi4,Ipsi4
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gmx,Gmy,Gmz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Rpsi4,Ipsi4
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ep4phi,alpn1 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: phi,phix,phiy,phiz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: phixx,phixy,phixz,phiyy,phiyz,phizz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: tRxyxy, tRxyxz, tRxyyz, tRxzxz, tRxzyz, tRyzyz
-  real*8, dimension(ex(1),ex(2),ex(3)) ::  Rxyxy,  Rxyxz,  Rxyyz,  Rxzxz,  Rxzyz,  Ryzyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamxxx, Gamxxy, Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamxyy, Gamxyz, Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamyxx, Gamyxy, Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamyyy, Gamyyz, Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamzxx, Gamzxy, Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamzyy, Gamzyz, Gamzzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: tRxx,tRxy,tRxz,tRyy,tRyz,tRzz
-  real*8, dimension(ex(1),ex(2),ex(3)) ::  Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: ep4phi,alpn1 
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: phi,phix,phiy,phiz
+  real, dimension(ex(1),ex(2),ex(3)) :: phixx,phixy,phixz,phiyy,phiyz,phizz
+  real, dimension(ex(1),ex(2),ex(3)) :: tRxyxy, tRxyxz, tRxyyz, tRxzxz, tRxzyz, tRyzyz
+  real, dimension(ex(1),ex(2),ex(3)) ::  Rxyxy,  Rxyxz,  Rxyyz,  Rxzxz,  Rxzyz,  Ryzyz
+  real, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamxxx, Gamxxy, Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamxyy, Gamxyz, Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamyxx, Gamyxy, Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamyyy, Gamyyz, Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamzxx, Gamzxy, Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamzyy, Gamzyz, Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: tRxx,tRxy,tRxz,tRyy,tRyz,tRzz
+  real, dimension(ex(1),ex(2),ex(3)) ::  Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
 !D_i K_jk ---> DKijk
-  real*8, dimension(ex(1),ex(2),ex(3)) :: DKxxx,DKxxy,DKxxz,DKxyy,DKxyz,DKxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: DKyxx,DKyxy,DKyxz,DKyyy,DKyyz,DKyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: DKzxx,DKzxy,DKzxz,DKzyy,DKzyz,DKzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: DKxxx,DKxxy,DKxxz,DKxyy,DKxyz,DKxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: DKyxx,DKyxy,DKyxz,DKyyy,DKyyz,DKyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: DKzxx,DKzxy,DKzxz,DKzyy,DKzyz,DKzzz
 ! Aij,k --> stored as Aijk
-  real*8, dimension(ex(1),ex(2),ex(3))::Axxx,Axxy,Axxz
-  real*8, dimension(ex(1),ex(2),ex(3))::Axyx,Axyy,Axyz
-  real*8, dimension(ex(1),ex(2),ex(3))::Axzx,Axzy,Axzz
-  real*8, dimension(ex(1),ex(2),ex(3))::Ayyx,Ayyy,Ayyz
-  real*8, dimension(ex(1),ex(2),ex(3))::Ayzx,Ayzy,Ayzz
-  real*8, dimension(ex(1),ex(2),ex(3))::Azzx,Azzy,Azzz
+  real, dimension(ex(1),ex(2),ex(3))::Axxx,Axxy,Axxz
+  real, dimension(ex(1),ex(2),ex(3))::Axyx,Axyy,Axyz
+  real, dimension(ex(1),ex(2),ex(3))::Axzx,Axzy,Axzz
+  real, dimension(ex(1),ex(2),ex(3))::Ayyx,Ayyy,Ayyz
+  real, dimension(ex(1),ex(2),ex(3))::Ayzx,Ayzy,Ayzz
+  real, dimension(ex(1),ex(2),ex(3))::Azzx,Azzy,Azzz
 ! trK,i
-  real*8, dimension(ex(1),ex(2),ex(3))::Kx,Ky,Kz
+  real, dimension(ex(1),ex(2),ex(3))::Kx,Ky,Kz
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
 ! first order partial derivative of metric
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxxx,gxxy,gxxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxyx,gxyy,gxyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxzx,gxzy,gxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gyyx,gyyy,gyyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gyzx,gyzy,gyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gzzx,gzzy,gzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxxx,gxxy,gxxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxyx,gxyy,gxyz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxzx,gxzy,gxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gyyx,gyyy,gyyz
+  real, dimension(ex(1),ex(2),ex(3)) :: gyzx,gyzy,gyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gzzx,gzzy,gzzz
 ! second order partial derivative of metric
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
 
-  real*8, parameter :: F1o4=2.5d-1,ONE=1.d0,TWO=2.d0,FOUR=4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: F1o4=2.5d-1,ONE=1.e0,TWO=2.e0,FOUR=4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
 
-  phi = -0.25d0*dlog(chi+ONE)
+  phi = -0.25e0*log(chi+ONE)
 !~~~~~~
 
   gxx = dxx + ONE
@@ -106,7 +106,7 @@
 
   alpn1 = Lap + ONE
 
-  ep4phi = dexp( FOUR * Phi )
+  ep4phi = exp( FOUR * Phi )
 
 !~~~~~~>
 
@@ -285,84 +285,84 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3),symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gmx,Gmy,Gmz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Rpsi4,Ipsi4
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gmx,Gmy,Gmz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Rpsi4,Ipsi4
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ep4phi,alpn1 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: phi,phix,phiy,phiz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: phixx,phixy,phixz,phiyy,phiyz,phizz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: tRxyxy, tRxyxz, tRxyyz, tRxzxz, tRxzyz, tRyzyz
-  real*8, dimension(ex(1),ex(2),ex(3)) ::  Rxyxy,  Rxyxz,  Rxyyz,  Rxzxz,  Rxzyz,  Ryzyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamxxx, Gamxxy, Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamxyy, Gamxyz, Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamyxx, Gamyxy, Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamyyy, Gamyyz, Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamzxx, Gamzxy, Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Gamzyy, Gamzyz, Gamzzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: tRxx,tRxy,tRxz,tRyy,tRyz,tRzz
-  real*8, dimension(ex(1),ex(2),ex(3)) ::  Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: ep4phi,alpn1 
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: phi,phix,phiy,phiz
+  real, dimension(ex(1),ex(2),ex(3)) :: phixx,phixy,phixz,phiyy,phiyz,phizz
+  real, dimension(ex(1),ex(2),ex(3)) :: tRxyxy, tRxyxz, tRxyyz, tRxzxz, tRxzyz, tRyzyz
+  real, dimension(ex(1),ex(2),ex(3)) ::  Rxyxy,  Rxyxz,  Rxyyz,  Rxzxz,  Rxzyz,  Ryzyz
+  real, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamxxx, Gamxxy, Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamxyy, Gamxyz, Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamyxx, Gamyxy, Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamyyy, Gamyyz, Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamzxx, Gamzxy, Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)) :: Gamzyy, Gamzyz, Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: tRxx,tRxy,tRxz,tRyy,tRyz,tRzz
+  real, dimension(ex(1),ex(2),ex(3)) ::  Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
+  real, dimension(ex(1),ex(2),ex(3)) :: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
 !D_i K_jk ---> DKijk
-  real*8, dimension(ex(1),ex(2),ex(3)) :: DKxxx,DKxxy,DKxxz,DKxyy,DKxyz,DKxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: DKyxx,DKyxy,DKyxz,DKyyy,DKyyz,DKyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: DKzxx,DKzxy,DKzxz,DKzyy,DKzyz,DKzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: DKxxx,DKxxy,DKxxz,DKxyy,DKxyz,DKxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: DKyxx,DKyxy,DKyxz,DKyyy,DKyyz,DKyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: DKzxx,DKzxy,DKzxz,DKzyy,DKzyz,DKzzz
 ! Aij,k --> stored as Aijk
-  real*8, dimension(ex(1),ex(2),ex(3))::Axxx,Axxy,Axxz
-  real*8, dimension(ex(1),ex(2),ex(3))::Axyx,Axyy,Axyz
-  real*8, dimension(ex(1),ex(2),ex(3))::Axzx,Axzy,Axzz
-  real*8, dimension(ex(1),ex(2),ex(3))::Ayyx,Ayyy,Ayyz
-  real*8, dimension(ex(1),ex(2),ex(3))::Ayzx,Ayzy,Ayzz
-  real*8, dimension(ex(1),ex(2),ex(3))::Azzx,Azzy,Azzz
+  real, dimension(ex(1),ex(2),ex(3))::Axxx,Axxy,Axxz
+  real, dimension(ex(1),ex(2),ex(3))::Axyx,Axyy,Axyz
+  real, dimension(ex(1),ex(2),ex(3))::Axzx,Axzy,Axzz
+  real, dimension(ex(1),ex(2),ex(3))::Ayyx,Ayyy,Ayyz
+  real, dimension(ex(1),ex(2),ex(3))::Ayzx,Ayzy,Ayzz
+  real, dimension(ex(1),ex(2),ex(3))::Azzx,Azzy,Azzz
 ! trK,i
-  real*8, dimension(ex(1),ex(2),ex(3))::Kx,Ky,Kz
+  real, dimension(ex(1),ex(2),ex(3))::Kx,Ky,Kz
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
 ! first order partial derivative of metric
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxxx,gxxy,gxxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxyx,gxyy,gxyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxzx,gxzy,gxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gyyx,gyyy,gyyz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gyzx,gyzy,gyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gzzx,gzzy,gzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxxx,gxxy,gxxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxyx,gxyy,gxyz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxzx,gxzy,gxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gyyx,gyyy,gyyz
+  real, dimension(ex(1),ex(2),ex(3)) :: gyzx,gyzy,gyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gzzx,gzzy,gzzz
 ! second order partial derivative of metric
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
 
-  real*8, parameter :: F1o4=2.5d-1,ONE=1.d0,TWO=2.d0,FOUR=4.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8,parameter::TINYRR=1.d-14
+  real, parameter :: F1o4=2.5d-1,ONE=1.e0,TWO=2.e0,FOUR=4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real,parameter::TINYRR=1.d-14
 
-  phi = -0.25d0*dlog(chi+ONE)
+  phi = -0.25e0*log(chi+ONE)
 !~~~~~~
 
   gxx = dxx + ONE
@@ -381,7 +381,7 @@
 
   alpn1 = Lap + ONE
 
-  ep4phi = dexp( FOUR * Phi )
+  ep4phi = exp( FOUR * Phi )
 
 !~~~~~~>
 
@@ -640,15 +640,15 @@
 !~~~~~~ Input parameters:
 
   integer,                              intent(in ) :: ex(1:3),symmetry
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxxx,gxyx,gxzx,gyyx,gyzx,gzzx
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxxy,gxyy,gxzy,gyyy,gyzy,gzzy
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxxz,gxyz,gxzz,gyyz,gyzz,gzzz
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxxx,gxyx,gxzx,gyyx,gyzx,gzzx
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxxy,gxyy,gxzy,gyyy,gyzy,gzzy
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxxz,gxyz,gxzz,gyyz,gyzz,gzzz
 
 !~~~~~~ local variables
 
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
 
 !~~~~~~ 1st derivs of matric
 
@@ -681,18 +681,18 @@
 !~~~~~~ Input parameters:
 
   integer,                              intent(in ) :: ex(1:3),symmetry
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
 
 !~~~~~~ local variables
 
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
 
 !~~~~~~ 2nd derivs of matric
 
@@ -740,22 +740,22 @@
 !~~~~~~> Input parameters:
  
   integer, intent(in) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gxxx,gxyx,gxzx
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gyyx,gyzx,gzzx
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gxxy,gxyy,gxzy
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gyyy,gyzy,gzzy
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gxxz,gxyz,gxzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gyyz,gyzz,gzzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gxxx,gxyx,gxzx
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gyyx,gyzx,gzzx
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gxxy,gxyy,gxzy
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gyyy,gyzy,gzzy
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gxxz,gxyz,gxzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gyyz,gyzz,gzzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
  
 !~~~~~~> Other variables:
  
-  real*8, parameter :: HLF=0.5d0
+  real, parameter :: HLF=0.5e0
 
 !~~~~~~=  Get Connection coefficients
 ! ass_Gam_ijk = 1/2 *(g_ij,k + g_ki,j - g_jk,i)
@@ -804,19 +804,19 @@
 !~~~~~~> Input parameters:
  
   integer, intent(in) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamxxx, Gamxxy, Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamxyy, Gamxyz, Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamyxx, Gamyxy, Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamyyy, Gamyyz, Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamzxx, Gamzxy, Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamzyy, Gamzyz, Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamxxx, Gamxxy, Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamxyy, Gamxyz, Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamyxx, Gamyxy, Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamyyy, Gamyyz, Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamzxx, Gamzxy, Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: Gamzyy, Gamzyz, Gamzzz
  
 !~~~~~~> Other variables:
 
@@ -873,29 +873,29 @@
 !~~~~~~ argument variables
 
   integer,intent(in ) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamxxx, Gamxxy, Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamxyy, Gamxyz, Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamyxx, Gamyxy, Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamyyy, Gamyyz, Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamzxx, Gamzxy, Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamzyy, Gamzyz, Gamzzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) ::  Rxyxy,  Rxyxz,  Rxyyz,  Rxzxz,  Rxzyz,  Ryzyz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamxxx, Gamxxy, Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamxyy, Gamxyz, Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamyxx, Gamyxy, Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamyyy, Gamyyz, Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamzxx, Gamzxy, Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamzyy, Gamzyz, Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamxxx,ass_Gamxxy,ass_Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamxyy,ass_Gamxyz,ass_Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamyxx,ass_Gamyxy,ass_Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamyyy,ass_Gamyyz,ass_Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamzxx,ass_Gamzxy,ass_Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ass_Gamzyy,ass_Gamzyz,ass_Gamzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) ::  Rxyxy,  Rxyxz,  Rxyyz,  Rxzxz,  Rxzyz,  Ryzyz
 
 !~~~~~~local variables
 
-  real*8, parameter :: HLF=0.5d0
+  real, parameter :: HLF=0.5e0
 
 !R_ijkl = HLF *(@_jk g_il + @_il g_jk - @_jl g_ik - @_ik g_jl)
 !               + Gam_rjk Gam^r_il - Gam_rjl Gam^r_ik
@@ -942,11 +942,11 @@
 !~~~~~~> Input parameters:
  
   integer,                              intent(in ) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Rxyxy, Rxyxz, Rxyyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Rxzxz, Rxzyz, Ryzyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Rxyxy, Rxyxz, Rxyyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Rxzxz, Rxzyz, Ryzyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
 
   Rxx =   gupyy * Rxyxy + gupyz * Rxyxz + gupyz * Rxyxz + gupzz * Rxzxz             
   Rxy = - gupxy * Rxyxy + gupyz * Rxyyz - gupxz * Rxyxz + gupzz * Rxzyz
@@ -970,10 +970,10 @@
 !~~~~~~ Input parameters:
 
   integer,                              intent(in ) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: fx,fy,fz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupxx, gupxy, gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupyy, gupyz, gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: fupx,fupy,fupz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: fx,fy,fz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupxx, gupxy, gupxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupyy, gupyz, gupzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: fupx,fupy,fupz
 
   fupx = gupxx * fx + gupxy * fy + gupxz * fz
   fupy = gupxy * fx + gupyy * fy + gupyz * fz
@@ -993,9 +993,9 @@
 !~~~~~~ Input parameters:
 
   integer,                              intent(in ) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: fx,fy,fz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: Lfx,Lfy,Lfz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: fx,fy,fz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: Lfx,Lfy,Lfz
 
   Lfx = gxx * fx + gxy * fy + gxz * fz
   Lfy = gxy * fx + gyy * fy + gyz * fz
@@ -1016,9 +1016,9 @@
 !~~~~~~ argument variables
 
   integer,intent(in ):: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in)::ux,uy,uz,vx,vy,vz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in)::gxx,gxy,gxz,gyy,gyz,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out)::norm
+  real, dimension(ex(1),ex(2),ex(3)),intent(in)::ux,uy,uz,vx,vy,vz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in)::gxx,gxy,gxz,gyy,gyz,gzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out)::norm
 
   norm =   gxx * ux * vx + gxy * ux * vy + gxz * ux * vz &
          + gxy * uy * vx + gyy * uy * vy + gyz * uy * vz &
@@ -1054,25 +1054,25 @@
 !~~~~~~ Input arguments
 
   integer,                              intent(in ) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: fx,fy,fz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: phix,phiy,phiz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: fx,fy,fz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: phix,phiy,phiz
 ! tilted Christofel symble
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmxxx, Gmxxy, Gmxxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmxyy, Gmxyz, Gmxzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmyxx, Gmyxy, Gmyxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmyyy, Gmyyz, Gmyzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmzxx, Gmzxy, Gmzxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmzyy, Gmzyz, Gmzzz 
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmxxx, Gmxxy, Gmxxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmxyy, Gmxyz, Gmxzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmyxx, Gmyxy, Gmyxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmyyy, Gmyyz, Gmyzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmzxx, Gmzxy, Gmzxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gmzyy, Gmzyz, Gmzzz 
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: gupyy,gupyz,gupzz
 ! input partial derivatives, output covariant derivative respect to physical metric
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(inout) :: fxx,fxy,fxz,fyy,fyz,fzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(inout) :: fxx,fxy,fxz,fyy,fyz,fzz
 
 !~~~~~~ Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: phiupx,phiupy,phiupz
-  real*8,parameter :: TWO = 2.d0
+  real, dimension(ex(1),ex(2),ex(3)) :: phiupx,phiupy,phiupz
+  real,parameter :: TWO = 2.e0
 
 !~~~~~~ Make untilded Gamma's out of tilded ones - first raise index on phi_i...
 
@@ -1128,23 +1128,23 @@
 !~~~~~~> Input parameters:
  
   integer,                              intent(in ):: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: ep4phi
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: phix,phiy,phiz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: phixx,phixy,phixz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: phiyy,phiyz,phizz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: tRxyxy,tRxyxz,tRxyyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: tRxzxz,tRxzyz,tRyzyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out)::  Rxyxy, Rxyxz, Rxyyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out)::  Rxzxz, Rxzyz, Ryzyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: ep4phi
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: phix,phiy,phiz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: phixx,phixy,phixz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: phiyy,phiyz,phizz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: tRxyxy,tRxyxz,tRxyyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: tRxzxz,tRxzyz,tRyzyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out)::  Rxyxy, Rxyxz, Rxyyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out)::  Rxzxz, Rxzyz, Ryzyz
  
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: tmp
-  real*8,parameter::ONE = 1.d0, TWO = 2.d0, FOUR = 4.d0
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: tmp
+  real,parameter::ONE = 1.e0, TWO = 2.e0, FOUR = 4.e0
 
   gxx = dxx + ONE
   gyy = dyy + ONE
@@ -1225,18 +1225,18 @@
 !~~~~~~ argument variables
 
   integer, intent(in) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in):: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in):: phix,phiy,phiz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in):: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in):: phix,phiy,phiz
 ! covariant derivative respect to tilted metric
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in):: phixx,phixy,phixz,phiyy,phiyz,phizz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in):: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: tRxx,tRxy,tRxz,tRyy,tRyz,tRzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in):: phixx,phixy,phixz,phiyy,phiyz,phizz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in):: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: tRxx,tRxy,tRxz,tRyy,tRyz,tRzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
 
 !~~~~~~ local variables
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: tempf
-  real*8,parameter::TWO = 2.d0, FOUR = 4.d0
+  real, dimension(ex(1),ex(2),ex(3)) :: tempf
+  real,parameter::TWO = 2.e0, FOUR = 4.e0
 
 !~~~~~~
 
@@ -1275,15 +1275,15 @@
 !~~~~~~> Input parameters:
 
   integer,dimension(3)                , intent(in) :: ex
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: phi, trK
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out):: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: phi, trK
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out):: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
 
 !~~~~~~> Other variables: 
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx, gyy, gzz
-  real*8, parameter :: F1o3 = 1.d0 / 3.d0, ONE = 1.d0, FOUR = 4.d0
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx, gyy, gzz
+  real, parameter :: F1o3 = 1.e0 / 3.e0, ONE = 1.e0, FOUR = 4.e0
 
 !~~~~~~>
 
@@ -1337,42 +1337,42 @@
 !~~~~~~> Input parameters:
 
   integer,dimension(3), intent(in) :: ex
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: phi,trK
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Kx,Ky,Kz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: phix,phiy,phiz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: phi,trK
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Kx,Ky,Kz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: phix,phiy,phiz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Axx,Axy,Axz,Ayy,Ayz,Azz
 ! Aij,k --> stored as Aijk
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Axxx,Axxy,Axxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Axyx,Axyy,Axyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Axzx,Axzy,Axzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Ayyx,Ayyy,Ayyz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Ayzx,Ayzy,Ayzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Azzx,Azzy,Azzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmxxx,Gmxxy,Gmxxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmxyy,Gmxyz,Gmxzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmyxx,Gmyxy,Gmyxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmyyy,Gmyyz,Gmyzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmzxx,Gmzxy,Gmzxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmzyy,Gmzyz,Gmzzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ):: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Axxx,Axxy,Axxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Axyx,Axyy,Axyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Axzx,Axzy,Axzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Ayyx,Ayyy,Ayyz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Ayzx,Ayzy,Ayzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Azzx,Azzy,Azzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmxxx,Gmxxy,Gmxxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmxyy,Gmxyz,Gmxzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmyxx,Gmyxy,Gmyxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmyyy,Gmyyz,Gmyzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmzxx,Gmzxy,Gmzxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Gmzyy,Gmzyz,Gmzzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ):: Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
 ! D_i K_jk --> stored as DKijk
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out):: DKxxx,DKxxy,DKxxz,DKxyy,DKxyz,DKxzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out):: DKyxx,DKyxy,DKyxz,DKyyy,DKyyz,DKyzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out):: DKzxx,DKzxy,DKzxz,DKzyy,DKzyz,DKzzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out):: DKxxx,DKxxy,DKxxz,DKxyy,DKxyz,DKxzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out):: DKyxx,DKyxy,DKyxz,DKyyy,DKyyz,DKyzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out):: DKzxx,DKzxy,DKzxz,DKzyy,DKzyz,DKzzz
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ex(1),ex(2),ex(3)):: phiupx,phiupy,phiupz
-  real*8, dimension(ex(1),ex(2),ex(3)):: phiupKx,phiupKy,phiupKz
-  real*8, dimension(ex(1),ex(2),ex(3)):: e4phi
-  real*8, dimension(ex(1),ex(2),ex(3)):: gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)):: phiupx,phiupy,phiupz
+  real, dimension(ex(1),ex(2),ex(3)):: phiupKx,phiupKy,phiupKz
+  real, dimension(ex(1),ex(2),ex(3)):: e4phi
+  real, dimension(ex(1),ex(2),ex(3)):: gxx,gyy,gzz
 
-  real*8,parameter::ONE = 1.d0, TWO = 2.d0, FOUR = 4.d0
-  real*8,parameter::F1o3 = 1.d0/3.d0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real,parameter::ONE = 1.e0, TWO = 2.e0, FOUR = 4.e0
+  real,parameter::F1o3 = 1.e0/3.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
 
 !~~~~~~> Input translation
 
@@ -1380,7 +1380,7 @@
    gyy = dyy + ONE
    gzz = dzz + ONE
 
-   e4phi = dexp(FOUR * phi)
+   e4phi = exp(FOUR * phi)
 
 !~~~~~~>
 
@@ -1559,39 +1559,39 @@
 !~~~~~~ argument variables
 
   integer,intent(in ):: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: em4phi
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: lapse
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: betax, betay, betaz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK,Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: em4phi
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: lapse
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: betax, betay, betaz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK,Kxx,Kxy,Kxz,Kyy,Kyz,Kzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxx, Rxy, Rxz, Ryy, Ryz, Rzz
 !D_i K_jk ---> DKijk
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: DKxxx,DKxxy,DKxxz,DKxyy,DKxyz,DKxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: DKyxx,DKyxy,DKyxz,DKyyy,DKyyz,DKyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: DKzxx,DKzxy,DKzxz,DKzyy,DKzyz,DKzzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: Rpsi4,Ipsi4
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: DKxxx,DKxxy,DKxxz,DKxyy,DKxyz,DKxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: DKyxx,DKyxy,DKyxz,DKyyy,DKyyz,DKyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: DKzxx,DKzxy,DKzxz,DKzyy,DKzyz,DKzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: Rpsi4,Ipsi4
 
 !~~~~~~ local variables
 
 !n^i upto 1/sqrt(2)
-  real*8, dimension(ex(1),ex(2),ex(3)) :: nx,ny,nz
+  real, dimension(ex(1),ex(2),ex(3)) :: nx,ny,nz
 !n^i * n^k upto 1/2
-  real*8, dimension(ex(1),ex(2),ex(3)) :: nnxx,nnxy,nnxz,nnyy,nnyz,nnzz
+  real, dimension(ex(1),ex(2),ex(3)) :: nnxx,nnxy,nnxz,nnyy,nnyz,nnzz
 !u^j * u^l - w^j * w^l
-  real*8, dimension(ex(1),ex(2),ex(3)) :: uuwwxx,uuwwxy,uuwwxz,uuwwyy,uuwwyz,uuwwzz
+  real, dimension(ex(1),ex(2),ex(3)) :: uuwwxx,uuwwxy,uuwwxz,uuwwyy,uuwwyz,uuwwzz
 !- u^j * w^l - w^j * u^l
-  real*8, dimension(ex(1),ex(2),ex(3)) :: uwxx,uwxy,uwxz,uwyy,uwyz,uwzz
+  real, dimension(ex(1),ex(2),ex(3)) :: uwxx,uwxy,uwxz,uwyy,uwyz,uwzz
 ! temp variables
-  real*8, dimension(ex(1),ex(2),ex(3)) ::temRxx, temRxy, temRxz, temRyy, temRyz, temRzz
-  real*8, dimension(ex(1),ex(2),ex(3)) ::temRxyxy,temRxyxz,temRxyyz,temRxzxz,temRxzyz,temRyzyz
-  real*8, dimension(ex(1),ex(2),ex(3)) ::lapse2
+  real, dimension(ex(1),ex(2),ex(3)) ::temRxx, temRxy, temRxz, temRyy, temRyz, temRzz
+  real, dimension(ex(1),ex(2),ex(3)) ::temRxyxy,temRxyxz,temRxyyz,temRxzxz,temRxzyz,temRyzyz
+  real, dimension(ex(1),ex(2),ex(3)) ::lapse2
 ! K^i_j
-  real*8, dimension(ex(1),ex(2),ex(3)) ::Kupxx,Kupxy,Kupxz,Kupyy,Kupyz,Kupzz
+  real, dimension(ex(1),ex(2),ex(3)) ::Kupxx,Kupxy,Kupxz,Kupyy,Kupyz,Kupzz
 
-  real*8, parameter :: TWO = 2.d0, F1o4 = 1.d0/4.d0
+  real, parameter :: TWO = 2.e0, F1o4 = 1.e0/4.e0
 
 !~~~~~~
 
@@ -1735,14 +1735,14 @@
 !~~~~~~ Input arguments
 
   integer,                              intent(in ) :: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: fx, fy, fz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(out) :: fxx,fxy,fxz,fyy,fyz,fzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamxxx, Gamxxy, Gamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamxyy, Gamxyz, Gamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamyxx, Gamyxy, Gamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamyyy, Gamyyz, Gamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamzxx, Gamzxy, Gamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamzyy, Gamzyz, Gamzzz 
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: fx, fy, fz
+  real, dimension(ex(1),ex(2),ex(3)), intent(out) :: fxx,fxy,fxz,fyy,fyz,fzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamxxx, Gamxxy, Gamxxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamxyy, Gamxyz, Gamxzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamyxx, Gamyxy, Gamyxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamyyy, Gamyyz, Gamyzz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamzxx, Gamzxy, Gamzxz
+  real, dimension(ex(1),ex(2),ex(3)), intent(in ) :: Gamzyy, Gamzyz, Gamzzz 
 
 !~~~~~~ Add Connection terms
 
@@ -1779,18 +1779,18 @@
 !~~~~~~ argument variables
 
   integer,intent(in ):: ex(1:3)
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
 ! tilted metric
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
 
 !~~~~~~ local variables
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: norm
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: norm
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
 
-  real*8,parameter:: ZEO = 0.d0, ONE = 1.d0
+  real,parameter:: ZEO = 0.e0, ONE = 1.e0
   integer::i,j,k
 
 !~~~~~~
@@ -1823,9 +1823,9 @@
 
 ! Gram-Schmidt orthonormalization
   call InnerProd(ex,norm,vx,vy,vz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
-  vx = vx/dsqrt(norm)
-  vy = vy/dsqrt(norm)
-  vz = vz/dsqrt(norm)
+  vx = vx/sqrt(norm)
+  vy = vy/sqrt(norm)
+  vz = vz/sqrt(norm)
 
   call InnerProd(ex,norm,ux,uy,uz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
   ux = ux - norm*vx
@@ -1833,9 +1833,9 @@
   uz = uz - norm*vz
 
   call InnerProd(ex,norm,ux,uy,uz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
-  ux = ux/dsqrt(norm)
-  uy = uy/dsqrt(norm)
-  uz = uz/dsqrt(norm)
+  ux = ux/sqrt(norm)
+  uy = uy/sqrt(norm)
+  uz = uz/sqrt(norm)
 
   call InnerProd(ex,norm,wx,wy,wz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
   wx = wx - norm*vx
@@ -1848,9 +1848,9 @@
   wz = wz - norm*uz
 
   call InnerProd(ex,norm,wx,wy,wz,wx,wy,wz,gxx,gxy,gxz,gyy,gyz,gzz)
-  wx = wx/dsqrt(norm)
-  wy = wy/dsqrt(norm)
-  wz = wz/dsqrt(norm)
+  wx = wx/sqrt(norm)
+  wy = wy/sqrt(norm)
+  wz = wz/sqrt(norm)
 
   return
 
@@ -1877,18 +1877,18 @@
 !~~~~~~ argument variables
 
   integer,intent(in ):: ex(1:3)
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
 ! tilted metric
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
 
 !~~~~~~ local variables
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: norm
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: norm
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
 
-  real*8,parameter:: ZEO = 0.d0, ONE = 1.d0
+  real,parameter:: ZEO = 0.e0, ONE = 1.e0
   integer::i,j,k
 
 !~~~~~~
@@ -1921,9 +1921,9 @@
 
 ! Gram-Schmidt orthonormalization
   call InnerProd(ex,norm,ux,uy,uz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
-  ux = ux/dsqrt(norm)
-  uy = uy/dsqrt(norm)
-  uz = uz/dsqrt(norm)
+  ux = ux/sqrt(norm)
+  uy = uy/sqrt(norm)
+  uz = uz/sqrt(norm)
 
   call InnerProd(ex,norm,vx,vy,vz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
   vx = vx - norm*ux
@@ -1931,9 +1931,9 @@
   vz = vz - norm*uz
 
   call InnerProd(ex,norm,vx,vy,vz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
-  vx = vx/dsqrt(norm)
-  vy = vy/dsqrt(norm)
-  vz = vz/dsqrt(norm)
+  vx = vx/sqrt(norm)
+  vy = vy/sqrt(norm)
+  vz = vz/sqrt(norm)
 
   call InnerProd(ex,norm,wx,wy,wz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
   wx = wx - norm*ux
@@ -1946,9 +1946,9 @@
   wz = wz - norm*vz
 
   call InnerProd(ex,norm,wx,wy,wz,wx,wy,wz,gxx,gxy,gxz,gyy,gyz,gzz)
-  wx = wx/dsqrt(norm)
-  wy = wy/dsqrt(norm)
-  wz = wz/dsqrt(norm)
+  wx = wx/sqrt(norm)
+  wy = wy/sqrt(norm)
+  wz = wz/sqrt(norm)
 
   return
 
@@ -1975,19 +1975,19 @@
 !~~~~~~ argument variables
 
   integer,intent(in ):: ex(1:3)
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
 ! tilted metric
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
 
 !~~~~~~ local variables
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: norm,fx,fy,fz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: norm,fx,fy,fz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
 
-  real*8,parameter:: ZEO = 0.d0, ONE = 1.d0
+  real,parameter:: ZEO = 0.e0, ONE = 1.e0
   integer::i,j,k
 
 !~~~~~~
@@ -2033,9 +2033,9 @@
              gupxx,gupxy,gupxz,gupyy,gupyz,gupzz)
 ! Gram-Schmidt orthonormalization
   call InnerProd(ex,norm,vx,vy,vz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
-  vx = vx/dsqrt(norm)
-  vy = vy/dsqrt(norm)
-  vz = vz/dsqrt(norm)
+  vx = vx/sqrt(norm)
+  vy = vy/sqrt(norm)
+  vz = vz/sqrt(norm)
 
   call InnerProd(ex,norm,ux,uy,uz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
   ux = ux - norm*vx
@@ -2043,9 +2043,9 @@
   uz = uz - norm*vz
 
   call InnerProd(ex,norm,ux,uy,uz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
-  ux = ux/dsqrt(norm)
-  uy = uy/dsqrt(norm)
-  uz = uz/dsqrt(norm)
+  ux = ux/sqrt(norm)
+  uy = uy/sqrt(norm)
+  uz = uz/sqrt(norm)
 
   call InnerProd(ex,norm,wx,wy,wz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
   wx = wx - norm*vx
@@ -2058,9 +2058,9 @@
   wz = wz - norm*uz
 
   call InnerProd(ex,norm,wx,wy,wz,wx,wy,wz,gxx,gxy,gxz,gyy,gyz,gzz)
-  wx = wx/dsqrt(norm)
-  wy = wy/dsqrt(norm)
-  wz = wz/dsqrt(norm)
+  wx = wx/sqrt(norm)
+  wy = wy/sqrt(norm)
+  wz = wz/sqrt(norm)
 
   return
 
@@ -2088,20 +2088,20 @@
 !~~~~~~ argument variables
 
   integer,intent(in ):: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
 ! tilted metric
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
 
 !~~~~~~ local variables
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: norm
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: norm
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
 
-  real*8,parameter:: ZEO = 0.d0, ONE = 1.d0
+  real,parameter:: ZEO = 0.e0, ONE = 1.e0
   integer::i,j,k
-  real*8,parameter::TINYRR=1.d-14
+  real,parameter::TINYRR=1.d-14
 
 !~~~~~~
 
@@ -2148,9 +2148,9 @@
 
 ! Gram-Schmidt orthonormalization
   call InnerProd(ex,norm,vx,vy,vz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
-  vx = vx/dsqrt(norm)
-  vy = vy/dsqrt(norm)
-  vz = vz/dsqrt(norm)
+  vx = vx/sqrt(norm)
+  vy = vy/sqrt(norm)
+  vz = vz/sqrt(norm)
 
   call InnerProd(ex,norm,ux,uy,uz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
   ux = ux - norm*vx
@@ -2158,9 +2158,9 @@
   uz = uz - norm*vz
 
   call InnerProd(ex,norm,ux,uy,uz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
-  ux = ux/dsqrt(norm)
-  uy = uy/dsqrt(norm)
-  uz = uz/dsqrt(norm)
+  ux = ux/sqrt(norm)
+  uy = uy/sqrt(norm)
+  uz = uz/sqrt(norm)
 
   call InnerProd(ex,norm,wx,wy,wz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
   wx = wx - norm*vx
@@ -2173,9 +2173,9 @@
   wz = wz - norm*uz
 
   call InnerProd(ex,norm,wx,wy,wz,wx,wy,wz,gxx,gxy,gxz,gyy,gyz,gzz)
-  wx = wx/dsqrt(norm)
-  wy = wy/dsqrt(norm)
-  wz = wz/dsqrt(norm)
+  wx = wx/sqrt(norm)
+  wy = wy/sqrt(norm)
+  wz = wz/sqrt(norm)
 
   return
 
@@ -2202,20 +2202,20 @@
 !~~~~~~ argument variables
 
   integer,intent(in ):: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
 ! tilted metric
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
 
 !~~~~~~ local variables
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: norm
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: norm
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
 
-  real*8,parameter:: ZEO = 0.d0, ONE = 1.d0
+  real,parameter:: ZEO = 0.e0, ONE = 1.e0
   integer::i,j,k
-  real*8,parameter::TINYRR=1.d-14
+  real,parameter::TINYRR=1.d-14
 
 !~~~~~~
 
@@ -2262,9 +2262,9 @@
 
 ! Gram-Schmidt orthonormalization
   call InnerProd(ex,norm,ux,uy,uz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
-  ux = ux/dsqrt(norm)
-  uy = uy/dsqrt(norm)
-  uz = uz/dsqrt(norm)
+  ux = ux/sqrt(norm)
+  uy = uy/sqrt(norm)
+  uz = uz/sqrt(norm)
 
   call InnerProd(ex,norm,vx,vy,vz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
   vx = vx - norm*ux
@@ -2272,9 +2272,9 @@
   vz = vz - norm*uz
 
   call InnerProd(ex,norm,vx,vy,vz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
-  vx = vx/dsqrt(norm)
-  vy = vy/dsqrt(norm)
-  vz = vz/dsqrt(norm)
+  vx = vx/sqrt(norm)
+  vy = vy/sqrt(norm)
+  vz = vz/sqrt(norm)
 
   call InnerProd(ex,norm,wx,wy,wz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
   wx = wx - norm*ux
@@ -2287,9 +2287,9 @@
   wz = wz - norm*vz
 
   call InnerProd(ex,norm,wx,wy,wz,wx,wy,wz,gxx,gxy,gxz,gyy,gyz,gzz)
-  wx = wx/dsqrt(norm)
-  wy = wy/dsqrt(norm)
-  wz = wz/dsqrt(norm)
+  wx = wx/sqrt(norm)
+  wy = wy/sqrt(norm)
+  wz = wz/sqrt(norm)
 
   return
 
@@ -2316,21 +2316,21 @@
 !~~~~~~ argument variables
 
   integer,intent(in ):: ex(1:3)
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: X,Y,Z
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: ep4phi  !exp(4 * phi)
 ! tilted metric
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxxi,gxyi,gxzi,gyyi,gyzi,gzzi
+  real, dimension(ex(1),ex(2),ex(3)),intent(out) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
 
 !~~~~~~ local variables
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: norm,fx,fy,fz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: norm,fx,fy,fz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz,gupyy,gupyz,gupzz
 
-  real*8,parameter:: ZEO = 0.d0, ONE = 1.d0
+  real,parameter:: ZEO = 0.e0, ONE = 1.e0
   integer::i,j,k
-  real*8,parameter::TINYRR=1.d-14
+  real,parameter::TINYRR=1.d-14
 
 !~~~~~~
 
@@ -2388,9 +2388,9 @@
              gupxx,gupxy,gupxz,gupyy,gupyz,gupzz)
 ! Gram-Schmidt orthonormalization
   call InnerProd(ex,norm,vx,vy,vz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
-  vx = vx/dsqrt(norm)
-  vy = vy/dsqrt(norm)
-  vz = vz/dsqrt(norm)
+  vx = vx/sqrt(norm)
+  vy = vy/sqrt(norm)
+  vz = vz/sqrt(norm)
 
   call InnerProd(ex,norm,ux,uy,uz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
   ux = ux - norm*vx
@@ -2398,9 +2398,9 @@
   uz = uz - norm*vz
 
   call InnerProd(ex,norm,ux,uy,uz,ux,uy,uz,gxx,gxy,gxz,gyy,gyz,gzz)
-  ux = ux/dsqrt(norm)
-  uy = uy/dsqrt(norm)
-  uz = uz/dsqrt(norm)
+  ux = ux/sqrt(norm)
+  uy = uy/sqrt(norm)
+  uz = uz/sqrt(norm)
 
   call InnerProd(ex,norm,wx,wy,wz,vx,vy,vz,gxx,gxy,gxz,gyy,gyz,gzz)
   wx = wx - norm*vx
@@ -2413,9 +2413,9 @@
   wz = wz - norm*uz
 
   call InnerProd(ex,norm,wx,wy,wz,wx,wy,wz,gxx,gxy,gxz,gyy,gyz,gzz)
-  wx = wx/dsqrt(norm)
-  wy = wy/dsqrt(norm)
-  wz = wz/dsqrt(norm)
+  wx = wx/sqrt(norm)
+  wy = wy/sqrt(norm)
+  wz = wz/sqrt(norm)
 
   return
 

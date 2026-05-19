@@ -40,9 +40,9 @@ using namespace std;
 class bssnEM_class : public bssn_class
 {
 public:
-     bssnEM_class(double Couranti, double StartTimei, double TotalTimei, double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
-                  int Symmetryi, int checkruni, char *checkfilenamei, double numepssi, double numepsbi, double numepshi,
-                  int a_levi, int maxli, int decni, double maxrexi, double drexi);
+     bssnEM_class(float Couranti, float StartTimei, float TotalTimei, float DumpTimei, float d2DumpTimei, float CheckTimei, float AnasTimei,
+                  int Symmetryi, int checkruni, char *checkfilenamei, float numepssi, float numepsbi, float numepshi,
+                  int a_levi, int maxli, int decni, float maxrexi, float drexi);
      ~bssnEM_class();
 
      void Initialize();
@@ -50,7 +50,7 @@ public:
      void Setup_Initial_Data();
      void Step(int lev, int YN);
      void Compute_Phi2(int lev);
-     void AnalysisStuff_EM(int lev, double dT_lev);
+     void AnalysisStuff_EM(int lev, float dT_lev);
      void Interp_Constraint();
 
 protected:

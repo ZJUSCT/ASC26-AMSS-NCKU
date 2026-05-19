@@ -18,7 +18,7 @@ using namespace std;
 namespace parameters
 {
       map<string, int> int_par;
-      map<string, double> dou_par;
+      map<string, float> dou_par;
       map<string, string> str_par;
 }
 
@@ -37,7 +37,7 @@ int main(int argc, char *argv[])
       cudaSetDevice(myrank % device_count);
       cout << "Process " << myrank << " is using GPU " << myrank % device_count << endl;
 
-      double Begin_clock, End_clock;
+      float Begin_clock, End_clock;
       if (myrank == 0)
       {
             Begin_clock = MPI_Wtime();
@@ -58,13 +58,13 @@ int main(int argc, char *argv[])
       char checkfilename[50];
       int ID_type;
       int Steps;
-      double StartTime, TotalTime;
-      double AnasTime, DumpTime, d2DumpTime, CheckTime;
-      double Courant;
-      double numepss, numepsb, numepsh;
+      float StartTime, TotalTime;
+      float AnasTime, DumpTime, d2DumpTime, CheckTime;
+      float Courant;
+      float numepss, numepsb, numepsh;
       int Symmetry;
       int a_lev, maxl, decn;
-      double maxrex, drex;
+      float maxrex, drex;
       // read parameter from file
       {
             map<string, string>::iterator iter;

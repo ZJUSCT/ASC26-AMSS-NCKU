@@ -26,51 +26,51 @@
 
 extern "C"
 {
-	void f_fderivs(int *, double *,
-				   double *, double *, double *,
-				   double *, double *, double *,
-				   double &, double &, double &, int &, int &);
+	void f_fderivs(int *, float *,
+				   float *, float *, float *,
+				   float *, float *, float *,
+				   float &, float &, float &, int &, int &);
 }
 
 extern "C"
 {
-	void f_fderivs_sh(int *, double *,
-					  double *, double *, double *,
-					  double *, double *, double *,
-					  double &, double &, double &, int &, int &, int &);
+	void f_fderivs_sh(int *, float *,
+					  float *, float *, float *,
+					  float *, float *, float *,
+					  float &, float &, float &, int &, int &, int &);
 }
 
 extern "C"
 {
-	void f_fderivs_shc(int *, double *,
-					   double *, double *, double *,
-					   double *, double *, double *,
-					   double &, double &, double &, int &, int &, int &,
-					   double *, double *, double *,
-					   double *, double *, double *,
-					   double *, double *, double *);
+	void f_fderivs_shc(int *, float *,
+					   float *, float *, float *,
+					   float *, float *, float *,
+					   float &, float &, float &, int &, int &, int &,
+					   float *, float *, float *,
+					   float *, float *, float *,
+					   float *, float *, float *);
 }
 
 extern "C"
 {
-	void f_fdderivs_shc(int *, double *,
-						double *, double *, double *, double *, double *, double *,
-						double *, double *, double *,
-						double &, double &, double &, int &, int &, int &,
-						double *, double *, double *,
-						double *, double *, double *,
-						double *, double *, double *,
-						double *, double *, double *, double *, double *, double *,
-						double *, double *, double *, double *, double *, double *,
-						double *, double *, double *, double *, double *, double *);
+	void f_fdderivs_shc(int *, float *,
+						float *, float *, float *, float *, float *, float *,
+						float *, float *, float *,
+						float &, float &, float &, int &, int &, int &,
+						float *, float *, float *,
+						float *, float *, float *,
+						float *, float *, float *,
+						float *, float *, float *, float *, float *, float *,
+						float *, float *, float *, float *, float *, float *,
+						float *, float *, float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	void f_fdderivs(int *, double *,
-					double *, double *, double *, double *, double *, double *,
-					double *, double *, double *,
-					double &, double &, double &, int &, int &);
+	void f_fdderivs(int *, float *,
+					float *, float *, float *, float *, float *, float *,
+					float *, float *, float *,
+					float &, float &, float &, int &, int &);
 }
 
 #ifdef __CUDACC__
@@ -79,57 +79,57 @@ extern "C"
 void gpu_fderivs_sh_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* fx, double* fy, double* fz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const float* f,
+    float* fx, float* fy, float* fz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff, int sst);
 
 void gpu_fdderivs_sh_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* fxx, double* fxy, double* fxz,
-    double* fyy, double* fyz, double* fzz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const float* f,
+    float* fxx, float* fxy, float* fxz,
+    float* fyy, float* fyz, float* fzz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff, int sst);
 
 void gpu_kodis_sh_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst);
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst);
 
 void gpu_kodis_shor_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst);
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst);
 
 void gpu_kodis_shcr_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst);
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst);
 
 void gpu_kodis_sh_new_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst);
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst);
 #endif /* __CUDACC__ */
 
 #endif /* DERIVATIVES */

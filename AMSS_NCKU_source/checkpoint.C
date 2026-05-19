@@ -130,7 +130,7 @@ void checkpoint::addvariablelist(MyList<var> *VL)
 	}
 }
 #ifndef CHECKDETAIL
-void checkpoint::writecheck_cgh(double time, cgh *GH)
+void checkpoint::writecheck_cgh(float time, cgh *GH)
 {
 	ofstream outfile;
 
@@ -146,23 +146,23 @@ void checkpoint::writecheck_cgh(double time, cgh *GH)
 			cout << "Can't open " << fname << " for check point out." << endl;
 			MPI_Abort(MPI_COMM_WORLD, 1);
 		}
-		outfile.write((char *)&time, sizeof(double));
+		outfile.write((char *)&time, sizeof(float));
 		outfile.write((char *)&(GH->levels), sizeof(int));
 		outfile.write((char *)&(GH->movls), sizeof(int));
 		outfile.write((char *)&(GH->BH_num_in), sizeof(int));
 		outfile.write((char *)GH->grids, GH->levels * sizeof(int));
-		outfile.write((char *)GH->Lt, GH->levels * sizeof(double));
+		outfile.write((char *)GH->Lt, GH->levels * sizeof(float));
 		for (int lev = 0; lev < GH->levels; lev++)
 		{
 			for (int grd = 0; grd < GH->grids[lev]; grd++)
 			{
-				outfile.write((char *)GH->bbox[lev][grd], 6 * sizeof(double));
+				outfile.write((char *)GH->bbox[lev][grd], 6 * sizeof(float));
 				outfile.write((char *)GH->shape[lev][grd], 3 * sizeof(int));
-				outfile.write((char *)GH->handle[lev][grd], 3 * sizeof(double));
+				outfile.write((char *)GH->handle[lev][grd], 3 * sizeof(float));
 			}
 			for (int ibh = 0; ibh < GH->BH_num_in; ibh++)
 			{
-				outfile.write((char *)GH->Porgls[lev][ibh], 3 * sizeof(double));
+				outfile.write((char *)GH->Porgls[lev][ibh], 3 * sizeof(float));
 			}
 		}
 	}
@@ -180,9 +180,9 @@ void checkpoint::writecheck_cgh(double time, cgh *GH)
 			MyList<var> *VL = CheckList;
 			while (VL)
 			{
-				double *databuffer = Parallel::Collect_Data(PP, VL->data);
+				float *databuffer = Parallel::Collect_Data(PP, VL->data);
 				if (I_Print)
-					outfile.write((char *)databuffer, sizeof(double) * nn);
+					outfile.write((char *)databuffer, sizeof(float) * nn);
 				if (databuffer)
 					delete[] databuffer;
 				VL = VL->next;
@@ -194,7 +194,7 @@ void checkpoint::writecheck_cgh(double time, cgh *GH)
 	if (I_Print)
 		outfile.close();
 }
-void checkpoint::readcheck_cgh(double &time, cgh *GH, int myrank, int nprocs, int Symmetry)
+void checkpoint::readcheck_cgh(float &time, cgh *GH, int myrank, int nprocs, int Symmetry)
 {
 	int DIM = dim;
 	ifstream infile;
@@ -210,44 +210,44 @@ void checkpoint::readcheck_cgh(double &time, cgh *GH, int myrank, int nprocs, in
 	}
 
 	infile.seekg(0, ios::beg);
-	infile.read((char *)&time, sizeof(double));
+	infile.read((char *)&time, sizeof(float));
 	if (I_Print)
 		cout << "check cgh in at t = " << time << endl;
 	infile.read((char *)&(GH->levels), sizeof(int));
 	infile.read((char *)&(GH->movls), sizeof(int));
 	infile.read((char *)&(GH->BH_num_in), sizeof(int));
 	GH->grids = new int[GH->levels];
-	GH->bbox = new double **[GH->levels];
+	GH->bbox = new float **[GH->levels];
 	GH->shape = new int **[GH->levels];
-	GH->handle = new double **[GH->levels];
+	GH->handle = new float **[GH->levels];
 	GH->PatL = new MyList<Patch> *[GH->levels];
-	GH->Lt = new double[GH->levels];
-	GH->Porgls = new double **[GH->levels];
+	GH->Lt = new float[GH->levels];
+	GH->Porgls = new float **[GH->levels];
 #if (RPB == 1)
 	GH->bdsul = new MyList<Parallel::pointstru_bam> *[GH->levels];
 	GH->rsul = new MyList<Parallel::pointstru_bam> *[GH->levels];
 #endif
 	infile.read((char *)GH->grids, GH->levels * sizeof(int));
-	infile.read((char *)GH->Lt, GH->levels * sizeof(double));
+	infile.read((char *)GH->Lt, GH->levels * sizeof(float));
 	for (int lev = 0; lev < GH->levels; lev++)
 	{
-		GH->bbox[lev] = new double *[GH->grids[lev]];
+		GH->bbox[lev] = new float *[GH->grids[lev]];
 		GH->shape[lev] = new int *[GH->grids[lev]];
-		GH->handle[lev] = new double *[GH->grids[lev]];
-		GH->Porgls[lev] = new double *[GH->BH_num_in];
+		GH->handle[lev] = new float *[GH->grids[lev]];
+		GH->Porgls[lev] = new float *[GH->BH_num_in];
 		for (int grd = 0; grd < GH->grids[lev]; grd++)
 		{
-			GH->bbox[lev][grd] = new double[6];
+			GH->bbox[lev][grd] = new float[6];
 			GH->shape[lev][grd] = new int[3];
-			GH->handle[lev][grd] = new double[3];
-			infile.read((char *)GH->bbox[lev][grd], 6 * sizeof(double));
+			GH->handle[lev][grd] = new float[3];
+			infile.read((char *)GH->bbox[lev][grd], 6 * sizeof(float));
 			infile.read((char *)GH->shape[lev][grd], 3 * sizeof(int));
-			infile.read((char *)GH->handle[lev][grd], 3 * sizeof(double));
+			infile.read((char *)GH->handle[lev][grd], 3 * sizeof(float));
 		}
 		for (int ibh = 0; ibh < GH->BH_num_in; ibh++)
 		{
-			GH->Porgls[lev][ibh] = new double[dim];
-			infile.read((char *)GH->Porgls[lev][ibh], 3 * sizeof(double));
+			GH->Porgls[lev][ibh] = new float[dim];
+			infile.read((char *)GH->Porgls[lev][ibh], 3 * sizeof(float));
 		}
 	}
 
@@ -263,11 +263,11 @@ void checkpoint::readcheck_cgh(double &time, cgh *GH, int myrank, int nprocs, in
 		{
 			Patch *PP = PL->data;
 			int nn = PP->shape[0] * PP->shape[1] * PP->shape[2];
-			double *databuffer = new double[nn];
+			float *databuffer = new float[nn];
 			MyList<var> *VL = CheckList;
 			while (VL)
 			{
-				infile.read((char *)databuffer, sizeof(double) * nn);
+				infile.read((char *)databuffer, sizeof(float) * nn);
 
 				{
 					MyList<Block> *BL = PP->blb;
@@ -295,7 +295,7 @@ void checkpoint::readcheck_cgh(double &time, cgh *GH, int myrank, int nprocs, in
 
 	infile.close();
 }
-void checkpoint::writecheck_sh(double time, ShellPatch *SH)
+void checkpoint::writecheck_sh(float time, ShellPatch *SH)
 {
 	ofstream outfile;
 
@@ -310,7 +310,7 @@ void checkpoint::writecheck_sh(double time, ShellPatch *SH)
 			cout << "Can't open " << fname << " for check point out." << endl;
 			MPI_Abort(MPI_COMM_WORLD, 1);
 		}
-		outfile.write((char *)&time, sizeof(double));
+		outfile.write((char *)&time, sizeof(float));
 	}
 
 	// write variable data
@@ -321,9 +321,9 @@ void checkpoint::writecheck_sh(double time, ShellPatch *SH)
 		MyList<var> *VL = CheckList;
 		while (VL)
 		{
-			double *databuffer = SH->Collect_Data(Pp->data, VL->data);
+			float *databuffer = SH->Collect_Data(Pp->data, VL->data);
 			if (I_Print)
-				outfile.write((char *)databuffer, sizeof(double) * nn);
+				outfile.write((char *)databuffer, sizeof(float) * nn);
 			if (databuffer)
 				delete[] databuffer;
 			VL = VL->next;
@@ -349,9 +349,9 @@ void checkpoint::readcheck_sh(ShellPatch *SH, int myrank)
 		MPI_Abort(MPI_COMM_WORLD, 1);
 	}
 
-	double time;
+	float time;
 	infile.seekg(0, ios::beg);
-	infile.read((char *)&time, sizeof(double));
+	infile.read((char *)&time, sizeof(float));
 	if (I_Print)
 		cout << "check ShellPatch in at t = " << time << endl;
 
@@ -361,11 +361,11 @@ void checkpoint::readcheck_sh(ShellPatch *SH, int myrank)
 	while (Pp)
 	{
 		int nn = Pp->data->shape[0] * Pp->data->shape[1] * Pp->data->shape[2];
-		double *databuffer = new double[nn];
+		float *databuffer = new float[nn];
 		MyList<var> *VL = CheckList;
 		while (VL)
 		{
-			infile.read((char *)databuffer, sizeof(double) * nn);
+			infile.read((char *)databuffer, sizeof(float) * nn);
 			MyList<Block> *BL = Pp->data->blb;
 			while (BL)
 			{
@@ -388,7 +388,7 @@ void checkpoint::readcheck_sh(ShellPatch *SH, int myrank)
 
 	infile.close();
 }
-void checkpoint::write_Black_Hole_position(int BH_num_input, int BH_num, double **Porg0, double **Porgbr, double *Mass)
+void checkpoint::write_Black_Hole_position(int BH_num_input, int BH_num, float **Porg0, float **Porgbr, float *Mass)
 {
 	ofstream outfile;
 
@@ -405,19 +405,19 @@ void checkpoint::write_Black_Hole_position(int BH_num_input, int BH_num, double 
 		}
 		outfile.write((char *)&BH_num_input, sizeof(int));
 		outfile.write((char *)&BH_num, sizeof(int));
-		outfile.write((char *)Mass, 3 * sizeof(double));
+		outfile.write((char *)Mass, 3 * sizeof(float));
 		for (int i = 0; i < BH_num; i++)
 		{
-			outfile.write((char *)Porg0[i], 3 * sizeof(double));
-			outfile.write((char *)Porgbr[i], 3 * sizeof(double));
+			outfile.write((char *)Porg0[i], 3 * sizeof(float));
+			outfile.write((char *)Porgbr[i], 3 * sizeof(float));
 		}
 
 		outfile.close();
 	}
 }
-void checkpoint::read_Black_Hole_position(int &BH_num_input, int &BH_num, double **&Porg0, double *&Pmom,
-										  double *&Spin, double *&Mass, double **&Porgbr, double **&Porg,
-										  double **&Porg1, double **&Porg_rhs)
+void checkpoint::read_Black_Hole_position(int &BH_num_input, int &BH_num, float **&Porg0, float *&Pmom,
+										  float *&Spin, float *&Mass, float **&Porgbr, float **&Porg,
+										  float **&Porg1, float **&Porg_rhs)
 {
 	ifstream infile;
 	// char fname[50];
@@ -437,29 +437,29 @@ void checkpoint::read_Black_Hole_position(int &BH_num_input, int &BH_num, double
 	infile.read((char *)&BH_num_input, sizeof(int));
 	infile.read((char *)&BH_num, sizeof(int));
 	// these arrays will be deleted when bssn_class is deleted
-	Pmom = new double[3 * BH_num];
-	Spin = new double[3 * BH_num];
-	Mass = new double[BH_num];
-	Porg0 = new double *[BH_num];
-	Porgbr = new double *[BH_num];
-	Porg = new double *[BH_num];
-	Porg1 = new double *[BH_num];
-	Porg_rhs = new double *[BH_num];
-	infile.read((char *)Mass, 3 * sizeof(double));
+	Pmom = new float[3 * BH_num];
+	Spin = new float[3 * BH_num];
+	Mass = new float[BH_num];
+	Porg0 = new float *[BH_num];
+	Porgbr = new float *[BH_num];
+	Porg = new float *[BH_num];
+	Porg1 = new float *[BH_num];
+	Porg_rhs = new float *[BH_num];
+	infile.read((char *)Mass, 3 * sizeof(float));
 	for (int i = 0; i < BH_num; i++)
 	{
-		Porg0[i] = new double[3];
-		Porgbr[i] = new double[3];
-		Porg[i] = new double[3];
-		Porg1[i] = new double[3];
-		Porg_rhs[i] = new double[3];
-		infile.read((char *)Porg0[i], 3 * sizeof(double));
-		infile.read((char *)Porgbr[i], 3 * sizeof(double));
+		Porg0[i] = new float[3];
+		Porgbr[i] = new float[3];
+		Porg[i] = new float[3];
+		Porg1[i] = new float[3];
+		Porg_rhs[i] = new float[3];
+		infile.read((char *)Porg0[i], 3 * sizeof(float));
+		infile.read((char *)Porgbr[i], 3 * sizeof(float));
 	}
 
 	infile.close();
 }
-void checkpoint::write_bssn(double LastDump, double Last2dDump, double LastAnas)
+void checkpoint::write_bssn(float LastDump, float Last2dDump, float LastAnas)
 {
 	ofstream outfile;
 
@@ -474,14 +474,14 @@ void checkpoint::write_bssn(double LastDump, double Last2dDump, double LastAnas)
 			cout << "Can't open " << fname << " for check point out." << endl;
 			MPI_Abort(MPI_COMM_WORLD, 1);
 		}
-		outfile.write((char *)&LastDump, sizeof(double));
-		outfile.write((char *)&Last2dDump, sizeof(double));
-		outfile.write((char *)&LastAnas, sizeof(double));
+		outfile.write((char *)&LastDump, sizeof(float));
+		outfile.write((char *)&Last2dDump, sizeof(float));
+		outfile.write((char *)&LastAnas, sizeof(float));
 
 		outfile.close();
 	}
 }
-void checkpoint::read_bssn(double &LastDump, double &Last2dDump, double &LastAnas)
+void checkpoint::read_bssn(float &LastDump, float &Last2dDump, float &LastAnas)
 {
 	ifstream infile;
 	// char fname[50];
@@ -498,14 +498,14 @@ void checkpoint::read_bssn(double &LastDump, double &Last2dDump, double &LastAna
 		cout << "checking in bssn parameters" << endl;
 
 	infile.seekg(0, ios::beg);
-	infile.read((char *)&LastDump, sizeof(double));
-	infile.read((char *)&Last2dDump, sizeof(double));
-	infile.read((char *)&LastAnas, sizeof(double));
+	infile.read((char *)&LastDump, sizeof(float));
+	infile.read((char *)&Last2dDump, sizeof(float));
+	infile.read((char *)&LastAnas, sizeof(float));
 
 	infile.close();
 }
 #else
-void checkpoint::write_bssn(double LastDump, double Last2dDump, double LastAnas)
+void checkpoint::write_bssn(float LastDump, float Last2dDump, float LastAnas)
 {
 	ofstream outfile;
 
@@ -527,7 +527,7 @@ void checkpoint::write_bssn(double LastDump, double Last2dDump, double LastAnas)
 
 	outfile.close();
 }
-void checkpoint::read_bssn(double &LastDump, double &Last2dDump, double &LastAnas)
+void checkpoint::read_bssn(float &LastDump, float &Last2dDump, float &LastAnas)
 {
 	ifstream infile;
 	// char fname[50];
@@ -550,7 +550,7 @@ void checkpoint::read_bssn(double &LastDump, double &Last2dDump, double &LastAna
 
 	infile.close();
 }
-void checkpoint::write_Black_Hole_position(int BH_num_input, int BH_num, double **Porg0, double **Porgbr)
+void checkpoint::write_Black_Hole_position(int BH_num_input, int BH_num, float **Porg0, float **Porgbr)
 {
 	ofstream outfile;
 
@@ -579,9 +579,9 @@ void checkpoint::write_Black_Hole_position(int BH_num_input, int BH_num, double 
 	outfile << endl;
 	outfile.close();
 }
-void checkpoint::read_Black_Hole_position(int &BH_num_input, int &BH_num, double **&Porg0, double *&Pmom,
-										  double *&Spin, double *&Mass, double **&Porgbr, double **&Porg,
-										  double **&Porg1, double **&Porg_rhs)
+void checkpoint::read_Black_Hole_position(int &BH_num_input, int &BH_num, float **&Porg0, float *&Pmom,
+										  float *&Spin, float *&Mass, float **&Porgbr, float **&Porg,
+										  float **&Porg1, float **&Porg_rhs)
 {
 	ifstream infile;
 	// char fname[50];
@@ -601,21 +601,21 @@ void checkpoint::read_Black_Hole_position(int &BH_num_input, int &BH_num, double
 	infile >> BH_num_input;
 	infile >> BH_num;
 	// these arrays will be deleted when bssn_class is deleted
-	Pmom = new double[3 * BH_num];
-	Spin = new double[3 * BH_num];
-	Mass = new double[BH_num];
-	Porg0 = new double *[BH_num];
-	Porgbr = new double *[BH_num];
-	Porg = new double *[BH_num];
-	Porg1 = new double *[BH_num];
-	Porg_rhs = new double *[BH_num];
+	Pmom = new float[3 * BH_num];
+	Spin = new float[3 * BH_num];
+	Mass = new float[BH_num];
+	Porg0 = new float *[BH_num];
+	Porgbr = new float *[BH_num];
+	Porg = new float *[BH_num];
+	Porg1 = new float *[BH_num];
+	Porg_rhs = new float *[BH_num];
 	for (int i = 0; i < BH_num; i++)
 	{
-		Porg0[i] = new double[3];
-		Porgbr[i] = new double[3];
-		Porg[i] = new double[3];
-		Porg1[i] = new double[3];
-		Porg_rhs[i] = new double[3];
+		Porg0[i] = new float[3];
+		Porgbr[i] = new float[3];
+		Porg[i] = new float[3];
+		Porg1[i] = new float[3];
+		Porg_rhs[i] = new float[3];
 		for (int j = 0; j < 3; j++)
 			infile >> Porg0[i][j];
 		for (int j = 0; j < 3; j++)
@@ -624,7 +624,7 @@ void checkpoint::read_Black_Hole_position(int &BH_num_input, int &BH_num, double
 
 	infile.close();
 }
-void checkpoint::writecheck_cgh(double time, cgh *GH)
+void checkpoint::writecheck_cgh(float time, cgh *GH)
 {
 	int myrank;
 	MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -737,7 +737,7 @@ void checkpoint::writecheck_cgh(double time, cgh *GH)
 	outfile << endl;
 	outfile.close();
 }
-void checkpoint::readcheck_cgh(double &time, cgh *GH, int myrank, int nprocs, int Symmetry)
+void checkpoint::readcheck_cgh(float &time, cgh *GH, int myrank, int nprocs, int Symmetry)
 {
 	int DIM = dim;
 	ifstream infile;
@@ -760,12 +760,12 @@ void checkpoint::readcheck_cgh(double &time, cgh *GH, int myrank, int nprocs, in
 	infile >> (GH->movls);
 	infile >> (GH->BH_num_in);
 	GH->grids = new int[GH->levels];
-	GH->bbox = new double **[GH->levels];
+	GH->bbox = new float **[GH->levels];
 	GH->shape = new int **[GH->levels];
-	GH->handle = new double **[GH->levels];
+	GH->handle = new float **[GH->levels];
 	GH->PatL = new MyList<Patch> *[GH->levels];
-	GH->Lt = new double[GH->levels];
-	GH->Porgls = new double **[GH->levels];
+	GH->Lt = new float[GH->levels];
+	GH->Porgls = new float **[GH->levels];
 #if (RPB == 1)
 	GH->bdsul = new MyList<Parallel::pointstru_bam> *[GH->levels];
 	GH->rsul = new MyList<Parallel::pointstru_bam> *[GH->levels];
@@ -776,15 +776,15 @@ void checkpoint::readcheck_cgh(double &time, cgh *GH, int myrank, int nprocs, in
 		infile >> GH->Lt[j];
 	for (int lev = 0; lev < GH->levels; lev++)
 	{
-		GH->bbox[lev] = new double *[GH->grids[lev]];
+		GH->bbox[lev] = new float *[GH->grids[lev]];
 		GH->shape[lev] = new int *[GH->grids[lev]];
-		GH->handle[lev] = new double *[GH->grids[lev]];
-		GH->Porgls[lev] = new double *[GH->BH_num_in];
+		GH->handle[lev] = new float *[GH->grids[lev]];
+		GH->Porgls[lev] = new float *[GH->BH_num_in];
 		for (int grd = 0; grd < GH->grids[lev]; grd++)
 		{
-			GH->bbox[lev][grd] = new double[6];
+			GH->bbox[lev][grd] = new float[6];
 			GH->shape[lev][grd] = new int[3];
-			GH->handle[lev][grd] = new double[3];
+			GH->handle[lev][grd] = new float[3];
 			for (int j = 0; j < 6; j++)
 				infile >> GH->bbox[lev][grd][j];
 			for (int j = 0; j < 3; j++)
@@ -794,7 +794,7 @@ void checkpoint::readcheck_cgh(double &time, cgh *GH, int myrank, int nprocs, in
 		}
 		for (int ibh = 0; ibh < GH->BH_num_in; ibh++)
 		{
-			GH->Porgls[lev][ibh] = new double[dim];
+			GH->Porgls[lev][ibh] = new float[dim];
 			for (int j = 0; j < 3; j++)
 				infile >> GH->Porgls[lev][ibh][j];
 		}
@@ -849,7 +849,7 @@ void checkpoint::readcheck_cgh(double &time, cgh *GH, int myrank, int nprocs, in
 				{
 					gp->data->blb = cg = new MyList<Block>;
 				}
-				double tbbox[6];
+				float tbbox[6];
 				int tshape[3];
 				int trank, tlev, tcgpu, tingfs, tfngfs;
 				for (int j = 0; j < 3; j++)

@@ -20,66 +20,66 @@
 
 extern "C"
 {
-	void f_admmass_bssn(int *, double *, double *, double *,
-						double *, double *,
-						double *, double *, double *, double *, double *, double *,
-						double *, double *, double *, double *, double *, double *,
-						double *, double *, double *,
-						double *, double *, double *,
+	void f_admmass_bssn(int *, float *, float *, float *,
+						float *, float *,
+						float *, float *, float *, float *, float *, float *,
+						float *, float *, float *, float *, float *, float *,
+						float *, float *, float *,
+						float *, float *, float *,
 						int &);
 }
 
 extern "C"
 {
-	void f_admmass_bssn_ss(int *, double *, double *, double *,
-						   double *, double *, double *,
-						   double *, double *, double *,
-						   double *, double *, double *,
-						   double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *,
-						   double *, double *, double *,
+	void f_admmass_bssn_ss(int *, float *, float *, float *,
+						   float *, float *, float *,
+						   float *, float *, float *,
+						   float *, float *, float *,
+						   float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *,
+						   float *, float *, float *,
 						   int &, int &);
 }
 
 extern "C"
 {
-	void f_admmomentum_bssn(int *, double *, double *, double *,
-							double *, double *,
-							double *, double *, double *, double *, double *, double *,
-							double *, double *, double *, double *, double *, double *,
-							double *, double *, double *,
-							double *, double *, double *,
-							double *, double *, double *, double *, double *, double *);
+	void f_admmomentum_bssn(int *, float *, float *, float *,
+							float *, float *,
+							float *, float *, float *, float *, float *, float *,
+							float *, float *, float *, float *, float *, float *,
+							float *, float *, float *,
+							float *, float *, float *,
+							float *, float *, float *, float *, float *, float *);
 }
 
 void gpu_admmass_bssn_launch(
     cudaStream_t stream, const int ext[3], const int pext[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* chi, const double* trK,
-    const double* dxx, const double* gxy, const double* gxz,
-    const double* dyy, const double* gyz, const double* dzz,
-    const double* Axx, const double* Axy, const double* Axz,
-    const double* Ayy, const double* Ayz, const double* Azz,
-    const double* Gamx, const double* Gamy, const double* Gamz,
-    double* massx, double* massy, double* massz,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* chi, const float* trK,
+    const float* dxx, const float* gxy, const float* gxz,
+    const float* dyy, const float* gyz, const float* dzz,
+    const float* Axx, const float* Axy, const float* Axz,
+    const float* Ayy, const float* Ayz, const float* Azz,
+    const float* Gamx, const float* Gamy, const float* Gamz,
+    float* massx, float* massy, float* massz,
     int symmetry
 );
 
 void gpu_admmomentum_bssn_launch(
     cudaStream_t stream, const int ext[3], const int pext[3],
-    const double* chi, const double* trK,
-    const double* dxx, const double* gxy, const double* gxz,
-    const double* dyy, const double* gyz, const double* dzz,
-    const double* Axx, const double* Axy, const double* Axz,
-    const double* Ayy, const double* Ayz, const double* Azz,
-    double* pxx, double* pxy, double* pxz,
-    double* pyy, double* pyz, double* pzz
+    const float* chi, const float* trK,
+    const float* dxx, const float* gxy, const float* gxz,
+    const float* dyy, const float* gyz, const float* dzz,
+    const float* Axx, const float* Axy, const float* Axz,
+    const float* Ayy, const float* Ayz, const float* Azz,
+    float* pxx, float* pxy, float* pxz,
+    float* pyy, float* pyz, float* pzz
 );
 
 #endif /* FADMQUANTITES_H */

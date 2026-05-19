@@ -20,22 +20,22 @@
 
 // BH data globals (defined in transpbh.C)
 extern int BHN;
-extern double Mass[3];
-extern double PBH[9];
+extern float Mass[3];
+extern float PBH[9];
 
 
 // ================= 预计算常量 =================
-constexpr double ONE = 1.0;
-constexpr double TWO = 2.0;
-constexpr double FOUR_PI  = 4.0 * M_PI;
+constexpr float ONE = 1.0;
+constexpr float TWO = 2.0;
+constexpr float FOUR_PI  = 4.0 * M_PI;
 // ===============================================
 
-constexpr double F1o3 = 1.0 / 3.0;
-constexpr double F2o3 = 2.0 / 3.0;
-constexpr double F3o2 = 1.5;
-constexpr double HALF = 0.5;
-constexpr double FF = 0.75;
-constexpr double eta = 2.0;
+constexpr float F1o3 = 1.0 / 3.0;
+constexpr float F2o3 = 2.0 / 3.0;
+constexpr float F3o2 = 1.5;
+constexpr float HALF = 0.5;
+constexpr float FF = 0.75;
+constexpr float eta = 2.0;
 
 template<int GW>
 __launch_bounds__(256, 2)
@@ -43,25 +43,25 @@ __global__ void bssn_ricci_kernel(
     const int ex0, const int ex1, const int ex2, 
     const int pex0, const int pex1, const int pex2,
     const int symmetry, const int lev,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
-    double* __restrict__ Gamxxx_out, double* __restrict__ Gamxxy_out, double* __restrict__ Gamxxz_out,
-    double* __restrict__ Gamxyy_out, double* __restrict__ Gamxyz_out, double* __restrict__ Gamxzz_out,
-    double* __restrict__ Gamyxx_out, double* __restrict__ Gamyxy_out, double* __restrict__ Gamyxz_out,
-    double* __restrict__ Gamyyy_out, double* __restrict__ Gamyyz_out, double* __restrict__ Gamyzz_out,
-    double* __restrict__ Gamzxx_out, double* __restrict__ Gamzxy_out, double* __restrict__ Gamzxz_out,
-    double* __restrict__ Gamzyy_out, double* __restrict__ Gamzyz_out, double* __restrict__ Gamzzz_out,
-    double* __restrict__ Rxx_out, double* __restrict__ Rxy_out, double* __restrict__ Rxz_out,
-    double* __restrict__ Ryy_out, double* __restrict__ Ryz_out, double* __restrict__ Rzz_out
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    const float* __restrict__ Gamx, const float* __restrict__ Gamy, const float* __restrict__ Gamz,
+    float* __restrict__ Gamxxx_out, float* __restrict__ Gamxxy_out, float* __restrict__ Gamxxz_out,
+    float* __restrict__ Gamxyy_out, float* __restrict__ Gamxyz_out, float* __restrict__ Gamxzz_out,
+    float* __restrict__ Gamyxx_out, float* __restrict__ Gamyxy_out, float* __restrict__ Gamyxz_out,
+    float* __restrict__ Gamyyy_out, float* __restrict__ Gamyyz_out, float* __restrict__ Gamyzz_out,
+    float* __restrict__ Gamzxx_out, float* __restrict__ Gamzxy_out, float* __restrict__ Gamzxz_out,
+    float* __restrict__ Gamzyy_out, float* __restrict__ Gamzyz_out, float* __restrict__ Gamzzz_out,
+    float* __restrict__ Rxx_out, float* __restrict__ Rxy_out, float* __restrict__ Rxz_out,
+    float* __restrict__ Ryy_out, float* __restrict__ Ryz_out, float* __restrict__ Rzz_out
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
     int pdims[3] = {pex0, pex1, pex2};
-    double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
+    float dX = X[1] - X[0]; float dY = Y[1] - Y[0]; float dZ = Z[1] - Z[0];
 
     int imax = ex0 - 1; int jmax = ex1 - 1; int kmax = ex2 - 1;
     int imin = 0, jmin = 0, kmin = 0;
@@ -77,20 +77,20 @@ __global__ void bssn_ricci_kernel(
     bool is_valid = (i < ex0 && j < ex1 && k < ex2);
     int idx = is_valid ? IDX3D_PAD(i, j, k, pex0, pex1) : 0;
 
-    const double HALF = 0.5; const double TWO = 2.0; const double ONE = 1.0;
+    const float HALF = 0.5; const float TWO = 2.0; const float ONE = 1.0;
 
     // =========================================================================
     // 0. 前置计算逆度规
     // =========================================================================
-    double l_gxx = 0, l_gxy = 0, l_gxz = 0, l_gyy = 0, l_gyz = 0, l_gzz = 0;
-    double gupxx = 0, gupxy = 0, gupxz = 0, gupyy = 0, gupyz = 0, gupzz = 0;
+    float l_gxx = 0, l_gxy = 0, l_gxz = 0, l_gyy = 0, l_gyz = 0, l_gzz = 0;
+    float gupxx = 0, gupxy = 0, gupxz = 0, gupyy = 0, gupyz = 0, gupzz = 0;
 
     if (is_valid) {
         l_gxx = dxx[idx] + ONE; l_gxy = gxy[idx];       l_gxz = gxz[idx];
         l_gyy = dyy[idx] + ONE; l_gyz = gyz[idx];       l_gzz = dzz[idx] + ONE;
 
-        double det = l_gxx * l_gyy * l_gzz + TWO * l_gxy * l_gyz * l_gxz - l_gxz * l_gyy * l_gxz - l_gxx * l_gyz * l_gyz - l_gzz * l_gxy * l_gxy;
-        double inv_det = 1.0 / det;
+        float det = l_gxx * l_gyy * l_gzz + TWO * l_gxy * l_gyz * l_gxz - l_gxz * l_gyy * l_gxz - l_gxx * l_gyz * l_gyz - l_gzz * l_gxy * l_gxy;
+        float inv_det = 1.0 / det;
 
         gupxx = (l_gyy * l_gzz - l_gyz * l_gyz) * inv_det;
         gupxy = (l_gyz * l_gxz - l_gxy * l_gzz) * inv_det;
@@ -102,9 +102,9 @@ __global__ void bssn_ricci_kernel(
 
     // Dynamic shared memory: 3 tiles of [Z][Y][X] doubles.
     // For GW=5 this is 3*3072*8 = 73728 bytes, exceeding the 48KB static smem limit on sm_80.
-    extern __shared__ double smem_raw[];
-    double (*smem3)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X] =
-        reinterpret_cast<double(*)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X]>(smem_raw);
+    extern __shared__ float smem_raw[];
+    float (*smem3)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X] =
+        reinterpret_cast<float(*)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X]>(smem_raw);
 
     // =========================================================================
     // 1. 批量 Load，串行 Compute
@@ -114,23 +114,23 @@ __global__ void bssn_ricci_kernel(
     load_3_fields_to_smem<GW>(smem3, dxx, gxy, gxz, pdims, block_i, block_j, block_k);
     __syncthreads(); // 仅需一次同步等待三个场加载完成
 
-    double dgxx_x, dgxx_y, dgxx_z, contract_xx = 0;
+    float dgxx_x, dgxx_y, dgxx_z, contract_xx = 0;
     {
-        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        float d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
         compute_all_derivs_smem<GW>(smem3[0], &dgxx_x, &dgxx_y, &dgxx_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_xx = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
     } // d2 寄存器在此处安全死亡
 
-    double dgxy_x, dgxy_y, dgxy_z, contract_xy = 0;
+    float dgxy_x, dgxy_y, dgxy_z, contract_xy = 0;
     {
-        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        float d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
         compute_all_derivs_smem<GW>(smem3[1], &dgxy_x, &dgxy_y, &dgxy_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_xy = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
     }
 
-    double dgxz_x, dgxz_y, dgxz_z, contract_xz = 0;
+    float dgxz_x, dgxz_y, dgxz_z, contract_xz = 0;
     {
-        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        float d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
         compute_all_derivs_smem<GW>(smem3[2], &dgxz_x, &dgxz_y, &dgxz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_xz = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
     }
@@ -140,23 +140,23 @@ __global__ void bssn_ricci_kernel(
     load_3_fields_to_smem<GW>(smem3, dyy, gyz, dzz, pdims, block_i, block_j, block_k);
     __syncthreads();
 
-    double dgyy_x, dgyy_y, dgyy_z, contract_yy = 0;
+    float dgyy_x, dgyy_y, dgyy_z, contract_yy = 0;
     {
-        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        float d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
         compute_all_derivs_smem<GW>(smem3[0], &dgyy_x, &dgyy_y, &dgyy_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_yy = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
     }
 
-    double dgyz_x, dgyz_y, dgyz_z, contract_yz = 0;
+    float dgyz_x, dgyz_y, dgyz_z, contract_yz = 0;
     {
-        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        float d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
         compute_all_derivs_smem<GW>(smem3[1], &dgyz_x, &dgyz_y, &dgyz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_yz = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
     }
 
-    double dgzz_x, dgzz_y, dgzz_z, contract_zz = 0;
+    float dgzz_x, dgzz_y, dgzz_z, contract_zz = 0;
     {
-        double d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
+        float d2_xx, d2_xy, d2_xz, d2_yy, d2_yz, d2_zz;
         compute_all_derivs_smem<GW>(smem3[2], &dgzz_x, &dgzz_y, &dgzz_z, &d2_xx, &d2_xy, &d2_xz, &d2_yy, &d2_yz, &d2_zz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
         if (is_valid) contract_zz = gupxx * d2_xx + gupyy * d2_yy + gupzz * d2_zz + (gupxy * d2_xy + gupxz * d2_xz + gupyz * d2_yz) * TWO;
     }
@@ -166,64 +166,64 @@ __global__ void bssn_ricci_kernel(
     load_3_fields_to_smem<GW>(smem3, Gamx, Gamy, Gamz, pdims, block_i, block_j, block_k);
     __syncthreads();
 
-    double dGamxx, dGamxy, dGamxz;
+    float dGamxx, dGamxy, dGamxz;
     compute_first_derivs_smem<GW>(smem3[0], &dGamxx, &dGamxy, &dGamxz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double dGamyx, dGamyy, dGamyz;
+    float dGamyx, dGamyy, dGamyz;
     compute_first_derivs_smem<GW>(smem3[1], &dGamyx, &dGamyy, &dGamyz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double dGamzx, dGamzy, dGamzz;
+    float dGamzx, dGamzy, dGamzz;
     compute_first_derivs_smem<GW>(smem3[2], &dGamzx, &dGamzy, &dGamzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     // 此处不需要 __syncthreads()，因为 smem 已经完成了它的历史使命
 
     // =========================================================================
     // 2. 组装 Christoffel 与 Ricci 张量 (与原逻辑完全一致，无任何变更)
     // =========================================================================
-    double G1_xxx = HALF * dgxx_x;
-    double G1_xxy = HALF * dgxx_y;
-    double G1_xxz = HALF * dgxx_z;
-    double G1_xyy = HALF * (TWO * dgxy_y - dgyy_x);
-    double G1_xyz = HALF * (dgxy_z + dgxz_y - dgyz_x);
-    double G1_xzz = HALF * (TWO * dgxz_z - dgzz_x);
+    float G1_xxx = HALF * dgxx_x;
+    float G1_xxy = HALF * dgxx_y;
+    float G1_xxz = HALF * dgxx_z;
+    float G1_xyy = HALF * (TWO * dgxy_y - dgyy_x);
+    float G1_xyz = HALF * (dgxy_z + dgxz_y - dgyz_x);
+    float G1_xzz = HALF * (TWO * dgxz_z - dgzz_x);
 
-    double G1_yxx = HALF * (TWO * dgxy_x - dgxx_y);
-    double G1_yxy = HALF * dgyy_x;
-    double G1_yxz = HALF * (dgxy_z + dgyz_x - dgxz_y);
-    double G1_yyy = HALF * dgyy_y;
-    double G1_yyz = HALF * dgyy_z;
-    double G1_yzz = HALF * (TWO * dgyz_z - dgzz_y);
+    float G1_yxx = HALF * (TWO * dgxy_x - dgxx_y);
+    float G1_yxy = HALF * dgyy_x;
+    float G1_yxz = HALF * (dgxy_z + dgyz_x - dgxz_y);
+    float G1_yyy = HALF * dgyy_y;
+    float G1_yyz = HALF * dgyy_z;
+    float G1_yzz = HALF * (TWO * dgyz_z - dgzz_y);
 
-    double G1_zxx = HALF * (TWO * dgxz_x - dgxx_z);
-    double G1_zxy = HALF * (dgxz_y + dgyz_x - dgxy_z);
-    double G1_zxz = HALF * dgzz_x;
-    double G1_zyy = HALF * (TWO * dgyz_y - dgyy_z);
-    double G1_zyz = HALF * dgzz_y;
-    double G1_zzz = HALF * dgzz_z;
+    float G1_zxx = HALF * (TWO * dgxz_x - dgxx_z);
+    float G1_zxy = HALF * (dgxz_y + dgyz_x - dgxy_z);
+    float G1_zxz = HALF * dgzz_x;
+    float G1_zyy = HALF * (TWO * dgyz_y - dgyy_z);
+    float G1_zyz = HALF * dgzz_y;
+    float G1_zzz = HALF * dgzz_z;
 
-    double G2_xxx = gupxx * G1_xxx + gupxy * G1_yxx + gupxz * G1_zxx;
-    double G2_xxy = gupxx * G1_xxy + gupxy * G1_yxy + gupxz * G1_zxy;
-    double G2_xxz = gupxx * G1_xxz + gupxy * G1_yxz + gupxz * G1_zxz;
-    double G2_xyy = gupxx * G1_xyy + gupxy * G1_yyy + gupxz * G1_zyy;
-    double G2_xyz = gupxx * G1_xyz + gupxy * G1_yyz + gupxz * G1_zyz;
-    double G2_xzz = gupxx * G1_xzz + gupxy * G1_yzz + gupxz * G1_zzz;
+    float G2_xxx = gupxx * G1_xxx + gupxy * G1_yxx + gupxz * G1_zxx;
+    float G2_xxy = gupxx * G1_xxy + gupxy * G1_yxy + gupxz * G1_zxy;
+    float G2_xxz = gupxx * G1_xxz + gupxy * G1_yxz + gupxz * G1_zxz;
+    float G2_xyy = gupxx * G1_xyy + gupxy * G1_yyy + gupxz * G1_zyy;
+    float G2_xyz = gupxx * G1_xyz + gupxy * G1_yyz + gupxz * G1_zyz;
+    float G2_xzz = gupxx * G1_xzz + gupxy * G1_yzz + gupxz * G1_zzz;
 
-    double G2_yxx = gupxy * G1_xxx + gupyy * G1_yxx + gupyz * G1_zxx;
-    double G2_yxy = gupxy * G1_xxy + gupyy * G1_yxy + gupyz * G1_zxy;
-    double G2_yxz = gupxy * G1_xxz + gupyy * G1_yxz + gupyz * G1_zxz;
-    double G2_yyy = gupxy * G1_xyy + gupyy * G1_yyy + gupyz * G1_zyy;
-    double G2_yyz = gupxy * G1_xyz + gupyy * G1_yyz + gupyz * G1_zyz;
-    double G2_yzz = gupxy * G1_xzz + gupyy * G1_yzz + gupyz * G1_zzz;
+    float G2_yxx = gupxy * G1_xxx + gupyy * G1_yxx + gupyz * G1_zxx;
+    float G2_yxy = gupxy * G1_xxy + gupyy * G1_yxy + gupyz * G1_zxy;
+    float G2_yxz = gupxy * G1_xxz + gupyy * G1_yxz + gupyz * G1_zxz;
+    float G2_yyy = gupxy * G1_xyy + gupyy * G1_yyy + gupyz * G1_zyy;
+    float G2_yyz = gupxy * G1_xyz + gupyy * G1_yyz + gupyz * G1_zyz;
+    float G2_yzz = gupxy * G1_xzz + gupyy * G1_yzz + gupyz * G1_zzz;
 
-    double G2_zxx = gupxz * G1_xxx + gupyz * G1_yxx + gupzz * G1_zxx;
-    double G2_zxy = gupxz * G1_xxy + gupyz * G1_yxy + gupzz * G1_zxy;
-    double G2_zxz = gupxz * G1_xxz + gupyz * G1_yxz + gupzz * G1_zxz;
-    double G2_zyy = gupxz * G1_xyy + gupyz * G1_yyy + gupzz * G1_zyy;
-    double G2_zyz = gupxz * G1_xyz + gupyz * G1_yyz + gupzz * G1_zyz;
-    double G2_zzz = gupxz * G1_xzz + gupyz * G1_yzz + gupzz * G1_zzz;
+    float G2_zxx = gupxz * G1_xxx + gupyz * G1_yxx + gupzz * G1_zxx;
+    float G2_zxy = gupxz * G1_xxy + gupyz * G1_yxy + gupzz * G1_zxy;
+    float G2_zxz = gupxz * G1_xxz + gupyz * G1_yxz + gupzz * G1_zxz;
+    float G2_zyy = gupxz * G1_xyy + gupyz * G1_yyy + gupzz * G1_zyy;
+    float G2_zyz = gupxz * G1_xyz + gupyz * G1_yyz + gupzz * G1_zyz;
+    float G2_zzz = gupxz * G1_xzz + gupyz * G1_yzz + gupzz * G1_zzz;
 
-    double Gamxa = gupxx * G2_xxx + gupyy * G2_xyy + gupzz * G2_xzz + TWO * (gupxy * G2_xxy + gupxz * G2_xxz + gupyz * G2_xyz);
-    double Gamya = gupxx * G2_yxx + gupyy * G2_yyy + gupzz * G2_yzz + TWO * (gupxy * G2_yxy + gupxz * G2_yxz + gupyz * G2_yyz);
-    double Gamza = gupxx * G2_zxx + gupyy * G2_zyy + gupzz * G2_zzz + TWO * (gupxy * G2_zxy + gupxz * G2_zxz + gupyz * G2_zyz);
+    float Gamxa = gupxx * G2_xxx + gupyy * G2_xyy + gupzz * G2_xzz + TWO * (gupxy * G2_xxy + gupxz * G2_xxz + gupyz * G2_xyz);
+    float Gamya = gupxx * G2_yxx + gupyy * G2_yyy + gupzz * G2_yzz + TWO * (gupxy * G2_yxy + gupxz * G2_yxz + gupyz * G2_yyz);
+    float Gamza = gupxx * G2_zxx + gupyy * G2_zyy + gupzz * G2_zzz + TWO * (gupxy * G2_zxy + gupxz * G2_zxz + gupyz * G2_zyz);
 
     if (is_valid) {
         Gamxxx_out[idx] = G2_xxx; Gamxxy_out[idx] = G2_xxy; Gamxxz_out[idx] = G2_xxz;
@@ -233,7 +233,7 @@ __global__ void bssn_ricci_kernel(
         Gamzxx_out[idx] = G2_zxx; Gamzxy_out[idx] = G2_zxy; Gamzxz_out[idx] = G2_zxz;
         Gamzyy_out[idx] = G2_zyy; Gamzyz_out[idx] = G2_zyz; Gamzzz_out[idx] = G2_zzz;
 
-        double l_Rxx = -HALF * contract_xx + l_gxx * dGamxx + l_gxy * dGamyx + l_gxz * dGamzx + Gamxa * G1_xxx + Gamya * G1_xxy + Gamza * G1_xxz + 
+        float l_Rxx = -HALF * contract_xx + l_gxx * dGamxx + l_gxy * dGamyx + l_gxz * dGamzx + Gamxa * G1_xxx + Gamya * G1_xxy + Gamza * G1_xxz + 
               gupxx * (TWO*(G2_xxx*G1_xxx + G2_yxx*G1_xxy + G2_zxx*G1_xxz) + G2_xxx*G1_xxx + G2_yxx*G1_yxx + G2_zxx*G1_zxx) +
               gupxy * (TWO*(G2_xxx*G1_xxy + G2_yxx*G1_xyy + G2_zxx*G1_xyz + G2_xxy*G1_xxx + G2_yxy*G1_xxy + G2_zxy*G1_xxz) + G2_xxy*G1_xxx + G2_yxy*G1_yxx + G2_zxy*G1_zxx + G2_xxx*G1_xxy + G2_yxx*G1_yxy + G2_zxx*G1_zxy) + 
               gupxz * (TWO*(G2_xxx*G1_xxz + G2_yxx*G1_xyz + G2_zxx*G1_xzz + G2_xxz*G1_xxx + G2_yxz*G1_xxy + G2_zxz*G1_xxz) + G2_xxz*G1_xxx + G2_yxz*G1_yxx + G2_zxz*G1_zxx + G2_xxx*G1_xxz + G2_yxx*G1_yxz + G2_zxx*G1_zxz) + 
@@ -241,7 +241,7 @@ __global__ void bssn_ricci_kernel(
               gupyz * (TWO*(G2_xxy*G1_xxz + G2_yxy*G1_xyz + G2_zxy*G1_xzz + G2_xxz*G1_xxy + G2_yxz*G1_xyy + G2_zxz*G1_xyz) + G2_xxz*G1_xxy + G2_yxz*G1_yxy + G2_zxz*G1_zxy + G2_xxy*G1_xxz + G2_yxy*G1_yxz + G2_zxy*G1_zxz) + 
               gupzz * (TWO*(G2_xxz*G1_xxz + G2_yxz*G1_xyz + G2_zxz*G1_xzz) + G2_xxz*G1_xxz + G2_yxz*G1_yxz + G2_zxz*G1_zxz);
 
-        double l_Ryy = -HALF * contract_yy + l_gxy * dGamxy + l_gyy * dGamyy + l_gyz * dGamzy + Gamxa * G1_yxy + Gamya * G1_yyy + Gamza * G1_yyz + 
+        float l_Ryy = -HALF * contract_yy + l_gxy * dGamxy + l_gyy * dGamyy + l_gyz * dGamzy + Gamxa * G1_yxy + Gamya * G1_yyy + Gamza * G1_yyz + 
               gupxx * (TWO*(G2_xxy*G1_yxx + G2_yxy*G1_yxy + G2_zxy*G1_yxz) + G2_xxy*G1_xxy + G2_yxy*G1_yxy + G2_zxy*G1_zxy) + 
               gupxy * (TWO*(G2_xxy*G1_yxy + G2_yxy*G1_yyy + G2_zxy*G1_yyz + G2_xyy*G1_yxx + G2_yyy*G1_yxy + G2_zyy*G1_yxz) + G2_xyy*G1_xxy + G2_yyy*G1_yxy + G2_zyy*G1_zxy + G2_xxy*G1_xyy + G2_yxy*G1_yyy + G2_zxy*G1_zyy) + 
               gupxz * (TWO*(G2_xxy*G1_yxz + G2_yxy*G1_yyz + G2_zxy*G1_yzz + G2_xyz*G1_yxx + G2_yyz*G1_yxy + G2_zyz*G1_yxz) + G2_xyz*G1_xxy + G2_yyz*G1_yxy + G2_zyz*G1_zxy + G2_xxy*G1_xyz + G2_yxy*G1_yyz + G2_zxy*G1_zyz) + 
@@ -249,7 +249,7 @@ __global__ void bssn_ricci_kernel(
               gupyz * (TWO*(G2_xyy*G1_yxz + G2_yyy*G1_yyz + G2_zyy*G1_yzz + G2_xyz*G1_yxy + G2_yyz*G1_yyy + G2_zyz*G1_yyz) + G2_xyz*G1_xyy + G2_yyz*G1_yyy + G2_zyz*G1_zyy + G2_xyy*G1_xyz + G2_yyy*G1_yyz + G2_zyy*G1_zyz) + 
               gupzz * (TWO*(G2_xyz*G1_yxz + G2_yyz*G1_yyz + G2_zyz*G1_yzz) + G2_xyz*G1_xyz + G2_yyz*G1_yyz + G2_zyz*G1_zyz);
 
-        double l_Rzz = -HALF * contract_zz + l_gxz * dGamxz + l_gyz * dGamyz + l_gzz * dGamzz + Gamxa * G1_zxz + Gamya * G1_zyz + Gamza * G1_zzz + 
+        float l_Rzz = -HALF * contract_zz + l_gxz * dGamxz + l_gyz * dGamyz + l_gzz * dGamzz + Gamxa * G1_zxz + Gamya * G1_zyz + Gamza * G1_zzz + 
               gupxx * (TWO*(G2_xxz*G1_zxx + G2_yxz*G1_zxy + G2_zxz*G1_zxz) + G2_xxz*G1_xxz + G2_yxz*G1_yxz + G2_zxz*G1_zxz) + 
               gupxy * (TWO*(G2_xxz*G1_zxy + G2_yxz*G1_zyy + G2_zxz*G1_zyz + G2_xyz*G1_zxx + G2_yyz*G1_zxy + G2_zyz*G1_zxz) + G2_xyz*G1_xxz + G2_yyz*G1_yxz + G2_zyz*G1_zxz + G2_xxz*G1_xyz + G2_yxz*G1_yyz + G2_zxz*G1_zyz) + 
               gupxz * (TWO*(G2_xxz*G1_zxz + G2_yxz*G1_zyz + G2_zxz*G1_zzz + G2_xzz*G1_zxx + G2_yzz*G1_zxy + G2_zzz*G1_zxz) + G2_xzz*G1_xxz + G2_yzz*G1_yxz + G2_zzz*G1_zxz + G2_xxz*G1_xzz + G2_yxz*G1_yzz + G2_zxz*G1_zzz) + 
@@ -257,7 +257,7 @@ __global__ void bssn_ricci_kernel(
               gupyz * (TWO*(G2_xyz*G1_zxz + G2_yyz*G1_zyz + G2_zyz*G1_zzz + G2_xzz*G1_zxy + G2_yzz*G1_zyy + G2_zzz*G1_zyz) + G2_xzz*G1_xyz + G2_yzz*G1_yyz + G2_zzz*G1_zyz + G2_xyz*G1_xzz + G2_yyz*G1_yzz + G2_zyz*G1_zzz) + 
               gupzz * (TWO*(G2_xzz*G1_zxz + G2_yzz*G1_zyz + G2_zzz*G1_zzz) + G2_xzz*G1_xzz + G2_yzz*G1_yzz + G2_zzz*G1_zzz);
 
-        double l_Rxy = HALF * ( - contract_xy + l_gxx * dGamxy + l_gxy * dGamyy + l_gxz * dGamzy + l_gxy * dGamxx + l_gyy * dGamyx + l_gyz * dGamzx + Gamxa * G1_xxy + Gamya * G1_xyy + Gamza * G1_xyz + Gamxa * G1_yxx + Gamya * G1_yxy + Gamza * G1_yxz) + 
+        float l_Rxy = HALF * ( - contract_xy + l_gxx * dGamxy + l_gxy * dGamyy + l_gxz * dGamzy + l_gxy * dGamxx + l_gyy * dGamyx + l_gyz * dGamzx + Gamxa * G1_xxy + Gamya * G1_xyy + Gamza * G1_xyz + Gamxa * G1_yxx + Gamya * G1_yxy + Gamza * G1_yxz) + 
               gupxx * (G2_xxx*G1_yxx + G2_yxx*G1_yxy + G2_zxx*G1_yxz + G2_xxy*G1_xxx + G2_yxy*G1_xxy + G2_zxy*G1_xxz + G2_xxx*G1_xxy + G2_yxx*G1_yxy + G2_zxx*G1_zxy) + 
               gupxy * (G2_xxx*G1_yxy + G2_yxx*G1_yyy + G2_zxx*G1_yyz + G2_xxy*G1_xxy + G2_yxy*G1_xyy + G2_zxy*G1_xyz + G2_xxy*G1_xxy + G2_yxy*G1_yxy + G2_zxy*G1_zxy + G2_xxy*G1_yxx + G2_yxy*G1_yxy + G2_zxy*G1_yxz + G2_xyy*G1_xxx + G2_yyy*G1_xxy + G2_zyy*G1_xxz + G2_xxx*G1_xyy + G2_yxx*G1_yyy + G2_zxx*G1_zyy) + 
               gupxz * (G2_xxx*G1_yxz + G2_yxx*G1_yyz + G2_zxx*G1_yzz + G2_xxy*G1_xxz + G2_yxy*G1_xyz + G2_zxy*G1_xzz + G2_xxz*G1_xxy + G2_yxz*G1_yxy + G2_zxz*G1_zxy + G2_xxz*G1_yxx + G2_yxz*G1_yxy + G2_zxz*G1_yxz + G2_xyz*G1_xxx + G2_yyz*G1_xxy + G2_zyz*G1_xxz + G2_xxx*G1_xyz + G2_yxx*G1_yyz + G2_zxx*G1_zyz) + 
@@ -265,7 +265,7 @@ __global__ void bssn_ricci_kernel(
               gupyz * (G2_xxy*G1_yxz + G2_yxy*G1_yyz + G2_zxy*G1_yzz + G2_xyy*G1_xxz + G2_yyy*G1_xyz + G2_zyy*G1_xzz + G2_xxz*G1_xyy + G2_yxz*G1_yyy + G2_zxz*G1_zyy + G2_xxz*G1_yxy + G2_yxz*G1_yyy + G2_zxz*G1_yyz + G2_xyz*G1_xxy + G2_yyz*G1_xyy + G2_zyz*G1_xyz + G2_xxy*G1_xyz + G2_yxy*G1_yyz + G2_zxy*G1_zyz) + 
               gupzz * (G2_xxz*G1_yxz + G2_yxz*G1_yyz + G2_zxz*G1_yzz + G2_xyz*G1_xxz + G2_yyz*G1_xyz + G2_zyz*G1_xzz + G2_xxz*G1_xyz + G2_yxz*G1_yyz + G2_zxz*G1_zyz);
 
-        double l_Rxz = HALF * ( - contract_xz + l_gxx * dGamxz + l_gxy * dGamyz + l_gxz * dGamzz + l_gxz * dGamxx + l_gyz * dGamyx + l_gzz * dGamzx + Gamxa * G1_xxz + Gamya * G1_xyz + Gamza * G1_xzz + Gamxa * G1_zxx + Gamya * G1_zxy + Gamza * G1_zxz) + 
+        float l_Rxz = HALF * ( - contract_xz + l_gxx * dGamxz + l_gxy * dGamyz + l_gxz * dGamzz + l_gxz * dGamxx + l_gyz * dGamyx + l_gzz * dGamzx + Gamxa * G1_xxz + Gamya * G1_xyz + Gamza * G1_xzz + Gamxa * G1_zxx + Gamya * G1_zxy + Gamza * G1_zxz) + 
               gupxx * (G2_xxx*G1_zxx + G2_yxx*G1_zxy + G2_zxx*G1_zxz + G2_xxz*G1_xxx + G2_yxz*G1_xxy + G2_zxz*G1_xxz + G2_xxx*G1_xxz + G2_yxx*G1_yxz + G2_zxx*G1_zxz) + 
               gupxy * (G2_xxx*G1_zxy + G2_yxx*G1_zyy + G2_zxx*G1_zyz + G2_xxz*G1_xxy + G2_yxz*G1_xyy + G2_zxz*G1_xyz + G2_xxy*G1_xxz + G2_yxy*G1_yxz + G2_zxy*G1_zxz + G2_xxy*G1_zxx + G2_yxy*G1_zxy + G2_zxy*G1_zxz + G2_xyz*G1_xxx + G2_yyz*G1_xxy + G2_zyz*G1_xxz + G2_xxx*G1_xyz + G2_yxx*G1_yyz + G2_zxx*G1_zyz) + 
               gupxz * (G2_xxx*G1_zxz + G2_yxx*G1_zyz + G2_zxx*G1_zzz + G2_xxz*G1_xxz + G2_yxz*G1_xyz + G2_zxz*G1_xzz + G2_xxz*G1_xxz + G2_yxz*G1_yxz + G2_zxz*G1_zxz + G2_xxz*G1_zxx + G2_yxz*G1_zxy + G2_zxz*G1_zxz + G2_xzz*G1_xxx + G2_yzz*G1_xxy + G2_zzz*G1_xxz + G2_xxx*G1_xzz + G2_yxx*G1_yzz + G2_zxx*G1_zzz) + 
@@ -273,7 +273,7 @@ __global__ void bssn_ricci_kernel(
               gupyz * (G2_xxy*G1_zxz + G2_yxy*G1_zyz + G2_zxy*G1_zzz + G2_xyz*G1_xxz + G2_yyz*G1_xyz + G2_zyz*G1_xzz + G2_xxz*G1_xyz + G2_yxz*G1_yyz + G2_zxz*G1_zyz + G2_xxz*G1_zxy + G2_yxz*G1_zyy + G2_zxz*G1_zyz + G2_xzz*G1_xxy + G2_yzz*G1_xyy + G2_zzz*G1_xyz + G2_xxy*G1_xzz + G2_yxy*G1_yzz + G2_zxy*G1_zzz) + 
               gupzz * (G2_xxz*G1_zxz + G2_yxz*G1_zyz + G2_zxz*G1_zzz + G2_xzz*G1_xxz + G2_yzz*G1_xyz + G2_zzz*G1_xzz + G2_xxz*G1_xzz + G2_yxz*G1_yzz + G2_zxz*G1_zzz);
 
-        double l_Ryz = HALF * ( - contract_yz + l_gxy * dGamxz + l_gyy * dGamyz + l_gyz * dGamzz + l_gxz * dGamxy + l_gyz * dGamyy + l_gzz * dGamzy + Gamxa * G1_yxz + Gamya * G1_yyz + Gamza * G1_yzz + Gamxa * G1_zxy + Gamya * G1_zyy + Gamza * G1_zyz) + 
+        float l_Ryz = HALF * ( - contract_yz + l_gxy * dGamxz + l_gyy * dGamyz + l_gyz * dGamzz + l_gxz * dGamxy + l_gyz * dGamyy + l_gzz * dGamzy + Gamxa * G1_yxz + Gamya * G1_yyz + Gamza * G1_yzz + Gamxa * G1_zxy + Gamya * G1_zyy + Gamza * G1_zyz) + 
               gupxx * (G2_xxy*G1_zxx + G2_yxy*G1_zxy + G2_zxy*G1_zxz + G2_xxz*G1_yxx + G2_yxz*G1_yxy + G2_zxz*G1_yxz + G2_xxy*G1_xxz + G2_yxy*G1_yxz + G2_zxy*G1_zxz) + 
               gupxy * (G2_xxy*G1_zxy + G2_yxy*G1_zyy + G2_zxy*G1_zyz + G2_xxz*G1_yxy + G2_yxz*G1_yyy + G2_zxz*G1_yyz + G2_xyy*G1_xxz + G2_yyy*G1_yxz + G2_zyy*G1_zxz + G2_xyy*G1_zxx + G2_yyy*G1_zxy + G2_zyy*G1_zxz + G2_xyz*G1_yxx + G2_yyz*G1_yxy + G2_zyz*G1_yxz + G2_xxy*G1_xyz + G2_yxy*G1_yyz + G2_zxy*G1_zyz) + 
               gupxz * (G2_xxy*G1_zxz + G2_yxy*G1_zyz + G2_zxy*G1_zzz + G2_xxz*G1_yxz + G2_yxz*G1_yyz + G2_zxz*G1_yzz + G2_xyz*G1_xxz + G2_yyz*G1_yxz + G2_zyz*G1_zxz + G2_xyz*G1_zxx + G2_yyz*G1_zxy + G2_zyz*G1_zxz + G2_xzz*G1_yxx + G2_yzz*G1_yxy + G2_zzz*G1_yxz + G2_xxy*G1_xzz + G2_yxy*G1_yzz + G2_zxy*G1_zzz) + 
@@ -293,39 +293,39 @@ __global__ void bssn_rhs_eval_kernel(
     const int pex0, const int pex1, const int pex2,
     const int symmetry, const int lev,
     const int BHN,
-    const double Porg1, const double Porg2, const double Porg3,
-    const double Porg4, const double Porg5, const double Porg6,
-    const double Mass1, const double Mass2,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ chi, const double* __restrict__ trK,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    const double* __restrict__ Axx, const double* __restrict__ Axy, const double* __restrict__ Axz,
-    const double* __restrict__ Ayy, const double* __restrict__ Ayz, const double* __restrict__ Azz,
-    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
-    const double* __restrict__ Lap, 
-    const double* __restrict__ betax, const double* __restrict__ betay, const double* __restrict__ betaz,
-    const double* __restrict__ dtSfx, const double* __restrict__ dtSfy, const double* __restrict__ dtSfz,
-    const double* __restrict__ rho, const double* __restrict__ Sx, const double* __restrict__ Sy, const double* __restrict__ Sz,
-    const double* __restrict__ Sxx, const double* __restrict__ Sxy, const double* __restrict__ Sxz, 
-    const double* __restrict__ Syy, const double* __restrict__ Syz, const double* __restrict__ Szz,
-    const double* __restrict__ Gamxxx_in, const double* __restrict__ Gamxxy_in, const double* __restrict__ Gamxxz_in,
-    const double* __restrict__ Gamxyy_in, const double* __restrict__ Gamxyz_in, const double* __restrict__ Gamxzz_in,
-    const double* __restrict__ Gamyxx_in, const double* __restrict__ Gamyxy_in, const double* __restrict__ Gamyxz_in,
-    const double* __restrict__ Gamyyy_in, const double* __restrict__ Gamyyz_in, const double* __restrict__ Gamyzz_in,
-    const double* __restrict__ Gamzxx_in, const double* __restrict__ Gamzxy_in, const double* __restrict__ Gamzxz_in,
-    const double* __restrict__ Gamzyy_in, const double* __restrict__ Gamzyz_in, const double* __restrict__ Gamzzz_in,
-    const double* __restrict__ Rxx_in, const double* __restrict__ Rxy_in, const double* __restrict__ Rxz_in,
-    const double* __restrict__ Ryy_in, const double* __restrict__ Ryz_in, const double* __restrict__ Rzz_in,
-    double* __restrict__ chi_rhs, double* __restrict__ trK_rhs,
-    double* __restrict__ gxx_rhs, double* __restrict__ gxy_rhs, double* __restrict__ gxz_rhs,
-    double* __restrict__ gyy_rhs, double* __restrict__ gyz_rhs, double* __restrict__ gzz_rhs,
-    double* __restrict__ Axx_rhs, double* __restrict__ Axy_rhs, double* __restrict__ Axz_rhs,
-    double* __restrict__ Ayy_rhs, double* __restrict__ Ayz_rhs, double* __restrict__ Azz_rhs,
-    double* __restrict__ Gamx_rhs, double* __restrict__ Gamy_rhs, double* __restrict__ Gamz_rhs,
-    double* __restrict__ Lap_rhs, 
-    double* __restrict__ betax_rhs, double* __restrict__ betay_rhs, double* __restrict__ betaz_rhs,
-    double* __restrict__ dtSfx_rhs, double* __restrict__ dtSfy_rhs, double* __restrict__ dtSfz_rhs
+    const float Porg1, const float Porg2, const float Porg3,
+    const float Porg4, const float Porg5, const float Porg6,
+    const float Mass1, const float Mass2,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ chi, const float* __restrict__ trK,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    const float* __restrict__ Axx, const float* __restrict__ Axy, const float* __restrict__ Axz,
+    const float* __restrict__ Ayy, const float* __restrict__ Ayz, const float* __restrict__ Azz,
+    const float* __restrict__ Gamx, const float* __restrict__ Gamy, const float* __restrict__ Gamz,
+    const float* __restrict__ Lap, 
+    const float* __restrict__ betax, const float* __restrict__ betay, const float* __restrict__ betaz,
+    const float* __restrict__ dtSfx, const float* __restrict__ dtSfy, const float* __restrict__ dtSfz,
+    const float* __restrict__ rho, const float* __restrict__ Sx, const float* __restrict__ Sy, const float* __restrict__ Sz,
+    const float* __restrict__ Sxx, const float* __restrict__ Sxy, const float* __restrict__ Sxz, 
+    const float* __restrict__ Syy, const float* __restrict__ Syz, const float* __restrict__ Szz,
+    const float* __restrict__ Gamxxx_in, const float* __restrict__ Gamxxy_in, const float* __restrict__ Gamxxz_in,
+    const float* __restrict__ Gamxyy_in, const float* __restrict__ Gamxyz_in, const float* __restrict__ Gamxzz_in,
+    const float* __restrict__ Gamyxx_in, const float* __restrict__ Gamyxy_in, const float* __restrict__ Gamyxz_in,
+    const float* __restrict__ Gamyyy_in, const float* __restrict__ Gamyyz_in, const float* __restrict__ Gamyzz_in,
+    const float* __restrict__ Gamzxx_in, const float* __restrict__ Gamzxy_in, const float* __restrict__ Gamzxz_in,
+    const float* __restrict__ Gamzyy_in, const float* __restrict__ Gamzyz_in, const float* __restrict__ Gamzzz_in,
+    const float* __restrict__ Rxx_in, const float* __restrict__ Rxy_in, const float* __restrict__ Rxz_in,
+    const float* __restrict__ Ryy_in, const float* __restrict__ Ryz_in, const float* __restrict__ Rzz_in,
+    float* __restrict__ chi_rhs, float* __restrict__ trK_rhs,
+    float* __restrict__ gxx_rhs, float* __restrict__ gxy_rhs, float* __restrict__ gxz_rhs,
+    float* __restrict__ gyy_rhs, float* __restrict__ gyz_rhs, float* __restrict__ gzz_rhs,
+    float* __restrict__ Axx_rhs, float* __restrict__ Axy_rhs, float* __restrict__ Axz_rhs,
+    float* __restrict__ Ayy_rhs, float* __restrict__ Ayz_rhs, float* __restrict__ Azz_rhs,
+    float* __restrict__ Gamx_rhs, float* __restrict__ Gamy_rhs, float* __restrict__ Gamz_rhs,
+    float* __restrict__ Lap_rhs, 
+    float* __restrict__ betax_rhs, float* __restrict__ betay_rhs, float* __restrict__ betaz_rhs,
+    float* __restrict__ dtSfx_rhs, float* __restrict__ dtSfy_rhs, float* __restrict__ dtSfz_rhs
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -333,7 +333,7 @@ __global__ void bssn_rhs_eval_kernel(
 
     int dims[3]  = {ex0, ex1, ex2};
     int pdims[3] = {pex0, pex1, pex2};
-    double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
+    float dX = X[1] - X[0]; float dY = Y[1] - Y[0]; float dZ = Z[1] - Z[0];
 
     int imax = ex0 - 1; int jmax = ex1 - 1; int kmax = ex2 - 1;
     int imin = 0, jmin = 0, kmin = 0;
@@ -348,9 +348,9 @@ __global__ void bssn_rhs_eval_kernel(
 
     // Dynamic shared memory: 3 tiles of [Z][Y][X] doubles.
     // For GW=5 this is 3*3072*8 = 73728 bytes, exceeding the 48KB static smem limit on sm_80.
-    extern __shared__ double smem_raw[];
-    double (*smem3)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X] =
-        reinterpret_cast<double(*)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X]>(smem_raw);
+    extern __shared__ float smem_raw[];
+    float (*smem3)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X] =
+        reinterpret_cast<float(*)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X]>(smem_raw);
 
     // =========================================================================
     // 1. Batch 1: \beta^x, \beta^y, \beta^z
@@ -358,13 +358,13 @@ __global__ void bssn_rhs_eval_kernel(
     load_3_fields_to_smem<GW>(smem3, betax, betay, betaz, pdims, block_i, block_j, block_k);
     __syncthreads();
 
-    double betaxx, betaxy, betaxz, bx_gxxx, bx_gxyx, bx_gxzx, bx_gyyx, bx_gyzx, bx_gzzx;
+    float betaxx, betaxy, betaxz, bx_gxxx, bx_gxyx, bx_gxzx, bx_gyyx, bx_gyzx, bx_gzzx;
     compute_all_derivs_smem<GW>(smem3[0], &betaxx, &betaxy, &betaxz, &bx_gxxx, &bx_gxyx, &bx_gxzx, &bx_gyyx, &bx_gyzx, &bx_gzzx, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double betayx, betayy, betayz, by_gxxy, by_gxyy, by_gxzy, by_gyyy, by_gyzy, by_gzzy;
+    float betayx, betayy, betayz, by_gxxy, by_gxyy, by_gxzy, by_gyyy, by_gyzy, by_gzzy;
     compute_all_derivs_smem<GW>(smem3[1], &betayx, &betayy, &betayz, &by_gxxy, &by_gxyy, &by_gxzy, &by_gyyy, &by_gyzy, &by_gzzy, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double betazx, betazy, betazz, bz_gxxz, bz_gxyz, bz_gxzz, bz_gyyz, bz_gyzz, bz_gzzz;
+    float betazx, betazy, betazz, bz_gxxz, bz_gxyz, bz_gxzz, bz_gyyz, bz_gyzz, bz_gzzz;
     compute_all_derivs_smem<GW>(smem3[2], &betazx, &betazy, &betazz, &bz_gxxz, &bz_gxyz, &bz_gxzz, &bz_gyyz, &bz_gyzz, &bz_gzzz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     
     __syncthreads(); // 等待所有线程算完 Batch 1，才能覆写 smem3
@@ -375,13 +375,13 @@ __global__ void bssn_rhs_eval_kernel(
     load_3_fields_to_smem<GW>(smem3, Lap, chi, trK, pdims, block_i, block_j, block_k);
     __syncthreads();
 
-    double Lapx, Lapy, Lapz, fxx_Lap, fxy_Lap, fxz_Lap, fyy_Lap, fyz_Lap, fzz_Lap;
+    float Lapx, Lapy, Lapz, fxx_Lap, fxy_Lap, fxz_Lap, fyy_Lap, fyz_Lap, fzz_Lap;
     compute_all_derivs_smem<GW>(smem3[0], &Lapx, &Lapy, &Lapz, &fxx_Lap, &fxy_Lap, &fxz_Lap, &fyy_Lap, &fyz_Lap, &fzz_Lap, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double chix, chiy, chiz, chixx, chixy, chixz, chiyy, chiyz, chizz;
+    float chix, chiy, chiz, chixx, chixy, chixz, chiyy, chiyz, chizz;
     compute_all_derivs_smem<GW>(smem3[1], &chix, &chiy, &chiz, &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double Kx, Ky, Kz;
+    float Kx, Ky, Kz;
     compute_first_derivs_smem<GW>(smem3[2], &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     // 此处不需要 __syncthreads()，因为 smem 的使命已经结束
 
@@ -391,19 +391,19 @@ __global__ void bssn_rhs_eval_kernel(
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
     int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
-    const double ONE = 1.0; const double TWO = 2.0; const double F1o3 = 1.0 / 3.0; const double F2o3 = 2.0 / 3.0;
-    const double F3o2 = 1.5; const double HALF = 0.5; const double EIGHT = 8.0; const double FOUR = 4.0; const double F16 = 16.0; const double PI = M_PI;
+    const float ONE = 1.0; const float TWO = 2.0; const float F1o3 = 1.0 / 3.0; const float F2o3 = 2.0 / 3.0;
+    const float F3o2 = 1.5; const float HALF = 0.5; const float EIGHT = 8.0; const float FOUR = 4.0; const float F16 = 16.0; const float PI = M_PI;
 
-    double val_Lap = Lap[idx]; double val_chi = chi[idx]; double val_trK = trK[idx];
-    double alpn1 = val_Lap + ONE; double chin1 = val_chi + ONE;
-    double inv_chin1 = 1.0 / chin1;
+    float val_Lap = Lap[idx]; float val_chi = chi[idx]; float val_trK = trK[idx];
+    float alpn1 = val_Lap + ONE; float chin1 = val_chi + ONE;
+    float inv_chin1 = 1.0 / chin1;
 
-    double l_gxx = dxx[idx] + ONE; double l_gxy = gxy[idx]; double l_gxz = gxz[idx];
-    double l_gyy = dyy[idx] + ONE; double l_gyz = gyz[idx]; double l_gzz = dzz[idx] + ONE;
-    double l_Axx = Axx[idx]; double l_Axy = Axy[idx]; double l_Axz = Axz[idx];
-    double l_Ayy = Ayy[idx]; double l_Ayz = Ayz[idx]; double l_Azz = Azz[idx];
+    float l_gxx = dxx[idx] + ONE; float l_gxy = gxy[idx]; float l_gxz = gxz[idx];
+    float l_gyy = dyy[idx] + ONE; float l_gyz = gyz[idx]; float l_gzz = dzz[idx] + ONE;
+    float l_Axx = Axx[idx]; float l_Axy = Axy[idx]; float l_Axz = Axz[idx];
+    float l_Ayy = Ayy[idx]; float l_Ayz = Ayz[idx]; float l_Azz = Azz[idx];
 
-    double div_beta = betaxx + betayy + betazz;
+    float div_beta = betaxx + betayy + betazz;
 
     chi_rhs[idx] = F2o3 * chin1 * (alpn1 * val_trK - div_beta);
 
@@ -414,96 +414,96 @@ __global__ void bssn_rhs_eval_kernel(
     gyz_rhs[idx] = -TWO * alpn1 * l_Ayz + F1o3 * l_gyz * div_beta + l_gxy * betaxz + l_gyy * betayz + l_gxz * betaxy + l_gzz * betazy - l_gyz * betaxx;
     gxz_rhs[idx] = -TWO * alpn1 * l_Axz + F1o3 * l_gxz * div_beta + l_gxx * betaxz + l_gxy * betayz + l_gyz * betayx + l_gzz * betazx - l_gxz * betayy;
 
-    double det = l_gxx * l_gyy * l_gzz + TWO * l_gxy * l_gyz * l_gxz - l_gxz * l_gyy * l_gxz - l_gxx * l_gyz * l_gyz - l_gzz * l_gxy * l_gxy;
-    double inv_det = 1.0 / det;
+    float det = l_gxx * l_gyy * l_gzz + TWO * l_gxy * l_gyz * l_gxz - l_gxz * l_gyy * l_gxz - l_gxx * l_gyz * l_gyz - l_gzz * l_gxy * l_gxy;
+    float inv_det = 1.0 / det;
 
-    double gupxx = (l_gyy * l_gzz - l_gyz * l_gyz) * inv_det;
-    double gupxy = (l_gyz * l_gxz - l_gxy * l_gzz) * inv_det;
-    double gupxz = (l_gxy * l_gyz - l_gyy * l_gxz) * inv_det;
-    double gupyy = (l_gxx * l_gzz - l_gxz * l_gxz) * inv_det;
-    double gupyz = (l_gxy * l_gxz - l_gxx * l_gyz) * inv_det;
-    double gupzz = (l_gxx * l_gyy - l_gxy * l_gxy) * inv_det;
+    float gupxx = (l_gyy * l_gzz - l_gyz * l_gyz) * inv_det;
+    float gupxy = (l_gyz * l_gxz - l_gxy * l_gzz) * inv_det;
+    float gupxz = (l_gxy * l_gyz - l_gyy * l_gxz) * inv_det;
+    float gupyy = (l_gxx * l_gzz - l_gxz * l_gxz) * inv_det;
+    float gupyz = (l_gxy * l_gxz - l_gxx * l_gyz) * inv_det;
+    float gupzz = (l_gxx * l_gyy - l_gxy * l_gxy) * inv_det;
 
     // 提前消费 18 个 β 二阶导 + 3 个 fXX_beta，在 l_GamXXX 加载前使其死亡
     // 节省约 21 个寄存器的 peak liveness
-    double fxx_beta = bx_gxxx + by_gxyy + bz_gxzz;
-    double fxy_beta = bx_gxyx + by_gyyy + bz_gyzz;
-    double fxz_beta = bx_gxzx + by_gyzy + bz_gzzz;
-    double partial_Gamx = F1o3 * (gupxx * fxx_beta + gupxy * fxy_beta + gupxz * fxz_beta)
+    float fxx_beta = bx_gxxx + by_gxyy + bz_gxzz;
+    float fxy_beta = bx_gxyx + by_gyyy + bz_gyzz;
+    float fxz_beta = bx_gxzx + by_gyzy + bz_gzzz;
+    float partial_Gamx = F1o3 * (gupxx * fxx_beta + gupxy * fxy_beta + gupxz * fxz_beta)
         + gupxx * bx_gxxx + gupyy * bx_gyyx + gupzz * bx_gzzx
         + TWO * (gupxy * bx_gxyx + gupxz * bx_gxzx + gupyz * bx_gyzx);
-    double partial_Gamy = F1o3 * (gupxy * fxx_beta + gupyy * fxy_beta + gupyz * fxz_beta)
+    float partial_Gamy = F1o3 * (gupxy * fxx_beta + gupyy * fxy_beta + gupyz * fxz_beta)
         + gupxx * by_gxxy + gupyy * by_gyyy + gupzz * by_gzzy
         + TWO * (gupxy * by_gxyy + gupxz * by_gxzy + gupyz * by_gyzy);
-    double partial_Gamz = F1o3 * (gupxz * fxx_beta + gupyz * fxy_beta + gupzz * fxz_beta)
+    float partial_Gamz = F1o3 * (gupxz * fxx_beta + gupyz * fxy_beta + gupzz * fxz_beta)
         + gupxx * bz_gxxz + gupyy * bz_gyyz + gupzz * bz_gzzz
         + TWO * (gupxy * bz_gxyz + gupxz * bz_gxzz + gupyz * bz_gyzz);
 
-    double Au_d_xx = gupxx * l_Axx + gupxy * l_Axy + gupxz * l_Axz;
-    double Au_d_xy = gupxx * l_Axy + gupxy * l_Ayy + gupxz * l_Ayz;
-    double Au_d_xz = gupxx * l_Axz + gupxy * l_Ayz + gupxz * l_Azz;
-    double Au_d_yx = gupxy * l_Axx + gupyy * l_Axy + gupyz * l_Axz;
-    double Au_d_yy = gupxy * l_Axy + gupyy * l_Ayy + gupyz * l_Ayz;
-    double Au_d_yz = gupxy * l_Axz + gupyy * l_Ayz + gupyz * l_Azz;
-    double Au_d_zx = gupxz * l_Axx + gupyz * l_Axy + gupzz * l_Axz;
-    double Au_d_zy = gupxz * l_Axy + gupyz * l_Ayy + gupzz * l_Ayz;
-    double Au_d_zz = gupxz * l_Axz + gupyz * l_Ayz + gupzz * l_Azz;
+    float Au_d_xx = gupxx * l_Axx + gupxy * l_Axy + gupxz * l_Axz;
+    float Au_d_xy = gupxx * l_Axy + gupxy * l_Ayy + gupxz * l_Ayz;
+    float Au_d_xz = gupxx * l_Axz + gupxy * l_Ayz + gupxz * l_Azz;
+    float Au_d_yx = gupxy * l_Axx + gupyy * l_Axy + gupyz * l_Axz;
+    float Au_d_yy = gupxy * l_Axy + gupyy * l_Ayy + gupyz * l_Ayz;
+    float Au_d_yz = gupxy * l_Axz + gupyy * l_Ayz + gupyz * l_Azz;
+    float Au_d_zx = gupxz * l_Axx + gupyz * l_Axy + gupzz * l_Axz;
+    float Au_d_zy = gupxz * l_Axy + gupyz * l_Ayy + gupzz * l_Ayz;
+    float Au_d_zz = gupxz * l_Axz + gupyz * l_Ayz + gupzz * l_Azz;
 
-    double Aup_xx = Au_d_xx * gupxx + Au_d_xy * gupxy + Au_d_xz * gupxz;
-    double Aup_xy = Au_d_xx * gupxy + Au_d_xy * gupyy + Au_d_xz * gupyz;
-    double Aup_xz = Au_d_xx * gupxz + Au_d_xy * gupyz + Au_d_xz * gupzz;
-    double Aup_yy = Au_d_yx * gupxy + Au_d_yy * gupyy + Au_d_yz * gupyz;
-    double Aup_yz = Au_d_yx * gupxz + Au_d_yy * gupyz + Au_d_yz * gupzz;
-    double Aup_zz = Au_d_zx * gupxz + Au_d_zy * gupyz + Au_d_zz * gupzz;
+    float Aup_xx = Au_d_xx * gupxx + Au_d_xy * gupxy + Au_d_xz * gupxz;
+    float Aup_xy = Au_d_xx * gupxy + Au_d_xy * gupyy + Au_d_xz * gupyz;
+    float Aup_xz = Au_d_xx * gupxz + Au_d_xy * gupyz + Au_d_xz * gupzz;
+    float Aup_yy = Au_d_yx * gupxy + Au_d_yy * gupyy + Au_d_yz * gupyz;
+    float Aup_yz = Au_d_yx * gupxz + Au_d_yy * gupyz + Au_d_yz * gupzz;
+    float Aup_zz = Au_d_zx * gupxz + Au_d_zy * gupyz + Au_d_zz * gupzz;
 
     // 提前消费 Au_d_XX (9 个)，节省净 3 个寄存器
-    double term_xx = l_Axx * Au_d_xx + l_Axy * Au_d_yx + l_Axz * Au_d_zx;
-    double term_xy = l_Axx * Au_d_xy + l_Axy * Au_d_yy + l_Axz * Au_d_zy;
-    double term_xz = l_Axx * Au_d_xz + l_Axy * Au_d_yz + l_Axz * Au_d_zz;
-    double term_yy = l_Axy * Au_d_xy + l_Ayy * Au_d_yy + l_Ayz * Au_d_zy;
-    double term_yz = l_Axy * Au_d_xz + l_Ayy * Au_d_yz + l_Ayz * Au_d_zz;
-    double term_zz = l_Axz * Au_d_xz + l_Ayz * Au_d_yz + l_Azz * Au_d_zz;
+    float term_xx = l_Axx * Au_d_xx + l_Axy * Au_d_yx + l_Axz * Au_d_zx;
+    float term_xy = l_Axx * Au_d_xy + l_Axy * Au_d_yy + l_Axz * Au_d_zy;
+    float term_xz = l_Axx * Au_d_xz + l_Axy * Au_d_yz + l_Axz * Au_d_zz;
+    float term_yy = l_Axy * Au_d_xy + l_Ayy * Au_d_yy + l_Ayz * Au_d_zy;
+    float term_yz = l_Axy * Au_d_xz + l_Ayy * Au_d_yz + l_Ayz * Au_d_zz;
+    float term_zz = l_Axz * Au_d_xz + l_Ayz * Au_d_yz + l_Azz * Au_d_zz;
 
-    const double l_Gamxxx = Gamxxx_in[idx]; const double l_Gamxxy = Gamxxy_in[idx]; const double l_Gamxxz = Gamxxz_in[idx];
-    const double l_Gamxyy = Gamxyy_in[idx]; const double l_Gamxyz = Gamxyz_in[idx]; const double l_Gamxzz = Gamxzz_in[idx];
-    const double l_Gamyxx = Gamyxx_in[idx]; const double l_Gamyxy = Gamyxy_in[idx]; const double l_Gamyxz = Gamyxz_in[idx];
-    const double l_Gamyyy = Gamyyy_in[idx]; const double l_Gamyyz = Gamyyz_in[idx]; const double l_Gamyzz = Gamyzz_in[idx];
-    const double l_Gamzxx = Gamzxx_in[idx]; const double l_Gamzxy = Gamzxy_in[idx]; const double l_Gamzxz = Gamzxz_in[idx];
-    const double l_Gamzyy = Gamzyy_in[idx]; const double l_Gamzyz = Gamzyz_in[idx]; const double l_Gamzzz = Gamzzz_in[idx];
+    const float l_Gamxxx = Gamxxx_in[idx]; const float l_Gamxxy = Gamxxy_in[idx]; const float l_Gamxxz = Gamxxz_in[idx];
+    const float l_Gamxyy = Gamxyy_in[idx]; const float l_Gamxyz = Gamxyz_in[idx]; const float l_Gamxzz = Gamxzz_in[idx];
+    const float l_Gamyxx = Gamyxx_in[idx]; const float l_Gamyxy = Gamyxy_in[idx]; const float l_Gamyxz = Gamyxz_in[idx];
+    const float l_Gamyyy = Gamyyy_in[idx]; const float l_Gamyyz = Gamyyz_in[idx]; const float l_Gamyzz = Gamyzz_in[idx];
+    const float l_Gamzxx = Gamzxx_in[idx]; const float l_Gamzxy = Gamzxy_in[idx]; const float l_Gamzxz = Gamzxz_in[idx];
+    const float l_Gamzyy = Gamzyy_in[idx]; const float l_Gamzyz = Gamzyz_in[idx]; const float l_Gamzzz = Gamzzz_in[idx];
 
-    double l_Rxx = Rxx_in[idx]; double l_Rxy = Rxy_in[idx]; double l_Rxz = Rxz_in[idx];
-    double l_Ryy = Ryy_in[idx]; double l_Ryz = Ryz_in[idx]; double l_Rzz = Rzz_in[idx];
+    float l_Rxx = Rxx_in[idx]; float l_Rxy = Rxy_in[idx]; float l_Rxz = Rxz_in[idx];
+    float l_Ryy = Ryy_in[idx]; float l_Ryz = Ryz_in[idx]; float l_Rzz = Rzz_in[idx];
 
-    double val_Sx = Sx[idx]; double val_Sy = Sy[idx]; double val_Sz = Sz[idx];
+    float val_Sx = Sx[idx]; float val_Sy = Sy[idx]; float val_Sz = Sz[idx];
 
-    double val_Gamx_rhs = - TWO * (Lapx * Aup_xx + Lapy * Aup_xy + Lapz * Aup_xz) + 
+    float val_Gamx_rhs = - TWO * (Lapx * Aup_xx + Lapy * Aup_xy + Lapz * Aup_xz) + 
         TWO * alpn1 * (-F3o2 * inv_chin1 * (chix * Aup_xx + chiy * Aup_xy + chiz * Aup_xz) - gupxx * (F2o3 * Kx + EIGHT * PI * val_Sx) - gupxy * (F2o3 * Ky + EIGHT * PI * val_Sy) - gupxz * (F2o3 * Kz + EIGHT * PI * val_Sz) + 
         l_Gamxxx * Aup_xx + l_Gamxyy * Aup_yy + l_Gamxzz * Aup_zz + TWO * (l_Gamxxy * Aup_xy + l_Gamxxz * Aup_xz + l_Gamxyz * Aup_yz));
 
-    double val_Gamy_rhs = - TWO * (Lapx * Aup_xy + Lapy * Aup_yy + Lapz * Aup_yz) + 
+    float val_Gamy_rhs = - TWO * (Lapx * Aup_xy + Lapy * Aup_yy + Lapz * Aup_yz) + 
         TWO * alpn1 * (-F3o2 * inv_chin1 * (chix * Aup_xy + chiy * Aup_yy + chiz * Aup_yz) - gupxy * (F2o3 * Kx + EIGHT * PI * val_Sx) - gupyy * (F2o3 * Ky + EIGHT * PI * val_Sy) - gupyz * (F2o3 * Kz + EIGHT * PI * val_Sz) + 
         l_Gamyxx * Aup_xx + l_Gamyyy * Aup_yy + l_Gamyzz * Aup_zz + TWO * (l_Gamyxy * Aup_xy + l_Gamyxz * Aup_xz + l_Gamyyz * Aup_yz));
 
-    double val_Gamz_rhs = - TWO * (Lapx * Aup_xz + Lapy * Aup_yz + Lapz * Aup_zz) + 
+    float val_Gamz_rhs = - TWO * (Lapx * Aup_xz + Lapy * Aup_yz + Lapz * Aup_zz) + 
         TWO * alpn1 * (-F3o2 * inv_chin1 * (chix * Aup_xz + chiy * Aup_yz + chiz * Aup_zz) - gupxz * (F2o3 * Kx + EIGHT * PI * val_Sx) - gupyz * (F2o3 * Ky + EIGHT * PI * val_Sy) - gupzz * (F2o3 * Kz + EIGHT * PI * val_Sz) + 
         l_Gamzxx * Aup_xx + l_Gamzyy * Aup_yy + l_Gamzzz * Aup_zz + TWO * (l_Gamzxy * Aup_xy + l_Gamzxz * Aup_xz + l_Gamzyz * Aup_yz));
 
-    double Gamxa = gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz + TWO * (gupxy * l_Gamxxy + gupxz * l_Gamxxz + gupyz * l_Gamxyz);
-    double Gamya = gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz + TWO * (gupxy * l_Gamyxy + gupxz * l_Gamyxz + gupyz * l_Gamyyz);
-    double Gamza = gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz + TWO * (gupxy * l_Gamzxy + gupxz * l_Gamzxz + gupyz * l_Gamzyz);
+    float Gamxa = gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz + TWO * (gupxy * l_Gamxxy + gupxz * l_Gamxxz + gupyz * l_Gamxyz);
+    float Gamya = gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz + TWO * (gupxy * l_Gamyxy + gupxz * l_Gamyxz + gupyz * l_Gamyyz);
+    float Gamza = gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz + TWO * (gupxy * l_Gamzxy + gupxz * l_Gamzxz + gupyz * l_Gamzyz);
 
     val_Gamx_rhs += partial_Gamx + F2o3 * Gamxa * div_beta - (Gamxa * betaxx + Gamya * betaxy + Gamza * betaxz);
     val_Gamy_rhs += partial_Gamy + F2o3 * Gamya * div_beta - (Gamxa * betayx + Gamya * betayy + Gamza * betayz);
     val_Gamz_rhs += partial_Gamz + F2o3 * Gamza * div_beta - (Gamxa * betazx + Gamya * betazy + Gamza * betazz);
     
-    double fxx = chixx - l_Gamxxx * chix - l_Gamyxx * chiy - l_Gamzxx * chiz;
-    double fxy = chixy - l_Gamxxy * chix - l_Gamyxy * chiy - l_Gamzxy * chiz;
-    double fxz = chixz - l_Gamxxz * chix - l_Gamyxz * chiy - l_Gamzxz * chiz;
-    double fyy = chiyy - l_Gamxyy * chix - l_Gamyyy * chiy - l_Gamzyy * chiz;
-    double fyz = chiyz - l_Gamxyz * chix - l_Gamyyz * chiy - l_Gamzyz * chiz;
-    double fzz = chizz - l_Gamxzz * chix - l_Gamyzz * chiy - l_Gamzzz * chiz;
+    float fxx = chixx - l_Gamxxx * chix - l_Gamyxx * chiy - l_Gamzxx * chiz;
+    float fxy = chixy - l_Gamxxy * chix - l_Gamyxy * chiy - l_Gamzxy * chiz;
+    float fxz = chixz - l_Gamxxz * chix - l_Gamyxz * chiy - l_Gamzxz * chiz;
+    float fyy = chiyy - l_Gamxyy * chix - l_Gamyyy * chiy - l_Gamzyy * chiz;
+    float fyz = chiyz - l_Gamxyz * chix - l_Gamyyz * chiy - l_Gamzyz * chiz;
+    float fzz = chizz - l_Gamxzz * chix - l_Gamyzz * chiy - l_Gamzzz * chiz;
 
-    double f_scalar = gupxx * (fxx - F3o2*inv_chin1 * chix * chix) + gupyy * (fyy - F3o2*inv_chin1 * chiy * chiy) + gupzz * (fzz - F3o2*inv_chin1 * chiz * chiz) + 
+    float f_scalar = gupxx * (fxx - F3o2*inv_chin1 * chix * chix) + gupyy * (fyy - F3o2*inv_chin1 * chiy * chiy) + gupzz * (fzz - F3o2*inv_chin1 * chiz * chiz) + 
                       TWO * (gupxy * (fxy - F3o2*inv_chin1 * chix * chiy) + gupxz * (fxz - F3o2*inv_chin1 * chix * chiz) + gupyz * (fyz - F3o2*inv_chin1 * chiy * chiz));
     
     l_Rxx += (fxx - chix*chix*inv_chin1*HALF + l_gxx * f_scalar)*inv_chin1*HALF;
@@ -513,42 +513,42 @@ __global__ void bssn_rhs_eval_kernel(
     l_Rxz += (fxz - chix*chiz*inv_chin1*HALF + l_gxz * f_scalar)*inv_chin1*HALF;
     l_Ryz += (fyz - chiy*chiz*inv_chin1*HALF + l_gyz * f_scalar)*inv_chin1*HALF;
 
-    double gx_phy = (gupxx * chix + gupxy * chiy + gupxz * chiz) * inv_chin1;
-    double gy_phy = (gupxy * chix + gupyy * chiy + gupyz * chiz) * inv_chin1;
-    double gz_phy = (gupxz * chix + gupyz * chiy + gupzz * chiz) * inv_chin1;
-    double chi_dot_Lap = gx_phy * Lapx + gy_phy * Lapy + gz_phy * Lapz;
+    float gx_phy = (gupxx * chix + gupxy * chiy + gupxz * chiz) * inv_chin1;
+    float gy_phy = (gupxy * chix + gupyy * chiy + gupyz * chiz) * inv_chin1;
+    float gz_phy = (gupxz * chix + gupyz * chiy + gupzz * chiz) * inv_chin1;
+    float chi_dot_Lap = gx_phy * Lapx + gy_phy * Lapy + gz_phy * Lapz;
 
-    double D2_Lap_xx = fxx_Lap - l_Gamxxx*Lapx - l_Gamyxx*Lapy - l_Gamzxx*Lapz;
-    double D2_Lap_yy = fyy_Lap - l_Gamxyy*Lapx - l_Gamyyy*Lapy - l_Gamzyy*Lapz;
-    double D2_Lap_zz = fzz_Lap - l_Gamxzz*Lapx - l_Gamyzz*Lapy - l_Gamzzz*Lapz;
-    double D2_Lap_xy = fxy_Lap - l_Gamxxy*Lapx - l_Gamyxy*Lapy - l_Gamzxy*Lapz;
-    double D2_Lap_xz = fxz_Lap - l_Gamxxz*Lapx - l_Gamyxz*Lapy - l_Gamzxz*Lapz;
-    double D2_Lap_yz = fyz_Lap - l_Gamxyz*Lapx - l_Gamyyz*Lapy - l_Gamzyz*Lapz;
+    float D2_Lap_xx = fxx_Lap - l_Gamxxx*Lapx - l_Gamyxx*Lapy - l_Gamzxx*Lapz;
+    float D2_Lap_yy = fyy_Lap - l_Gamxyy*Lapx - l_Gamyyy*Lapy - l_Gamzyy*Lapz;
+    float D2_Lap_zz = fzz_Lap - l_Gamxzz*Lapx - l_Gamyzz*Lapy - l_Gamzzz*Lapz;
+    float D2_Lap_xy = fxy_Lap - l_Gamxxy*Lapx - l_Gamyxy*Lapy - l_Gamzxy*Lapz;
+    float D2_Lap_xz = fxz_Lap - l_Gamxxz*Lapx - l_Gamyxz*Lapy - l_Gamzxz*Lapz;
+    float D2_Lap_yz = fyz_Lap - l_Gamxyz*Lapx - l_Gamyyz*Lapy - l_Gamzyz*Lapz;
 
-    double fxx_Lap_phy = D2_Lap_xx + (chix * Lapx) * inv_chin1 - HALF * l_gxx * chi_dot_Lap;
-    double fyy_Lap_phy = D2_Lap_yy + (chiy * Lapy) * inv_chin1 - HALF * l_gyy * chi_dot_Lap;
-    double fzz_Lap_phy = D2_Lap_zz + (chiz * Lapz) * inv_chin1 - HALF * l_gzz * chi_dot_Lap;
-    double fxy_Lap_phy = D2_Lap_xy + HALF * (chix * Lapy + chiy * Lapx) * inv_chin1 - HALF * l_gxy * chi_dot_Lap;
-    double fxz_Lap_phy = D2_Lap_xz + HALF * (chix * Lapz + chiz * Lapx) * inv_chin1 - HALF * l_gxz * chi_dot_Lap;
-    double fyz_Lap_phy = D2_Lap_yz + HALF * (chiy * Lapz + chiz * Lapy) * inv_chin1 - HALF * l_gyz * chi_dot_Lap;
+    float fxx_Lap_phy = D2_Lap_xx + (chix * Lapx) * inv_chin1 - HALF * l_gxx * chi_dot_Lap;
+    float fyy_Lap_phy = D2_Lap_yy + (chiy * Lapy) * inv_chin1 - HALF * l_gyy * chi_dot_Lap;
+    float fzz_Lap_phy = D2_Lap_zz + (chiz * Lapz) * inv_chin1 - HALF * l_gzz * chi_dot_Lap;
+    float fxy_Lap_phy = D2_Lap_xy + HALF * (chix * Lapy + chiy * Lapx) * inv_chin1 - HALF * l_gxy * chi_dot_Lap;
+    float fxz_Lap_phy = D2_Lap_xz + HALF * (chix * Lapz + chiz * Lapx) * inv_chin1 - HALF * l_gxz * chi_dot_Lap;
+    float fyz_Lap_phy = D2_Lap_yz + HALF * (chiy * Lapz + chiz * Lapy) * inv_chin1 - HALF * l_gyz * chi_dot_Lap;
 
-    double conf_trK_rhs = gupxx * D2_Lap_xx + gupyy * D2_Lap_yy + gupzz * D2_Lap_zz + TWO * (gupxy * D2_Lap_xy + gupxz * D2_Lap_xz + gupyz * D2_Lap_yz);
-    double trK_rhs_val = conf_trK_rhs - HALF * chi_dot_Lap; 
+    float conf_trK_rhs = gupxx * D2_Lap_xx + gupyy * D2_Lap_yy + gupzz * D2_Lap_zz + TWO * (gupxy * D2_Lap_xy + gupxz * D2_Lap_xz + gupyz * D2_Lap_yz);
+    float trK_rhs_val = conf_trK_rhs - HALF * chi_dot_Lap; 
 
-    double l_Sxx = Sxx[idx], l_Sxy = Sxy[idx], l_Sxz = Sxz[idx], l_Syy = Syy[idx], l_Syz = Syz[idx], l_Szz = Szz[idx];
-    double S = chin1 * (gupxx * l_Sxx + gupyy * l_Syy + gupzz * l_Szz + TWO * (gupxy * l_Sxy + gupxz * l_Sxz + gupyz * l_Syz));
+    float l_Sxx = Sxx[idx], l_Sxy = Sxy[idx], l_Sxz = Sxz[idx], l_Syy = Syy[idx], l_Syz = Syz[idx], l_Szz = Szz[idx];
+    float S = chin1 * (gupxx * l_Sxx + gupyy * l_Syy + gupzz * l_Szz + TWO * (gupxy * l_Sxy + gupxz * l_Sxz + gupyz * l_Syz));
 
-    double trA2 = l_Axx * Aup_xx + l_Ayy * Aup_yy + l_Azz * Aup_zz + TWO * (l_Axy * Aup_xy + l_Axz * Aup_xz + l_Ayz * Aup_yz);
+    float trA2 = l_Axx * Aup_xx + l_Ayy * Aup_yy + l_Azz * Aup_zz + TWO * (l_Axy * Aup_xy + l_Axz * Aup_xz + l_Ayz * Aup_yz);
 
-    double f = F2o3 * val_trK * val_trK - trA2 - F16*PI*rho[idx] + EIGHT*PI*S;
-    double f_trace = -F1o3 * (trK_rhs_val + alpn1*inv_chin1 * f);
+    float f = F2o3 * val_trK * val_trK - trA2 - F16*PI*rho[idx] + EIGHT*PI*S;
+    float f_trace = -F1o3 * (trK_rhs_val + alpn1*inv_chin1 * f);
 
-    double src_xx = alpn1 * (l_Rxx - EIGHT*PI*l_Sxx) - fxx_Lap_phy;
-    double src_yy = alpn1 * (l_Ryy - EIGHT*PI*l_Syy) - fyy_Lap_phy;
-    double src_zz = alpn1 * (l_Rzz - EIGHT*PI*l_Szz) - fzz_Lap_phy;
-    double src_xy = alpn1 * (l_Rxy - EIGHT*PI*l_Sxy) - fxy_Lap_phy;
-    double src_xz = alpn1 * (l_Rxz - EIGHT*PI*l_Sxz) - fxz_Lap_phy;
-    double src_yz = alpn1 * (l_Ryz - EIGHT*PI*l_Syz) - fyz_Lap_phy;
+    float src_xx = alpn1 * (l_Rxx - EIGHT*PI*l_Sxx) - fxx_Lap_phy;
+    float src_yy = alpn1 * (l_Ryy - EIGHT*PI*l_Syy) - fyy_Lap_phy;
+    float src_zz = alpn1 * (l_Rzz - EIGHT*PI*l_Szz) - fzz_Lap_phy;
+    float src_xy = alpn1 * (l_Rxy - EIGHT*PI*l_Sxy) - fxy_Lap_phy;
+    float src_xz = alpn1 * (l_Rxz - EIGHT*PI*l_Sxz) - fxz_Lap_phy;
+    float src_yz = alpn1 * (l_Ryz - EIGHT*PI*l_Syz) - fyz_Lap_phy;
 
     Axx_rhs[idx] = chin1 * (src_xx - l_gxx * f_trace) + alpn1 * (val_trK * l_Axx - TWO * term_xx) + TWO * (l_Axx * betaxx + l_Axy * betayx + l_Axz * betazx) - F2o3 * l_Axx * div_beta;
     Ayy_rhs[idx] = chin1 * (src_yy - l_gyy * f_trace) + alpn1 * (val_trK * l_Ayy - TWO * term_yy) + TWO * (l_Axy * betaxy + l_Ayy * betayy + l_Ayz * betazy) - F2o3 * l_Ayy * div_beta;
@@ -580,10 +580,10 @@ __global__ void bssn_rhs_eval_kernel(
         betax_rhs[idx] = FF * dtSfx[idx];
         betay_rhs[idx] = FF * dtSfy[idx];
         betaz_rhs[idx] = FF * dtSfz[idx];
-        double reta = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz
+        float reta = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz
                      + TWO * (gupxy * chix*chiy + gupxz * chix*chiz + gupyz * chiy*chiz);
         if constexpr (GAUGE_PARAM == 2) {
-            double sq = sqrt(chin1);
+            float sq = sqrt(chin1);
             reta = 1.31 / 2.0 * sqrt(reta / chin1) / ((1.0 - sq) * (1.0 - sq));
         } else {
             reta = 1.31 / 2.0 * sqrt(reta / chin1) / ((1.0 - chin1) * (1.0 - chin1));
@@ -592,10 +592,10 @@ __global__ void bssn_rhs_eval_kernel(
         dtSfy_rhs[idx] = val_Gamy_rhs - reta * dtSfy[idx];
         dtSfz_rhs[idx] = val_Gamz_rhs - reta * dtSfz[idx];
     } else if constexpr (GAUGE_PARAM == 4 || GAUGE_PARAM == 5) {
-        double reta = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz
+        float reta = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz
                      + TWO * (gupxy * chix*chiy + gupxz * chix*chiz + gupyz * chiy*chiz);
         if constexpr (GAUGE_PARAM == 4) {
-            double sq = sqrt(chin1);
+            float sq = sqrt(chin1);
             reta = 1.31 / 2.0 * sqrt(reta / chin1) / ((1.0 - sq) * (1.0 - sq));
         } else {
             reta = 1.31 / 2.0 * sqrt(reta / chin1) / ((1.0 - chin1) * (1.0 - chin1));
@@ -610,16 +610,16 @@ __global__ void bssn_rhs_eval_kernel(
         betax_rhs[idx] = FF * dtSfx[idx];
         betay_rhs[idx] = FF * dtSfy[idx];
         betaz_rhs[idx] = FF * dtSfz[idx];
-        double reta = eta;
+        float reta = eta;
         if (BHN == 2) {
-            double M = Mass1 + Mass2;
-            double A = 2.0 / M;
-            double w1 = 12.0, w2 = 12.0;
-            double C1 = 1.0 / Mass1 - A;
-            double C2 = 1.0 / Mass2 - A;
-            double sep2 = (Porg1-Porg4)*(Porg1-Porg4) + (Porg2-Porg5)*(Porg2-Porg5) + (Porg3-Porg6)*(Porg3-Porg6);
-            double r1 = ((Porg1-X[i])*(Porg1-X[i]) + (Porg2-Y[j])*(Porg2-Y[j]) + (Porg3-Z[k])*(Porg3-Z[k])) / sep2;
-            double r2 = ((Porg4-X[i])*(Porg4-X[i]) + (Porg5-Y[j])*(Porg5-Y[j]) + (Porg6-Z[k])*(Porg6-Z[k])) / sep2;
+            float M = Mass1 + Mass2;
+            float A = 2.0 / M;
+            float w1 = 12.0, w2 = 12.0;
+            float C1 = 1.0 / Mass1 - A;
+            float C2 = 1.0 / Mass2 - A;
+            float sep2 = (Porg1-Porg4)*(Porg1-Porg4) + (Porg2-Porg5)*(Porg2-Porg5) + (Porg3-Porg6)*(Porg3-Porg6);
+            float r1 = ((Porg1-X[i])*(Porg1-X[i]) + (Porg2-Y[j])*(Porg2-Y[j]) + (Porg3-Z[k])*(Porg3-Z[k])) / sep2;
+            float r2 = ((Porg4-X[i])*(Porg4-X[i]) + (Porg5-Y[j])*(Porg5-Y[j]) + (Porg6-Z[k])*(Porg6-Z[k])) / sep2;
             if constexpr (GAUGE_PARAM == 6) {
                 reta = A + C1 / (1.0 + w1 * r1) + C2 / (1.0 + w2 * r2);
             } else {
@@ -670,26 +670,26 @@ __launch_bounds__(256, 2)
 __global__ void bssn_advection_dissipation_kernel(
     const int ex0, const int ex1, const int ex2,
     const int pex0, const int pex1, const int pex2,
-    const int symmetry, const int lev, const double eps,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ betax, const double* __restrict__ betay, const double* __restrict__ betaz,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    const double* __restrict__ Axx, const double* __restrict__ Axy, const double* __restrict__ Axz,
-    const double* __restrict__ Ayy, const double* __restrict__ Ayz, const double* __restrict__ Azz,
-    const double* __restrict__ chi, const double* __restrict__ trK,
-    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
-    const double* __restrict__ Lap,
-    const double* __restrict__ dtSfx, const double* __restrict__ dtSfy, const double* __restrict__ dtSfz,
-    double* __restrict__ gxx_rhs, double* __restrict__ gxy_rhs, double* __restrict__ gxz_rhs,
-    double* __restrict__ gyy_rhs, double* __restrict__ gyz_rhs, double* __restrict__ gzz_rhs,
-    double* __restrict__ Axx_rhs, double* __restrict__ Axy_rhs, double* __restrict__ Axz_rhs,
-    double* __restrict__ Ayy_rhs, double* __restrict__ Ayz_rhs, double* __restrict__ Azz_rhs,
-    double* __restrict__ chi_rhs, double* __restrict__ trK_rhs,
-    double* __restrict__ Gamx_rhs, double* __restrict__ Gamy_rhs, double* __restrict__ Gamz_rhs,
-    double* __restrict__ Lap_rhs,
-    double* __restrict__ betax_rhs, double* __restrict__ betay_rhs, double* __restrict__ betaz_rhs,
-    double* __restrict__ dtSfx_rhs, double* __restrict__ dtSfy_rhs, double* __restrict__ dtSfz_rhs
+    const int symmetry, const int lev, const float eps,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ betax, const float* __restrict__ betay, const float* __restrict__ betaz,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    const float* __restrict__ Axx, const float* __restrict__ Axy, const float* __restrict__ Axz,
+    const float* __restrict__ Ayy, const float* __restrict__ Ayz, const float* __restrict__ Azz,
+    const float* __restrict__ chi, const float* __restrict__ trK,
+    const float* __restrict__ Gamx, const float* __restrict__ Gamy, const float* __restrict__ Gamz,
+    const float* __restrict__ Lap,
+    const float* __restrict__ dtSfx, const float* __restrict__ dtSfy, const float* __restrict__ dtSfz,
+    float* __restrict__ gxx_rhs, float* __restrict__ gxy_rhs, float* __restrict__ gxz_rhs,
+    float* __restrict__ gyy_rhs, float* __restrict__ gyz_rhs, float* __restrict__ gzz_rhs,
+    float* __restrict__ Axx_rhs, float* __restrict__ Axy_rhs, float* __restrict__ Axz_rhs,
+    float* __restrict__ Ayy_rhs, float* __restrict__ Ayz_rhs, float* __restrict__ Azz_rhs,
+    float* __restrict__ chi_rhs, float* __restrict__ trK_rhs,
+    float* __restrict__ Gamx_rhs, float* __restrict__ Gamy_rhs, float* __restrict__ Gamz_rhs,
+    float* __restrict__ Lap_rhs,
+    float* __restrict__ betax_rhs, float* __restrict__ betay_rhs, float* __restrict__ betaz_rhs,
+    float* __restrict__ dtSfx_rhs, float* __restrict__ dtSfy_rhs, float* __restrict__ dtSfz_rhs
 ) {
     // 核心修复 1：根据实际差分逻辑，GW=4和5的高阶迎风最多会越过5个格点
     constexpr int MAX_DIST = (GW <= 3) ? GW : 5;
@@ -708,9 +708,9 @@ __global__ void bssn_advection_dissipation_kernel(
 
     const int idx = i + pex0 * (j + pex1 * k);
 
-    const double dX = X[1] - X[0];
-    const double dY = Y[1] - Y[0];
-    const double dZ = Z[1] - Z[0];
+    const float dX = X[1] - X[0];
+    const float dY = Y[1] - Y[0];
+    const float dZ = Z[1] - Z[0];
 
     // 核心修复 2：对称边界缓冲深度必须是完整的 GW，否则平流降阶且耗散被误关
     int imin = 0, jmin = 0, kmin = 0;
@@ -718,26 +718,26 @@ __global__ void bssn_advection_dissipation_kernel(
     if (symmetry > 1 && fabs(X[0]) < dX) imin = -GW;
     if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -GW;
 
-    const double vx = __ldg(&betax[idx]);
-    const double vy = __ldg(&betay[idx]);
-    const double vz = __ldg(&betaz[idx]);
+    const float vx = __ldg(&betax[idx]);
+    const float vy = __ldg(&betay[idx]);
+    const float vz = __ldg(&betaz[idx]);
 
     // 此时 Wx, Wy, Wz 绝对安全，不会再被 GW=4/5 的长 Stencil 越界覆写
-    double Wx[WSIZE] = {0};
-    double Wy[WSIZE] = {0};
-    double Wz[WSIZE] = {0};
+    float Wx[WSIZE] = {0};
+    float Wy[WSIZE] = {0};
+    float Wz[WSIZE] = {0};
 
     // =========================================================================
     // Stencil selection + weight assembly
     // =========================================================================
     if constexpr (GW == 3) {
-        const double d12dx = 1.0 / (12.0 * dX);
-        const double d12dy = 1.0 / (12.0 * dY);
-        const double d12dz = 1.0 / (12.0 * dZ);
+        const float d12dx = 1.0 / (12.0 * dX);
+        const float d12dy = 1.0 / (12.0 * dY);
+        const float d12dz = 1.0 / (12.0 * dZ);
 
-        const double v_dx = vx * d12dx;
-        const double v_dy = vy * d12dy;
-        const double v_dz = vz * d12dz;
+        const float v_dx = vx * d12dx;
+        const float v_dy = vy * d12dy;
+        const float v_dz = vz * d12dz;
 
         int sx = 0, sy = 0, sz = 0;
         if (vx > 0.0) { if (i + 3 <= imax) sx = 3; else if (i + 2 <= imax) sx = 2; else if (i + 1 <= imax) sx = 1; }
@@ -772,13 +772,13 @@ __global__ void bssn_advection_dissipation_kernel(
         }
 
     } else if constexpr (GW == 2) {
-        const double d2dx = 0.5 / dX;
-        const double d2dy = 0.5 / dY;
-        const double d2dz = 0.5 / dZ;
+        const float d2dx = 0.5 / dX;
+        const float d2dy = 0.5 / dY;
+        const float d2dz = 0.5 / dZ;
 
-        const double v_dx = vx * d2dx;
-        const double v_dy = vy * d2dy;
-        const double v_dz = vz * d2dz;
+        const float v_dx = vx * d2dx;
+        const float v_dy = vy * d2dy;
+        const float v_dz = vz * d2dz;
 
         if (vx > 0.0 && i + 2 <= imax) {
             Wx[WCTR] += v_dx * (-3.0); Wx[WCTR+1] += v_dx * 4.0; Wx[WCTR+2] += v_dx * (-1.0);
@@ -786,7 +786,7 @@ __global__ void bssn_advection_dissipation_kernel(
             Wx[WCTR] += v_dx * (-1.0); Wx[WCTR+1] += v_dx * 1.0;
         }
         if (vx < 0.0 && i - 2 >= imin) {
-            double nv_dx = -v_dx;
+            float nv_dx = -v_dx;
             Wx[WCTR] += nv_dx * (-3.0); Wx[WCTR-1] += nv_dx * 4.0; Wx[WCTR-2] += nv_dx * (-1.0);
         } else if (vx < 0.0 && i - 1 >= imin) {
             Wx[WCTR] += (-v_dx) * (-1.0); Wx[WCTR-1] += (-v_dx) * 1.0;
@@ -798,7 +798,7 @@ __global__ void bssn_advection_dissipation_kernel(
             Wy[WCTR] += v_dy * (-1.0); Wy[WCTR+1] += v_dy * 1.0;
         }
         if (vy < 0.0 && j - 2 >= jmin) {
-            double nv_dy = -v_dy;
+            float nv_dy = -v_dy;
             Wy[WCTR] += nv_dy * (-3.0); Wy[WCTR-1] += nv_dy * 4.0; Wy[WCTR-2] += nv_dy * (-1.0);
         } else if (vy < 0.0 && j - 1 >= jmin) {
             Wy[WCTR] += (-v_dy) * (-1.0); Wy[WCTR-1] += (-v_dy) * 1.0;
@@ -810,165 +810,165 @@ __global__ void bssn_advection_dissipation_kernel(
             Wz[WCTR] += v_dz * (-1.0); Wz[WCTR+1] += v_dz * 1.0;
         }
         if (vz < 0.0 && k - 2 >= kmin) {
-            double nv_dz = -v_dz;
+            float nv_dz = -v_dz;
             Wz[WCTR] += nv_dz * (-3.0); Wz[WCTR-1] += nv_dz * 4.0; Wz[WCTR-2] += nv_dz * (-1.0);
         } else if (vz < 0.0 && k - 1 >= kmin) {
             Wz[WCTR] += (-v_dz) * (-1.0); Wz[WCTR-1] += (-v_dz) * 1.0;
         }
 
     } else if constexpr (GW == 4) {
-        const double d60dx = 1.0 / 60.0 / dX; const double d60dy = 1.0 / 60.0 / dY; const double d60dz = 1.0 / 60.0 / dZ;
-        const double d12dx_local = 1.0 / 12.0 / dX; const double d12dy_local = 1.0 / 12.0 / dY; const double d12dz_local = 1.0 / 12.0 / dZ;
-        const double d2dx_local = 0.5 / dX; const double d2dy_local = 0.5 / dY; const double d2dz_local = 0.5 / dZ;
+        const float d60dx = 1.0 / 60.0 / dX; const float d60dy = 1.0 / 60.0 / dY; const float d60dz = 1.0 / 60.0 / dZ;
+        const float d12dx_local = 1.0 / 12.0 / dX; const float d12dy_local = 1.0 / 12.0 / dY; const float d12dz_local = 1.0 / 12.0 / dZ;
+        const float d2dx_local = 0.5 / dX; const float d2dy_local = 0.5 / dY; const float d2dz_local = 0.5 / dZ;
 
         if (vx >= 0.0 && i + 4 <= imax && i - 2 >= imin) {
-            double c = vx * d60dx;
+            float c = vx * d60dx;
             Wx[WCTR-2] += c * 2.0; Wx[WCTR-1] += c * -24.0; Wx[WCTR] += c * -35.0;
             Wx[WCTR+1] += c * 80.0; Wx[WCTR+2] += c * -30.0; Wx[WCTR+3] += c * 8.0; Wx[WCTR+4] += c * -1.0;
         } else if (vx >= 0.0 && i + 5 <= imax && i - 1 >= imin) {
-            double c = vx * d60dx;
+            float c = vx * d60dx;
             Wx[WCTR-1] += c * -10.0; Wx[WCTR] += c * -77.0; Wx[WCTR+1] += c * 150.0;
             Wx[WCTR+2] += c * -100.0; Wx[WCTR+3] += c * 50.0; Wx[WCTR+4] += c * -15.0; Wx[WCTR+5] += c * 2.0;
         } else if (vx <= 0.0 && i - 4 >= imin && i + 2 <= imax) {
-            double c = -vx * d60dx;
+            float c = -vx * d60dx;
             Wx[WCTR+2] += c * 2.0; Wx[WCTR+1] += c * -24.0; Wx[WCTR] += c * -35.0;
             Wx[WCTR-1] += c * 80.0; Wx[WCTR-2] += c * -30.0; Wx[WCTR-3] += c * 8.0; Wx[WCTR-4] += c * -1.0;
         } else if (vx <= 0.0 && i - 5 >= imin && i + 1 <= imax) {
-            double c = -vx * d60dx;
+            float c = -vx * d60dx;
             Wx[WCTR+1] += c * -10.0; Wx[WCTR] += c * -77.0; Wx[WCTR-1] += c * 150.0;
             Wx[WCTR-2] += c * -100.0; Wx[WCTR-3] += c * 50.0; Wx[WCTR-4] += c * -15.0; Wx[WCTR-5] += c * 2.0;
         } else if (i + 3 <= imax && i - 3 >= imin) {
-            double c = vx * d60dx;
+            float c = vx * d60dx;
             Wx[WCTR-3] += c * -1.0; Wx[WCTR-2] += c * 9.0; Wx[WCTR-1] += c * -45.0;
             Wx[WCTR+1] += c * 45.0; Wx[WCTR+2] += c * -9.0; Wx[WCTR+3] += c * 1.0;
         } else if (i + 2 <= imax && i - 2 >= imin) {
-            double c = vx * d12dx_local;
+            float c = vx * d12dx_local;
             Wx[WCTR-2] += c * 1.0; Wx[WCTR-1] += c * -8.0; Wx[WCTR+1] += c * 8.0; Wx[WCTR+2] += c * -1.0;
         } else if (i + 1 <= imax && i - 1 >= imin) {
-            double c = vx * d2dx_local; Wx[WCTR-1] += c * -1.0; Wx[WCTR+1] += c * 1.0;
+            float c = vx * d2dx_local; Wx[WCTR-1] += c * -1.0; Wx[WCTR+1] += c * 1.0;
         }
 
         if (vy >= 0.0 && j + 4 <= jmax && j - 2 >= jmin) {
-            double c = vy * d60dy;
+            float c = vy * d60dy;
             Wy[WCTR-2] += c * 2.0; Wy[WCTR-1] += c * -24.0; Wy[WCTR] += c * -35.0;
             Wy[WCTR+1] += c * 80.0; Wy[WCTR+2] += c * -30.0; Wy[WCTR+3] += c * 8.0; Wy[WCTR+4] += c * -1.0;
         } else if (vy >= 0.0 && j + 5 <= jmax && j - 1 >= jmin) {
-            double c = vy * d60dy;
+            float c = vy * d60dy;
             Wy[WCTR-1] += c * -10.0; Wy[WCTR] += c * -77.0; Wy[WCTR+1] += c * 150.0;
             Wy[WCTR+2] += c * -100.0; Wy[WCTR+3] += c * 50.0; Wy[WCTR+4] += c * -15.0; Wy[WCTR+5] += c * 2.0;
         } else if (vy <= 0.0 && j - 4 >= jmin && j + 2 <= jmax) {
-            double c = -vy * d60dy;
+            float c = -vy * d60dy;
             Wy[WCTR+2] += c * 2.0; Wy[WCTR+1] += c * -24.0; Wy[WCTR] += c * -35.0;
             Wy[WCTR-1] += c * 80.0; Wy[WCTR-2] += c * -30.0; Wy[WCTR-3] += c * 8.0; Wy[WCTR-4] += c * -1.0;
         } else if (vy <= 0.0 && j - 5 >= jmin && j + 1 <= jmax) {
-            double c = -vy * d60dy;
+            float c = -vy * d60dy;
             Wy[WCTR+1] += c * -10.0; Wy[WCTR] += c * -77.0; Wy[WCTR-1] += c * 150.0;
             Wy[WCTR-2] += c * -100.0; Wy[WCTR-3] += c * 50.0; Wy[WCTR-4] += c * -15.0; Wy[WCTR-5] += c * 2.0;
         } else if (j + 3 <= jmax && j - 3 >= jmin) {
-            double c = vy * d60dy;
+            float c = vy * d60dy;
             Wy[WCTR-3] += c * -1.0; Wy[WCTR-2] += c * 9.0; Wy[WCTR-1] += c * -45.0;
             Wy[WCTR+1] += c * 45.0; Wy[WCTR+2] += c * -9.0; Wy[WCTR+3] += c * 1.0;
         } else if (j + 2 <= jmax && j - 2 >= jmin) {
-            double c = vy * d12dy_local;
+            float c = vy * d12dy_local;
             Wy[WCTR-2] += c * 1.0; Wy[WCTR-1] += c * -8.0; Wy[WCTR+1] += c * 8.0; Wy[WCTR+2] += c * -1.0;
         } else if (j + 1 <= jmax && j - 1 >= jmin) {
-            double c = vy * d2dy_local; Wy[WCTR-1] += c * -1.0; Wy[WCTR+1] += c * 1.0;
+            float c = vy * d2dy_local; Wy[WCTR-1] += c * -1.0; Wy[WCTR+1] += c * 1.0;
         }
 
         if (vz >= 0.0 && k + 4 <= kmax && k - 2 >= kmin) {
-            double c = vz * d60dz;
+            float c = vz * d60dz;
             Wz[WCTR-2] += c * 2.0; Wz[WCTR-1] += c * -24.0; Wz[WCTR] += c * -35.0;
             Wz[WCTR+1] += c * 80.0; Wz[WCTR+2] += c * -30.0; Wz[WCTR+3] += c * 8.0; Wz[WCTR+4] += c * -1.0;
         } else if (vz >= 0.0 && k + 5 <= kmax && k - 1 >= kmin) {
-            double c = vz * d60dz;
+            float c = vz * d60dz;
             Wz[WCTR-1] += c * -10.0; Wz[WCTR] += c * -77.0; Wz[WCTR+1] += c * 150.0;
             Wz[WCTR+2] += c * -100.0; Wz[WCTR+3] += c * 50.0; Wz[WCTR+4] += c * -15.0; Wz[WCTR+5] += c * 2.0;
         } else if (vz <= 0.0 && k - 4 >= kmin && k + 2 <= kmax) {
-            double c = -vz * d60dz;
+            float c = -vz * d60dz;
             Wz[WCTR+2] += c * 2.0; Wz[WCTR+1] += c * -24.0; Wz[WCTR] += c * -35.0;
             Wz[WCTR-1] += c * 80.0; Wz[WCTR-2] += c * -30.0; Wz[WCTR-3] += c * 8.0; Wz[WCTR-4] += c * -1.0;
         } else if (vz <= 0.0 && k - 5 >= kmin && k + 1 <= kmax) {
-            double c = -vz * d60dz;
+            float c = -vz * d60dz;
             Wz[WCTR+1] += c * -10.0; Wz[WCTR] += c * -77.0; Wz[WCTR-1] += c * 150.0;
             Wz[WCTR-2] += c * -100.0; Wz[WCTR-3] += c * 50.0; Wz[WCTR-4] += c * -15.0; Wz[WCTR-5] += c * 2.0;
         } else if (k + 3 <= kmax && k - 3 >= kmin) {
-            double c = vz * d60dz;
+            float c = vz * d60dz;
             Wz[WCTR-3] += c * -1.0; Wz[WCTR-2] += c * 9.0; Wz[WCTR-1] += c * -45.0;
             Wz[WCTR+1] += c * 45.0; Wz[WCTR+2] += c * -9.0; Wz[WCTR+3] += c * 1.0;
         } else if (k + 2 <= kmax && k - 2 >= kmin) {
-            double c = vz * d12dz_local;
+            float c = vz * d12dz_local;
             Wz[WCTR-2] += c * 1.0; Wz[WCTR-1] += c * -8.0; Wz[WCTR+1] += c * 8.0; Wz[WCTR+2] += c * -1.0;
         } else if (k + 1 <= kmax && k - 1 >= kmin) {
-            double c = vz * d2dz_local; Wz[WCTR-1] += c * -1.0; Wz[WCTR+1] += c * 1.0;
+            float c = vz * d2dz_local; Wz[WCTR-1] += c * -1.0; Wz[WCTR+1] += c * 1.0;
         }
 
     } else if constexpr (GW == 5) {
-        const double d840dx = 1.0 / 840.0 / dX; const double d840dy = 1.0 / 840.0 / dY; const double d840dz = 1.0 / 840.0 / dZ;
-        const double d60dx_local = 1.0 / 60.0 / dX; const double d60dy_local = 1.0 / 60.0 / dY; const double d60dz_local = 1.0 / 60.0 / dZ;
-        const double d12dx_local = 1.0 / 12.0 / dX; const double d12dy_local = 1.0 / 12.0 / dY; const double d12dz_local = 1.0 / 12.0 / dZ;
-        const double d2dx_local = 0.5 / dX; const double d2dy_local = 0.5 / dY; const double d2dz_local = 0.5 / dZ;
+        const float d840dx = 1.0 / 840.0 / dX; const float d840dy = 1.0 / 840.0 / dY; const float d840dz = 1.0 / 840.0 / dZ;
+        const float d60dx_local = 1.0 / 60.0 / dX; const float d60dy_local = 1.0 / 60.0 / dY; const float d60dz_local = 1.0 / 60.0 / dZ;
+        const float d12dx_local = 1.0 / 12.0 / dX; const float d12dy_local = 1.0 / 12.0 / dY; const float d12dz_local = 1.0 / 12.0 / dZ;
+        const float d2dx_local = 0.5 / dX; const float d2dy_local = 0.5 / dY; const float d2dz_local = 0.5 / dZ;
 
         if (vx >= 0.0 && i + 5 <= imax && i - 3 >= imin) {
-            double c = vx * d840dx;
+            float c = vx * d840dx;
             Wx[WCTR-3] += c * -5.0; Wx[WCTR-2] += c * 60.0; Wx[WCTR-1] += c * -420.0; Wx[WCTR] += c * -378.0;
             Wx[WCTR+1] += c * 1050.0; Wx[WCTR+2] += c * -420.0; Wx[WCTR+3] += c * 140.0; Wx[WCTR+4] += c * -30.0; Wx[WCTR+5] += c * 3.0;
         } else if (vx <= 0.0 && i - 5 >= imin && i + 3 <= imax) {
-            double c = -vx * d840dx;
+            float c = -vx * d840dx;
             Wx[WCTR+3] += c * -5.0; Wx[WCTR+2] += c * 60.0; Wx[WCTR+1] += c * -420.0; Wx[WCTR] += c * -378.0;
             Wx[WCTR-1] += c * 1050.0; Wx[WCTR-2] += c * -420.0; Wx[WCTR-3] += c * 140.0; Wx[WCTR-4] += c * -30.0; Wx[WCTR-5] += c * 3.0;
         } else if (i + 4 <= imax && i - 4 >= imin) {
-            double c = vx * d840dx;
+            float c = vx * d840dx;
             Wx[WCTR-4] += c * 3.0; Wx[WCTR-3] += c * -32.0; Wx[WCTR-2] += c * 168.0; Wx[WCTR-1] += c * -672.0;
             Wx[WCTR+1] += c * 672.0; Wx[WCTR+2] += c * -168.0; Wx[WCTR+3] += c * 32.0; Wx[WCTR+4] += c * -3.0;
         } else if (i + 3 <= imax && i - 3 >= imin) {
-            double c = vx * d60dx_local;
+            float c = vx * d60dx_local;
             Wx[WCTR-3] += c * -1.0; Wx[WCTR-2] += c * 9.0; Wx[WCTR-1] += c * -45.0; Wx[WCTR+1] += c * 45.0; Wx[WCTR+2] += c * -9.0; Wx[WCTR+3] += c * 1.0;
         } else if (i + 2 <= imax && i - 2 >= imin) {
-            double c = vx * d12dx_local; Wx[WCTR-2] += c * 1.0; Wx[WCTR-1] += c * -8.0; Wx[WCTR+1] += c * 8.0; Wx[WCTR+2] += c * -1.0;
+            float c = vx * d12dx_local; Wx[WCTR-2] += c * 1.0; Wx[WCTR-1] += c * -8.0; Wx[WCTR+1] += c * 8.0; Wx[WCTR+2] += c * -1.0;
         } else if (i + 1 <= imax && i - 1 >= imin) {
-            double c = vx * d2dx_local; Wx[WCTR-1] += c * -1.0; Wx[WCTR+1] += c * 1.0;
+            float c = vx * d2dx_local; Wx[WCTR-1] += c * -1.0; Wx[WCTR+1] += c * 1.0;
         }
 
         if (vy >= 0.0 && j + 5 <= jmax && j - 3 >= jmin) {
-            double c = vy * d840dy;
+            float c = vy * d840dy;
             Wy[WCTR-3] += c * -5.0; Wy[WCTR-2] += c * 60.0; Wy[WCTR-1] += c * -420.0; Wy[WCTR] += c * -378.0;
             Wy[WCTR+1] += c * 1050.0; Wy[WCTR+2] += c * -420.0; Wy[WCTR+3] += c * 140.0; Wy[WCTR+4] += c * -30.0; Wy[WCTR+5] += c * 3.0;
         } else if (vy <= 0.0 && j - 5 >= jmin && j + 3 <= jmax) {
-            double c = -vy * d840dy;
+            float c = -vy * d840dy;
             Wy[WCTR+3] += c * -5.0; Wy[WCTR+2] += c * 60.0; Wy[WCTR+1] += c * -420.0; Wy[WCTR] += c * -378.0;
             Wy[WCTR-1] += c * 1050.0; Wy[WCTR-2] += c * -420.0; Wy[WCTR-3] += c * 140.0; Wy[WCTR-4] += c * -30.0; Wy[WCTR-5] += c * 3.0;
         } else if (j + 4 <= jmax && j - 4 >= jmin) {
-            double c = vy * d840dy;
+            float c = vy * d840dy;
             Wy[WCTR-4] += c * 3.0; Wy[WCTR-3] += c * -32.0; Wy[WCTR-2] += c * 168.0; Wy[WCTR-1] += c * -672.0;
             Wy[WCTR+1] += c * 672.0; Wy[WCTR+2] += c * -168.0; Wy[WCTR+3] += c * 32.0; Wy[WCTR+4] += c * -3.0;
         } else if (j + 3 <= jmax && j - 3 >= jmin) {
-            double c = vy * d60dy_local;
+            float c = vy * d60dy_local;
             Wy[WCTR-3] += c * -1.0; Wy[WCTR-2] += c * 9.0; Wy[WCTR-1] += c * -45.0; Wy[WCTR+1] += c * 45.0; Wy[WCTR+2] += c * -9.0; Wy[WCTR+3] += c * 1.0;
         } else if (j + 2 <= jmax && j - 2 >= jmin) {
-            double c = vy * d12dy_local; Wy[WCTR-2] += c * 1.0; Wy[WCTR-1] += c * -8.0; Wy[WCTR+1] += c * 8.0; Wy[WCTR+2] += c * -1.0;
+            float c = vy * d12dy_local; Wy[WCTR-2] += c * 1.0; Wy[WCTR-1] += c * -8.0; Wy[WCTR+1] += c * 8.0; Wy[WCTR+2] += c * -1.0;
         } else if (j + 1 <= jmax && j - 1 >= jmin) {
-            double c = vy * d2dy_local; Wy[WCTR-1] += c * -1.0; Wy[WCTR+1] += c * 1.0;
+            float c = vy * d2dy_local; Wy[WCTR-1] += c * -1.0; Wy[WCTR+1] += c * 1.0;
         }
 
         if (vz >= 0.0 && k + 5 <= kmax && k - 3 >= kmin) {
-            double c = vz * d840dz;
+            float c = vz * d840dz;
             Wz[WCTR-3] += c * -5.0; Wz[WCTR-2] += c * 60.0; Wz[WCTR-1] += c * -420.0; Wz[WCTR] += c * -378.0;
             Wz[WCTR+1] += c * 1050.0; Wz[WCTR+2] += c * -420.0; Wz[WCTR+3] += c * 140.0; Wz[WCTR+4] += c * -30.0; Wz[WCTR+5] += c * 3.0;
         } else if (vz <= 0.0 && k - 5 >= kmin && k + 3 <= kmax) {
-            double c = -vz * d840dz;
+            float c = -vz * d840dz;
             Wz[WCTR+3] += c * -5.0; Wz[WCTR+2] += c * 60.0; Wz[WCTR+1] += c * -420.0; Wz[WCTR] += c * -378.0;
             Wz[WCTR-1] += c * 1050.0; Wz[WCTR-2] += c * -420.0; Wz[WCTR-3] += c * 140.0; Wz[WCTR-4] += c * -30.0; Wz[WCTR-5] += c * 3.0;
         } else if (k + 4 <= kmax && k - 4 >= kmin) {
-            double c = vz * d840dz;
+            float c = vz * d840dz;
             Wz[WCTR-4] += c * 3.0; Wz[WCTR-3] += c * -32.0; Wz[WCTR-2] += c * 168.0; Wz[WCTR-1] += c * -672.0;
             Wz[WCTR+1] += c * 672.0; Wz[WCTR+2] += c * -168.0; Wz[WCTR+3] += c * 32.0; Wz[WCTR+4] += c * -3.0;
         } else if (k + 3 <= kmax && k - 3 >= kmin) {
-            double c = vz * d60dz_local;
+            float c = vz * d60dz_local;
             Wz[WCTR-3] += c * -1.0; Wz[WCTR-2] += c * 9.0; Wz[WCTR-1] += c * -45.0; Wz[WCTR+1] += c * 45.0; Wz[WCTR+2] += c * -9.0; Wz[WCTR+3] += c * 1.0;
         } else if (k + 2 <= kmax && k - 2 >= kmin) {
-            double c = vz * d12dz_local; Wz[WCTR-2] += c * 1.0; Wz[WCTR-1] += c * -8.0; Wz[WCTR+1] += c * 8.0; Wz[WCTR+2] += c * -1.0;
+            float c = vz * d12dz_local; Wz[WCTR-2] += c * 1.0; Wz[WCTR-1] += c * -8.0; Wz[WCTR+1] += c * 8.0; Wz[WCTR+2] += c * -1.0;
         } else if (k + 1 <= kmax && k - 1 >= kmin) {
-            double c = vz * d2dz_local; Wz[WCTR-1] += c * -1.0; Wz[WCTR+1] += c * 1.0;
+            float c = vz * d2dz_local; Wz[WCTR-1] += c * -1.0; Wz[WCTR+1] += c * 1.0;
         }
     }
 
@@ -979,26 +979,26 @@ __global__ void bssn_advection_dissipation_kernel(
         k - GW >= kmin && k + GW <= kmax);
 
     if (do_dissipation) {
-        constexpr double cof = double(1 << (2 * GW));
-        constexpr double sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
-        const double edx = sign * eps / (cof * dX);
-        const double edy = sign * eps / (cof * dY);
-        const double edz = sign * eps / (cof * dZ);
+        constexpr float cof = float(1 << (2 * GW));
+        constexpr float sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
+        const float edx = sign * eps / (cof * dX);
+        const float edy = sign * eps / (cof * dY);
+        const float edz = sign * eps / (cof * dZ);
 
         if constexpr (GW == 2) {
-            constexpr double c[5] = {1, -4, 6, -4, 1};
+            constexpr float c[5] = {1, -4, 6, -4, 1};
             #pragma unroll
             for (int d = 0; d < 5; d++) { Wx[WCTR-2+d] += edx * c[d]; Wy[WCTR-2+d] += edy * c[d]; Wz[WCTR-2+d] += edz * c[d]; }
         } else if constexpr (GW == 3) {
-            constexpr double c[7] = {1, -6, 15, -20, 15, -6, 1};
+            constexpr float c[7] = {1, -6, 15, -20, 15, -6, 1};
             #pragma unroll
             for (int d = 0; d < 7; d++) { Wx[WCTR-3+d] += edx * c[d]; Wy[WCTR-3+d] += edy * c[d]; Wz[WCTR-3+d] += edz * c[d]; }
         } else if constexpr (GW == 4) {
-            constexpr double c[9] = {1, -8, 28, -56, 70, -56, 28, -8, 1};
+            constexpr float c[9] = {1, -8, 28, -56, 70, -56, 28, -8, 1};
             #pragma unroll
             for (int d = 0; d < 9; d++) { Wx[WCTR-4+d] += edx * c[d]; Wy[WCTR-4+d] += edy * c[d]; Wz[WCTR-4+d] += edz * c[d]; }
         } else if constexpr (GW == 5) {
-            constexpr double c[11] = {1, -10, 45, -120, 210, -252, 210, -120, 45, -10, 1};
+            constexpr float c[11] = {1, -10, 45, -120, 210, -252, 210, -120, 45, -10, 1};
             #pragma unroll
             for (int d = 0; d < 11; d++) { Wx[WCTR-5+d] += edx * c[d]; Wy[WCTR-5+d] += edy * c[d]; Wz[WCTR-5+d] += edz * c[d]; }
         }
@@ -1011,10 +1011,10 @@ __global__ void bssn_advection_dissipation_kernel(
     const int dy = pex0;
     const int dz = pex0 * pex1;
 
-    const double center_weight = Wx[WCTR] + Wy[WCTR] + Wz[WCTR];
+    const float center_weight = Wx[WCTR] + Wy[WCTR] + Wz[WCTR];
 
-    const double *f;
-    double *f_rhs;
+    const float *f;
+    float *f_rhs;
 
     #pragma unroll 1
     for (int step = 0; step < 24; ++step) {
@@ -1023,8 +1023,8 @@ __global__ void bssn_advection_dissipation_kernel(
 #endif
         GET_SINGLE_STEP_POINTERS(step);
 
-        double center_val = __ldg(&f[idx]);
-        double res = center_weight * center_val;
+        float center_val = __ldg(&f[idx]);
+        float res = center_weight * center_val;
 
         // 核心修复 3：统一按照 MAX_DIST 收集数据。如果 GW < 3，多余的步长权重本身是 0.0，不影响物理意义
         #pragma unroll
@@ -1045,33 +1045,33 @@ __global__ void bssn_constraints_kernel(
     const int ex0, const int ex1, const int ex2,
     const int pex0, const int pex1, const int pex2,
     const int symmetry, const int lev,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ chi, const double* __restrict__ trK,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    const double* __restrict__ Axx, const double* __restrict__ Axy, const double* __restrict__ Axz,
-    const double* __restrict__ Ayy, const double* __restrict__ Ayz, const double* __restrict__ Azz,
-    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
-    const double* __restrict__ rho, 
-    const double* __restrict__ Sx, const double* __restrict__ Sy, const double* __restrict__ Sz,
-    const double* __restrict__ Gamxxx_in, const double* __restrict__ Gamxxy_in, const double* __restrict__ Gamxxz_in,
-    const double* __restrict__ Gamxyy_in, const double* __restrict__ Gamxyz_in, const double* __restrict__ Gamxzz_in,
-    const double* __restrict__ Gamyxx_in, const double* __restrict__ Gamyxy_in, const double* __restrict__ Gamyxz_in,
-    const double* __restrict__ Gamyyy_in, const double* __restrict__ Gamyyz_in, const double* __restrict__ Gamyzz_in,
-    const double* __restrict__ Gamzxx_in, const double* __restrict__ Gamzxy_in, const double* __restrict__ Gamzxz_in,
-    const double* __restrict__ Gamzyy_in, const double* __restrict__ Gamzyz_in, const double* __restrict__ Gamzzz_in,
-    const double* __restrict__ Rxx_in, const double* __restrict__ Rxy_in, const double* __restrict__ Rxz_in,
-    const double* __restrict__ Ryy_in, const double* __restrict__ Ryz_in, const double* __restrict__ Rzz_in,
-    double* __restrict__ ham_Res, 
-    double* __restrict__ movx_Res, double* __restrict__ movy_Res, double* __restrict__ movz_Res,
-    double* __restrict__ Gmx_Res, double* __restrict__ Gmy_Res, double* __restrict__ Gmz_Res
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ chi, const float* __restrict__ trK,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    const float* __restrict__ Axx, const float* __restrict__ Axy, const float* __restrict__ Axz,
+    const float* __restrict__ Ayy, const float* __restrict__ Ayz, const float* __restrict__ Azz,
+    const float* __restrict__ Gamx, const float* __restrict__ Gamy, const float* __restrict__ Gamz,
+    const float* __restrict__ rho, 
+    const float* __restrict__ Sx, const float* __restrict__ Sy, const float* __restrict__ Sz,
+    const float* __restrict__ Gamxxx_in, const float* __restrict__ Gamxxy_in, const float* __restrict__ Gamxxz_in,
+    const float* __restrict__ Gamxyy_in, const float* __restrict__ Gamxyz_in, const float* __restrict__ Gamxzz_in,
+    const float* __restrict__ Gamyxx_in, const float* __restrict__ Gamyxy_in, const float* __restrict__ Gamyxz_in,
+    const float* __restrict__ Gamyyy_in, const float* __restrict__ Gamyyz_in, const float* __restrict__ Gamyzz_in,
+    const float* __restrict__ Gamzxx_in, const float* __restrict__ Gamzxy_in, const float* __restrict__ Gamzxz_in,
+    const float* __restrict__ Gamzyy_in, const float* __restrict__ Gamzyz_in, const float* __restrict__ Gamzzz_in,
+    const float* __restrict__ Rxx_in, const float* __restrict__ Rxy_in, const float* __restrict__ Rxz_in,
+    const float* __restrict__ Ryy_in, const float* __restrict__ Ryz_in, const float* __restrict__ Rzz_in,
+    float* __restrict__ ham_Res, 
+    float* __restrict__ movx_Res, float* __restrict__ movy_Res, float* __restrict__ movz_Res,
+    float* __restrict__ Gmx_Res, float* __restrict__ Gmy_Res, float* __restrict__ Gmz_Res
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     int k = blockIdx.z * blockDim.z + threadIdx.z;
 
     int pdims[3] = {pex0, pex1, pex2};
-    double dX = X[1] - X[0]; double dY = Y[1] - Y[0]; double dZ = Z[1] - Z[0];
+    float dX = X[1] - X[0]; float dY = Y[1] - Y[0]; float dZ = Z[1] - Z[0];
 
     int imax = ex0 - 1; int jmax = ex1 - 1; int kmax = ex2 - 1;
     int imin = 0, jmin = 0, kmin = 0;
@@ -1086,9 +1086,9 @@ __global__ void bssn_constraints_kernel(
 
     // Dynamic shared memory: 3 tiles of [Z][Y][X] doubles.
     // For GW=5 this is 3*3072*8 = 73728 bytes, exceeding the 48KB static smem limit on sm_80.
-    extern __shared__ double smem_raw[];
-    double (*smem3)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X] =
-        reinterpret_cast<double(*)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X]>(smem_raw);
+    extern __shared__ float smem_raw[];
+    float (*smem3)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X] =
+        reinterpret_cast<float(*)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X]>(smem_raw);
 
     // =========================================================================
     // 1. Batch 1: Axx, Axy, Axz
@@ -1096,13 +1096,13 @@ __global__ void bssn_constraints_kernel(
     load_3_fields_to_smem<GW>(smem3, Axx, Axy, Axz, pdims, block_i, block_j, block_k);
     __syncthreads();
 
-    double d_Axx_x, d_Axx_y, d_Axx_z;
+    float d_Axx_x, d_Axx_y, d_Axx_z;
     compute_first_derivs_smem<GW>(smem3[0], &d_Axx_x, &d_Axx_y, &d_Axx_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double d_Axy_x, d_Axy_y, d_Axy_z;
+    float d_Axy_x, d_Axy_y, d_Axy_z;
     compute_first_derivs_smem<GW>(smem3[1], &d_Axy_x, &d_Axy_y, &d_Axy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double d_Axz_x, d_Axz_y, d_Axz_z;
+    float d_Axz_x, d_Axz_y, d_Axz_z;
     compute_first_derivs_smem<GW>(smem3[2], &d_Axz_x, &d_Axz_y, &d_Axz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     
     __syncthreads(); // 等待所有线程算完 Batch 1
@@ -1113,13 +1113,13 @@ __global__ void bssn_constraints_kernel(
     load_3_fields_to_smem<GW>(smem3, Ayy, Ayz, Azz, pdims, block_i, block_j, block_k);
     __syncthreads();
 
-    double d_Ayy_x, d_Ayy_y, d_Ayy_z;
+    float d_Ayy_x, d_Ayy_y, d_Ayy_z;
     compute_first_derivs_smem<GW>(smem3[0], &d_Ayy_x, &d_Ayy_y, &d_Ayy_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double d_Ayz_x, d_Ayz_y, d_Ayz_z;
+    float d_Ayz_x, d_Ayz_y, d_Ayz_z;
     compute_first_derivs_smem<GW>(smem3[1], &d_Ayz_x, &d_Ayz_y, &d_Ayz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double d_Azz_x, d_Azz_y, d_Azz_z;
+    float d_Azz_x, d_Azz_y, d_Azz_z;
     compute_first_derivs_smem<GW>(smem3[2], &d_Azz_x, &d_Azz_y, &d_Azz_z, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
     __syncthreads();
@@ -1130,10 +1130,10 @@ __global__ void bssn_constraints_kernel(
     load_3_fields_to_smem<GW>(smem3, chi, trK, trK, pdims, block_i, block_j, block_k);
     __syncthreads();
 
-    double chix, chiy, chiz, chixx, chixy, chixz, chiyy, chiyz, chizz;
+    float chix, chiy, chiz, chixx, chixy, chixz, chiyy, chiyz, chizz;
     compute_all_derivs_smem<GW>(smem3[0], &chix, &chiy, &chiz, &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
 
-    double Kx, Ky, Kz;
+    float Kx, Ky, Kz;
     compute_first_derivs_smem<GW>(smem3[1], &Kx, &Ky, &Kz, dX, dY, dZ, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     // 此处无需 __syncthreads()，数据提取完毕
 
@@ -1143,82 +1143,82 @@ __global__ void bssn_constraints_kernel(
     if (i >= ex0 || j >= ex1 || k >= ex2) return;
     int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
-    const double HALF = 0.5; const double TWO = 2.0; const double F2o3 = 2.0 / 3.0; 
-    const double EIGHT = 8.0; const double F16 = 16.0; const double PI = M_PI;
+    const float HALF = 0.5; const float TWO = 2.0; const float F2o3 = 2.0 / 3.0; 
+    const float EIGHT = 8.0; const float F16 = 16.0; const float PI = M_PI;
 
-    double chin1 = chi[idx] + 1.0; double val_trK = trK[idx];
-    double inv_chin1 = 1.0 / chin1;
+    float chin1 = chi[idx] + 1.0; float val_trK = trK[idx];
+    float inv_chin1 = 1.0 / chin1;
 
-    double l_gxx = dxx[idx] + 1.0; double l_gxy = gxy[idx]; double l_gxz = gxz[idx];
-    double l_gyy = dyy[idx] + 1.0; double l_gyz = gyz[idx]; double l_gzz = dzz[idx] + 1.0;
-    double l_Axx = Axx[idx]; double l_Axy = Axy[idx]; double l_Axz = Axz[idx];
-    double l_Ayy = Ayy[idx]; double l_Ayz = Ayz[idx]; double l_Azz = Azz[idx];
+    float l_gxx = dxx[idx] + 1.0; float l_gxy = gxy[idx]; float l_gxz = gxz[idx];
+    float l_gyy = dyy[idx] + 1.0; float l_gyz = gyz[idx]; float l_gzz = dzz[idx] + 1.0;
+    float l_Axx = Axx[idx]; float l_Axy = Axy[idx]; float l_Axz = Axz[idx];
+    float l_Ayy = Ayy[idx]; float l_Ayz = Ayz[idx]; float l_Azz = Azz[idx];
 
-    double det = l_gxx * l_gyy * l_gzz + TWO * l_gxy * l_gyz * l_gxz - l_gxz * l_gyy * l_gxz - l_gxx * l_gyz * l_gyz - l_gzz * l_gxy * l_gxy;
-    double inv_det = 1.0 / det;
+    float det = l_gxx * l_gyy * l_gzz + TWO * l_gxy * l_gyz * l_gxz - l_gxz * l_gyy * l_gxz - l_gxx * l_gyz * l_gyz - l_gzz * l_gxy * l_gxy;
+    float inv_det = 1.0 / det;
 
-    double gupxx = (l_gyy * l_gzz - l_gyz * l_gyz) * inv_det;
-    double gupxy = (l_gyz * l_gxz - l_gxy * l_gzz) * inv_det;
-    double gupxz = (l_gxy * l_gyz - l_gyy * l_gxz) * inv_det;
-    double gupyy = (l_gxx * l_gzz - l_gxz * l_gxz) * inv_det;
-    double gupyz = (l_gxy * l_gxz - l_gxx * l_gyz) * inv_det;
-    double gupzz = (l_gxx * l_gyy - l_gxy * l_gxy) * inv_det;
+    float gupxx = (l_gyy * l_gzz - l_gyz * l_gyz) * inv_det;
+    float gupxy = (l_gyz * l_gxz - l_gxy * l_gzz) * inv_det;
+    float gupxz = (l_gxy * l_gyz - l_gyy * l_gxz) * inv_det;
+    float gupyy = (l_gxx * l_gzz - l_gxz * l_gxz) * inv_det;
+    float gupyz = (l_gxy * l_gxz - l_gxx * l_gyz) * inv_det;
+    float gupzz = (l_gxx * l_gyy - l_gxy * l_gxy) * inv_det;
 
-    const double l_Gamxxx = Gamxxx_in[idx]; const double l_Gamxxy = Gamxxy_in[idx]; const double l_Gamxxz = Gamxxz_in[idx];
-    const double l_Gamxyy = Gamxyy_in[idx]; const double l_Gamxyz = Gamxyz_in[idx]; const double l_Gamxzz = Gamxzz_in[idx];
-    const double l_Gamyxx = Gamyxx_in[idx]; const double l_Gamyxy = Gamyxy_in[idx]; const double l_Gamyxz = Gamyxz_in[idx];
-    const double l_Gamyyy = Gamyyy_in[idx]; const double l_Gamyyz = Gamyyz_in[idx]; const double l_Gamyzz = Gamyzz_in[idx];
-    const double l_Gamzxx = Gamzxx_in[idx]; const double l_Gamzxy = Gamzxy_in[idx]; const double l_Gamzxz = Gamzxz_in[idx];
-    const double l_Gamzyy = Gamzyy_in[idx]; const double l_Gamzyz = Gamzyz_in[idx]; const double l_Gamzzz = Gamzzz_in[idx];
+    const float l_Gamxxx = Gamxxx_in[idx]; const float l_Gamxxy = Gamxxy_in[idx]; const float l_Gamxxz = Gamxxz_in[idx];
+    const float l_Gamxyy = Gamxyy_in[idx]; const float l_Gamxyz = Gamxyz_in[idx]; const float l_Gamxzz = Gamxzz_in[idx];
+    const float l_Gamyxx = Gamyxx_in[idx]; const float l_Gamyxy = Gamyxy_in[idx]; const float l_Gamyxz = Gamyxz_in[idx];
+    const float l_Gamyyy = Gamyyy_in[idx]; const float l_Gamyyz = Gamyyz_in[idx]; const float l_Gamyzz = Gamyzz_in[idx];
+    const float l_Gamzxx = Gamzxx_in[idx]; const float l_Gamzxy = Gamzxy_in[idx]; const float l_Gamzxz = Gamzxz_in[idx];
+    const float l_Gamzyy = Gamzyy_in[idx]; const float l_Gamzyz = Gamzyz_in[idx]; const float l_Gamzzz = Gamzzz_in[idx];
 
-    double Gamxa = gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz + TWO * (gupxy * l_Gamxxy + gupxz * l_Gamxxz + gupyz * l_Gamxyz);
-    double Gamya = gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz + TWO * (gupxy * l_Gamyxy + gupxz * l_Gamyxz + gupyz * l_Gamyyz);
-    double Gamza = gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz + TWO * (gupxy * l_Gamzxy + gupxz * l_Gamzxz + gupyz * l_Gamzyz);
+    float Gamxa = gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz + TWO * (gupxy * l_Gamxxy + gupxz * l_Gamxxz + gupyz * l_Gamxyz);
+    float Gamya = gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz + TWO * (gupxy * l_Gamyxy + gupxz * l_Gamyxz + gupyz * l_Gamyyz);
+    float Gamza = gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz + TWO * (gupxy * l_Gamzxy + gupxz * l_Gamzxz + gupyz * l_Gamzyz);
 
     Gmx_Res[idx] = Gamx[idx] - Gamxa; Gmy_Res[idx] = Gamy[idx] - Gamya; Gmz_Res[idx] = Gamz[idx] - Gamza;
 
-    double Au_d_xx = gupxx * l_Axx + gupxy * l_Axy + gupxz * l_Axz;
-    double Au_d_xy = gupxx * l_Axy + gupxy * l_Ayy + gupxz * l_Ayz;
-    double Au_d_xz = gupxx * l_Axz + gupxy * l_Ayz + gupxz * l_Azz;
-    double Au_d_yx = gupxy * l_Axx + gupyy * l_Axy + gupyz * l_Axz;
-    double Au_d_yy = gupxy * l_Axy + gupyy * l_Ayy + gupyz * l_Ayz;
-    double Au_d_yz = gupxy * l_Axz + gupyy * l_Ayz + gupyz * l_Azz;
-    double Au_d_zx = gupxz * l_Axx + gupyz * l_Axy + gupzz * l_Axz;
-    double Au_d_zy = gupxz * l_Axy + gupyz * l_Ayy + gupzz * l_Ayz;
-    double Au_d_zz = gupxz * l_Axz + gupyz * l_Ayz + gupzz * l_Azz;
+    float Au_d_xx = gupxx * l_Axx + gupxy * l_Axy + gupxz * l_Axz;
+    float Au_d_xy = gupxx * l_Axy + gupxy * l_Ayy + gupxz * l_Ayz;
+    float Au_d_xz = gupxx * l_Axz + gupxy * l_Ayz + gupxz * l_Azz;
+    float Au_d_yx = gupxy * l_Axx + gupyy * l_Axy + gupyz * l_Axz;
+    float Au_d_yy = gupxy * l_Axy + gupyy * l_Ayy + gupyz * l_Ayz;
+    float Au_d_yz = gupxy * l_Axz + gupyy * l_Ayz + gupyz * l_Azz;
+    float Au_d_zx = gupxz * l_Axx + gupyz * l_Axy + gupzz * l_Axz;
+    float Au_d_zy = gupxz * l_Axy + gupyz * l_Ayy + gupzz * l_Ayz;
+    float Au_d_zz = gupxz * l_Axz + gupyz * l_Ayz + gupzz * l_Azz;
 
-    double trA2 = Au_d_xx*Au_d_xx + Au_d_yy*Au_d_yy + Au_d_zz*Au_d_zz + TWO*(Au_d_xy*Au_d_yx + Au_d_xz*Au_d_zx + Au_d_yz*Au_d_zy);
+    float trA2 = Au_d_xx*Au_d_xx + Au_d_yy*Au_d_yy + Au_d_zz*Au_d_zz + TWO*(Au_d_xy*Au_d_yx + Au_d_xz*Au_d_zx + Au_d_yz*Au_d_zy);
 
-    double conf_R = gupxx * Rxx_in[idx] + gupyy * Ryy_in[idx] + gupzz * Rzz_in[idx] + TWO * (gupxy * Rxy_in[idx] + gupxz * Rxz_in[idx] + gupyz * Ryz_in[idx]);
+    float conf_R = gupxx * Rxx_in[idx] + gupyy * Ryy_in[idx] + gupzz * Rzz_in[idx] + TWO * (gupxy * Rxy_in[idx] + gupxz * Rxz_in[idx] + gupyz * Ryz_in[idx]);
     
-    double fxx = chixx - l_Gamxxx * chix - l_Gamyxx * chiy - l_Gamzxx * chiz;
-    double fyy = chiyy - l_Gamxyy * chix - l_Gamyyy * chiy - l_Gamzyy * chiz;
-    double fzz = chizz - l_Gamxzz * chix - l_Gamyzz * chiy - l_Gamzzz * chiz;
-    double fxy = chixy - l_Gamxxy * chix - l_Gamyxy * chiy - l_Gamzxy * chiz;
-    double fxz = chixz - l_Gamxxz * chix - l_Gamyxz * chiy - l_Gamzxz * chiz;
-    double fyz = chiyz - l_Gamxyz * chix - l_Gamyyz * chiy - l_Gamzyz * chiz;
+    float fxx = chixx - l_Gamxxx * chix - l_Gamyxx * chiy - l_Gamzxx * chiz;
+    float fyy = chiyy - l_Gamxyy * chix - l_Gamyyy * chiy - l_Gamzyy * chiz;
+    float fzz = chizz - l_Gamxzz * chix - l_Gamyzz * chiy - l_Gamzzz * chiz;
+    float fxy = chixy - l_Gamxxy * chix - l_Gamyxy * chiy - l_Gamzxy * chiz;
+    float fxz = chixz - l_Gamxxz * chix - l_Gamyxz * chiy - l_Gamzxz * chiz;
+    float fyz = chiyz - l_Gamxyz * chix - l_Gamyyz * chiy - l_Gamzyz * chiz;
 
-    double D2_chi = gupxx * fxx + gupyy * fyy + gupzz * fzz + TWO * (gupxy * fxy + gupxz * fxz + gupyz * fyz);
-    double grad_chi_sq = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz + TWO * (gupxy * chix*chiy + gupxz * chix*chiz + gupyz * chiy*chiz);
+    float D2_chi = gupxx * fxx + gupyy * fyy + gupzz * fzz + TWO * (gupxy * fxy + gupxz * fxz + gupyz * fyz);
+    float grad_chi_sq = gupxx * chix*chix + gupyy * chiy*chiy + gupzz * chiz*chiz + TWO * (gupxy * chix*chiy + gupxz * chix*chiz + gupyz * chiy*chiz);
     
-    double phys_R = chin1 * conf_R + TWO * D2_chi - 2.5 * inv_chin1 * grad_chi_sq;
+    float phys_R = chin1 * conf_R + TWO * D2_chi - 2.5 * inv_chin1 * grad_chi_sq;
     ham_Res[idx] = phys_R + F2o3 * val_trK * val_trK - trA2 - F16 * PI * rho[idx];
 
-    double div_A_x = gupxx * d_Axx_x + gupyy * d_Axy_y + gupzz * d_Axz_z + gupxy * (d_Axx_y + d_Axy_x) + gupxz * (d_Axx_z + d_Axz_x) + gupyz * (d_Axy_z + d_Axz_y);
-    double div_A_y = gupxx * d_Axy_x + gupyy * d_Ayy_y + gupzz * d_Ayz_z + gupxy * (d_Axy_y + d_Ayy_x) + gupxz * (d_Axy_z + d_Ayz_x) + gupyz * (d_Ayy_z + d_Ayz_y);
-    double div_A_z = gupxx * d_Axz_x + gupyy * d_Ayz_y + gupzz * d_Azz_z + gupxy * (d_Axz_y + d_Ayz_x) + gupxz * (d_Axz_z + d_Azz_x) + gupyz * (d_Ayz_z + d_Azz_y);
+    float div_A_x = gupxx * d_Axx_x + gupyy * d_Axy_y + gupzz * d_Axz_z + gupxy * (d_Axx_y + d_Axy_x) + gupxz * (d_Axx_z + d_Axz_x) + gupyz * (d_Axy_z + d_Axz_y);
+    float div_A_y = gupxx * d_Axy_x + gupyy * d_Ayy_y + gupzz * d_Ayz_z + gupxy * (d_Axy_y + d_Ayy_x) + gupxz * (d_Axy_z + d_Ayz_x) + gupyz * (d_Ayy_z + d_Ayz_y);
+    float div_A_z = gupxx * d_Axz_x + gupyy * d_Ayz_y + gupzz * d_Azz_z + gupxy * (d_Axz_y + d_Ayz_x) + gupxz * (d_Axz_z + d_Azz_x) + gupyz * (d_Ayz_z + d_Azz_y);
 
-    double Gam_A_x = Gamxa * l_Axx + Gamya * l_Axy + Gamza * l_Axz;
-    double Gam_A_y = Gamxa * l_Axy + Gamya * l_Ayy + Gamza * l_Ayz;
-    double Gam_A_z = Gamxa * l_Axz + Gamya * l_Ayz + Gamza * l_Azz;
+    float Gam_A_x = Gamxa * l_Axx + Gamya * l_Axy + Gamza * l_Axz;
+    float Gam_A_y = Gamxa * l_Axy + Gamya * l_Ayy + Gamza * l_Ayz;
+    float Gam_A_z = Gamxa * l_Axz + Gamya * l_Ayz + Gamza * l_Azz;
 
-    double A_Gam_x = Au_d_xx * l_Gamxxx + Au_d_yx * l_Gamxxy + Au_d_zx * l_Gamxxz + Au_d_xy * l_Gamyxx + Au_d_yy * l_Gamyxy + Au_d_zy * l_Gamyxz + Au_d_xz * l_Gamzxx + Au_d_yz * l_Gamzxy + Au_d_zz * l_Gamzxz;
-    double A_Gam_y = Au_d_xx * l_Gamxxy + Au_d_yx * l_Gamxyy + Au_d_zx * l_Gamxyz + Au_d_xy * l_Gamyxy + Au_d_yy * l_Gamyyy + Au_d_zy * l_Gamyyz + Au_d_xz * l_Gamzxy + Au_d_yz * l_Gamzyy + Au_d_zz * l_Gamzyz;
-    double A_Gam_z = Au_d_xx * l_Gamxxz + Au_d_yx * l_Gamxyz + Au_d_zx * l_Gamxzz + Au_d_xy * l_Gamyxz + Au_d_yy * l_Gamyyz + Au_d_zy * l_Gamyzz + Au_d_xz * l_Gamzxz + Au_d_yz * l_Gamzyz + Au_d_zz * l_Gamzzz;
+    float A_Gam_x = Au_d_xx * l_Gamxxx + Au_d_yx * l_Gamxxy + Au_d_zx * l_Gamxxz + Au_d_xy * l_Gamyxx + Au_d_yy * l_Gamyxy + Au_d_zy * l_Gamyxz + Au_d_xz * l_Gamzxx + Au_d_yz * l_Gamzxy + Au_d_zz * l_Gamzxz;
+    float A_Gam_y = Au_d_xx * l_Gamxxy + Au_d_yx * l_Gamxyy + Au_d_zx * l_Gamxyz + Au_d_xy * l_Gamyxy + Au_d_yy * l_Gamyyy + Au_d_zy * l_Gamyyz + Au_d_xz * l_Gamzxy + Au_d_yz * l_Gamzyy + Au_d_zz * l_Gamzyz;
+    float A_Gam_z = Au_d_xx * l_Gamxxz + Au_d_yx * l_Gamxyz + Au_d_zx * l_Gamxzz + Au_d_xy * l_Gamyxz + Au_d_yy * l_Gamyyz + Au_d_zy * l_Gamyzz + Au_d_xz * l_Gamzxz + Au_d_yz * l_Gamzyz + Au_d_zz * l_Gamzzz;
 
-    double chi_A_x = 1.5 * inv_chin1 * (Au_d_xx * chix + Au_d_yx * chiy + Au_d_zx * chiz);
-    double chi_A_y = 1.5 * inv_chin1 * (Au_d_xy * chix + Au_d_yy * chiy + Au_d_zy * chiz);
-    double chi_A_z = 1.5 * inv_chin1 * (Au_d_xz * chix + Au_d_yz * chiy + Au_d_zz * chiz);
+    float chi_A_x = 1.5 * inv_chin1 * (Au_d_xx * chix + Au_d_yx * chiy + Au_d_zx * chiz);
+    float chi_A_y = 1.5 * inv_chin1 * (Au_d_xy * chix + Au_d_yy * chiy + Au_d_zy * chiz);
+    float chi_A_z = 1.5 * inv_chin1 * (Au_d_xz * chix + Au_d_yz * chiy + Au_d_zz * chiz);
 
     movx_Res[idx] = div_A_x - Gam_A_x - A_Gam_x - chi_A_x - F2o3 * Kx - EIGHT * PI * Sx[idx];
     movy_Res[idx] = div_A_y - Gam_A_y - A_Gam_y - chi_A_y - F2o3 * Ky - EIGHT * PI * Sy[idx];
@@ -1226,28 +1226,28 @@ __global__ void bssn_constraints_kernel(
 }
 
 void gpu_compute_rhs_bssn_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co
+    cudaStream_t &stream, int* ex, int* pex, float T, float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co
 ) {
     // Legacy Block: 给需要用到 SMEM 的 Ricci 和 Eval (依然是 8, 8, 4)
     dim3 block_legacy(DIMX, DIMY, DIMZ);
@@ -1258,7 +1258,7 @@ void gpu_compute_rhs_bssn_launch(
     );
 
     // Dynamic shared memory size for K1, K2, K4: 3 tiles of doubles
-    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
+    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(float);
     static bool smem_attr_set = false;
     if (!smem_attr_set) {
         cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,
@@ -1341,28 +1341,28 @@ void gpu_compute_rhs_bssn_launch(
 // K1-only: launch bssn_ricci_kernel, synchronize, then return.
 // Used by tests that need to fill intermediate halos between K1 and K2.
 void gpu_ricci_only_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co
+    cudaStream_t &stream, int* ex, int* pex, float T, float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co
 ) {
     dim3 block(DIMX, DIMY, DIMZ);
     dim3 grid(
@@ -1370,7 +1370,7 @@ void gpu_ricci_only_launch(
         (ex[1] + block.y - 1) / block.y,
         (ex[2] + block.z - 1) / block.z
     );
-    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
+    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(float);
     static bool smem_attr_set = false;
     if (!smem_attr_set) {
         cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,
@@ -1392,28 +1392,28 @@ void gpu_ricci_only_launch(
 // K2+K3+K4: launch the rest of the pipeline after K1.
 // Used by tests that fill intermediate halos between K1 and K2.
 void gpu_rhs_rest_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co
+    cudaStream_t &stream, int* ex, int* pex, float T, float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co
 ) {
     dim3 block(DIMX, DIMY, DIMZ);
     dim3 grid(
@@ -1421,7 +1421,7 @@ void gpu_rhs_rest_launch(
         (ex[1] + block.y - 1) / block.y,
         (ex[2] + block.z - 1) / block.z
     );
-    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
+    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(float);
     static bool smem_attr_set = false;
     if (!smem_attr_set) {
         cudaFuncSetAttribute(bssn_rhs_eval_kernel<ghost_width, GAUGE>,
@@ -1485,28 +1485,28 @@ void gpu_rhs_rest_launch(
 
 // Constraint-only: 只跑 K1 (ricci) + K4 (constraints)，跳过 K2+K3
 void gpu_compute_constraints_only_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co
+    cudaStream_t &stream, int* ex, int* pex, float T, float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co
 ) {
     dim3 block(DIMX, DIMY, DIMZ);
     dim3 grid(
@@ -1516,7 +1516,7 @@ void gpu_compute_constraints_only_launch(
     );
 
     // Dynamic shared memory size for K1 and K4: 3 tiles of doubles
-    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
+    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(float);
     static bool smem_attr_set = false;
     if (!smem_attr_set) {
         cudaFuncSetAttribute(bssn_ricci_kernel<ghost_width>,

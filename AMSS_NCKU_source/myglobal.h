@@ -15,23 +15,23 @@
 namespace AHFinderDirect
 {
 
-	int globalInterpGFL(double *X, double *Y, double *Z, int Ns,
-						double *Data);
+	int globalInterpGFL(float *X, float *Y, float *Z, int Ns,
+						float *Data);
 
-	int globalInterpGFLlash(double *X, double *Y, double *Z, int Ns,
-							double *Data);
+	int globalInterpGFLlash(float *X, float *Y, float *Z, int Ns,
+							float *Data);
 
 	void AHFinderDirect_setup(MyList<var> *AHList, MyList<var> *GaugeList, bssn_class *ADM,
-							  int Symmetry, int HN, double *PhysTime);
+							  int Symmetry, int HN, float *PhysTime);
 
 	void AHFinderDirect_cleanup();
 
 	void AHFinderDirect_find_horizons(int HN, int *dumpid,
-									  double *xc, double *yc, double *zc, double *xr, double *yr, double *zr,
-									  bool *trigger, double *);
+									  float *xc, float *yc, float *zc, float *xr, float *yr, float *zr,
+									  bool *trigger, float *);
 
 	void AHFinderDirect_enforcefind(int HN,
-									double *xc, double *yc, double *zc, double *xr, double *yr, double *zr);
+									float *xc, float *yc, float *zc, float *xr, float *yr, float *zr);
 	//
 	struct state
 	{
@@ -40,7 +40,7 @@ namespace AHFinderDirect
 					 // (0 to N_procs-1)
 
 		int Symmetry;
-		double *PhysTime;
+		float *PhysTime;
 
 		MyList<var> *AHList;
 		MyList<var> *GaugeList;
@@ -59,7 +59,7 @@ namespace AHFinderDirect
 
 		struct AH_data **AH_data_array;
 
-		double *Data, *oX, *oY, *oZ;
+		float *Data, *oX, *oY, *oZ;
 	};
 }
 #endif /* MYGLOBAL_H */

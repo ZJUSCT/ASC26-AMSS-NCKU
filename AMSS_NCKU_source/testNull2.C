@@ -33,7 +33,7 @@ using namespace std;
 namespace parameters
 {
   map<string, int> int_par;
-  map<string, double> dou_par;
+  map<string, float> dou_par;
   map<string, string> str_par;
 }
 
@@ -48,16 +48,16 @@ int main(int argc, char *argv[])
   int checkrun;
   char checkfilename[50];
   int Steps;
-  double StartTime, TotalTime;
-  double AnasTime, DumpTime, CheckTime;
-  double Courant;
-  double numepss, numepsb;
+  float StartTime, TotalTime;
+  float AnasTime, DumpTime, CheckTime;
+  float Courant;
+  float numepss, numepsb;
   int Symmetry;
   int a_lev, maxl, decn;
-  double maxrex, drex;
+  float maxrex, drex;
 
   int shapei[dim];
-  double Rmin, xmin, xmax;
+  float Rmin, xmin, xmax;
 
   if (argc > 1)
   {
@@ -198,8 +198,8 @@ int main(int argc, char *argv[])
   ADM->Dump_xyz(0, 0, 1);
   ADM->setupintintstuff(nprocs, 0, Symmetry);
 
-  double PhysTime = 0, dT = Courant * PI / 4 / shapei[0];
-  double LastDump = 0, LastAnas = 0;
+  float PhysTime = 0, dT = Courant * PI / 4 / shapei[0];
+  float LastDump = 0, LastAnas = 0;
 
   ADM->Setup_Initial_Data(false, PhysTime);
 
@@ -219,13 +219,13 @@ int main(int argc, char *argv[])
 
     if (LastAnas >= AnasTime)
     {
-      double *RP, *IP;
+      float *RP, *IP;
       int NN = 0;
       for (int pl = 2; pl < maxl + 1; pl++)
         for (int pm = -pl; pm < pl + 1; pm++)
           NN++;
-      RP = new double[NN];
-      IP = new double[NN];
+      RP = new float[NN];
+      IP = new float[NN];
       ADM->Compute_News(PhysTime);
 #ifdef Vertex
 #ifdef Cell
@@ -243,7 +243,7 @@ int main(int argc, char *argv[])
       delete[] RP;
       delete[] IP;
 
-      double RJerror;
+      float RJerror;
       RJerror = ADM->Error_Check(PhysTime);
       ECmonitor->writefile(PhysTime, 1, &RJerror);
 

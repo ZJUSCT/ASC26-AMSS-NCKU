@@ -1739,7 +1739,7 @@ namespace AHFinderDirect
 					   "        unknown (wierd!) ordering of |x|, |y|, and |z|!\n"
 					   "        (this should never happen!)\n"
 					   "        [local] (x,y,z)=(%g,%g,%g)\n",
-					   double(x), double(y), double(z)); /*NOTREACHED*/
+					   float(x), float(y), float(z)); /*NOTREACHED*/
 	}
 
 	//******************************************************************************
@@ -1803,7 +1803,7 @@ namespace AHFinderDirect
 							"                    can't find containing patch!\n"
 							"                    (this should never happen!)\n"
 							"                    [local] (x,y,z)=(%g,%g,%g)\n",
-							double(x), double(y), double(z)); /*NOTREACHED*/
+							float(x), float(y), float(z)); /*NOTREACHED*/
 
 		const patch &p = *p_ptr;
 		const fp rho = p.rho_of_xyz(x, y, z);
@@ -1893,7 +1893,7 @@ namespace AHFinderDirect
 
 		fprintf(output_fp, "# N_patches = %d\n", N_patches());
 		fprintf(output_fp, "# origin = %.15g %.15g %.15g\n",
-				double(origin_x()), double(origin_y()), double(origin_z()));
+				float(origin_x()), float(origin_y()), float(origin_z()));
 		fprintf(output_fp, "\n");
 
 		for (int pn = 0; pn < N_patches(); ++pn)
@@ -2023,7 +2023,7 @@ namespace AHFinderDirect
 						++line_number;
 					} while ((buffer[0] == '#') || (buffer[0] == '\n'));
 
-					double read_dpx, read_dpy, read_gridfn_value;
+					float read_dpx, read_dpy, read_gridfn_value;
 					if (sscanf(buffer, "%lf %lf %lf",
 							   &read_dpx, &read_dpy, &read_gridfn_value) != 3)
 						then error_exit(ERROR_EXIT,

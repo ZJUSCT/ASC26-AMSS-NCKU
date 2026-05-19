@@ -30,11 +30,11 @@ Ansorg::Ansorg(char *filename, int orderi) : pu_ps(0), coordA(0), coordB(0), coo
   PIh = PI / 2.0;
   char s[1000], *t;
   FILE *fp;
-  double *v;
+  float *v;
   int nghosts;
   int i;
 
-  double x1, y1, z1, x2, y2, z2, dx, dy;
+  float x1, y1, z1, x2, y2, z2, dx, dy;
 
   /* open file */
   fp = fopen(filename, "r");
@@ -130,7 +130,7 @@ Ansorg::Ansorg(char *filename, int orderi) : pu_ps(0), coordA(0), coordB(0), coo
   int pad = order / 2;
   nghosts = n1 * n2 * pad;
   if (!(pu_ps))
-    pu_ps = new double[ntotal + 2 * nghosts];
+    pu_ps = new float[ntotal + 2 * nghosts];
   v = pu_ps + nghosts;
 
   /* read data */
@@ -201,9 +201,9 @@ Ansorg::~Ansorg()
 /* interpolate to point given in Cartesian coordinates
    calls function in utility/interpolation/barycentric.c
 */
-double Ansorg::ps_u_at_xyz(double x, double y, double z)
+float Ansorg::ps_u_at_xyz(float x, float y, float z)
 {
-  double A, B, phi, u, U;
+  float A, B, phi, u, U;
   /*
   // rotate THETA along clockwise direction
   #define THETA (PI*0.25)
@@ -239,12 +239,12 @@ void Ansorg::set_ABp()
 {
   int pad = order / 2;
   int i;
-  double Acode;
+  float Acode;
   int pr = 0;
 
-  coordA = new double[n1];
-  coordB = new double[n2];
-  coordphi = new double[n3 + 2 * pad];
+  coordA = new float[n1];
+  coordB = new float[n2];
+  coordphi = new float[n3 + 2 * pad];
 
   for (i = 0; i < n1; i++)
   {
@@ -280,12 +280,12 @@ void Ansorg::set_ABp()
    fixme: needs proper treatment of quantities that are almost zero/singular
 */
 #if 0
-void Ansorg::xyz_to_ABp(double x, double y, double z,
-		double *A, double *B, double *phi)
+void Ansorg::xyz_to_ABp(float x, float y, float z,
+		float *A, float *B, float *phi)
 {
-  const double s2 = sqrt(2.0);
-  double r, rr, xx;
-  double t, st, u, su, v, sv, w, sw;
+  const float s2 = sqrt(2.0);
+  float r, rr, xx;
+  float t, st, u, su, v, sv, w, sw;
 
   /* rotate onto x-axis if required */
   w = x;
@@ -381,14 +381,14 @@ if(!finite(*A) || !finite(*B) || (*A)<0 || (*A)>1 || (*B)<-1 || (*B)>1 || (*phi)
 }
 #endif
 #if 0
-void Ansorg::xyz_to_ABp(double x, double y, double z,
-		double *A, double *B, double *phi)
+void Ansorg::xyz_to_ABp(float x, float y, float z,
+		float *A, float *B, float *phi)
 {
-  const double s2 = sqrt(2.0);
-  const double exp = 3.0/2.0;
+  const float s2 = sqrt(2.0);
+  const float exp = 3.0/2.0;
 
-  double r, rr, xx;
-  double t, st, u, su, v, sv, w, sw;
+  float r, rr, xx;
+  float t, st, u, su, v, sv, w, sw;
 
   /* rotate onto x-axis if required */
   w = x;
@@ -475,10 +475,10 @@ void Ansorg::xyz_to_ABp(double x, double y, double z,
     }
   }
   
-  double aux1 = 0.5 * (x * x + rr - 1);
-  double aux2 = sqrt (aux1 * aux1 + rr);
-  double X = asinh (sqrt (aux1 + aux2));
-  double R = asin (min(1.0, sqrt (-aux1 + aux2)));
+  float aux1 = 0.5 * (x * x + rr - 1);
+  float aux2 = sqrt (aux1 * aux1 + rr);
+  float X = asinh (sqrt (aux1 + aux2));
+  float R = asin (min(1.0, sqrt (-aux1 + aux2)));
   if (x < 0)  R = PI - R;
 
   *A = tanh (0.5 * X);
@@ -494,14 +494,14 @@ if((*A)<0 || (*A)>1 || (*B)<-1 || (*B)>1 || (*phi)<0 || (*phi)>2*PI){
 #endif
 #if 1
 // adopting the coordinate transformation in TwoPunctures Thorn on Jan 23, 2011
-void Ansorg::xyz_to_ABp(double x, double y, double z,
-                        double *A, double *B, double *phi)
+void Ansorg::xyz_to_ABp(float x, float y, float z,
+                        float *A, float *B, float *phi)
 {
-  const double s2 = sqrt(2.0);
-  const double exp = 3.0 / 2.0;
+  const float s2 = sqrt(2.0);
+  const float exp = 3.0 / 2.0;
 
-  double r, rr, xx;
-  double t, st, u, su, v, sv, w, sw;
+  float r, rr, xx;
+  float t, st, u, su, v, sv, w, sw;
 
   /* rotate onto x-axis if required */
   w = x;
@@ -529,10 +529,10 @@ void Ansorg::xyz_to_ABp(double x, double y, double z,
   else
     *phi = 0;
 
-  double aux1 = 0.5 * (x * x + rr - 1);
-  double aux2 = sqrt(aux1 * aux1 + rr);
-  double X = asinh(sqrt(aux1 + aux2));
-  double R = asin(min(1.0, sqrt(-aux1 + aux2)));
+  float aux1 = 0.5 * (x * x + rr - 1);
+  float aux2 = sqrt(aux1 * aux1 + rr);
+  float X = asinh(sqrt(aux1 + aux2));
+  float R = asin(min(1.0f, sqrt(-aux1 + aux2)));
   if (x < 0)
     R = PI - R;
 
@@ -541,13 +541,13 @@ void Ansorg::xyz_to_ABp(double x, double y, double z,
 }
 #endif
 /* three dimensional polynomial interpolation, barycentric */
-double Ansorg::interpolate_tri_bar(double x, double y, double z,
+float Ansorg::interpolate_tri_bar(float x, float y, float z,
                                    int n1, int n2, int n3,
-                                   double *x1, double *x2, double *x3, double *yp)
+                                   float *x1, float *x2, float *x3, float *yp)
 {
-  double u;
-  double *w, *omega;
-  double **v;
+  float u;
+  float *w, *omega;
+  float **v;
 
   int i, j, k, ijk;
   int i1, i2, i3;
@@ -556,11 +556,11 @@ double Ansorg::interpolate_tri_bar(double x, double y, double z,
   int order2 = order > n2 ? n2 : order;
   int order3 = order > n3 ? n3 : order;
 
-  w = new double[order];
-  omega = new double[order];
-  v = new double *[order];
+  w = new float[order];
+  omega = new float[order];
+  v = new float *[order];
   for (int i = 0; i < order; i++)
-    v[i] = new double[order];
+    v[i] = new float[order];
 
   i1 = find_point_bisection(x, n1, x1, order1 / 2);
   i2 = find_point_bisection(y, n2, x2, order2 / 2);
@@ -612,7 +612,7 @@ double Ansorg::interpolate_tri_bar(double x, double y, double z,
      xp[j] < xp[j+1] <= x < xp[j+2] < xp[j+3]
    which is useful for interpolation
 */
-int Ansorg::find_point_bisection(double x, int n, double *xp, int o)
+int Ansorg::find_point_bisection(float x, int n, float *xp, int o)
 {
   int i0 = o - 1, i1 = n - o;
   int i;
@@ -641,9 +641,9 @@ int Ansorg::find_point_bisection(double x, int n, double *xp, int o)
 }
 /* compute omega[] for barycentric interpolation */
 // SIAM_review 46, 501 (2004)
-void Ansorg::barycentric_omega(int n, int s, double *x, double *omega)
+void Ansorg::barycentric_omega(int n, int s, float *x, float *omega)
 {
-  double o;
+  float o;
   int i, j;
 
   if (0)
@@ -666,10 +666,10 @@ void Ansorg::barycentric_omega(int n, int s, double *x, double *omega)
   }
 }
 /* barycentric interpolation with precomputed omega */
-double Ansorg::barycentric(double x0, int n, int s, double *x, double *y,
-                           double *omega)
+float Ansorg::barycentric(float x0, int n, int s, float *x, float *y,
+                           float *omega)
 {
-  double a, b, c, d;
+  float a, b, c, d;
   int i;
 
   if (0)

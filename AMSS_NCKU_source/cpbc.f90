@@ -6,14 +6,14 @@
 
   implicit none
 
-  real*8,intent(out) :: kappa1,kappa2,kappa3,FF,eta
+  real,intent(out) :: kappa1,kappa2,kappa3,FF,eta
 
   kappa1 = 2.d-2
-  kappa2 = 0.d0
-  kappa3 = 0.d0
+  kappa2 = 0.e0
+  kappa3 = 0.e0
 
-  FF = 0.75d0
-  eta=2.0d0
+  FF = 0.75e0
+  eta=2.0e0
 
   return
 
@@ -54,98 +54,98 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3), Symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: TZ,chi,dxx,dyy,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxy,gxz,gyz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap, betax, betay, betaz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtSfx,  dtSfy,  dtSfz,Gmxcon,Gmycon,Gmzcon
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: TZ_rhs,chi_rhs,trK_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gxx_rhs,gxy_rhs,gxz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gyy_rhs,gyz_rhs,gzz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Axx_rhs,Axy_rhs,Axz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Ayy_rhs,Ayz_rhs,Azz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamx_rhs,Gamy_rhs,Gamz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap_rhs, betax_rhs, betay_rhs, betaz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: dtSfx_rhs,dtSfy_rhs,dtSfz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
-  real*8,intent(in) :: eps
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: TZ,chi,dxx,dyy,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxy,gxz,gyz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap, betax, betay, betaz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtSfx,  dtSfy,  dtSfz,Gmxcon,Gmycon,Gmzcon
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: TZ_rhs,chi_rhs,trK_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gxx_rhs,gxy_rhs,gxz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gyy_rhs,gyz_rhs,gzz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Axx_rhs,Axy_rhs,Axz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Ayy_rhs,Ayz_rhs,Azz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamx_rhs,Gamy_rhs,Gamz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap_rhs, betax_rhs, betay_rhs, betaz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: dtSfx_rhs,dtSfy_rhs,dtSfz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
+  real,intent(in) :: eps
 ! physical second kind of connection  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxxx, pGamxxy, pGamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxyy, pGamxyz, pGamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyxx, pGamyxy, pGamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyyy, pGamyyz, pGamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzxx, pGamzxy, pGamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzyy, pGamzyz, pGamzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxxx, pGamxxy, pGamxxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxyy, pGamxyz, pGamxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyxx, pGamyxy, pGamyxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyyy, pGamyyz, pGamyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzxx, pGamzxy, pGamzxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzyy, pGamzyz, pGamzzz
 
 !~~~~~~~~~~~> local variables
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz,alpn1,chin1
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: qxx,qxy,qxz,qyy,qyz,qzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: qupxx,qupxy,qupxz,qupyy,qupyz,qupzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: qulxx,qulxy,qulxz,qulyx,qulyy,qulyz,qulzx,qulzy,qulzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: slx,sly,slz,ulx,uly,ulz,wlx,wly,wlz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: fx,fy,fz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz,alpn1,chin1
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: qxx,qxy,qxz,qyy,qyz,qzz
+  real, dimension(ex(1),ex(2),ex(3)) :: qupxx,qupxy,qupxz,qupyy,qupyz,qupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: qulxx,qulxy,qulxz,qulyx,qulyy,qulyz,qulzx,qulzy,qulzz
+  real, dimension(ex(1),ex(2),ex(3)) :: slx,sly,slz,ulx,uly,ulz,wlx,wly,wlz
+  real, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)) :: fx,fy,fz
   logical :: gont
-  real*8 :: dR
+  real :: dR
   integer :: i, j, k
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: kmin,kmax
 ! derivatives
-  real*8 :: Lapx,Lapy,Lapz,Lapxx,Lapxy,Lapxz,Lapyy,Lapyz,Lapzz
-  real*8 :: sfxx,sfxy,sfxz,sfyx,sfyy,sfyz,sfzx,sfzy,sfzz
-  real*8 :: sfxxx,sfxxy,sfxxz,sfxyy,sfxyz,sfxzz
-  real*8 :: sfyxx,sfyxy,sfyxz,sfyyy,sfyyz,sfyzz
-  real*8 :: sfzxx,sfzxy,sfzxz,sfzyy,sfzyz,sfzzz
-  real*8 :: TZx,TZy,TZz
-  real*8 :: chix,chiy,chiz,Kx,Ky,Kz
-  real*8 :: chixx,chixy,chixz,chiyy,chiyz,chizz
-  real*8 :: Axxx,Axxy,Axxz
-  real*8 :: Axyx,Axyy,Axyz
-  real*8 :: Axzx,Axzy,Axzz
-  real*8 :: Ayyx,Ayyy,Ayyz
-  real*8 :: Ayzx,Ayzy,Ayzz
-  real*8 :: Azzx,Azzy,Azzz
-  real*8 :: gxxx,gxxy,gxxz
-  real*8 :: gxyx,gxyy,gxyz
-  real*8 :: gxzx,gxzy,gxzz
-  real*8 :: gyyx,gyyy,gyyz
-  real*8 :: gyzx,gyzy,gyzz
-  real*8 :: gzzx,gzzy,gzzz
-  real*8 :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
-  real*8 :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
-  real*8 :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
-  real*8 :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
-  real*8 :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
-  real*8 :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
-  real*8 :: Gamxx,Gamxy,Gamxz
-  real*8 :: Gamyx,Gamyy,Gamyz
-  real*8 :: Gamzx,Gamzy,Gamzz
+  real :: Lapx,Lapy,Lapz,Lapxx,Lapxy,Lapxz,Lapyy,Lapyz,Lapzz
+  real :: sfxx,sfxy,sfxz,sfyx,sfyy,sfyz,sfzx,sfzy,sfzz
+  real :: sfxxx,sfxxy,sfxxz,sfxyy,sfxyz,sfxzz
+  real :: sfyxx,sfyxy,sfyxz,sfyyy,sfyyz,sfyzz
+  real :: sfzxx,sfzxy,sfzxz,sfzyy,sfzyz,sfzzz
+  real :: TZx,TZy,TZz
+  real :: chix,chiy,chiz,Kx,Ky,Kz
+  real :: chixx,chixy,chixz,chiyy,chiyz,chizz
+  real :: Axxx,Axxy,Axxz
+  real :: Axyx,Axyy,Axyz
+  real :: Axzx,Axzy,Axzz
+  real :: Ayyx,Ayyy,Ayyz
+  real :: Ayzx,Ayzy,Ayzz
+  real :: Azzx,Azzy,Azzz
+  real :: gxxx,gxxy,gxxz
+  real :: gxyx,gxyy,gxyz
+  real :: gxzx,gxzy,gxzz
+  real :: gyyx,gyyy,gyyz
+  real :: gyzx,gyzy,gyzz
+  real :: gzzx,gzzy,gzzz
+  real :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
+  real :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
+  real :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
+  real :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
+  real :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
+  real :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
+  real :: Gamxx,Gamxy,Gamxz
+  real :: Gamyx,Gamyy,Gamyz
+  real :: Gamzx,Gamzy,Gamzz
   
-  real*8,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0,HALF=0.5d0
-  real*8,parameter::TINYRR=1.d-14
+  real,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0,HALF=0.5e0
+  real,parameter::TINYRR=1.d-14
 ! in order to synchronize the following parameters with Z4c_rhs calculation, we
 ! call a routine
-  real*8 :: kappa1,kappa2,kappa3,FF,eta
+  real :: kappa1,kappa2,kappa3,FF,eta
 
-!  real*8,parameter :: ha=0.d0,thbs=0.d0,hu=0.d0,hw=0.d0,Rhpsi0=0.d0,Ihpsi0=0.d0
+!  real,parameter :: ha=0.e0,thbs=0.e0,hu=0.e0,hw=0.e0,Rhpsi0=0.e0,Ihpsi0=0.e0
 
   call get_Z4cparameters(kappa1,kappa2,kappa3,FF,eta)
 
@@ -158,7 +158,7 @@
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(R(ex(3))-zmax) < dR)then
+if(abs(R(ex(3))-zmax) < dR)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(3,3) = ex(3) - CPBC_ghost_width
@@ -167,7 +167,7 @@ if(dabs(R(ex(3))-zmax) < dR)then
   layer(6,3) = ex(3) - CPBC_ghost_width
 endif
 
-if(dabs(R(1)-zmin) < dR)then
+if(abs(R(1)-zmin) < dR)then
    layer(1,6) = 1
    layer(2,6) = 1
    layer(3,6) = 1
@@ -236,72 +236,72 @@ endif
       do i = layer(1,gp), layer(4,gp)
 !calculate the involved derivatives     
 #if 0
-         Kx = 0.d0
-         Ky = 0.d0
-         Kz = 0.d0
-         chix = 0.d0
-         chiy = 0.d0
-         chiz = 0.d0
-         Lapx = 0.d0
-         Lapy = 0.d0
-         Lapz = 0.d0
-         TZx = 0.d0
-         TZy = 0.d0
-         TZz = 0.d0
-         Gamxx = 0.d0
-         Gamxy = 0.d0
-         Gamxz = 0.d0
-         Gamyx = 0.d0
-         Gamyy = 0.d0
-         Gamyz = 0.d0
-         Gamzx = 0.d0
-         Gamzy = 0.d0
-         Gamzz = 0.d0
-         sfxx = 0.d0
-         sfxy = 0.d0
-         sfxz = 0.d0
-         sfyx = 0.d0
-         sfyy = 0.d0
-         sfyz = 0.d0
-         sfzx = 0.d0
-         sfzy = 0.d0
-         sfzz = 0.d0
-         Axxx = 0.d0
-         Axxy = 0.d0
-         Axxz = 0.d0
-         Axyx = 0.d0
-         Axyy = 0.d0
-         Axyz = 0.d0
-         Axzx = 0.d0
-         Axzy = 0.d0
-         Axzz = 0.d0
-         Ayyx = 0.d0
-         Ayyy = 0.d0
-         Ayyz = 0.d0
-         Ayzx = 0.d0
-         Ayzy = 0.d0
-         Ayzz = 0.d0
-         Azzx = 0.d0
-         Azzy = 0.d0
-         Azzz = 0.d0
-         gxxx = 0.d0
-         gxxy = 0.d0
-         gxxz = 0.d0
-         gxyx = 0.d0
-         gxyy = 0.d0
-         gxyz = 0.d0
-         gxzx = 0.d0
-         gxzy = 0.d0
-         gxzz = 0.d0
-         gyyx = 0.d0
-         gyyy = 0.d0
-         gyyz = 0.d0
-         gyzx = 0.d0
-         gyzy = 0.d0
-         gyzz = 0.d0
-         gzzx = 0.d0
-         gzzy = 0.d0
-         gzzz = 0.d0
+         Kx = 0.e0
+         Ky = 0.e0
+         Kz = 0.e0
+         chix = 0.e0
+         chiy = 0.e0
+         chiz = 0.e0
+         Lapx = 0.e0
+         Lapy = 0.e0
+         Lapz = 0.e0
+         TZx = 0.e0
+         TZy = 0.e0
+         TZz = 0.e0
+         Gamxx = 0.e0
+         Gamxy = 0.e0
+         Gamxz = 0.e0
+         Gamyx = 0.e0
+         Gamyy = 0.e0
+         Gamyz = 0.e0
+         Gamzx = 0.e0
+         Gamzy = 0.e0
+         Gamzz = 0.e0
+         sfxx = 0.e0
+         sfxy = 0.e0
+         sfxz = 0.e0
+         sfyx = 0.e0
+         sfyy = 0.e0
+         sfyz = 0.e0
+         sfzx = 0.e0
+         sfzy = 0.e0
+         sfzz = 0.e0
+         Axxx = 0.e0
+         Axxy = 0.e0
+         Axxz = 0.e0
+         Axyx = 0.e0
+         Axyy = 0.e0
+         Axyz = 0.e0
+         Axzx = 0.e0
+         Axzy = 0.e0
+         Axzz = 0.e0
+         Ayyx = 0.e0
+         Ayyy = 0.e0
+         Ayyz = 0.e0
+         Ayzx = 0.e0
+         Ayzy = 0.e0
+         Ayzz = 0.e0
+         Azzx = 0.e0
+         Azzy = 0.e0
+         Azzz = 0.e0
+         gxxx = 0.e0
+         gxxy = 0.e0
+         gxxz = 0.e0
+         gxyx = 0.e0
+         gxyy = 0.e0
+         gxyz = 0.e0
+         gxzx = 0.e0
+         gxzy = 0.e0
+         gxzz = 0.e0
+         gyyx = 0.e0
+         gyyy = 0.e0
+         gyyz = 0.e0
+         gyzx = 0.e0
+         gyzy = 0.e0
+         gyzz = 0.e0
+         gzzx = 0.e0
+         gzzy = 0.e0
+         gzzz = 0.e0
 #else
          call point_fderivs_shc(ex,trK,Kx,Ky,Kz,crho,sigma,R,SYM,SYM,SYM,Symmetry,0,sst, &
                                 drhodx, drhody, drhodz,                                  &
@@ -332,15 +332,15 @@ endif
                                 dsigmadx,dsigmady,dsigmadz,                              &
                                 dRdx,dRdy,dRdz,i,j,k)
 #if 0
-         sfxx = 0.d0
-         sfxy = 0.d0
-         sfxz = 0.d0
-         sfyx = 0.d0
-         sfyy = 0.d0
-         sfyz = 0.d0
-         sfzx = 0.d0
-         sfzy = 0.d0
-         sfzz = 0.d0
+         sfxx = 0.e0
+         sfxy = 0.e0
+         sfxz = 0.e0
+         sfyx = 0.e0
+         sfyy = 0.e0
+         sfyz = 0.e0
+         sfzx = 0.e0
+         sfzy = 0.e0
+         sfzz = 0.e0
 #else
          call point_fderivs_shc(ex,betax,sfxx,sfxy,sfxz,crho,sigma,R,ANTI,SYM,SYM,Symmetry,0,sst, &
                                 drhodx, drhody, drhodz,                                  &
@@ -406,72 +406,72 @@ endif
 #endif                                
 
 #if 0
-         Lapxx = 0.d0
-         Lapxy = 0.d0
-         Lapxz = 0.d0
-         Lapyy = 0.d0
-         Lapyz = 0.d0
-         Lapzz = 0.d0
-         chixx = 0.d0
-         chixy = 0.d0
-         chixz = 0.d0
-         chiyy = 0.d0
-         chiyz = 0.d0
-         chizz = 0.d0
-         gxxxx = 0.d0
-         gxxxy = 0.d0
-         gxxxz = 0.d0
-         gxxyy = 0.d0
-         gxxyz = 0.d0
-         gxxzz = 0.d0
-         gyyxx = 0.d0
-         gyyxy = 0.d0
-         gyyxz = 0.d0
-         gyyyy = 0.d0
-         gyyyz = 0.d0
-         gyyzz = 0.d0
-         gzzxx = 0.d0
-         gzzxy = 0.d0
-         gzzxz = 0.d0
-         gzzyy = 0.d0
-         gzzyz = 0.d0
-         gzzzz = 0.d0
-         gxyxx = 0.d0
-         gxyxy = 0.d0
-         gxyxz = 0.d0
-         gxyyy = 0.d0
-         gxyyz = 0.d0
-         gxyzz = 0.d0
-         gxzxx = 0.d0
-         gxzxy = 0.d0
-         gxzxz = 0.d0
-         gxzyy = 0.d0
-         gxzyz = 0.d0
-         gxzzz = 0.d0
-         gyzxx = 0.d0
-         gyzxy = 0.d0
-         gyzxz = 0.d0
-         gyzyy = 0.d0
-         gyzyz = 0.d0
-         gyzzz = 0.d0
-         sfxxx = 0.d0
-         sfxxy = 0.d0
-         sfxxz = 0.d0
-         sfxyy = 0.d0
-         sfxyz = 0.d0
-         sfxzz = 0.d0
-         sfyxx = 0.d0
-         sfyxy = 0.d0
-         sfyxz = 0.d0
-         sfyyy = 0.d0
-         sfyyz = 0.d0
-         sfyzz = 0.d0
-         sfzxx = 0.d0
-         sfzxy = 0.d0
-         sfzxz = 0.d0
-         sfzyy = 0.d0
-         sfzyz = 0.d0
-         sfzzz = 0.d0
+         Lapxx = 0.e0
+         Lapxy = 0.e0
+         Lapxz = 0.e0
+         Lapyy = 0.e0
+         Lapyz = 0.e0
+         Lapzz = 0.e0
+         chixx = 0.e0
+         chixy = 0.e0
+         chixz = 0.e0
+         chiyy = 0.e0
+         chiyz = 0.e0
+         chizz = 0.e0
+         gxxxx = 0.e0
+         gxxxy = 0.e0
+         gxxxz = 0.e0
+         gxxyy = 0.e0
+         gxxyz = 0.e0
+         gxxzz = 0.e0
+         gyyxx = 0.e0
+         gyyxy = 0.e0
+         gyyxz = 0.e0
+         gyyyy = 0.e0
+         gyyyz = 0.e0
+         gyyzz = 0.e0
+         gzzxx = 0.e0
+         gzzxy = 0.e0
+         gzzxz = 0.e0
+         gzzyy = 0.e0
+         gzzyz = 0.e0
+         gzzzz = 0.e0
+         gxyxx = 0.e0
+         gxyxy = 0.e0
+         gxyxz = 0.e0
+         gxyyy = 0.e0
+         gxyyz = 0.e0
+         gxyzz = 0.e0
+         gxzxx = 0.e0
+         gxzxy = 0.e0
+         gxzxz = 0.e0
+         gxzyy = 0.e0
+         gxzyz = 0.e0
+         gxzzz = 0.e0
+         gyzxx = 0.e0
+         gyzxy = 0.e0
+         gyzxz = 0.e0
+         gyzyy = 0.e0
+         gyzyz = 0.e0
+         gyzzz = 0.e0
+         sfxxx = 0.e0
+         sfxxy = 0.e0
+         sfxxz = 0.e0
+         sfxyy = 0.e0
+         sfxyz = 0.e0
+         sfxzz = 0.e0
+         sfyxx = 0.e0
+         sfyxy = 0.e0
+         sfyxz = 0.e0
+         sfyyy = 0.e0
+         sfyyz = 0.e0
+         sfyzz = 0.e0
+         sfzxx = 0.e0
+         sfzxy = 0.e0
+         sfzxz = 0.e0
+         sfzyy = 0.e0
+         sfzyz = 0.e0
+         sfzzz = 0.e0
 #else         
          call point_fdderivs_shc(ex,Lap,Lapxx,Lapxy,Lapxz,Lapyy,Lapyz,Lapzz,crho,sigma,R,SYM ,SYM ,SYM ,Symmetry,0,sst, &
                        drhodx, drhody, drhodz,                                                    &
@@ -697,68 +697,68 @@ endif
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3), Symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: TZ,chi,dxx,dyy,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxy,gxz,gyz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap, betax, betay, betaz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtSfx,  dtSfy,  dtSfz,Gmxcon,Gmycon,Gmzcon
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: TZ_rhs,chi_rhs,trK_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gxx_rhs,gxy_rhs,gxz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gyy_rhs,gyz_rhs,gzz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Axx_rhs,Axy_rhs,Axz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Ayy_rhs,Ayz_rhs,Azz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamx_rhs,Gamy_rhs,Gamz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap_rhs, betax_rhs, betay_rhs, betaz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: dtSfx_rhs,dtSfy_rhs,dtSfz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
-  real*8,intent(in) :: eps
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: TZ,chi,dxx,dyy,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxy,gxz,gyz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap, betax, betay, betaz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtSfx,  dtSfy,  dtSfz,Gmxcon,Gmycon,Gmzcon
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: TZ_rhs,chi_rhs,trK_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gxx_rhs,gxy_rhs,gxz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gyy_rhs,gyz_rhs,gzz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Axx_rhs,Axy_rhs,Axz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Ayy_rhs,Ayz_rhs,Azz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamx_rhs,Gamy_rhs,Gamz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap_rhs, betax_rhs, betay_rhs, betaz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: dtSfx_rhs,dtSfy_rhs,dtSfz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
+  real,intent(in) :: eps
 ! physical second kind of connection  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxxx, pGamxxy, pGamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxyy, pGamxyz, pGamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyxx, pGamyxy, pGamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyyy, pGamyyz, pGamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzxx, pGamzxy, pGamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzyy, pGamzyz, pGamzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxxx, pGamxxy, pGamxxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxyy, pGamxyz, pGamxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyxx, pGamyxy, pGamyxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyyy, pGamyyz, pGamyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzxx, pGamzxy, pGamzxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzyy, pGamzyz, pGamzzz
 
 !~~~~~~~~~~~> local variables
 
-  real*8, dimension(ex(1),ex(2),ex(3)) :: chin1,gxx,gyy,gzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: toAqq,toAss,toAsx,toAsy,toAsz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: toAxx,toAxy,toAxz,toAyy,toAyz,toAzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: toAqq_rhs,toAss_rhs,toAsx_rhs,toAsy_rhs,toAsz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)) :: toAxx_rhs,toAxy_rhs,toAxz_rhs,toAyy_rhs,toAyz_rhs,toAzz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)) :: toGams,toGamx,toGamy,toGamz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: toGams_rhs,toGamx_rhs,toGamy_rhs,toGamz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)) :: tobetas,tobetax,tobetay,tobetaz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: tobetas_rhs,tobetax_rhs,tobetay_rhs,tobetaz_rhs
+  real, dimension(ex(1),ex(2),ex(3)) :: chin1,gxx,gyy,gzz
+  real, dimension(ex(1),ex(2),ex(3)) :: toAqq,toAss,toAsx,toAsy,toAsz
+  real, dimension(ex(1),ex(2),ex(3)) :: toAxx,toAxy,toAxz,toAyy,toAyz,toAzz
+  real, dimension(ex(1),ex(2),ex(3)) :: toAqq_rhs,toAss_rhs,toAsx_rhs,toAsy_rhs,toAsz_rhs
+  real, dimension(ex(1),ex(2),ex(3)) :: toAxx_rhs,toAxy_rhs,toAxz_rhs,toAyy_rhs,toAyz_rhs,toAzz_rhs
+  real, dimension(ex(1),ex(2),ex(3)) :: toGams,toGamx,toGamy,toGamz
+  real, dimension(ex(1),ex(2),ex(3)) :: toGams_rhs,toGamx_rhs,toGamy_rhs,toGamz_rhs
+  real, dimension(ex(1),ex(2),ex(3)) :: tobetas,tobetax,tobetay,tobetaz
+  real, dimension(ex(1),ex(2),ex(3)) :: tobetas_rhs,tobetax_rhs,tobetay_rhs,tobetaz_rhs
 
-  real*8,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8, parameter :: ZEO = 0.d0
+  real,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real, parameter :: ZEO = 0.e0
 
   logical :: gont
-  real*8 :: dR
+  real :: dR
   integer :: i, j, k
   integer :: layer(1:6,1:6),gp
 
 ! in order to synchronize the following parameters with Z4c_rhs calculation, we
 ! call a routine
-  real*8 :: kappa1,kappa2,kappa3,FF,eta
+  real :: kappa1,kappa2,kappa3,FF,eta
 
-!  real*8,parameter :: ha=0.d0,thbs=0.d0,hu=0.d0,hw=0.d0,Rhpsi0=0.d0,Ihpsi0=0.d0
+!  real,parameter :: ha=0.e0,thbs=0.e0,hu=0.e0,hw=0.e0,Rhpsi0=0.e0,Ihpsi0=0.e0
 
   call get_Z4cparameters(kappa1,kappa2,kappa3,FF,eta)
 
@@ -793,10 +793,10 @@ endif
   SSA(3)=ANTI
 
 #if 1
-  chin1 = chi+1.d0
-  gxx = dxx+1.d0
-  gyy = dyy+1.d0
-  gzz = dzz+1.d0
+  chin1 = chi+1.e0
+  gxx = dxx+1.e0
+  gyy = dyy+1.e0
+  gzz = dzz+1.e0
 
 ! decompose
     do k = 1, ex(3)
@@ -825,7 +825,7 @@ endif
 ! sommerfeld boundary
 ! cpbc variables       
 #if 0
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,trK_rhs,trK,1.d0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,trK_rhs,trK,1.e0,SSS,Symmetry)    
 #else
   call cpbcrtrK(ex,crho,sigma,R,x,y,z,                                  &
                drhodx, drhody, drhodz,                                         &
@@ -839,7 +839,7 @@ endif
                Lap,betax,betay,betaz,TZ,Symmetry,sst,kappa1,kappa2)  
 #endif
 #if 0
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,TZ_rhs,TZ,1.d0,SSS,Symmetry)  
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,TZ_rhs,TZ,1.e0,SSS,Symmetry)  
 #else
   call cpbcrtheta(ex,crho,sigma,R,x,y,z,                                  &
                drhodx, drhody, drhodz,                                         &
@@ -853,10 +853,10 @@ endif
                Lap,betax,betay,betaz,TZ,Symmetry,sst,kappa1,kappa2) 
 #endif
 #if 1
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toGams_rhs,toGams,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toGamx_rhs,toGamx,1.d0,ASS,Symmetry)         
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toGamy_rhs,toGamy,1.d0,SAS,Symmetry)         
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toGamz_rhs,toGamz,1.d0,SSA,Symmetry)
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toGams_rhs,toGams,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toGamx_rhs,toGamx,1.e0,ASS,Symmetry)         
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toGamy_rhs,toGamy,1.e0,SAS,Symmetry)         
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toGamz_rhs,toGamz,1.e0,SSA,Symmetry)
 #else  
   call cpbcrgam(ex,crho,sigma,R,x,y,z,                                  &
                drhodx, drhody, drhodz,                                         &
@@ -870,16 +870,16 @@ endif
                Lap,betax,betay,betaz,TZ,Gamx,Gamy,Gamz,Symmetry,sst,eta) 
 #endif
 #if 1
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAss_rhs,toAss,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAsx_rhs,toAsx,1.d0,ASS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAsy_rhs,toAsy,1.d0,SAS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAsz_rhs,toAsz,1.d0,SSA,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAxx_rhs,toAxx,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAxy_rhs,toAxy,1.d0,AAS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAxz_rhs,toAxz,1.d0,ASA,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAyy_rhs,toAyy,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAyz_rhs,toAyz,1.d0,SAA,Symmetry)   
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAzz_rhs,toAzz,1.d0,SSS,Symmetry)  
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAss_rhs,toAss,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAsx_rhs,toAsx,1.e0,ASS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAsy_rhs,toAsy,1.e0,SAS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAsz_rhs,toAsz,1.e0,SSA,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAxx_rhs,toAxx,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAxy_rhs,toAxy,1.e0,AAS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAxz_rhs,toAxz,1.e0,ASA,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAyy_rhs,toAyy,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAyz_rhs,toAyz,1.e0,SAA,Symmetry)   
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAzz_rhs,toAzz,1.e0,SSS,Symmetry)  
 #else
   call cpbcra(ex,crho,sigma,R,x,y,z,                                     &
                drhodx, drhody, drhodz,                                         &
@@ -897,28 +897,28 @@ endif
 #endif
 ! non-cpbc variables
 #if (CV == 0)
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAqq_rhs,toAqq,1.d0,SSS,Symmetry) 
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,chi_rhs,chi,1.d0,SSS,Symmetry)        
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxx_rhs,dxx,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxy_rhs,gxy,1.d0,AAS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxz_rhs,gxz,1.d0,ASA,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gyy_rhs,dyy,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gyz_rhs,gyz,1.d0,SAA,Symmetry)   
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gzz_rhs,dzz,1.d0,SSS,Symmetry)           
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Lap_rhs,Lap,1.d0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,toAqq_rhs,toAqq,1.e0,SSS,Symmetry) 
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,chi_rhs,chi,1.e0,SSS,Symmetry)        
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxx_rhs,dxx,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxy_rhs,gxy,1.e0,AAS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxz_rhs,gxz,1.e0,ASA,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gyy_rhs,dyy,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gyz_rhs,gyz,1.e0,SAA,Symmetry)   
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gzz_rhs,dzz,1.e0,SSS,Symmetry)           
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Lap_rhs,Lap,1.e0,SSS,Symmetry)    
 #if 1  
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,tobetas_rhs,tobetas,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,tobetax_rhs,tobetax,1.d0,ASS,Symmetry)         
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,tobetay_rhs,tobetay,1.d0,SAS,Symmetry)         
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,tobetaz_rhs,tobetaz,1.d0,SSA,Symmetry)     
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,tobetas_rhs,tobetas,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,tobetax_rhs,tobetax,1.e0,ASS,Symmetry)         
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,tobetay_rhs,tobetay,1.e0,SAS,Symmetry)         
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,tobetaz_rhs,tobetaz,1.e0,SSA,Symmetry)     
 #else  
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betax_rhs,betax,1.d0,ASS,Symmetry)          
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betay_rhs,betay,1.d0,SAS,Symmetry)          
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betaz_rhs,betaz,1.d0,SSA,Symmetry)     
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betax_rhs,betax,1.e0,ASS,Symmetry)          
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betay_rhs,betay,1.e0,SAS,Symmetry)          
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betaz_rhs,betaz,1.e0,SSA,Symmetry)     
 #endif  
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfx_rhs,dtSfx,1.d0,ASS,Symmetry)          
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfy_rhs,dtSfy,1.d0,SAS,Symmetry)          
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfz_rhs,dtSfz,1.d0,SSA,Symmetry)   
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfx_rhs,dtSfx,1.e0,ASS,Symmetry)          
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfy_rhs,dtSfy,1.e0,SAS,Symmetry)          
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfz_rhs,dtSfz,1.e0,SSA,Symmetry)   
 
 #else  
   call cpbcrACqq(ex,crho,sigma,R,x,y,z,                                  &
@@ -936,7 +936,7 @@ endif
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(R(ex(3))-zmax) < dR)then
+if(abs(R(ex(3))-zmax) < dR)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(3,3) = ex(3) - CPBC_ghost_width
@@ -945,7 +945,7 @@ if(dabs(R(ex(3))-zmax) < dR)then
   layer(6,3) = ex(3) - CPBC_ghost_width
 endif
 
-if(dabs(R(1)-zmin) < dR)then
+if(abs(R(1)-zmin) < dR)then
    layer(1,6) = 1
    layer(2,6) = 1
    layer(3,6) = 1
@@ -1028,31 +1028,31 @@ endif
 
 ! check direct Sommerfeld BD
 #else
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,trK_rhs,trK,1.d0,SSS,Symmetry)       
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,TZ_rhs,TZ,1.d0,SSS,Symmetry)      
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Gamx_rhs,Gamx,1.d0,ASS,Symmetry)         
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Gamy_rhs,Gamy,1.d0,SAS,Symmetry)         
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Gamz_rhs,Gamz,1.d0,SSA,Symmetry)   
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Axx_rhs,Axx,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Axy_rhs,Axy,1.d0,AAS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Axz_rhs,Axz,1.d0,ASA,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Ayy_rhs,Ayy,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Ayz_rhs,Ayz,1.d0,SAA,Symmetry)   
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Azz_rhs,Azz,1.d0,SSS,Symmetry)  
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,chi_rhs,chi,1.d0,SSS,Symmetry)        
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxx_rhs,dxx,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxy_rhs,gxy,1.d0,AAS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxz_rhs,gxz,1.d0,ASA,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gyy_rhs,dyy,1.d0,SSS,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gyz_rhs,gyz,1.d0,SAA,Symmetry)   
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gzz_rhs,dzz,1.d0,SSS,Symmetry)           
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Lap_rhs,Lap,1.d0,SSS,Symmetry)   
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betax_rhs,betax,1.d0,ASS,Symmetry)          
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betay_rhs,betay,1.d0,SAS,Symmetry)          
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betaz_rhs,betaz,1.d0,SSA,Symmetry)    
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfx_rhs,dtSfx,1.d0,ASS,Symmetry)          
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfy_rhs,dtSfy,1.d0,SAS,Symmetry)          
-  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfz_rhs,dtSfz,1.d0,SSA,Symmetry)  
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,trK_rhs,trK,1.e0,SSS,Symmetry)       
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,TZ_rhs,TZ,1.e0,SSS,Symmetry)      
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Gamx_rhs,Gamx,1.e0,ASS,Symmetry)         
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Gamy_rhs,Gamy,1.e0,SAS,Symmetry)         
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Gamz_rhs,Gamz,1.e0,SSA,Symmetry)   
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Axx_rhs,Axx,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Axy_rhs,Axy,1.e0,AAS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Axz_rhs,Axz,1.e0,ASA,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Ayy_rhs,Ayy,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Ayz_rhs,Ayz,1.e0,SAA,Symmetry)   
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Azz_rhs,Azz,1.e0,SSS,Symmetry)  
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,chi_rhs,chi,1.e0,SSS,Symmetry)        
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxx_rhs,dxx,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxy_rhs,gxy,1.e0,AAS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gxz_rhs,gxz,1.e0,ASA,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gyy_rhs,dyy,1.e0,SSS,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gyz_rhs,gyz,1.e0,SAA,Symmetry)   
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,gzz_rhs,dzz,1.e0,SSS,Symmetry)           
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,Lap_rhs,Lap,1.e0,SSS,Symmetry)   
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betax_rhs,betax,1.e0,ASS,Symmetry)          
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betay_rhs,betay,1.e0,SAS,Symmetry)          
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,betaz_rhs,betaz,1.e0,SSA,Symmetry)    
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfx_rhs,dtSfx,1.e0,ASS,Symmetry)          
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfy_rhs,dtSfy,1.e0,SAS,Symmetry)          
+  call sommerfeld_routbam_ss(ex,crho,sigma,R,xmin,ymin,zmin,xmax,ymax,zmax,dtSfz_rhs,dtSfz,1.e0,SSA,Symmetry)  
 #endif  
 
 ! NOTE: we need Kreiss-Oliger dissipation here instead of rhs calculation routine
@@ -1128,117 +1128,117 @@ endif
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3), Symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: TZ,chi,dxx,dyy,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxy,gxz,gyz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap, betax, betay, betaz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtSfx,  dtSfy,  dtSfz,Gmxcon,Gmycon,Gmzcon
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: TZ_rhs,chi_rhs,trK_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gxx_rhs,gxy_rhs,gxz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gyy_rhs,gyz_rhs,gzz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Axx_rhs,Axy_rhs,Axz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Ayy_rhs,Ayz_rhs,Azz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamx_rhs,Gamy_rhs,Gamz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap_rhs, betax_rhs, betay_rhs, betaz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: dtSfx_rhs,dtSfy_rhs,dtSfz_rhs
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
-  real*8,intent(in) :: eps
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: TZ,chi,dxx,dyy,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: gxy,gxz,gyz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Gamx,Gamy,Gamz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap, betax, betay, betaz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtSfx,  dtSfy,  dtSfz,Gmxcon,Gmycon,Gmzcon
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: TZ_rhs,chi_rhs,trK_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gxx_rhs,gxy_rhs,gxz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gyy_rhs,gyz_rhs,gzz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Axx_rhs,Axy_rhs,Axz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Ayy_rhs,Ayz_rhs,Azz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gamx_rhs,Gamy_rhs,Gamz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap_rhs, betax_rhs, betay_rhs, betaz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: dtSfx_rhs,dtSfy_rhs,dtSfz_rhs
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Rxx,Rxy,Rxz,Ryy,Ryz,Rzz
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
+  real,intent(in) :: eps
 ! physical second kind of connection  
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxxx, pGamxxy, pGamxxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxyy, pGamxyz, pGamxzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyxx, pGamyxy, pGamyxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyyy, pGamyyz, pGamyzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzxx, pGamzxy, pGamzxz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzyy, pGamzyz, pGamzzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxxx, pGamxxy, pGamxxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamxyy, pGamxyz, pGamxzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyxx, pGamyxy, pGamyxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamyyy, pGamyyz, pGamyzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzxx, pGamzxy, pGamzxz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: pGamzyy, pGamzyz, pGamzzz
 
 !~~~~~~~~~~~> local variables
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz,alpn1,chin1
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: qxx,qxy,qxz,qyy,qyz,qzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: qupxx,qupxy,qupxz,qupyy,qupyz,qupzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: qulxx,qulxy,qulxz,qulyx,qulyy,qulyz,qulzx,qulzy,qulzz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: slx,sly,slz,ulx,uly,ulz,wlx,wly,wlz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
-  real*8, dimension(ex(1),ex(2),ex(3)) :: fx,fy,fz
+  real, dimension(ex(1),ex(2),ex(3)) :: gxx,gyy,gzz,alpn1,chin1
+  real, dimension(ex(1),ex(2),ex(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ex(1),ex(2),ex(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: qxx,qxy,qxz,qyy,qyz,qzz
+  real, dimension(ex(1),ex(2),ex(3)) :: qupxx,qupxy,qupxz,qupyy,qupyz,qupzz
+  real, dimension(ex(1),ex(2),ex(3)) :: qulxx,qulxy,qulxz,qulyx,qulyy,qulyz,qulzx,qulzy,qulzz
+  real, dimension(ex(1),ex(2),ex(3)) :: slx,sly,slz,ulx,uly,ulz,wlx,wly,wlz
+  real, dimension(ex(1),ex(2),ex(3)) :: vx,vy,vz,ux,uy,uz,wx,wy,wz
+  real, dimension(ex(1),ex(2),ex(3)) :: fx,fy,fz
   logical :: gont
-  real*8 :: dR
+  real :: dR
   integer :: i, j, k
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: kmin,kmax
-  real*8 :: toAss_rhs,toAqq_rhs,toAs1_rhs,toAs2_rhs,toA11_rhs,toA12_rhs,toA22_rhs
-  real*8 :: toGams_rhs,toGam1_rhs,toGam2_rhs
-  real*8 :: totrK_rhs,toTZ_rhs
+  real :: toAss_rhs,toAqq_rhs,toAs1_rhs,toAs2_rhs,toA11_rhs,toA12_rhs,toA22_rhs
+  real :: toGams_rhs,toGam1_rhs,toGam2_rhs
+  real :: totrK_rhs,toTZ_rhs
 ! derivatives
-  real*8 :: Lapx,Lapy,Lapz,Lapxx,Lapxy,Lapxz,Lapyy,Lapyz,Lapzz
-  real*8 :: sfxx,sfxy,sfxz,sfyx,sfyy,sfyz,sfzx,sfzy,sfzz
-  real*8 :: sfxxx,sfxxy,sfxxz,sfxyy,sfxyz,sfxzz
-  real*8 :: sfyxx,sfyxy,sfyxz,sfyyy,sfyyz,sfyzz
-  real*8 :: sfzxx,sfzxy,sfzxz,sfzyy,sfzyz,sfzzz
-  real*8 :: TZx,TZy,TZz
-  real*8 :: chix,chiy,chiz,Kx,Ky,Kz
-  real*8 :: Axxx,Axxy,Axxz
-  real*8 :: Axyx,Axyy,Axyz
-  real*8 :: Axzx,Axzy,Axzz
-  real*8 :: Ayyx,Ayyy,Ayyz
-  real*8 :: Ayzx,Ayzy,Ayzz
-  real*8 :: Azzx,Azzy,Azzz
-  real*8 :: gxxx,gxxy,gxxz
-  real*8 :: gxyx,gxyy,gxyz
-  real*8 :: gxzx,gxzy,gxzz
-  real*8 :: gyyx,gyyy,gyyz
-  real*8 :: gyzx,gyzy,gyzz
-  real*8 :: gzzx,gzzy,gzzz
-  real*8 :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
-  real*8 :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
-  real*8 :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
-  real*8 :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
-  real*8 :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
-  real*8 :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
-  real*8 :: Gamxx,Gamxy,Gamxz
-  real*8 :: Gamyx,Gamyy,Gamyz
-  real*8 :: Gamzx,Gamzy,Gamzz
-  real*8 :: Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz
-  real*8 :: Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz
-  real*8 :: Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz
-  real*8 :: Gamxa,Gamya,Gamza
-  real*8 :: CAZxx,CAZxy,CAZxz
-  real*8 :: CAZyx,CAZyy,CAZyz
-  real*8 :: CAZzx,CAZzy,CAZzz
+  real :: Lapx,Lapy,Lapz,Lapxx,Lapxy,Lapxz,Lapyy,Lapyz,Lapzz
+  real :: sfxx,sfxy,sfxz,sfyx,sfyy,sfyz,sfzx,sfzy,sfzz
+  real :: sfxxx,sfxxy,sfxxz,sfxyy,sfxyz,sfxzz
+  real :: sfyxx,sfyxy,sfyxz,sfyyy,sfyyz,sfyzz
+  real :: sfzxx,sfzxy,sfzxz,sfzyy,sfzyz,sfzzz
+  real :: TZx,TZy,TZz
+  real :: chix,chiy,chiz,Kx,Ky,Kz
+  real :: Axxx,Axxy,Axxz
+  real :: Axyx,Axyy,Axyz
+  real :: Axzx,Axzy,Axzz
+  real :: Ayyx,Ayyy,Ayyz
+  real :: Ayzx,Ayzy,Ayzz
+  real :: Azzx,Azzy,Azzz
+  real :: gxxx,gxxy,gxxz
+  real :: gxyx,gxyy,gxyz
+  real :: gxzx,gxzy,gxzz
+  real :: gyyx,gyyy,gyyz
+  real :: gyzx,gyzy,gyzz
+  real :: gzzx,gzzy,gzzz
+  real :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
+  real :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
+  real :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
+  real :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
+  real :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
+  real :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
+  real :: Gamxx,Gamxy,Gamxz
+  real :: Gamyx,Gamyy,Gamyz
+  real :: Gamzx,Gamzy,Gamzz
+  real :: Gamxxx, Gamxxy, Gamxxz, Gamxyy, Gamxyz, Gamxzz
+  real :: Gamyxx, Gamyxy, Gamyxz, Gamyyy, Gamyyz, Gamyzz
+  real :: Gamzxx, Gamzxy, Gamzxz, Gamzyy, Gamzyz, Gamzzz
+  real :: Gamxa,Gamya,Gamza
+  real :: CAZxx,CAZxy,CAZxz
+  real :: CAZyx,CAZyy,CAZyz
+  real :: CAZzx,CAZzy,CAZzz
 ! tilted A^k_iA_kj
-  real*8 :: AAxx,AAxy,AAxz,AAyy,AAyz,AAzz
-  real*8 :: Ainvxx,Ainvxy,Ainvxz,Ainvyy,Ainvyz,Ainvzz
-  real*8 :: liegxx,liegxy,liegxz,liegyy,liegyz,liegzz
-  real*8 :: fxx,fxy,fxz,fyy,fyz,fzz
-  real*8 :: TFxx,TFxy,TFxz,TFyy,TFyz,TFzz
+  real :: AAxx,AAxy,AAxz,AAyy,AAyz,AAzz
+  real :: Ainvxx,Ainvxy,Ainvxz,Ainvyy,Ainvyz,Ainvzz
+  real :: liegxx,liegxy,liegxz,liegyy,liegyz,liegzz
+  real :: fxx,fxy,fxz,fyy,fyz,fzz
+  real :: TFxx,TFxy,TFxz,TFyy,TFyz,TFzz
 
-  real*8 :: MapleGenVar1,MapleGenVar2,MapleGenVar3,MapleGenVar4
-  real*8 :: f,betas
+  real :: MapleGenVar1,MapleGenVar2,MapleGenVar3,MapleGenVar4
+  real :: f,betas
   
-  real*8,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0,HALF=0.5d0
-  real*8,parameter::TINYRR=1.d-14
+  real,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0,HALF=0.5e0
+  real,parameter::TINYRR=1.d-14
 ! in order to synchronize the following parameters with Z4c_rhs calculation, we
 ! call a routine
-  real*8 :: muL,tmuSL,tmuST
-  real*8 :: kappa1,kappa2,kappa3,FF,eta
+  real :: muL,tmuSL,tmuST
+  real :: kappa1,kappa2,kappa3,FF,eta
 
-  real*8,parameter :: ha=0.d0,thbs=0.d0,hu=0.d0,hw=0.d0,Rhpsi0=0.d0,Ihpsi0=0.d0
+  real,parameter :: ha=0.e0,thbs=0.e0,hu=0.e0,hw=0.e0,Rhpsi0=0.e0,Ihpsi0=0.e0
 
   call get_Z4cparameters(kappa1,kappa2,kappa3,FF,eta)
 
@@ -1251,7 +1251,7 @@ endif
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(R(ex(3))-zmax) < dR)then
+if(abs(R(ex(3))-zmax) < dR)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(3,3) = ex(3) - CPBC_ghost_width
@@ -1260,7 +1260,7 @@ if(dabs(R(ex(3))-zmax) < dR)then
   layer(6,3) = ex(3) - CPBC_ghost_width
 endif
 
-if(dabs(R(1)-zmin) < dR)then
+if(abs(R(1)-zmin) < dR)then
    layer(1,6) = 1
    layer(2,6) = 1
    layer(3,6) = 1
@@ -1377,7 +1377,7 @@ endif
 
   fx = gxx*vx*vx + gyy*vy*vy + gzz*vz*vz &
      +(gxy*vx*vy + gxz*vx*vz + gyz*vy*vz)*TWO
-  fx = dsqrt(fx*chin1)
+  fx = sqrt(fx*chin1)
   vx = vx/fx
   vy = vy/fx
   vz = vz/fx
@@ -1394,7 +1394,7 @@ endif
   uz = uz - fx*vz
   fx = gxx*ux*ux + gyy*uy*uy + gzz*uz*uz &
      +(gxy*ux*uy + gxz*ux*uz + gyz*uy*uz)*TWO
-  fx = dsqrt(fx/chin1) 
+  fx = sqrt(fx/chin1) 
   ux = ux/fx
   uy = uy/fx
   uz = uz/fx
@@ -1418,7 +1418,7 @@ endif
   wz = wz - fx*uz
   fx = gxx*wx*wx + gyy*wy*wy + gzz*wz*wz &
      +(gxy*wx*wy + gxz*wx*wz + gyz*wy*wz)*TWO
-  fx = dsqrt(fx/chin1)
+  fx = sqrt(fx/chin1)
   wx = wx/fx
   wy = wy/fx
   wz = wz/fx
@@ -2645,24 +2645,24 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
          fzz = fxx*Azz(i,j,k)-TWO*AAzz
          fxx = fxx*Axx(i,j,k)-TWO*AAxx
 
-         muL = 2.d0/alpn1(i,j,k)
-         tmuSL = chin1(i,j,k)*2.d0/dsqrt(3.d0)/alpn1(i,j,k)**2
+         muL = 2.e0/alpn1(i,j,k)
+         tmuSL = chin1(i,j,k)*2.e0/sqrt(3.e0)/alpn1(i,j,k)**2
          tmuST = chin1(i,j,k)/alpn1(i,j,k)**2
 ! Eq.(17)
          totrK_rhs =  (betax(i,j,k)*Kx+betay(i,j,k)*Ky+betaz(i,j,k)*Kz) &
-                     -dsqrt(muL)*alpn1(i,j,k)*(vx(i,j,k)*Kx+vy(i,j,k)*Ky+vz(i,j,k)*Kz+trK(i,j,k)/R(k))  
+                     -sqrt(muL)*alpn1(i,j,k)*(vx(i,j,k)*Kx+vy(i,j,k)*Ky+vz(i,j,k)*Kz+trK(i,j,k)/R(k))  
 #if 0                     
-                     -0.5d0*(qupxx(i,j,k)*Lapxx+qupyy(i,j,k)*Lapyy+qupzz(i,j,k)*Lapzz+ &
+                     -0.5e0*(qupxx(i,j,k)*Lapxx+qupyy(i,j,k)*Lapyy+qupzz(i,j,k)*Lapzz+ &
                      TWO*(qupxy(i,j,k)*Lapxy+qupxz(i,j,k)*Lapxz+qupyz(i,j,k)*Lapyz)) &
                      -trK(i,j,k)/R(k)*betas                                                             &
-                     -0.5d0*alpn1(i,j,k)*(gupxx(i,j,k)*AAxx+gupyy(i,j,k)*AAyy+gupzz(i,j,k)*AAzz+ &
-                     TWO*(gupxy(i,j,k)*AAxy+gupxz(i,j,k)*AAxz+gupyz(i,j,k)*AAyz)+(trK(i,j,k)+TWO*TZ(i,j,k))**2/3.d0 &
-                     +kappa1*(ONE-kappa2)*TZ(i,j,k))+(ONE+betas/dsqrt(muL)/alpn1(i,j,k))/R(k)*(vx(i,j,k)*Lapx+vy(i,j,k)*Lapy+vz(i,j,k)*Lapz) &
+                     -0.5e0*alpn1(i,j,k)*(gupxx(i,j,k)*AAxx+gupyy(i,j,k)*AAyy+gupzz(i,j,k)*AAzz+ &
+                     TWO*(gupxy(i,j,k)*AAxy+gupxz(i,j,k)*AAxz+gupyz(i,j,k)*AAyz)+(trK(i,j,k)+TWO*TZ(i,j,k))**2/3.e0 &
+                     +kappa1*(ONE-kappa2)*TZ(i,j,k))+(ONE+betas/sqrt(muL)/alpn1(i,j,k))/R(k)*(vx(i,j,k)*Lapx+vy(i,j,k)*Lapy+vz(i,j,k)*Lapz) &
                      +ha/R(k)**4-kappa3*alpn1(i,j,k)*trK(i,j,k)
 #endif                     
 
 ! Eq.(18)                     
-         toGams_rhs = -alpn1(i,j,k)*dsqrt(tmuSL)*(Gamxx+Gamyy+Gamzz) + ( &
+         toGams_rhs = -alpn1(i,j,k)*sqrt(tmuSL)*(Gamxx+Gamyy+Gamzz) + ( &
                      slx(i,j,k)*(qupxx(i,j,k)*sfxxx+qupyy(i,j,k)*sfxyy+qupzz(i,j,k)*sfxzz+TWO*(qupxy(i,j,k)*sfxxy+qupxz(i,j,k)*sfxxz+qupyz(i,j,k)*sfxyz)) &
                     +sly(i,j,k)*(qupxx(i,j,k)*sfyxx+qupyy(i,j,k)*sfyyy+qupzz(i,j,k)*sfyzz+TWO*(qupxy(i,j,k)*sfyxy+qupxz(i,j,k)*sfyxz+qupyz(i,j,k)*sfyyz)) &
                     +slz(i,j,k)*(qupxx(i,j,k)*sfzxx+qupyy(i,j,k)*sfzyy+qupzz(i,j,k)*sfzzz+TWO*(qupxy(i,j,k)*sfzxy+qupxz(i,j,k)*sfzxz+qupyz(i,j,k)*sfzyz)) ) &
@@ -2676,8 +2676,8 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                        +vz(i,j,k)*(qulxx(i,j,k)*sfxxz+qulxy(i,j,k)*sfxyz+qulxz(i,j,k)*sfxzz+ &
                                    qulxy(i,j,k)*sfyxz+qulyy(i,j,k)*sfyyz+qulyz(i,j,k)*sfyzz+ &
                                    qulxz(i,j,k)*sfzxz+qulyz(i,j,k)*sfzyz+qulzz(i,j,k)*sfzzz) )/chin1(i,j,k) &
-                      -4.d0*alpn1(i,j,k)*dsqrt(muL)/3.d0/(dsqrt(tmuSL)+dsqrt(muL))/chin1(i,j,k)*(vx(i,j,k)*Kx+vy(i,j,k)*Ky+vz(i,j,k)*Kz) &
-                      -2.d0*alpn1(i,j,k)/3.d0/(dsqrt(tmuSL)+ONE)/chin1(i,j,k)*(vx(i,j,k)*TZx+vy(i,j,k)*TZy+vz(i,j,k)*TZz) &
+                      -4.e0*alpn1(i,j,k)*sqrt(muL)/3.e0/(sqrt(tmuSL)+sqrt(muL))/chin1(i,j,k)*(vx(i,j,k)*Kx+vy(i,j,k)*Ky+vz(i,j,k)*Kz) &
+                      -2.e0*alpn1(i,j,k)/3.e0/(sqrt(tmuSL)+ONE)/chin1(i,j,k)*(vx(i,j,k)*TZx+vy(i,j,k)*TZy+vz(i,j,k)*TZz) &
                       +thbs-kappa3*alpn1(i,j,k)*(slx(i,j,k)*Gamx(i,j,k)+sly(i,j,k)*Gamy(i,j,k)+slz(i,j,k)*Gamz(i,j,k)) &
                      +(slx(i,j,k)*(betax(i,j,k)*Gamxx+betay(i,j,k)*Gamxy+betaz(i,j,k)*Gamxz)      &
                       +sly(i,j,k)*(betax(i,j,k)*Gamyx+betay(i,j,k)*Gamyy+betaz(i,j,k)*Gamyz)      &
@@ -2716,18 +2716,18 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                        +  gupyz(i,j,k)*(Ayzz-(Gamxzz*Axy(i,j,k)+Gamyzz*Ayy(i,j,k)+Gamzzz*Ayz(i,j,k)))  &
                        +  gupzz(i,j,k)*(Azzz-(Gamxzz*Axz(i,j,k)+Gamyzz*Ayz(i,j,k)+Gamzzz*Azz(i,j,k)))  &
                        -  (Gamxa*Axz(i,j,k)+Gamya*Ayz(i,j,k)+Gamza*Azz(i,j,k)) )*vz(i,j,k)          )  &
-                   -2.d0/3.d0*chin1(i,j,k)*(vx(i,j,k)*(TWO*Kx+TZx)+vy(i,j,k)*(TWO*Ky+TZy)+vz(i,j,k)*(TWO*Kz+TZz)) &
-                   -2.d0/3.d0*(Rxx(i,j,k)*vx(i,j,k)*vx(i,j,k)+Ryy(i,j,k)*vy(i,j,k)*vy(i,j,k)+Rzz(i,j,k)*vz(i,j,k)*vz(i,j,k) &
+                   -2.e0/3.e0*chin1(i,j,k)*(vx(i,j,k)*(TWO*Kx+TZx)+vy(i,j,k)*(TWO*Ky+TZy)+vz(i,j,k)*(TWO*Kz+TZz)) &
+                   -2.e0/3.e0*(Rxx(i,j,k)*vx(i,j,k)*vx(i,j,k)+Ryy(i,j,k)*vy(i,j,k)*vy(i,j,k)+Rzz(i,j,k)*vz(i,j,k)*vz(i,j,k) &
                          +TWO*(Rxy(i,j,k)*vx(i,j,k)*vy(i,j,k)+Rxz(i,j,k)*vx(i,j,k)*vz(i,j,k)+Ryz(i,j,k)*vy(i,j,k)*vz(i,j,k))) &
-                   + ONE/3.d0*(Rxx(i,j,k)*qupxx(i,j,k)+Ryy(i,j,k)*qupyy(i,j,k)+Rzz(i,j,k)*qupzz(i,j,k) &
+                   + ONE/3.e0*(Rxx(i,j,k)*qupxx(i,j,k)+Ryy(i,j,k)*qupyy(i,j,k)+Rzz(i,j,k)*qupzz(i,j,k) &
                          +TWO*(Rxy(i,j,k)*qupxy(i,j,k)+Rxz(i,j,k)*qupxz(i,j,k)+Ryz(i,j,k)*qupyz(i,j,k))) &
-                   +2.d0/3.d0*chin1(i,j,k)*(slx(i,j,k)*vx(i,j,k)*CAZxx+slx(i,j,k)*vy(i,j,k)*CAZxy+slx(i,j,k)*vz(i,j,k)*CAZxz &
+                   +2.e0/3.e0*chin1(i,j,k)*(slx(i,j,k)*vx(i,j,k)*CAZxx+slx(i,j,k)*vy(i,j,k)*CAZxy+slx(i,j,k)*vz(i,j,k)*CAZxz &
                                            +sly(i,j,k)*vx(i,j,k)*CAZyx+sly(i,j,k)*vy(i,j,k)*CAZyy+sly(i,j,k)*vz(i,j,k)*CAZyz &
                                            +slz(i,j,k)*vx(i,j,k)*CAZzx+slz(i,j,k)*vy(i,j,k)*CAZzy+slz(i,j,k)*vz(i,j,k)*CAZzz) &
-                   -ONE/3.d0*chin1(i,j,k)*(qulxx(i,j,k)*CAZxx+qulyx(i,j,k)*CAZxy+qulzx(i,j,k)*CAZxz &
+                   -ONE/3.e0*chin1(i,j,k)*(qulxx(i,j,k)*CAZxx+qulyx(i,j,k)*CAZxy+qulzx(i,j,k)*CAZxz &
                                           +qulxy(i,j,k)*CAZyx+qulyy(i,j,k)*CAZyy+qulzy(i,j,k)*CAZyz &
                                           +qulxz(i,j,k)*CAZzx+qulyz(i,j,k)*CAZzy+qulzz(i,j,k)*CAZzz) &
-                   -3.d0/chin1(i,j,k)*(vx(i,j,k)*(gupxx(i,j,k)*chix*Axx(i,j,k)+gupxy(i,j,k)*chix*Axy(i,j,k)+gupxz(i,j,k)*chix*Axz(i,j,k) &
+                   -3.e0/chin1(i,j,k)*(vx(i,j,k)*(gupxx(i,j,k)*chix*Axx(i,j,k)+gupxy(i,j,k)*chix*Axy(i,j,k)+gupxz(i,j,k)*chix*Axz(i,j,k) &
                                            +gupxy(i,j,k)*chiy*Axx(i,j,k)+gupyy(i,j,k)*chiy*Axy(i,j,k)+gupyz(i,j,k)*chiy*Axz(i,j,k) &
                                            +gupxz(i,j,k)*chiz*Axx(i,j,k)+gupyz(i,j,k)*chiz*Axy(i,j,k)+gupzz(i,j,k)*chiz*Axz(i,j,k)) &
                                        +vy(i,j,k)*(gupxx(i,j,k)*chix*Axy(i,j,k)+gupxy(i,j,k)*chix*Ayy(i,j,k)+gupxz(i,j,k)*chix*Ayz(i,j,k) &
@@ -2765,9 +2765,9 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
   TFyy = -chin1(i,j,k)*fyy
   TFyz = -chin1(i,j,k)*fyz
   TFzz = -chin1(i,j,k)*fzz
-  toAss_rhs = toAss_rhs -2.d0/3.d0*chin1(i,j,k)*(fxx*vx(i,j,k)*vx(i,j,k)+fyy*vy(i,j,k)*vy(i,j,k)+fzz*vz(i,j,k)*vz(i,j,k) &
+  toAss_rhs = toAss_rhs -2.e0/3.e0*chin1(i,j,k)*(fxx*vx(i,j,k)*vx(i,j,k)+fyy*vy(i,j,k)*vy(i,j,k)+fzz*vz(i,j,k)*vz(i,j,k) &
                                             +TWO*(fxy*vx(i,j,k)*vy(i,j,k)+fxz*vx(i,j,k)*vz(i,j,k)+fyz*vy(i,j,k)*vz(i,j,k))) &
-              +ONE/3.d0*chin1(i,j,k)*(fxx*qupxx(i,j,k)+fyy*qupyy(i,j,k)+fzz*qupzz(i,j,k) &
+              +ONE/3.e0*chin1(i,j,k)*(fxx*qupxx(i,j,k)+fyy*qupyy(i,j,k)+fzz*qupzz(i,j,k) &
                                  +TWO*(fxy*qupxy(i,j,k)+fxz*qupxz(i,j,k)+fyz*qupyz(i,j,k)))
   toAs1_rhs =   toAs1_rhs -chin1(i,j,k)*(fxx*vx(i,j,k)*ux(i,j,k)+fxy*vy(i,j,k)*ux(i,j,k)+fxz*vz(i,j,k)*ux(i,j,k) &
                                         +fxy*vx(i,j,k)*uy(i,j,k)+fyy*vy(i,j,k)*uy(i,j,k)+fyz*vz(i,j,k)*uy(i,j,k) &
@@ -2831,9 +2831,9 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                        +  gupyz(i,j,k)*(Ayzz-(Gamxzz*Axy(i,j,k)+Gamyzz*Ayy(i,j,k)+Gamzzz*Ayz(i,j,k)))  &
                        +  gupzz(i,j,k)*(Azzz-(Gamxzz*Axz(i,j,k)+Gamyzz*Ayz(i,j,k)+Gamzzz*Azz(i,j,k)))  &
                        -  (Gamxa*Axz(i,j,k)+Gamya*Ayz(i,j,k)+Gamza*Azz(i,j,k)) )*uz(i,j,k)             &                 
-                       -2.d0/3.d0*(Kx*ux(i,j,k)+Ky*uy(i,j,k)+Kz*uz(i,j,k))        &
-                       -ONE/3.d0* (TZx*ux(i,j,k)+TZy*uy(i,j,k)+TZz*uz(i,j,k))     &
-                       -1.5d0/chin1(i,j,k)*                                      &
+                       -2.e0/3.e0*(Kx*ux(i,j,k)+Ky*uy(i,j,k)+Kz*uz(i,j,k))        &
+                       -ONE/3.e0* (TZx*ux(i,j,k)+TZy*uy(i,j,k)+TZz*uz(i,j,k))     &
+                       -1.5e0/chin1(i,j,k)*                                      &
                                 (ux(i,j,k)*(gupxx(i,j,k)*chix*Axx(i,j,k)+gupxy(i,j,k)*chix*Axy(i,j,k)+gupxz(i,j,k)*chix*Axz(i,j,k) &
                                            +gupxy(i,j,k)*chiy*Axx(i,j,k)+gupyy(i,j,k)*chiy*Axy(i,j,k)+gupyz(i,j,k)*chiy*Axz(i,j,k) &
                                            +gupxz(i,j,k)*chiz*Axx(i,j,k)+gupyz(i,j,k)*chiz*Axy(i,j,k)+gupzz(i,j,k)*chiz*Axz(i,j,k)) &
@@ -2843,11 +2843,11 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                                 +uz(i,j,k)*(gupxx(i,j,k)*chix*Axz(i,j,k)+gupxy(i,j,k)*chix*Ayz(i,j,k)+gupxz(i,j,k)*chix*Azz(i,j,k) &
                                            +gupxy(i,j,k)*chiy*Axz(i,j,k)+gupyy(i,j,k)*chiy*Ayz(i,j,k)+gupyz(i,j,k)*chiy*Azz(i,j,k) &
                                            +gupxz(i,j,k)*chiz*Axz(i,j,k)+gupyz(i,j,k)*chiz*Ayz(i,j,k)+gupzz(i,j,k)*chiz*Azz(i,j,k)) ) &
-                       -0.5d0*kappa1*(Gmxcon(i,j,k)*ulx(i,j,k)+Gmycon(i,j,k)*uly(i,j,k)+Gmzcon(i,j,k)*ulz(i,j,k))  &
+                       -0.5e0*kappa1*(Gmxcon(i,j,k)*ulx(i,j,k)+Gmycon(i,j,k)*uly(i,j,k)+Gmzcon(i,j,k)*ulz(i,j,k))  &
                        -(Rxx(i,j,k)*vx(i,j,k)*ux(i,j,k)+Rxy(i,j,k)*vy(i,j,k)*ux(i,j,k)+Rxz(i,j,k)*vz(i,j,k)*ux(i,j,k) &
                         +Rxy(i,j,k)*vx(i,j,k)*uy(i,j,k)+Ryy(i,j,k)*vy(i,j,k)*uy(i,j,k)+Ryz(i,j,k)*vz(i,j,k)*uy(i,j,k) &
                         +Rxz(i,j,k)*vx(i,j,k)*uz(i,j,k)+Ryz(i,j,k)*vy(i,j,k)*uz(i,j,k)+Rzz(i,j,k)*vz(i,j,k)*uz(i,j,k)) &
-                       +0.5d0*chin1(i,j,k)*(ulx(i,j,k)*vx(i,j,k)*CAZxx+ulx(i,j,k)*vy(i,j,k)*CAZxy+ulx(i,j,k)*vz(i,j,k)*CAZxz    &
+                       +0.5e0*chin1(i,j,k)*(ulx(i,j,k)*vx(i,j,k)*CAZxx+ulx(i,j,k)*vy(i,j,k)*CAZxy+ulx(i,j,k)*vz(i,j,k)*CAZxz    &
                                            +uly(i,j,k)*vx(i,j,k)*CAZyx+uly(i,j,k)*vy(i,j,k)*CAZyy+uly(i,j,k)*vz(i,j,k)*CAZyz    &
                                            +ulz(i,j,k)*vx(i,j,k)*CAZzx+ulz(i,j,k)*vy(i,j,k)*CAZzy+ulz(i,j,k)*vz(i,j,k)*CAZzz))
   toAs2_rhs = toAs2_rhs-alpn1(i,j,k)*chin1(i,j,k)*(                              &
@@ -2881,9 +2881,9 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                        +  gupyz(i,j,k)*(Ayzz-(Gamxzz*Axy(i,j,k)+Gamyzz*Ayy(i,j,k)+Gamzzz*Ayz(i,j,k)))  &
                        +  gupzz(i,j,k)*(Azzz-(Gamxzz*Axz(i,j,k)+Gamyzz*Ayz(i,j,k)+Gamzzz*Azz(i,j,k)))  &
                        -  (Gamxa*Axz(i,j,k)+Gamya*Ayz(i,j,k)+Gamza*Azz(i,j,k)) )*wz(i,j,k)             &                 
-                       -2.d0/3.d0*(Kx*wx(i,j,k)+ky*wy(i,j,k)+Kz*wz(i,j,k))        &
-                       -ONE/3.d0* (TZx*wx(i,j,k)+TZy*wy(i,j,k)+TZz*wz(i,j,k))     &
-                       -1.5d0/chin1(i,j,k)*                                      &
+                       -2.e0/3.e0*(Kx*wx(i,j,k)+ky*wy(i,j,k)+Kz*wz(i,j,k))        &
+                       -ONE/3.e0* (TZx*wx(i,j,k)+TZy*wy(i,j,k)+TZz*wz(i,j,k))     &
+                       -1.5e0/chin1(i,j,k)*                                      &
                                 (wx(i,j,k)*(gupxx(i,j,k)*chix*Axx(i,j,k)+gupxy(i,j,k)*chix*Axy(i,j,k)+gupxz(i,j,k)*chix*Axz(i,j,k) &
                                            +gupxy(i,j,k)*chiy*Axx(i,j,k)+gupyy(i,j,k)*chiy*Axy(i,j,k)+gupyz(i,j,k)*chiy*Axz(i,j,k) &
                                            +gupxz(i,j,k)*chiz*Axx(i,j,k)+gupyz(i,j,k)*chiz*Axy(i,j,k)+gupzz(i,j,k)*chiz*Axz(i,j,k)) &
@@ -2893,15 +2893,15 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                                 +wz(i,j,k)*(gupxx(i,j,k)*chix*Axz(i,j,k)+gupxy(i,j,k)*chix*Ayz(i,j,k)+gupxz(i,j,k)*chix*Azz(i,j,k) &
                                            +gupxy(i,j,k)*chiy*Axz(i,j,k)+gupyy(i,j,k)*chiy*Ayz(i,j,k)+gupyz(i,j,k)*chiy*Azz(i,j,k) &
                                            +gupxz(i,j,k)*chiz*Axz(i,j,k)+gupyz(i,j,k)*chiz*Ayz(i,j,k)+gupzz(i,j,k)*chiz*Azz(i,j,k)) ) &
-                       -0.5d0*kappa1*(Gmxcon(i,j,k)*wlx(i,j,k)+Gmycon(i,j,k)*wly(i,j,k)+Gmzcon(i,j,k)*wlz(i,j,k))  &
+                       -0.5e0*kappa1*(Gmxcon(i,j,k)*wlx(i,j,k)+Gmycon(i,j,k)*wly(i,j,k)+Gmzcon(i,j,k)*wlz(i,j,k))  &
                        -(Rxx(i,j,k)*vx(i,j,k)*wx(i,j,k)+Rxy(i,j,k)*vy(i,j,k)*wx(i,j,k)+Rxz(i,j,k)*vz(i,j,k)*wx(i,j,k) &
                         +Rxy(i,j,k)*vx(i,j,k)*wy(i,j,k)+Ryy(i,j,k)*vy(i,j,k)*wy(i,j,k)+Ryz(i,j,k)*vz(i,j,k)*wy(i,j,k) &
                         +Rxz(i,j,k)*vx(i,j,k)*wz(i,j,k)+Ryz(i,j,k)*vy(i,j,k)*wz(i,j,k)+Rzz(i,j,k)*vz(i,j,k)*wz(i,j,k)) &
-                       +0.5d0*chin1(i,j,k)*(wlx(i,j,k)*vx(i,j,k)*CAZxx+wlx(i,j,k)*vy(i,j,k)*CAZxy+wlx(i,j,k)*vz(i,j,k)*CAZxz    &
+                       +0.5e0*chin1(i,j,k)*(wlx(i,j,k)*vx(i,j,k)*CAZxx+wlx(i,j,k)*vy(i,j,k)*CAZxy+wlx(i,j,k)*vz(i,j,k)*CAZxz    &
                                            +wly(i,j,k)*vx(i,j,k)*CAZyx+wly(i,j,k)*vy(i,j,k)*CAZyy+wly(i,j,k)*vz(i,j,k)*CAZyz    &
                                            +wlz(i,j,k)*vx(i,j,k)*CAZzx+wlz(i,j,k)*vy(i,j,k)*CAZzy+wlz(i,j,k)*vz(i,j,k)*CAZzz))
 
-  toGam1_rhs = -alpn1(i,j,k)*dsqrt(tmuST)*((Gamxx*vx(i,j,k)*ulx(i,j,k)+Gamxy*vy(i,j,k)*ulx(i,j,k)+Gamxz*vz(i,j,k)*ulx(i,j,k) &
+  toGam1_rhs = -alpn1(i,j,k)*sqrt(tmuST)*((Gamxx*vx(i,j,k)*ulx(i,j,k)+Gamxy*vy(i,j,k)*ulx(i,j,k)+Gamxz*vz(i,j,k)*ulx(i,j,k) &
                                            +Gamyx*vx(i,j,k)*uly(i,j,k)+Gamyy*vy(i,j,k)*uly(i,j,k)+Gamyz*vz(i,j,k)*uly(i,j,k) &
                                            +Gamzx*vx(i,j,k)*ulz(i,j,k)+Gamzy*vy(i,j,k)*ulz(i,j,k)+Gamzz*vz(i,j,k)*ulz(i,j,k)) &
                                           -(Gamxx*ux(i,j,k)*slx(i,j,k)+Gamxy*uy(i,j,k)*slx(i,j,k)+Gamxz*uz(i,j,k)*slx(i,j,k) &
@@ -2914,7 +2914,7 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                 +(qupxx(i,j,k)*sfzxx+qupxx(i,j,k)*sfzxx+qupxx(i,j,k)*sfzxx                  &
             +TWO*(qupxy(i,j,k)*sfzxy+qupxz(i,j,k)*sfzxz+qupyz(i,j,k)*sfzyz))*ulz(i,j,k)     &
                 )/chin1(i,j,k)                                                              &
-            +4.d0/3.d0/chin1(i,j,k)*(ux(i,j,k)*(vx(i,j,k)*slx(i,j,k)*sfxxx+vx(i,j,k)*sly(i,j,k)*sfyxx+vx(i,j,k)*slz(i,j,k)*sfzxx  &
+            +4.e0/3.e0/chin1(i,j,k)*(ux(i,j,k)*(vx(i,j,k)*slx(i,j,k)*sfxxx+vx(i,j,k)*sly(i,j,k)*sfyxx+vx(i,j,k)*slz(i,j,k)*sfzxx  &
                                                +vy(i,j,k)*slx(i,j,k)*sfxxy+vy(i,j,k)*sly(i,j,k)*sfyxy+vy(i,j,k)*slz(i,j,k)*sfzxy  &
                                                +vz(i,j,k)*slx(i,j,k)*sfxxz+vz(i,j,k)*sly(i,j,k)*sfyxz+vz(i,j,k)*slz(i,j,k)*sfzxz) &
                                     +uy(i,j,k)*(vx(i,j,k)*slx(i,j,k)*sfxxy+vx(i,j,k)*sly(i,j,k)*sfyxy+vx(i,j,k)*slz(i,j,k)*sfzxy  &
@@ -2923,7 +2923,7 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                                     +uz(i,j,k)*(vx(i,j,k)*slx(i,j,k)*sfxxz+vx(i,j,k)*sly(i,j,k)*sfyxz+vx(i,j,k)*slz(i,j,k)*sfzxz  &
                                                +vy(i,j,k)*slx(i,j,k)*sfxyz+vy(i,j,k)*sly(i,j,k)*sfyyz+vy(i,j,k)*slz(i,j,k)*sfzyz  &
                                                +vz(i,j,k)*slx(i,j,k)*sfxzz+vz(i,j,k)*sly(i,j,k)*sfyzz+vz(i,j,k)*slz(i,j,k)*sfzzz)) &
-            +ONE/3.d0/chin1(i,j,k)* (ux(i,j,k)*(qulxx(i,j,k)*sfxxx+qulxy(i,j,k)*sfyxx+qulxz(i,j,k)*sfzxx  &
+            +ONE/3.e0/chin1(i,j,k)* (ux(i,j,k)*(qulxx(i,j,k)*sfxxx+qulxy(i,j,k)*sfyxx+qulxz(i,j,k)*sfzxx  &
                                                +qulyx(i,j,k)*sfxxy+qulyy(i,j,k)*sfyxy+qulyz(i,j,k)*sfzxy  &
                                                +qulzx(i,j,k)*sfxxz+qulzy(i,j,k)*sfyxz+qulzz(i,j,k)*sfzxz) &
                                     +uy(i,j,k)*(qulxx(i,j,k)*sfxxy+qulxy(i,j,k)*sfyxy+qulxz(i,j,k)*sfzxy  &
@@ -2932,13 +2932,13 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                                     +uz(i,j,k)*(qulxx(i,j,k)*sfxxz+qulxy(i,j,k)*sfyxz+qulxz(i,j,k)*sfzxz  &
                                                +qulyx(i,j,k)*sfxyz+qulyy(i,j,k)*sfyyz+qulyz(i,j,k)*sfzyz  &
                                                +qulzx(i,j,k)*sfxzz+qulzy(i,j,k)*sfyzz+qulzz(i,j,k)*sfzzz)) &
-            -2.d0/3.d0*alpn1(i,j,k)/chin1(i,j,k)*(ux(i,j,k)*(TWO*Kx+TZx)+uy(i,j,k)*(TWO*Ky+TZy)+uz(i,j,k)*(TWO*Kz+TZz))  &
+            -2.e0/3.e0*alpn1(i,j,k)/chin1(i,j,k)*(ux(i,j,k)*(TWO*Kx+TZx)+uy(i,j,k)*(TWO*Ky+TZy)+uz(i,j,k)*(TWO*Kz+TZz))  &
             +hu-kappa3*alpn1(i,j,k)*(Gamx(i,j,k)*ulx(i,j,k)+Gamx(i,j,k)*uly(i,j,k)+Gamz(i,j,k)*ulz(i,j,k))               &
             +(betax(i,j,k)*Gamxx+betay(i,j,k)*Gamxy+betaz(i,j,k)*Gamxz)*ulx(i,j,k)                                       &
             +(betax(i,j,k)*Gamyx+betay(i,j,k)*Gamyy+betaz(i,j,k)*Gamyz)*uly(i,j,k)                                       &
             +(betax(i,j,k)*Gamzx+betay(i,j,k)*Gamzy+betaz(i,j,k)*Gamzz)*ulz(i,j,k)
 
-  toGam2_rhs = -alpn1(i,j,k)*dsqrt(tmuST)*((Gamxx*vx(i,j,k)*wlx(i,j,k)+Gamxy*vy(i,j,k)*wlx(i,j,k)+Gamxz*vz(i,j,k)*wlx(i,j,k) &
+  toGam2_rhs = -alpn1(i,j,k)*sqrt(tmuST)*((Gamxx*vx(i,j,k)*wlx(i,j,k)+Gamxy*vy(i,j,k)*wlx(i,j,k)+Gamxz*vz(i,j,k)*wlx(i,j,k) &
                                            +Gamyx*vx(i,j,k)*wly(i,j,k)+Gamyy*vy(i,j,k)*wly(i,j,k)+Gamyz*vz(i,j,k)*wly(i,j,k) &
                                            +Gamzx*vx(i,j,k)*wlz(i,j,k)+Gamzy*vy(i,j,k)*wlz(i,j,k)+Gamzz*vz(i,j,k)*wlz(i,j,k)) &
                                           -(Gamxx*wx(i,j,k)*slx(i,j,k)+Gamxy*wy(i,j,k)*slx(i,j,k)+Gamxz*wz(i,j,k)*slx(i,j,k) &
@@ -2951,7 +2951,7 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                 +(qupxx(i,j,k)*sfzxx+qupxx(i,j,k)*sfzxx+qupxx(i,j,k)*sfzxx                  &
             +TWO*(qupxy(i,j,k)*sfzxy+qupxz(i,j,k)*sfzxz+qupyz(i,j,k)*sfzyz))*wlz(i,j,k)     &
                 )/chin1(i,j,k)                                                              &
-            +4.d0/3.d0/chin1(i,j,k)*(wx(i,j,k)*(vx(i,j,k)*slx(i,j,k)*sfxxx+vx(i,j,k)*sly(i,j,k)*sfyxx+vx(i,j,k)*slz(i,j,k)*sfzxx  &
+            +4.e0/3.e0/chin1(i,j,k)*(wx(i,j,k)*(vx(i,j,k)*slx(i,j,k)*sfxxx+vx(i,j,k)*sly(i,j,k)*sfyxx+vx(i,j,k)*slz(i,j,k)*sfzxx  &
                                                 +vy(i,j,k)*slx(i,j,k)*sfxxy+vy(i,j,k)*sly(i,j,k)*sfyxy+vy(i,j,k)*slz(i,j,k)*sfzxy  &
                                                 +vz(i,j,k)*slx(i,j,k)*sfxxz+vz(i,j,k)*sly(i,j,k)*sfyxz+vz(i,j,k)*slz(i,j,k)*sfzxz) &
                                      +wy(i,j,k)*(vx(i,j,k)*slx(i,j,k)*sfxxy+vx(i,j,k)*sly(i,j,k)*sfyxy+vx(i,j,k)*slz(i,j,k)*sfzxy  &
@@ -2960,7 +2960,7 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                                      +wz(i,j,k)*(vx(i,j,k)*slx(i,j,k)*sfxxz+vx(i,j,k)*sly(i,j,k)*sfyxz+vx(i,j,k)*slz(i,j,k)*sfzxz  &
                                                 +vy(i,j,k)*slx(i,j,k)*sfxyz+vy(i,j,k)*sly(i,j,k)*sfyyz+vy(i,j,k)*slz(i,j,k)*sfzyz  &
                                                 +vz(i,j,k)*slx(i,j,k)*sfxzz+vz(i,j,k)*sly(i,j,k)*sfyzz+vz(i,j,k)*slz(i,j,k)*sfzzz)) &
-            +ONE/3.d0/chin1(i,j,k)* (wx(i,j,k)*(qulxx(i,j,k)*sfxxx+qulxy(i,j,k)*sfyxx+qulxz(i,j,k)*sfzxx  &
+            +ONE/3.e0/chin1(i,j,k)* (wx(i,j,k)*(qulxx(i,j,k)*sfxxx+qulxy(i,j,k)*sfyxx+qulxz(i,j,k)*sfzxx  &
                                                 +qulyx(i,j,k)*sfxxy+qulyy(i,j,k)*sfyxy+qulyz(i,j,k)*sfzxy  &
                                                 +qulzx(i,j,k)*sfxxz+qulzy(i,j,k)*sfyxz+qulzz(i,j,k)*sfzxz) &
                                      +wy(i,j,k)*(qulxx(i,j,k)*sfxxy+qulxy(i,j,k)*sfyxy+qulxz(i,j,k)*sfzxy  &
@@ -2969,7 +2969,7 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
                                      +wz(i,j,k)*(qulxx(i,j,k)*sfxxz+qulxy(i,j,k)*sfyxz+qulxz(i,j,k)*sfzxz  &
                                                 +qulyx(i,j,k)*sfxyz+qulyy(i,j,k)*sfyyz+qulyz(i,j,k)*sfzyz  &
                                                 +qulzx(i,j,k)*sfxzz+qulzy(i,j,k)*sfyzz+qulzz(i,j,k)*sfzzz)) &
-            -2.d0/3.d0*alpn1(i,j,k)/chin1(i,j,k)*(wx(i,j,k)*(TWO*Kx+TZx)+wy(i,j,k)*(TWO*Ky+TZy)+wz(i,j,k)*(TWO*Kz+TZz))  &
+            -2.e0/3.e0*alpn1(i,j,k)/chin1(i,j,k)*(wx(i,j,k)*(TWO*Kx+TZx)+wy(i,j,k)*(TWO*Ky+TZy)+wz(i,j,k)*(TWO*Kz+TZz))  &
             +hw-kappa3*alpn1(i,j,k)*(Gamx(i,j,k)*wlx(i,j,k)+Gamx(i,j,k)*wly(i,j,k)+Gamz(i,j,k)*wlz(i,j,k))               &
             +(betax(i,j,k)*Gamxx+betay(i,j,k)*Gamxy+betaz(i,j,k)*Gamxz)*wlx(i,j,k)                                       &
             +(betax(i,j,k)*Gamyx+betay(i,j,k)*Gamyy+betaz(i,j,k)*Gamyz)*wly(i,j,k)                                       &
@@ -2995,7 +2995,7 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
   gyzy = Ayzy-(Gamxyz*Axy(i,j,k)+Gamyyz*Ayy(i,j,k)+Gamzyz*Ayz(i,j,k)+Gamxyy*Axz(i,j,k)+Gamyyy*Ayz(i,j,k)+Gamzyy*Azz(i,j,k))
   gyzz = Ayzz-(Gamxzz*Axy(i,j,k)+Gamyzz*Ayy(i,j,k)+Gamzzz*Ayz(i,j,k)+Gamxyz*Axz(i,j,k)+Gamyyz*Ayz(i,j,k)+Gamzyz*Azz(i,j,k))
 
-  f = (trK(i,j,k)+TWO*TZ(i,j,k))*TWO/3.d0
+  f = (trK(i,j,k)+TWO*TZ(i,j,k))*TWO/3.e0
   fxx =  (vx(i,j,k)*gxxx + vy(i,j,k)*gxxy + vz(i,j,k)*gxxz &
         -(vx(i,j,k)*gxxx + vy(i,j,k)*gxyx + vz(i,j,k)*gxzx)) &
         +AAxx-f*Axx(i,j,k)
@@ -3055,7 +3055,7 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
   TFyz = TFyz-alpn1(i,j,k)*fyz
   TFzz = TFzz-alpn1(i,j,k)*fzz
 
-  f = 0.5d0*(qupxx(i,j,k)*TFxx+qupyy(i,j,k)*TFyy+qupzz(i,j,k)*TFzz &
+  f = 0.5e0*(qupxx(i,j,k)*TFxx+qupyy(i,j,k)*TFyy+qupzz(i,j,k)*TFzz &
        +TWO*(qupxy(i,j,k)*TFxy+qupxz(i,j,k)*TFxz+qupyz(i,j,k)*TFyz))
 
   toA11_rhs =  ux(i,j,k)*ux(i,j,k)*TFxx+uy(i,j,k)*uy(i,j,k)*TFyy+uz(i,j,k)*uz(i,j,k)*TFzz+ &
@@ -3109,33 +3109,33 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
   Gamx_rhs(i,j,k) = toGams_rhs*vx(i,j,k)+toGam1_rhs*ux(i,j,k)+toGam2_rhs*wx(i,j,k)
   Gamy_rhs(i,j,k) = toGams_rhs*vy(i,j,k)+toGam1_rhs*uy(i,j,k)+toGam2_rhs*wy(i,j,k)
   Gamz_rhs(i,j,k) = toGams_rhs*vz(i,j,k)+toGam1_rhs*uz(i,j,k)+toGam2_rhs*wz(i,j,k)
-  Axx_rhs(i,j,k) = (ulx(i,j,k)*ulx(i,j,k)-0.5d0*qxx(i,j,k))*toA11_rhs+(wlx(i,j,k)*wlx(i,j,k)-0.5d0*qxx(i,j,k))*toA22_rhs+ulx(i,j,k)*wlx(i,j,k)*toA12_rhs &
+  Axx_rhs(i,j,k) = (ulx(i,j,k)*ulx(i,j,k)-0.5e0*qxx(i,j,k))*toA11_rhs+(wlx(i,j,k)*wlx(i,j,k)-0.5e0*qxx(i,j,k))*toA22_rhs+ulx(i,j,k)*wlx(i,j,k)*toA12_rhs &
                   + ulx(i,j,k)*slx(i,j,k)*toAs1_rhs+wlx(i,j,k)*slx(i,j,k)*toAs2_rhs+slx(i,j,k)*slx(i,j,k)*toAss_rhs &
-                  + 0.5d0*qxx(i,j,k)*toAqq_rhs
-  Ayy_rhs(i,j,k) = (uly(i,j,k)*uly(i,j,k)-0.5d0*qyy(i,j,k))*toA11_rhs+(wly(i,j,k)*wly(i,j,k)-0.5d0*qyy(i,j,k))*toA22_rhs+uly(i,j,k)*wly(i,j,k)*toA12_rhs &
+                  + 0.5e0*qxx(i,j,k)*toAqq_rhs
+  Ayy_rhs(i,j,k) = (uly(i,j,k)*uly(i,j,k)-0.5e0*qyy(i,j,k))*toA11_rhs+(wly(i,j,k)*wly(i,j,k)-0.5e0*qyy(i,j,k))*toA22_rhs+uly(i,j,k)*wly(i,j,k)*toA12_rhs &
                   + uly(i,j,k)*sly(i,j,k)*toAs1_rhs+wly(i,j,k)*sly(i,j,k)*toAs2_rhs+sly(i,j,k)*sly(i,j,k)*toAss_rhs &
-                  + 0.5d0*qyy(i,j,k)*toAqq_rhs
-  Azz_rhs(i,j,k) = (ulz(i,j,k)*ulz(i,j,k)-0.5d0*qzz(i,j,k))*toA11_rhs+(wlz(i,j,k)*wlz(i,j,k)-0.5d0*qzz(i,j,k))*toA22_rhs+ulz(i,j,k)*wlz(i,j,k)*toA12_rhs &
+                  + 0.5e0*qyy(i,j,k)*toAqq_rhs
+  Azz_rhs(i,j,k) = (ulz(i,j,k)*ulz(i,j,k)-0.5e0*qzz(i,j,k))*toA11_rhs+(wlz(i,j,k)*wlz(i,j,k)-0.5e0*qzz(i,j,k))*toA22_rhs+ulz(i,j,k)*wlz(i,j,k)*toA12_rhs &
                   + ulz(i,j,k)*slz(i,j,k)*toAs1_rhs+wlz(i,j,k)*slz(i,j,k)*toAs2_rhs+slz(i,j,k)*slz(i,j,k)*toAss_rhs &
-                  + 0.5d0*qzz(i,j,k)*toAqq_rhs
-  Axy_rhs(i,j,k) = (ulx(i,j,k)*uly(i,j,k)-0.5d0*qxy(i,j,k))*toA11_rhs+(wlx(i,j,k)*wly(i,j,k)-0.5d0*qxy(i,j,k))*toA22_rhs+ &
+                  + 0.5e0*qzz(i,j,k)*toAqq_rhs
+  Axy_rhs(i,j,k) = (ulx(i,j,k)*uly(i,j,k)-0.5e0*qxy(i,j,k))*toA11_rhs+(wlx(i,j,k)*wly(i,j,k)-0.5e0*qxy(i,j,k))*toA22_rhs+ &
                    (ulx(i,j,k)*wly(i,j,k)+uly(i,j,k)*wlx(i,j,k))/TWO*toA12_rhs &
                   +(ulx(i,j,k)*sly(i,j,k)+uly(i,j,k)*slx(i,j,k))/TWO*toAs1_rhs &
                   +(wlx(i,j,k)*sly(i,j,k)+wly(i,j,k)*slx(i,j,k))/TWO*toAs2_rhs &
                   +(slx(i,j,k)*sly(i,j,k)+sly(i,j,k)*slx(i,j,k))/TWO*toAss_rhs &
-                  + 0.5d0*qxy(i,j,k)*toAqq_rhs
-  Axz_rhs(i,j,k) = (ulx(i,j,k)*ulz(i,j,k)-0.5d0*qxz(i,j,k))*toA11_rhs+(wlx(i,j,k)*wlz(i,j,k)-0.5d0*qxz(i,j,k))*toA22_rhs+ &
+                  + 0.5e0*qxy(i,j,k)*toAqq_rhs
+  Axz_rhs(i,j,k) = (ulx(i,j,k)*ulz(i,j,k)-0.5e0*qxz(i,j,k))*toA11_rhs+(wlx(i,j,k)*wlz(i,j,k)-0.5e0*qxz(i,j,k))*toA22_rhs+ &
                    (ulx(i,j,k)*wlz(i,j,k)+ulz(i,j,k)*wlx(i,j,k))/TWO*toA12_rhs &
                   +(ulx(i,j,k)*slz(i,j,k)+ulz(i,j,k)*slx(i,j,k))/TWO*toAs1_rhs &
                   +(wlx(i,j,k)*slz(i,j,k)+wlz(i,j,k)*slx(i,j,k))/TWO*toAs2_rhs &
                   +(slx(i,j,k)*slz(i,j,k)+slz(i,j,k)*slx(i,j,k))/TWO*toAss_rhs &
-                  + 0.5d0*qxz(i,j,k)*toAqq_rhs
-  Ayz_rhs(i,j,k) = (uly(i,j,k)*ulz(i,j,k)-0.5d0*qyz(i,j,k))*toA11_rhs+(wlz(i,j,k)*wlz(i,j,k)-0.5d0*qyz(i,j,k))*toA22_rhs+ &
+                  + 0.5e0*qxz(i,j,k)*toAqq_rhs
+  Ayz_rhs(i,j,k) = (uly(i,j,k)*ulz(i,j,k)-0.5e0*qyz(i,j,k))*toA11_rhs+(wlz(i,j,k)*wlz(i,j,k)-0.5e0*qyz(i,j,k))*toA22_rhs+ &
                    (uly(i,j,k)*wlz(i,j,k)+ulz(i,j,k)*wly(i,j,k))/TWO*toA12_rhs &
                   +(uly(i,j,k)*slz(i,j,k)+ulz(i,j,k)*sly(i,j,k))/TWO*toAs1_rhs &
                   +(wly(i,j,k)*slz(i,j,k)+wlz(i,j,k)*sly(i,j,k))/TWO*toAs2_rhs &
                   +(sly(i,j,k)*slz(i,j,k)+slz(i,j,k)*sly(i,j,k))/TWO*toAss_rhs &
-                  + 0.5d0*qyz(i,j,k)*toAqq_rhs
+                  + 0.5e0*qyz(i,j,k)*toAqq_rhs
       enddo
      enddo
     enddo
@@ -3211,20 +3211,20 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
   subroutine repo_extro_ss(ex,x,y,z,f,zmin,zmax,tpp) 
   implicit none
   integer,intent(in ):: ex(1:3)
-  double precision,intent(in),dimension(ex(1))::x
-  double precision,intent(in),dimension(ex(2))::y
-  double precision,intent(in),dimension(ex(3))::z
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: f
-  real*8,  intent(in):: zmin,zmax
+  real,intent(in),dimension(ex(1))::x
+  real,intent(in),dimension(ex(2))::y
+  real,intent(in),dimension(ex(3))::z
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: f
+  real,  intent(in):: zmin,zmax
 ! extraplate type  
 ! 0: Lagange polynomial; 1: D+^n f = 0
   integer,intent(in) :: tpp
 !~~~~~~~~~~~> local variables
   logical :: gont
-  real*8 :: dZ
+  real :: dZ
   integer :: i, j, k
   integer :: layer(1:6,1:6),gp
-  real*8 :: extroplate_lag,extroplate_cg
+  real :: extroplate_lag,extroplate_cg
 
   integer :: NP
 
@@ -3239,7 +3239,7 @@ gupzz(i,j,k)*gupyz(i,j,k)*gzzy*gzzz-2.0*gupzz(i,j,k)*gupzz(i,j,k)*gupzz(i,j,k)*g
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(Z(ex(3))-zmax) < dZ)then
+if(abs(Z(ex(3))-zmax) < dZ)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(3,3) = ex(3) - CPBC_ghost_width
@@ -3306,15 +3306,15 @@ endif
   function extroplate_lag(N,f)  result(gont)             
   implicit none
   integer,intent(in ) :: N
-  real*8,dimension(N),intent(in) :: f
+  real,dimension(N),intent(in) :: f
 
-  real*8 :: gont
+  real :: gont
 
-  real*8,parameter :: THR=3.d0
-  real*8,parameter :: FIV=5.d0,TEN=1.d1,NIN=9.d0
-  real*8,parameter :: SEV=7.d0,TYO=2.1d1,F35=3.5d1
-  real*8,parameter :: F36=3.6d1,F84=8.4d1,F126=1.26d2
-  real*8,parameter :: F11=1.1d1,F55=5.5d1,F165=1.65d2,F330=3.3d2,F462=4.62d2
+  real,parameter :: THR=3.e0
+  real,parameter :: FIV=5.e0,TEN=1.d1,NIN=9.e0
+  real,parameter :: SEV=7.e0,TYO=2.1d1,F35=3.5d1
+  real,parameter :: F36=3.6d1,F84=8.4d1,F126=1.26d2
+  real,parameter :: F11=1.1d1,F55=5.5d1,F165=1.65d2,F330=3.3d2,F462=4.62d2
 
 ! Lagange polynomial
   select case (N)
@@ -3343,10 +3343,10 @@ endif
   subroutine extroplate_lag2(N,f)
   implicit none
   integer,intent(in ) :: N
-  real*8,dimension(N),intent(inout) :: f
+  real,dimension(N),intent(inout) :: f
 
   integer :: NI,i
-  real*8 :: s1,s2
+  real :: s1,s2
 
   NI = N - CPBC_ghost_width
 
@@ -3356,104 +3356,104 @@ endif
     select case (NI)
 ! for 2nd order code
     case (3)
-        f(NI+i) = i**2*f(1)/2+i*f(1)/2-i**2*f(2)-2*i*f(2)+f(3)*i**2/2+3.D0/2.D0*f(3)*i+f(3)
+        f(NI+i) = i**2*f(1)/2+i*f(1)/2-i**2*f(2)-2*i*f(2)+f(3)*i**2/2+3.e0/2.e0*f(3)*i+f(3)
 ! for 2nd order code
     case (5)
-        f(NI+i) = i**4*f(1)/24+i**3*f(1)/4+11.D0/24.D0*i**2*f(1)+i*f(1)/4-i**4*f(2)/6  &
-                 -7.D0/6.D0*i**3*f(2)-7.D0/3.D0*i**2*f(2)-4.D0/3.D0*i*f(2)+f(3)*i**4/4 &
-                 +2*f(3)*i**3+19.D0/4.D0*f(3)*i**2+3*f(3)*i-i**4*f(4)/6                &
-                 -3.D0/2.D0*i**3*f(4)-13.D0/3.D0*i**2*f(4)-4*i*f(4)                    &
-                 +f(5)*i**4/24+5.D0/12.D0*f(5)*i**3+35.D0/24.D0*f(5)*i**2              &
-                 +25.D0/12.D0*f(5)*i+f(5)       
+        f(NI+i) = i**4*f(1)/24+i**3*f(1)/4+11.e0/24.e0*i**2*f(1)+i*f(1)/4-i**4*f(2)/6  &
+                 -7.e0/6.e0*i**3*f(2)-7.e0/3.e0*i**2*f(2)-4.e0/3.e0*i*f(2)+f(3)*i**4/4 &
+                 +2*f(3)*i**3+19.e0/4.e0*f(3)*i**2+3*f(3)*i-i**4*f(4)/6                &
+                 -3.e0/2.e0*i**3*f(4)-13.e0/3.e0*i**2*f(4)-4*i*f(4)                    &
+                 +f(5)*i**4/24+5.e0/12.e0*f(5)*i**3+35.e0/24.e0*f(5)*i**2              &
+                 +25.e0/12.e0*f(5)*i+f(5)       
 ! for 4th order code
     case (7)
-       s1 = 33.D0/4.D0*f(3)*i**2+15.D0/2.D0*f(5)*i+117.D0/8.D0*f(5)*i**2         &
-           -121.D0/36.D0*i**4*f(4)+i**5*f(1)/48-i**6*f(2)/120-20.D0/3.D0*i*f(4)  &
-           +35.D0/144.D0*f(7)*i**4+137.D0/48.D0*f(5)*i**4+107.D0/48.D0*f(3)*i**4 &
-           +203.D0/90.D0*f(7)*i**2-31.D0/3.D0*i**3*f(4)-27.D0/10.D0*i**2*f(2)    &
-           +f(5)*i**6/48+15.D0/4.D0*f(3)*i+17.D0/144.D0*i**4*f(1)-i**5*f(4)/2    &
-           -i**5*f(6)/6-13.D0/6.D0*i**3*f(2)+137.D0/360.D0*i**2*f(1)             &
-           +49.D0/48.D0*f(7)*i**3
-       f(NI+i) = s1-19.D0/24.D0*i**4*f(2)+7.D0/240.D0*f(7)*i**5+f(7)*i**6/720    &
-                +461.D0/48.D0*f(5)*i**3-6*i*f(6)-87.D0/10.D0*i**2*f(6)           &
-                +i**6*f(1)/720-127.D0/9.D0*i**2*f(4)+19.D0/48.D0*f(5)*i**5       &
-                +5.D0/16.D0*i**3*f(1)-i**6*f(6)/120+49.D0/20.D0*f(7)*i           &
-                -29.D0/6.D0*i**3*f(6)-31.D0/24.D0*i**4*f(6)-6.D0/5.D0*i*f(2)     &
-                +i*f(1)/6-2.D0/15.D0*i**5*f(2)-i**6*f(4)/36                      &
-                +307.D0/48.D0*f(3)*i**3+17.D0/48.D0*f(3)*i**5+f(3)*i**6/48+f(7)
+       s1 = 33.e0/4.e0*f(3)*i**2+15.e0/2.e0*f(5)*i+117.e0/8.e0*f(5)*i**2         &
+           -121.e0/36.e0*i**4*f(4)+i**5*f(1)/48-i**6*f(2)/120-20.e0/3.e0*i*f(4)  &
+           +35.e0/144.e0*f(7)*i**4+137.e0/48.e0*f(5)*i**4+107.e0/48.e0*f(3)*i**4 &
+           +203.e0/90.e0*f(7)*i**2-31.e0/3.e0*i**3*f(4)-27.e0/10.e0*i**2*f(2)    &
+           +f(5)*i**6/48+15.e0/4.e0*f(3)*i+17.e0/144.e0*i**4*f(1)-i**5*f(4)/2    &
+           -i**5*f(6)/6-13.e0/6.e0*i**3*f(2)+137.e0/360.e0*i**2*f(1)             &
+           +49.e0/48.e0*f(7)*i**3
+       f(NI+i) = s1-19.e0/24.e0*i**4*f(2)+7.e0/240.e0*f(7)*i**5+f(7)*i**6/720    &
+                +461.e0/48.e0*f(5)*i**3-6*i*f(6)-87.e0/10.e0*i**2*f(6)           &
+                +i**6*f(1)/720-127.e0/9.e0*i**2*f(4)+19.e0/48.e0*f(5)*i**5       &
+                +5.e0/16.e0*i**3*f(1)-i**6*f(6)/120+49.e0/20.e0*f(7)*i           &
+                -29.e0/6.e0*i**3*f(6)-31.e0/24.e0*i**4*f(6)-6.e0/5.e0*i*f(2)     &
+                +i*f(1)/6-2.e0/15.e0*i**5*f(2)-i**6*f(4)/36                      &
+                +307.e0/48.e0*f(3)*i**3+17.e0/48.e0*f(3)*i**5+f(3)*i**6/48+f(7)
 ! for 6th order code
     case (9)
-       s1 = -8*i*f(8)-527.D0/180.D0*i**3*f(2)+2803.D0/480.D0*f(3)*i**4           &
-            -i**8*f(8)/5040+18353.D0/720.D0*f(7)*i**3-391.D0/720.D0*i**6*f(4)    &
-            +1457.D0/36.D0*f(5)*i**3+9.D0/80.D0*f(9)*i**5+23.D0/2880.D0*i**6*f(1) &
-            +17.D0/720.D0*f(7)*i**7-56.D0/3.D0*i*f(6)+761.D0/280.D0*f(9)*i        &
-            -67.D0/45.D0*i**4*f(2)+14*f(7)*i+f(3)*i**7/48-268.D0/15.D0*i**4*f(6)  &
-            -2003.D0/45.D0*i**2*f(6)+13.D0/960.D0*f(9)*i**6-73.D0/720.D0*i**6*f(8) &
-            +f(7)*i**8/1440+363.D0/1120.D0*i**2*f(1)-797.D0/20.D0*i**3*f(6)       &
-            -11.D0/240.D0*i**7*f(6)-329.D0/90.D0*i**4*f(8)+179.D0/36.D0*f(5)*i**5 &
-            +967.D0/5760.D0*i**4*f(1)-103.D0/35.D0*i**2*f(2)-481.D0/35.D0*i**2*f(8) &
-            +179.D0/72.D0*f(7)*i**5-349.D0/36.D0*i**3*f(8)+61.D0/240.D0*f(3)*i**6  &
-            -115.D0/144.D0*i**5*f(8)+f(5)*i**8/576-56.D0/5.D0*i*f(4)               &
-            +187.D0/16.D0*f(3)*i**3-149.D0/240.D0*i**6*f(6)
-       f(NI+i) = s1+i**8*f(1)/40320+2143.D0/180.D0*f(3)*i**2+469.D0/1440.D0*i**3*f(1) &
-               +f(5)*i**7/18+621.D0/20.D0*f(7)*i**2+f(9)+267.D0/160.D0*f(9)*i**3     &
-               +7.D0/144.D0*i**5*f(1)-i**7*f(8)/144+1069.D0/1920.D0*f(9)*i**4        &
-               -141.D0/5.D0*i**2*f(4)-29.D0/5040.D0*i**7*f(2)-i**8*f(4)/720          &
-               +691.D0/16.D0*f(5)*i**2+f(9)*i**7/1120-2581.D0/720.D0*i**5*f(4)       &
-               -i**8*f(2)/5040+10993.D0/576.D0*f(5)*i**4+14.D0/3.D0*f(3)*i           &
-               -i**8*f(6)/720-4891.D0/180.D0*i**3*f(4)+13.D0/8.D0*f(3)*i**5          &
-               +239.D0/720.D0*f(7)*i**6+15289.D0/1440.D0*f(7)*i**4+f(3)*i**8/1440    &
-               -49.D0/720.D0*i**6*f(2)+35.D0/2.D0*f(5)*i-71.D0/16.D0*i**5*f(6)       &
-               +f(9)*i**8/40320+29531.D0/10080.D0*f(9)*i**2+209.D0/288.D0*f(5)*i**6  &
-               -1193.D0/90.D0*i**4*f(4)+i*f(1)/8-61.D0/144.D0*i**5*f(2)+i**7*f(1)/1440 &
-               -31.D0/720.D0*i**7*f(4)-8.D0/7.D0*i*f(2)
+       s1 = -8*i*f(8)-527.e0/180.e0*i**3*f(2)+2803.e0/480.e0*f(3)*i**4           &
+            -i**8*f(8)/5040+18353.e0/720.e0*f(7)*i**3-391.e0/720.e0*i**6*f(4)    &
+            +1457.e0/36.e0*f(5)*i**3+9.e0/80.e0*f(9)*i**5+23.e0/2880.e0*i**6*f(1) &
+            +17.e0/720.e0*f(7)*i**7-56.e0/3.e0*i*f(6)+761.e0/280.e0*f(9)*i        &
+            -67.e0/45.e0*i**4*f(2)+14*f(7)*i+f(3)*i**7/48-268.e0/15.e0*i**4*f(6)  &
+            -2003.e0/45.e0*i**2*f(6)+13.e0/960.e0*f(9)*i**6-73.e0/720.e0*i**6*f(8) &
+            +f(7)*i**8/1440+363.e0/1120.e0*i**2*f(1)-797.e0/20.e0*i**3*f(6)       &
+            -11.e0/240.e0*i**7*f(6)-329.e0/90.e0*i**4*f(8)+179.e0/36.e0*f(5)*i**5 &
+            +967.e0/5760.e0*i**4*f(1)-103.e0/35.e0*i**2*f(2)-481.e0/35.e0*i**2*f(8) &
+            +179.e0/72.e0*f(7)*i**5-349.e0/36.e0*i**3*f(8)+61.e0/240.e0*f(3)*i**6  &
+            -115.e0/144.e0*i**5*f(8)+f(5)*i**8/576-56.e0/5.e0*i*f(4)               &
+            +187.e0/16.e0*f(3)*i**3-149.e0/240.e0*i**6*f(6)
+       f(NI+i) = s1+i**8*f(1)/40320+2143.e0/180.e0*f(3)*i**2+469.e0/1440.e0*i**3*f(1) &
+               +f(5)*i**7/18+621.e0/20.e0*f(7)*i**2+f(9)+267.e0/160.e0*f(9)*i**3     &
+               +7.e0/144.e0*i**5*f(1)-i**7*f(8)/144+1069.e0/1920.e0*f(9)*i**4        &
+               -141.e0/5.e0*i**2*f(4)-29.e0/5040.e0*i**7*f(2)-i**8*f(4)/720          &
+               +691.e0/16.e0*f(5)*i**2+f(9)*i**7/1120-2581.e0/720.e0*i**5*f(4)       &
+               -i**8*f(2)/5040+10993.e0/576.e0*f(5)*i**4+14.e0/3.e0*f(3)*i           &
+               -i**8*f(6)/720-4891.e0/180.e0*i**3*f(4)+13.e0/8.e0*f(3)*i**5          &
+               +239.e0/720.e0*f(7)*i**6+15289.e0/1440.e0*f(7)*i**4+f(3)*i**8/1440    &
+               -49.e0/720.e0*i**6*f(2)+35.e0/2.e0*f(5)*i-71.e0/16.e0*i**5*f(6)       &
+               +f(9)*i**8/40320+29531.e0/10080.e0*f(9)*i**2+209.e0/288.e0*f(5)*i**6  &
+               -1193.e0/90.e0*i**4*f(4)+i*f(1)/8-61.e0/144.e0*i**5*f(2)+i**7*f(1)/1440 &
+               -31.e0/720.e0*i**7*f(4)-8.e0/7.e0*i*f(2)
 ! for 8th order code
     case (11)
-       s2 = -433739.D0/7560.D0*i**4*f(8)+7129.D0/25200.D0*i**2*f(1)         &
-            -6947.D0/8640.D0*i**5*f(2)+3013.D0/172800.D0*i**6*f(1)          &
-            -107.D0/1440.D0*i**8*f(6)-119.D0/4320.D0*i**7*f(2)+i*f(1)/10    &
-            +f(7)*i**10/17280+i**10*f(1)/3628800+59.D0/5040.D0*f(3)*i**8    &
-            -67.D0/1440.D0*i**7*f(10)+105.D0/2.D0*f(7)*i                    &
-            +84095.D0/36288.D0*f(11)*i**3-62549.D0/720.D0*i**4*f(6)         &
-            -263.D0/84.D0*i**2*f(2)-5419.D0/1440.D0*i**6*f(8)               &
-            +11.D0/30240.D0*f(11)*i**8+757.D0/5760.D0*f(3)*i**7             &
-            +39867.D0/2240.D0*f(3)*i**3-i**10*f(8)/30240-8.D0/9.D0*i**7*f(6) &
-            -10*i*f(10)+6961.D0/72.D0*f(5)*i**2-i**10*f(10)/362880          &
-            +i**9*f(1)/80640+728587.D0/8640.D0*f(7)*i**4-41.D0/1260.D0*i**8*f(4)
-      s1 = s2-6709.D0/17280.D0*i**6*f(10)+47.D0/80640.D0*f(3)*i**9          &
-          +49.D0/17280.D0*f(5)*i**9-1253.D0/480.D0*i**6*f(4)                &
-          +6751.D0/48.D0*f(7)*i**2+10427.D0/11520.D0*f(3)*i**6-10.D0/9.D0*i*f(2) &
-          -23.D0/181440.D0*i**9*f(2)-i**9*f(10)/6720+45449.D0/11520.D0*f(3)*i**5 &
-          +2281.D0/2880.D0*f(7)*i**7-252.D0/5.D0*i*f(6)+f(9)*i**10/80640         &
-          +29.D0/120960.D0*i**8*f(1)-6541.D0/63.D0*i**2*f(8)                     &
-          +461789.D0/4320.D0*f(5)*i**3-161353.D0/45360.D0*i**3*f(2)              &
-          +435893.D0/40320.D0*f(3)*i**4-97.D0/2520.D0*i**8*f(8)                  &
-          +1123.D0/5760.D0*f(9)*i**7-i**10*f(4)/30240-1003.D0/21.D0*i**2*f(4)    &
-          -4861.D0/252.D0*i**2*f(10)-40*i*f(8)-i**9*f(6)/288-i**10*f(6)/14400    &
-          -13.D0/7560.D0*i**9*f(8)+1303.D0/4032.D0*i**3*f(1)
-      s2 = s1-151.D0/60480.D0*i**8*f(2)+19.D0/256.D0*i**5*f(1)                   &
-          +71689.D0/480.D0*f(7)*i**3-6877.D0/50.D0*i**2*f(6)+34343.D0/5760.D0*f(7)*i**6 &
-          -211.D0/60480.D0*i**8*f(10)+129067.D0/5760.D0*f(5)*i**5+35*f(5)*i     &
-          -8321.D0/720.D0*i**5*f(4)+i**7*f(1)/384-1197.D0/8.D0*i**3*f(6)        &
-          +3533.D0/224.D0*f(3)*i**2+18047.D0/11520.D0*f(9)*i**6                 &
-          +163313.D0/5760.D0*f(7)*i**5+f(5)*i**10/17280+f(11)*i**10/3628800     &
-          +11.D0/725760.D0*f(11)*i**9-120.D0/7.D0*i*f(4)-i**9*f(4)/630          &
-          +177133.D0/50400.D0*f(11)*i**2-93773.D0/14400.D0*i**6*f(6)            &
-          +121.D0/24192.D0*f(11)*i**7+28603.D0/5760.D0*f(5)*i**6                &
-          -197741.D0/90720.D0*i**4*f(2)+f(3)*i**10/80640+7381.D0/2520.D0*f(11)*i-3229.D0/17280.D0*i**6*f(2)
-     f(NI+i) = s2+17.D0/5760.D0*f(7)*i**9-22439.D0/420.D0*i**3*f(4)             &
-              -1877.D0/5040.D0*i**7*f(4)-i**10*f(2)/362880-43319.D0/1440.D0*i**5*f(6) &
-              +31.D0/480.D0*f(7)*i**8+1999.D0/2880.D0*f(5)*i**7+45.D0/8.D0*f(3)*i     &
-              +19.D0/320.D0*f(5)*i**8-349.D0/720.D0*i**7*f(8)                         &
-              +273431.D0/4320.D0*f(5)*i**4-242639.D0/7560.D0*i**4*f(4)                &
-              +4523.D0/22680.D0*i**4*f(1)+607.D0/40320.D0*f(9)*i**8                   &
-              +92771.D0/11520.D0*f(9)*i**5+264767.D0/10080.D0*f(9)*i**4               &
-              +115923.D0/2240.D0*f(9)*i**3+6121.D0/112.D0*f(9)*i**2+45.D0/2.D0*f(9)*i &
-              +53.D0/80640.D0*f(9)*i**9-6041.D0/2880.D0*i**5*f(10)                    &
-              -663941.D0/90720.D0*i**4*f(10)-79913.D0/5040.D0*i**3*f(10)              &
-              +7513.D0/172800.D0*f(11)*i**6+8591.D0/34560.D0*f(11)*i**5               &
-              +341693.D0/362880.D0*f(11)*i**4-13349.D0/720.D0*i**5*f(8)               &
-              -400579.D0/3780.D0*i**3*f(8)+f(11)
+       s2 = -433739.e0/7560.e0*i**4*f(8)+7129.e0/25200.e0*i**2*f(1)         &
+            -6947.e0/8640.e0*i**5*f(2)+3013.e0/172800.e0*i**6*f(1)          &
+            -107.e0/1440.e0*i**8*f(6)-119.e0/4320.e0*i**7*f(2)+i*f(1)/10    &
+            +f(7)*i**10/17280+i**10*f(1)/3628800+59.e0/5040.e0*f(3)*i**8    &
+            -67.e0/1440.e0*i**7*f(10)+105.e0/2.e0*f(7)*i                    &
+            +84095.e0/36288.e0*f(11)*i**3-62549.e0/720.e0*i**4*f(6)         &
+            -263.e0/84.e0*i**2*f(2)-5419.e0/1440.e0*i**6*f(8)               &
+            +11.e0/30240.e0*f(11)*i**8+757.e0/5760.e0*f(3)*i**7             &
+            +39867.e0/2240.e0*f(3)*i**3-i**10*f(8)/30240-8.e0/9.e0*i**7*f(6) &
+            -10*i*f(10)+6961.e0/72.e0*f(5)*i**2-i**10*f(10)/362880          &
+            +i**9*f(1)/80640+728587.e0/8640.e0*f(7)*i**4-41.e0/1260.e0*i**8*f(4)
+      s1 = s2-6709.e0/17280.e0*i**6*f(10)+47.e0/80640.e0*f(3)*i**9          &
+          +49.e0/17280.e0*f(5)*i**9-1253.e0/480.e0*i**6*f(4)                &
+          +6751.e0/48.e0*f(7)*i**2+10427.e0/11520.e0*f(3)*i**6-10.e0/9.e0*i*f(2) &
+          -23.e0/181440.e0*i**9*f(2)-i**9*f(10)/6720+45449.e0/11520.e0*f(3)*i**5 &
+          +2281.e0/2880.e0*f(7)*i**7-252.e0/5.e0*i*f(6)+f(9)*i**10/80640         &
+          +29.e0/120960.e0*i**8*f(1)-6541.e0/63.e0*i**2*f(8)                     &
+          +461789.e0/4320.e0*f(5)*i**3-161353.e0/45360.e0*i**3*f(2)              &
+          +435893.e0/40320.e0*f(3)*i**4-97.e0/2520.e0*i**8*f(8)                  &
+          +1123.e0/5760.e0*f(9)*i**7-i**10*f(4)/30240-1003.e0/21.e0*i**2*f(4)    &
+          -4861.e0/252.e0*i**2*f(10)-40*i*f(8)-i**9*f(6)/288-i**10*f(6)/14400    &
+          -13.e0/7560.e0*i**9*f(8)+1303.e0/4032.e0*i**3*f(1)
+      s2 = s1-151.e0/60480.e0*i**8*f(2)+19.e0/256.e0*i**5*f(1)                   &
+          +71689.e0/480.e0*f(7)*i**3-6877.e0/50.e0*i**2*f(6)+34343.e0/5760.e0*f(7)*i**6 &
+          -211.e0/60480.e0*i**8*f(10)+129067.e0/5760.e0*f(5)*i**5+35*f(5)*i     &
+          -8321.e0/720.e0*i**5*f(4)+i**7*f(1)/384-1197.e0/8.e0*i**3*f(6)        &
+          +3533.e0/224.e0*f(3)*i**2+18047.e0/11520.e0*f(9)*i**6                 &
+          +163313.e0/5760.e0*f(7)*i**5+f(5)*i**10/17280+f(11)*i**10/3628800     &
+          +11.e0/725760.e0*f(11)*i**9-120.e0/7.e0*i*f(4)-i**9*f(4)/630          &
+          +177133.e0/50400.e0*f(11)*i**2-93773.e0/14400.e0*i**6*f(6)            &
+          +121.e0/24192.e0*f(11)*i**7+28603.e0/5760.e0*f(5)*i**6                &
+          -197741.e0/90720.e0*i**4*f(2)+f(3)*i**10/80640+7381.e0/2520.e0*f(11)*i-3229.e0/17280.e0*i**6*f(2)
+     f(NI+i) = s2+17.e0/5760.e0*f(7)*i**9-22439.e0/420.e0*i**3*f(4)             &
+              -1877.e0/5040.e0*i**7*f(4)-i**10*f(2)/362880-43319.e0/1440.e0*i**5*f(6) &
+              +31.e0/480.e0*f(7)*i**8+1999.e0/2880.e0*f(5)*i**7+45.e0/8.e0*f(3)*i     &
+              +19.e0/320.e0*f(5)*i**8-349.e0/720.e0*i**7*f(8)                         &
+              +273431.e0/4320.e0*f(5)*i**4-242639.e0/7560.e0*i**4*f(4)                &
+              +4523.e0/22680.e0*i**4*f(1)+607.e0/40320.e0*f(9)*i**8                   &
+              +92771.e0/11520.e0*f(9)*i**5+264767.e0/10080.e0*f(9)*i**4               &
+              +115923.e0/2240.e0*f(9)*i**3+6121.e0/112.e0*f(9)*i**2+45.e0/2.e0*f(9)*i &
+              +53.e0/80640.e0*f(9)*i**9-6041.e0/2880.e0*i**5*f(10)                    &
+              -663941.e0/90720.e0*i**4*f(10)-79913.e0/5040.e0*i**3*f(10)              &
+              +7513.e0/172800.e0*f(11)*i**6+8591.e0/34560.e0*f(11)*i**5               &
+              +341693.e0/362880.e0*f(11)*i**4-13349.e0/720.e0*i**5*f(8)               &
+              -400579.e0/3780.e0*i**3*f(8)+f(11)
 
     end select
 
@@ -3466,25 +3466,25 @@ endif
   function extroplate_cg(N,f)  result(gont)             
   implicit none
   integer,intent(in ) :: N
-  real*8,dimension(N),intent(in) :: f
+  real,dimension(N),intent(in) :: f
 
-  real*8 :: gont
+  real :: gont
 
 ! Eq.(16) of CQG 23 S343 (2006)
   select case (N)
 ! for 2nd order code
   case (2)
-     gont = 2.d0*f(2)-f(1)
+     gont = 2.e0*f(2)-f(1)
 ! for 4th order code
   case (4)
-     gont = 4.d0*f(4)-6.d0*f(3)+4.d0*f(2)-f(1)
+     gont = 4.e0*f(4)-6.e0*f(3)+4.e0*f(2)-f(1)
 ! for 6th order code
   case (6)
 ! Eq.(C7) of PRD 83, 024025          
-     gont = 6.d0*f(6)-1.5d1*f(5)+2.d1*f(4)-1.5d1*f(3)+6.d0*f(2)-f(1)
+     gont = 6.e0*f(6)-1.5d1*f(5)+2.d1*f(4)-1.5d1*f(3)+6.e0*f(2)-f(1)
 ! for 8th order code
   case (8)
-     gont = 8.d0*f(8)-2.8d1*f(7)+5.6d1*f(6)-7.d1*f(5)+5.6d1*f(4)-2.8d1*f(3)+8.d0*f(2)-f(1)
+     gont = 8.e0*f(8)-2.8d1*f(7)+5.6d1*f(6)-7.d1*f(5)+5.6d1*f(4)-2.8d1*f(3)+8.e0*f(2)-f(1)
   end select
 
   return
@@ -3505,17 +3505,17 @@ endif
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ex(1:3)
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: TZ,chi,dxx,dyy,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: trK
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gxy,gxz,gyz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gmx,Gmy,Gmz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap, betax, betay, betaz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) :: dtSfx,  dtSfy,  dtSfz
-  real*8,  intent(in):: zmin,zmax
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: TZ,chi,dxx,dyy,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: trK
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: gxy,gxz,gyz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Gmx,Gmy,Gmz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: Lap, betax, betay, betaz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) :: dtSfx,  dtSfy,  dtSfz
+  real,  intent(in):: zmin,zmax
 
 #define tptype 1
 #if (tptype == 0)
@@ -3657,37 +3657,37 @@ endif
  
 !~~~~~~> Input parameters:
   integer, intent(in):: ex(1:3),Symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,Axx,Axy,Axz,Ayy,Ayz,Azz,rACss
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::rACqq
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,Axx,Axy,Axz,Ayy,Ayz,Azz,rACss
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::rACqq
 !~~~~~~> Other variables:
-  real*8 :: chin1,alpha,gxx,gyy,gzz
-  real*8 :: sfxx,sfxy,sfxz,sfyx,sfyy,sfyz,sfzx,sfzy,sfzz
-  real*8 :: gxxx,gxxy,gxxz
-  real*8 :: gxyx,gxyy,gxyz
-  real*8 :: gxzx,gxzy,gxzz
-  real*8 :: gyyx,gyyy,gyyz
-  real*8 :: gyzx,gyzy,gyzz
-  real*8 :: gzzx,gzzy,gzzz
+  real :: chin1,alpha,gxx,gyy,gzz
+  real :: sfxx,sfxy,sfxz,sfyx,sfyy,sfyz,sfzx,sfzy,sfzz
+  real :: gxxx,gxxy,gxxz
+  real :: gxyx,gxyy,gxyz
+  real :: gxzx,gxzy,gxzz
+  real :: gyyx,gyyy,gyyz
+  real :: gyzx,gyzy,gyzz
+  real :: gzzx,gzzy,gzzz
   logical :: gont
   integer :: i, j, k
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: kmin,kmax
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0
-  real*8 :: dR
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0
+  real :: dR
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
 
   dR = R(2)-R(1)
   
@@ -3698,7 +3698,7 @@ endif
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(R(ex(3))-zmax) < dR)then
+if(abs(R(ex(3))-zmax) < dR)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(4,3) = ex(1)
@@ -3717,11 +3717,11 @@ endif
     do k = layer(3,gp), layer(6,gp)
      do j = layer(2,gp), layer(5,gp)
       do i = layer(1,gp), layer(4,gp)
-         alpha = Lap(i,j,k)+1.d0
-         chin1 = chi(i,j,k)+1.d0
-         gxx = dxx(i,j,k)+1.d0
-         gyy = dyy(i,j,k)+1.d0
-         gzz = dzz(i,j,k)+1.d0
+         alpha = Lap(i,j,k)+1.e0
+         chin1 = chi(i,j,k)+1.e0
+         gxx = dxx(i,j,k)+1.e0
+         gyy = dyy(i,j,k)+1.e0
+         gzz = dzz(i,j,k)+1.e0
          call point_fderivs_shc(ex,Sfx,sfxx,sfxy,sfxz,crho,sigma,R,ANTI,SYM,SYM,Symmetry,0,sst, &
                                 drhodx, drhody, drhodz,                                  &
                                 dsigmadx,dsigmady,dsigmadz,                              &
@@ -3790,31 +3790,31 @@ endif
  
 !~~~~~~> Input parameters:
   integer, intent(in):: ex(1:3),Symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK,dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,TZ
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,kappa1,kappa2
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::rtrK
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,trK,dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,TZ
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,kappa1,kappa2
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::rtrK
 !~~~~~~> Other variables:
-  real*8 :: chin1,alpha,gxx,gyy,gzz
-  real*8 :: Kx,Ky,Kz,TZx,TZy,TZz
+  real :: chin1,alpha,gxx,gyy,gzz
+  real :: Kx,Ky,Kz,TZx,TZy,TZz
   logical :: gont
   integer :: i, j, k
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: kmin,kmax
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0
-  real*8 :: dR
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0
+  real :: dR
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
 
   dR = R(2)-R(1)
   
@@ -3825,7 +3825,7 @@ endif
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(R(ex(3))-zmax) < dR)then
+if(abs(R(ex(3))-zmax) < dR)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(4,3) = ex(1)
@@ -3844,11 +3844,11 @@ endif
     do k = layer(3,gp), layer(6,gp)
      do j = layer(2,gp), layer(5,gp)
       do i = layer(1,gp), layer(4,gp)
-         alpha = Lap(i,j,k)+1.d0
-         chin1 = chi(i,j,k)+1.d0
-         gxx = dxx(i,j,k)+1.d0
-         gyy = dyy(i,j,k)+1.d0
-         gzz = dzz(i,j,k)+1.d0
+         alpha = Lap(i,j,k)+1.e0
+         chin1 = chi(i,j,k)+1.e0
+         gxx = dxx(i,j,k)+1.e0
+         gyy = dyy(i,j,k)+1.e0
+         gzz = dzz(i,j,k)+1.e0
          call point_fderivs_shc(ex,trK,Kx,Ky,Kz,crho,sigma,R,SYM,SYM,SYM,Symmetry,0,sst, &
                                 drhodx, drhody, drhodz,                                  &
                                 dsigmadx,dsigmady,dsigmadz,                              &
@@ -3885,31 +3885,31 @@ endif
  
 !~~~~~~> Input parameters:
   integer, intent(in):: ex(1:3),Symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,TZ
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,kappa1,kappa2
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::rTheta
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: chi,dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,TZ
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,kappa1,kappa2
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::rTheta
 !~~~~~~> Other variables:
-  real*8 :: alpha,chin1,gxx,gyy,gzz
-  real*8 :: TZx,TZy,TZz
+  real :: alpha,chin1,gxx,gyy,gzz
+  real :: TZx,TZy,TZz
   logical :: gont
   integer :: i, j, k
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: kmin,kmax
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0
-  real*8 :: dR
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0
+  real :: dR
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
 
   dR = R(2)-R(1)
   
@@ -3920,7 +3920,7 @@ endif
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(R(ex(3))-zmax) < dR)then
+if(abs(R(ex(3))-zmax) < dR)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(4,3) = ex(1)
@@ -3939,11 +3939,11 @@ endif
     do k = layer(3,gp), layer(6,gp)
      do j = layer(2,gp), layer(5,gp)
       do i = layer(1,gp), layer(4,gp)
-         alpha = Lap(i,j,k)+1.d0
-         chin1 = chi(i,j,k)+1.d0
-         gxx = dxx(i,j,k)+1.d0
-         gyy = dyy(i,j,k)+1.d0
-         gzz = dzz(i,j,k)+1.d0
+         alpha = Lap(i,j,k)+1.e0
+         chin1 = chi(i,j,k)+1.e0
+         gxx = dxx(i,j,k)+1.e0
+         gyy = dyy(i,j,k)+1.e0
+         gzz = dzz(i,j,k)+1.e0
          call point_fderivs_shc(ex,TZ,TZx,TZy,TZz,crho,sigma,R,SYM,SYM,SYM,Symmetry,0,sst, &
                                 drhodx, drhody, drhodz,                                  &
                                 dsigmadx,dsigmady,dsigmadz,                              &
@@ -3976,43 +3976,43 @@ endif
  
 !~~~~~~> Input parameters:
   integer, intent(in):: ex(1:3),Symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK,chi,dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,TZ,Gamx,Gamy,Gamz
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,eta
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::rGamAx,rGamAy,rGamAz,rGams
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK,chi,dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,TZ,Gamx,Gamy,Gamz
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,eta
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::rGamAx,rGamAy,rGamAz,rGams
 !~~~~~~> Other variables:
-  real*8 :: alpha,chin1,gxx,gyy,gzz
-  real*8 :: sfxx,sfyx,sfzx
-  real*8 :: sfxy,sfyy,sfzy
-  real*8 :: sfxz,sfyz,sfzz
-  real*8 :: sfxxx,sfyxx,sfzxx
-  real*8 :: sfxxy,sfyxy,sfzxy
-  real*8 :: sfxxz,sfyxz,sfzxz
-  real*8 :: sfxyy,sfyyy,sfzyy
-  real*8 :: sfxyz,sfyyz,sfzyz
-  real*8 :: sfxzz,sfyzz,sfzzz
-  real*8 :: Gamxx,Gamyx,Gamzx
-  real*8 :: Gamxy,Gamyy,Gamzy
-  real*8 :: Gamxz,Gamyz,Gamzz
-  real*8 :: Kx,Ky,Kz,TZx,TZy,TZz
+  real :: alpha,chin1,gxx,gyy,gzz
+  real :: sfxx,sfyx,sfzx
+  real :: sfxy,sfyy,sfzy
+  real :: sfxz,sfyz,sfzz
+  real :: sfxxx,sfyxx,sfzxx
+  real :: sfxxy,sfyxy,sfzxy
+  real :: sfxxz,sfyxz,sfzxz
+  real :: sfxyy,sfyyy,sfzyy
+  real :: sfxyz,sfyyz,sfzyz
+  real :: sfxzz,sfyzz,sfzzz
+  real :: Gamxx,Gamyx,Gamzx
+  real :: Gamxy,Gamyy,Gamzy
+  real :: Gamxz,Gamyz,Gamzz
+  real :: Kx,Ky,Kz,TZx,TZy,TZz
   logical :: gont
   integer :: i, j, k
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: kmin,kmax
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0
-  real*8 :: dR
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0
+  real :: dR
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
 
   dR = R(2)-R(1)
   
@@ -4023,7 +4023,7 @@ endif
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(R(ex(3))-zmax) < dR)then
+if(abs(R(ex(3))-zmax) < dR)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(4,3) = ex(1)
@@ -4042,11 +4042,11 @@ endif
     do k = layer(3,gp), layer(6,gp)
      do j = layer(2,gp), layer(5,gp)
       do i = layer(1,gp), layer(4,gp)
-         alpha = Lap(i,j,k)+1.d0
-         chin1 = chi(i,j,k)+1.d0
-         gxx = dxx(i,j,k)+1.d0
-         gyy = dyy(i,j,k)+1.d0
-         gzz = dzz(i,j,k)+1.d0
+         alpha = Lap(i,j,k)+1.e0
+         chin1 = chi(i,j,k)+1.e0
+         gxx = dxx(i,j,k)+1.e0
+         gyy = dyy(i,j,k)+1.e0
+         gzz = dzz(i,j,k)+1.e0
          call point_fderivs_shc(ex,trK,Kx,Ky,Kz,crho,sigma,R,SYM,SYM,SYM,Symmetry,0,sst, &
                                 drhodx, drhody, drhodz,                                  &
                                 dsigmadx,dsigmady,dsigmadz,                              &
@@ -4144,65 +4144,65 @@ endif
  
 !~~~~~~> Input parameters:
   integer, intent(in):: ex(1:3),Symmetry,sst
-  double precision,intent(in),dimension(ex(1))::crho
-  double precision,intent(in),dimension(ex(2))::sigma
-  double precision,intent(in),dimension(ex(3))::R
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK,chi,dxx,gxy,gxz,dyy,gyz,dzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,TZ,Gamx,Gamy,Gamz,Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,kappa1
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::rACABTFxx,rACABTFxy,rACABTFxz,rACABTFyy,rACABTFyz,rACABTFzz
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout)::rACsAx,rACsAy,rACsAz,rACss
+  real,intent(in),dimension(ex(1))::crho
+  real,intent(in),dimension(ex(2))::sigma
+  real,intent(in),dimension(ex(3))::R
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: trK,chi,dxx,gxy,gxz,dyy,gyz,dzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ) :: Lap,Sfx,Sfy,Sfz,TZ,Gamx,Gamy,Gamz,Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  intent(in):: xmin,ymin,zmin,xmax,ymax,zmax,kappa1
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::rACABTFxx,rACABTFxy,rACABTFxz,rACABTFyy,rACABTFyz,rACABTFzz
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout)::rACsAx,rACsAy,rACsAz,rACss
 !~~~~~~> Other variables:
-  real*8 :: alpha,chin1,gxx,gyy,gzz
-  real*8 :: sfxx,sfyx,sfzx
-  real*8 :: sfxy,sfyy,sfzy
-  real*8 :: sfxz,sfyz,sfzz
-  real*8 :: sfxxx,sfyxx,sfzxx
-  real*8 :: sfxxy,sfyxy,sfzxy
-  real*8 :: sfxxz,sfyxz,sfzxz
-  real*8 :: sfxyy,sfyyy,sfzyy
-  real*8 :: sfxyz,sfyyz,sfzyz
-  real*8 :: sfxzz,sfyzz,sfzzz
-  real*8 :: Gamxx,Gamyx,Gamzx
-  real*8 :: Gamxy,Gamyy,Gamzy
-  real*8 :: Gamxz,Gamyz,Gamzz
-  real*8 :: Kx,Ky,Kz,TZx,TZy,TZz
-  real*8 :: Lapx,Lapy,Lapz,Lapxx,Lapxy,Lapxz,Lapyy,Lapyz,Lapzz
-  real*8 :: chix,chiy,chiz
-  real*8 :: chixx,chixy,chixz,chiyy,chiyz,chizz
-  real*8 :: Axxx,Axxy,Axxz
-  real*8 :: Axyx,Axyy,Axyz
-  real*8 :: Axzx,Axzy,Axzz
-  real*8 :: Ayyx,Ayyy,Ayyz
-  real*8 :: Ayzx,Ayzy,Ayzz
-  real*8 :: Azzx,Azzy,Azzz
-  real*8 :: gxxx,gxxy,gxxz
-  real*8 :: gxyx,gxyy,gxyz
-  real*8 :: gxzx,gxzy,gxzz
-  real*8 :: gyyx,gyyy,gyyz
-  real*8 :: gyzx,gyzy,gyzz
-  real*8 :: gzzx,gzzy,gzzz
-  real*8 :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
-  real*8 :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
-  real*8 :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
-  real*8 :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
-  real*8 :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
-  real*8 :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
+  real :: alpha,chin1,gxx,gyy,gzz
+  real :: sfxx,sfyx,sfzx
+  real :: sfxy,sfyy,sfzy
+  real :: sfxz,sfyz,sfzz
+  real :: sfxxx,sfyxx,sfzxx
+  real :: sfxxy,sfyxy,sfzxy
+  real :: sfxxz,sfyxz,sfzxz
+  real :: sfxyy,sfyyy,sfzyy
+  real :: sfxyz,sfyyz,sfzyz
+  real :: sfxzz,sfyzz,sfzzz
+  real :: Gamxx,Gamyx,Gamzx
+  real :: Gamxy,Gamyy,Gamzy
+  real :: Gamxz,Gamyz,Gamzz
+  real :: Kx,Ky,Kz,TZx,TZy,TZz
+  real :: Lapx,Lapy,Lapz,Lapxx,Lapxy,Lapxz,Lapyy,Lapyz,Lapzz
+  real :: chix,chiy,chiz
+  real :: chixx,chixy,chixz,chiyy,chiyz,chizz
+  real :: Axxx,Axxy,Axxz
+  real :: Axyx,Axyy,Axyz
+  real :: Axzx,Axzy,Axzz
+  real :: Ayyx,Ayyy,Ayyz
+  real :: Ayzx,Ayzy,Ayzz
+  real :: Azzx,Azzy,Azzz
+  real :: gxxx,gxxy,gxxz
+  real :: gxyx,gxyy,gxyz
+  real :: gxzx,gxzy,gxzz
+  real :: gyyx,gyyy,gyyz
+  real :: gyzx,gyzy,gyzz
+  real :: gzzx,gzzy,gzzz
+  real :: gxxxx,gxxxy,gxxxz,gxxyy,gxxyz,gxxzz
+  real :: gxyxx,gxyxy,gxyxz,gxyyy,gxyyz,gxyzz
+  real :: gxzxx,gxzxy,gxzxz,gxzyy,gxzyz,gxzzz
+  real :: gyyxx,gyyxy,gyyxz,gyyyy,gyyyz,gyyzz
+  real :: gyzxx,gyzxy,gyzxz,gyzyy,gyzyz,gyzzz
+  real :: gzzxx,gzzxy,gzzxz,gzzyy,gzzyz,gzzzz
   logical :: gont
   integer :: i, j, k
   integer :: layer(1:6,1:6),gp
 ! index of layer, first one: i,j,k; second one: front back etc. boundary
   integer :: kmin,kmax
-  real*8, parameter :: ZEO = 0.d0, ONE = 1.d0, TWO=2.d0
-  real*8 :: dR
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
+  real, parameter :: ZEO = 0.e0, ONE = 1.e0, TWO=2.e0
+  real :: dR
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
 
   dR = R(2)-R(1)
   
@@ -4213,7 +4213,7 @@ endif
 layer(1:3,:) = 1
 layer(4:6,:) =-1
  
-if(dabs(R(ex(3))-zmax) < dR)then
+if(abs(R(ex(3))-zmax) < dR)then
   layer(1,3) = 1
   layer(2,3) = 1
   layer(4,3) = ex(1)
@@ -4232,11 +4232,11 @@ endif
     do k = layer(3,gp), layer(6,gp)
      do j = layer(2,gp), layer(5,gp)
       do i = layer(1,gp), layer(4,gp)
-         alpha = Lap(i,j,k)+1.d0
-         chin1 = chi(i,j,k)+1.d0
-         gxx = dxx(i,j,k)+1.d0
-         gyy = dyy(i,j,k)+1.d0
-         gzz = dzz(i,j,k)+1.d0
+         alpha = Lap(i,j,k)+1.e0
+         chin1 = chi(i,j,k)+1.e0
+         gxx = dxx(i,j,k)+1.e0
+         gyy = dyy(i,j,k)+1.e0
+         gzz = dzz(i,j,k)+1.e0
          call point_fderivs_shc(ex,trK,Kx,Ky,Kz,crho,sigma,R,SYM,SYM,SYM,Symmetry,0,sst, &
                                 drhodx, drhody, drhodz,                                  &
                                 dsigmadx,dsigmady,dsigmadz,                              &

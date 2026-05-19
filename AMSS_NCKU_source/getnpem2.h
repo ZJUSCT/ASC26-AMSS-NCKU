@@ -29,88 +29,88 @@
 
 extern "C"
 {
-        void f_getnpem2(int *, double *, double *, double *,
-                        double *, double *, double *, double *, double *, double *, double *,
-                        double *, double *, double *, double *, double *, double *,
-                        double *, double *, int &);
+        void f_getnpem2(int *, float *, float *, float *,
+                        float *, float *, float *, float *, float *, float *, float *,
+                        float *, float *, float *, float *, float *, float *,
+                        float *, float *, int &);
 }
 
 extern "C"
 {
-        void f_getnpem2_point(double &, double &, double &,
-                              double &, double &, double &, double &, double &, double &, double &,
-                              double &, double &, double &, double &, double &, double &,
-                              double &, double &);
+        void f_getnpem2_point(float &, float &, float &,
+                              float &, float &, float &, float &, float &, float &, float &,
+                              float &, float &, float &, float &, float &, float &,
+                              float &, float &);
 }
 
 extern "C"
 {
-        void f_getnpem2_ss(int *, double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, int &, int &);
+        void f_getnpem2_ss(int *, float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, int &, int &);
 }
 
 extern "C"
 {
-        void f_getnpem1(int *, double *, double *, double *,
-                        double *, double *, double *, double *, double *, double *, double *,
-                        double *, double *, double *, double *, double *, double *,
-                        double *, double *, int &);
+        void f_getnpem1(int *, float *, float *, float *,
+                        float *, float *, float *, float *, float *, float *, float *,
+                        float *, float *, float *, float *, float *, float *,
+                        float *, float *, int &);
 }
 
 extern "C"
 {
-        void f_getnpem1_ss(int *, double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *, double *,
-                           double *, double *, double *, double *, double *, double *,
-                           double *, double *, int &, int &);
+        void f_getnpem1_ss(int *, float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *, float *,
+                           float *, float *, float *, float *, float *, float *,
+                           float *, float *, int &, int &);
 }
 
 extern "C"
 {
-        void f_getnpem1_point(double &, double &, double &,
-                              double &, double &, double &, double &, double &, double &, double &,
-                              double &, double &, double &, double &, double &, double &,
-                              double &, double &);
+        void f_getnpem1_point(float &, float &, float &,
+                              float &, float &, float &, float &, float &, float &, float &,
+                              float &, float &, float &, float &, float &, float &,
+                              float &, float &);
 }
 
 // GPU launch wrappers for EM Newman-Penrose scalars
 void gpu_getnpem2_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Ex, const double* d_Ey, const double* d_Ez,
-    const double* d_Bx, const double* d_By, const double* d_Bz,
-    double* d_Rphi2, double* d_Iphi2,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Ex, const float* d_Ey, const float* d_Ez,
+    const float* d_Bx, const float* d_By, const float* d_Bz,
+    float* d_Rphi2, float* d_Iphi2,
     int symmetry
 );
 
 void gpu_getnpem1_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Ex, const double* d_Ey, const double* d_Ez,
-    const double* d_Bx, const double* d_By, const double* d_Bz,
-    double* d_Rphi1, double* d_Iphi1,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Ex, const float* d_Ey, const float* d_Ez,
+    const float* d_Bx, const float* d_By, const float* d_Bz,
+    float* d_Rphi1, float* d_Iphi1,
     int symmetry
 );
 

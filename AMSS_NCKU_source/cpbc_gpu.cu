@@ -23,15 +23,15 @@
 // ---------------------------------------------------------------------
 // Compile-time constants matching macrodef.fh / Fortran parameters
 // ---------------------------------------------------------------------
-constexpr double ZEO = 0.0;
-constexpr double ONE = 1.0;
-constexpr double SYM = 1.0;
-constexpr double ANTI = -1.0;
+constexpr float ZEO = 0.0;
+constexpr float ONE = 1.0;
+constexpr float SYM = 1.0;
+constexpr float ANTI = -1.0;
 
 // Z4c parameters (must match get_Z4cparameters in cpbc.f90)
-static __constant__ double d_kappa1 = 0.02;
-static __constant__ double d_kappa2 = 0.0;
-static __constant__ double d_eta    = 2.0;
+static __constant__ float d_kappa1 = 0.02;
+static __constant__ float d_kappa2 = 0.0;
+static __constant__ float d_eta    = 2.0;
 
 // =====================================================================
 // NOTE: Shell-to-Cartesian chain rule conversion is now handled by the
@@ -53,58 +53,58 @@ template<int GW>
 __global__ void cpbc_main_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ x,
-    const double* __restrict__ y,
-    const double* __restrict__ z,
-    const double* __restrict__ crho,
-    const double* __restrict__ sigma,
-    const double* __restrict__ R,
-    const double* __restrict__ TZ,
-    const double* __restrict__ chi,
-    const double* __restrict__ trK,
-    const double* __restrict__ dxx,
-    const double* __restrict__ gxy,
-    const double* __restrict__ gxz,
-    const double* __restrict__ dyy,
-    const double* __restrict__ gyz,
-    const double* __restrict__ dzz,
-    const double* __restrict__ Axx,
-    const double* __restrict__ Axy,
-    const double* __restrict__ Axz,
-    const double* __restrict__ Ayy,
-    const double* __restrict__ Ayz,
-    const double* __restrict__ Azz,
-    const double* __restrict__ Gamx,
-    const double* __restrict__ Gamy,
-    const double* __restrict__ Gamz,
-    const double* __restrict__ Lap,
-    const double* __restrict__ betax,
-    const double* __restrict__ betay,
-    const double* __restrict__ betaz,
+    const float* __restrict__ x,
+    const float* __restrict__ y,
+    const float* __restrict__ z,
+    const float* __restrict__ crho,
+    const float* __restrict__ sigma,
+    const float* __restrict__ R,
+    const float* __restrict__ TZ,
+    const float* __restrict__ chi,
+    const float* __restrict__ trK,
+    const float* __restrict__ dxx,
+    const float* __restrict__ gxy,
+    const float* __restrict__ gxz,
+    const float* __restrict__ dyy,
+    const float* __restrict__ gyz,
+    const float* __restrict__ dzz,
+    const float* __restrict__ Axx,
+    const float* __restrict__ Axy,
+    const float* __restrict__ Axz,
+    const float* __restrict__ Ayy,
+    const float* __restrict__ Ayz,
+    const float* __restrict__ Azz,
+    const float* __restrict__ Gamx,
+    const float* __restrict__ Gamy,
+    const float* __restrict__ Gamz,
+    const float* __restrict__ Lap,
+    const float* __restrict__ betax,
+    const float* __restrict__ betay,
+    const float* __restrict__ betaz,
     // RHS arrays (output)
-    double* __restrict__ trK_rhs,
-    double* __restrict__ TZ_rhs,
-    double* __restrict__ Axx_rhs,
-    double* __restrict__ Axy_rhs,
-    double* __restrict__ Axz_rhs,
-    double* __restrict__ Ayy_rhs,
-    double* __restrict__ Ayz_rhs,
-    double* __restrict__ Azz_rhs,
-    double* __restrict__ Gamx_rhs,
-    double* __restrict__ Gamy_rhs,
-    double* __restrict__ Gamz_rhs,
+    float* __restrict__ trK_rhs,
+    float* __restrict__ TZ_rhs,
+    float* __restrict__ Axx_rhs,
+    float* __restrict__ Axy_rhs,
+    float* __restrict__ Axz_rhs,
+    float* __restrict__ Ayy_rhs,
+    float* __restrict__ Ayz_rhs,
+    float* __restrict__ Azz_rhs,
+    float* __restrict__ Gamx_rhs,
+    float* __restrict__ Gamy_rhs,
+    float* __restrict__ Gamz_rhs,
     int Symmetry, int sst,
     int k_start, int k_end,
     // Jacobian arrays for shell-to-Cartesian chain rule
-    const double* __restrict__ drhodx, const double* __restrict__ drhody, const double* __restrict__ drhodz,
-    const double* __restrict__ dsigmadx, const double* __restrict__ dsigmady, const double* __restrict__ dsigmadz,
-    const double* __restrict__ dRdx, const double* __restrict__ dRdy, const double* __restrict__ dRdz,
-    const double* __restrict__ drhodxx, const double* __restrict__ drhodxy, const double* __restrict__ drhodxz,
-    const double* __restrict__ drhodyy, const double* __restrict__ drhodyz, const double* __restrict__ drhodzz,
-    const double* __restrict__ dsigmadxx, const double* __restrict__ dsigmadxy, const double* __restrict__ dsigmadxz,
-    const double* __restrict__ dsigmadyy, const double* __restrict__ dsigmadyz, const double* __restrict__ dsigmadzz,
-    const double* __restrict__ dRdxx, const double* __restrict__ dRdxy, const double* __restrict__ dRdxz,
-    const double* __restrict__ dRdyy, const double* __restrict__ dRdyz, const double* __restrict__ dRdzz)
+    const float* __restrict__ drhodx, const float* __restrict__ drhody, const float* __restrict__ drhodz,
+    const float* __restrict__ dsigmadx, const float* __restrict__ dsigmady, const float* __restrict__ dsigmadz,
+    const float* __restrict__ dRdx, const float* __restrict__ dRdy, const float* __restrict__ dRdz,
+    const float* __restrict__ drhodxx, const float* __restrict__ drhodxy, const float* __restrict__ drhodxz,
+    const float* __restrict__ drhodyy, const float* __restrict__ drhodyz, const float* __restrict__ drhodzz,
+    const float* __restrict__ dsigmadxx, const float* __restrict__ dsigmadxy, const float* __restrict__ dsigmadxz,
+    const float* __restrict__ dsigmadyy, const float* __restrict__ dsigmadyz, const float* __restrict__ dsigmadzz,
+    const float* __restrict__ dRdxx, const float* __restrict__ dRdxy, const float* __restrict__ dRdxz,
+    const float* __restrict__ dRdyy, const float* __restrict__ dRdyz, const float* __restrict__ dRdzz)
 {
     int gx = blockIdx.x * blockDim.x + threadIdx.x;
     int gy = blockIdx.y * blockDim.y + threadIdx.y;
@@ -119,11 +119,11 @@ __global__ void cpbc_main_kernel(
     int pex[3] = {pex0, pex1, pex2};
 
     // Derived variables
-    double alpn1 = Lap[idx] + ONE;
-    double chin1 = chi[idx] + ONE;
-    double gxx   = dxx[idx] + ONE;
-    double gyy   = dyy[idx] + ONE;
-    double gzz   = dzz[idx] + ONE;
+    float alpn1 = Lap[idx] + ONE;
+    float chin1 = chi[idx] + ONE;
+    float gxx   = dxx[idx] + ONE;
+    float gyy   = dyy[idx] + ONE;
+    float gzz   = dzz[idx] + ONE;
 
     // -----------------------------------------------------------------
     // First derivatives of 23 BSSN fields
@@ -132,154 +132,154 @@ __global__ void cpbc_main_kernel(
     // -----------------------------------------------------------------
 
     // trK: SYM,SYM,SYM
-    double Kx, Ky, Kz;
+    float Kx, Ky, Kz;
     d_point_fderivs_shc_gw<GW>(ex, pex, trK, &Kx, &Ky, &Kz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // chi: SYM,SYM,SYM
-    double chix, chiy, chiz;
+    float chix, chiy, chiz;
     d_point_fderivs_shc_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Lap: SYM,SYM,SYM
-    double Lapx, Lapy, Lapz;
+    float Lapx, Lapy, Lapz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Lap, &Lapx, &Lapy, &Lapz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // TZ: SYM,SYM,SYM
-    double TZx, TZy, TZz;
+    float TZx, TZy, TZz;
     d_point_fderivs_shc_gw<GW>(ex, pex, TZ, &TZx, &TZy, &TZz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Gamx: ANTI,SYM,SYM
-    double Gamxx, Gamxy, Gamxz;
+    float Gamxx, Gamxy, Gamxz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Gamx, &Gamxx, &Gamxy, &Gamxz,
         crho, sigma, R, ANTI, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Gamy: SYM,ANTI,SYM
-    double Gamyx, Gamyy, Gamyz;
+    float Gamyx, Gamyy, Gamyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Gamy, &Gamyx, &Gamyy, &Gamyz,
         crho, sigma, R, SYM, ANTI, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Gamz: SYM,SYM,ANTI
-    double Gamzx, Gamzy, Gamzz;
+    float Gamzx, Gamzy, Gamzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Gamz, &Gamzx, &Gamzy, &Gamzz,
         crho, sigma, R, SYM, SYM, ANTI, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // betax: ANTI,SYM,SYM
-    double sfxx, sfxy, sfxz;
+    float sfxx, sfxy, sfxz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betax, &sfxx, &sfxy, &sfxz,
         crho, sigma, R, ANTI, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // betay: SYM,ANTI,SYM
-    double sfyx, sfyy, sfyz;
+    float sfyx, sfyy, sfyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betay, &sfyx, &sfyy, &sfyz,
         crho, sigma, R, SYM, ANTI, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // betaz: SYM,SYM,ANTI
-    double sfzx, sfzy, sfzz;
+    float sfzx, sfzy, sfzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, betaz, &sfzx, &sfzy, &sfzz,
         crho, sigma, R, SYM, SYM, ANTI, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Axx: SYM,SYM,SYM
-    double Axxx, Axxy, Axxz;
+    float Axxx, Axxy, Axxz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Axx, &Axxx, &Axxy, &Axxz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Axy: ANTI,ANTI,SYM
-    double Axyx, Axyy, Axyz;
+    float Axyx, Axyy, Axyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Axy, &Axyx, &Axyy, &Axyz,
         crho, sigma, R, ANTI, ANTI, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Axz: ANTI,SYM,ANTI
-    double Axzx, Axzy, Axzz;
+    float Axzx, Axzy, Axzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Axz, &Axzx, &Axzy, &Axzz,
         crho, sigma, R, ANTI, SYM, ANTI, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Ayy: SYM,SYM,SYM
-    double Ayyx, Ayyy, Ayyz;
+    float Ayyx, Ayyy, Ayyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Ayy, &Ayyx, &Ayyy, &Ayyz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Ayz: SYM,ANTI,ANTI
-    double Ayzx, Ayzy, Ayzz;
+    float Ayzx, Ayzy, Ayzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Ayz, &Ayzx, &Ayzy, &Ayzz,
         crho, sigma, R, SYM, ANTI, ANTI, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // Azz: SYM,SYM,SYM
-    double Azzx, Azzy, Azzz;
+    float Azzx, Azzy, Azzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, Azz, &Azzx, &Azzy, &Azzz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // dxx (= gxx - 1): SYM,SYM,SYM
-    double gxxx, gxxy, gxxz;
+    float gxxx, gxxy, gxxz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dxx, &gxxx, &gxxy, &gxxz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // gxy: ANTI,ANTI,SYM
-    double gxyx, gxyy, gxyz;
+    float gxyx, gxyy, gxyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, gxy, &gxyx, &gxyy, &gxyz,
         crho, sigma, R, ANTI, ANTI, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // gxz: ANTI,SYM,ANTI
-    double gxzx, gxzy, gxzz;
+    float gxzx, gxzy, gxzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, gxz, &gxzx, &gxzy, &gxzz,
         crho, sigma, R, ANTI, SYM, ANTI, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // dyy (= gyy - 1): SYM,SYM,SYM
-    double gyyx, gyyy, gyyz;
+    float gyyx, gyyy, gyyz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dyy, &gyyx, &gyyy, &gyyz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // gyz: SYM,ANTI,ANTI
-    double gyzx, gyzy, gyzz;
+    float gyzx, gyzy, gyzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, gyz, &gyzx, &gyzy, &gyzz,
         crho, sigma, R, SYM, ANTI, ANTI, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
         gx, gy, gz);
 
     // dzz (= gzz - 1): SYM,SYM,SYM
-    double gzzx, gzzy, gzzz;
+    float gzzx, gzzy, gzzz;
     d_point_fderivs_shc_gw<GW>(ex, pex, dzz, &gzzx, &gzzy, &gzzz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
@@ -293,7 +293,7 @@ __global__ void cpbc_main_kernel(
     // -----------------------------------------------------------------
 
     // Lap: SYM,SYM,SYM
-    double Lapxx, Lapxy, Lapxz, Lapyy, Lapyz, Lapzz;
+    float Lapxx, Lapxy, Lapxz, Lapyy, Lapyz, Lapzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, Lap,
         &Lapxx, &Lapxy, &Lapxz, &Lapyy, &Lapyz, &Lapzz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
@@ -304,7 +304,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // chi: SYM,SYM,SYM
-    double chixx, chixy, chixz, chiyy, chiyz, chizz;
+    float chixx, chixy, chixz, chiyy, chiyz, chizz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, chi,
         &chixx, &chixy, &chixz, &chiyy, &chiyz, &chizz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
@@ -315,7 +315,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // dxx: SYM,SYM,SYM
-    double gxxxx, gxxxy, gxxxz, gxxyy, gxxyz, gxxzz;
+    float gxxxx, gxxxy, gxxxz, gxxyy, gxxyz, gxxzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, dxx,
         &gxxxx, &gxxxy, &gxxxz, &gxxyy, &gxxyz, &gxxzz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
@@ -326,7 +326,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // dyy: SYM,SYM,SYM
-    double gyyxx, gyyxy, gyyxz, gyyyy, gyyyz, gyyzz;
+    float gyyxx, gyyxy, gyyxz, gyyyy, gyyyz, gyyzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, dyy,
         &gyyxx, &gyyxy, &gyyxz, &gyyyy, &gyyyz, &gyyzz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
@@ -337,7 +337,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // dzz: SYM,SYM,SYM
-    double gzzxx, gzzxy, gzzxz, gzzyy, gzzyz, gzzzz;
+    float gzzxx, gzzxy, gzzxz, gzzyy, gzzyz, gzzzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, dzz,
         &gzzxx, &gzzxy, &gzzxz, &gzzyy, &gzzyz, &gzzzz,
         crho, sigma, R, SYM, SYM, SYM, Symmetry, 0, sst,
@@ -348,7 +348,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // gxy: ANTI,ANTI,SYM
-    double gxyxx, gxyxy, gxyxz, gxyyy, gxyyz, gxyzz;
+    float gxyxx, gxyxy, gxyxz, gxyyy, gxyyz, gxyzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, gxy,
         &gxyxx, &gxyxy, &gxyxz, &gxyyy, &gxyyz, &gxyzz,
         crho, sigma, R, ANTI, ANTI, SYM, Symmetry, 0, sst,
@@ -359,7 +359,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // gxz: ANTI,SYM,ANTI
-    double gxzxx, gxzxy, gxzxz, gxzyy, gxzyz, gxzzz;
+    float gxzxx, gxzxy, gxzxz, gxzyy, gxzyz, gxzzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, gxz,
         &gxzxx, &gxzxy, &gxzxz, &gxzyy, &gxzyz, &gxzzz,
         crho, sigma, R, ANTI, SYM, ANTI, Symmetry, 0, sst,
@@ -370,7 +370,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // gyz: SYM,ANTI,ANTI
-    double gyzxx, gyzxy, gyzxz, gyzyy, gyzyz, gyzzz;
+    float gyzxx, gyzxy, gyzxz, gyzyy, gyzyz, gyzzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, gyz,
         &gyzxx, &gyzxy, &gyzxz, &gyzyy, &gyzyz, &gyzzz,
         crho, sigma, R, SYM, ANTI, ANTI, Symmetry, 0, sst,
@@ -381,7 +381,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // betax: ANTI,SYM,SYM
-    double sfxxx, sfxxy, sfxxz, sfxyy, sfxyz, sfxzz;
+    float sfxxx, sfxxy, sfxxz, sfxyy, sfxyz, sfxzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, betax,
         &sfxxx, &sfxxy, &sfxxz, &sfxyy, &sfxyz, &sfxzz,
         crho, sigma, R, ANTI, SYM, SYM, Symmetry, 0, sst,
@@ -392,7 +392,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // betay: SYM,ANTI,SYM
-    double sfyxx, sfyxy, sfyxz, sfyyy, sfyyz, sfyzz;
+    float sfyxx, sfyxy, sfyxz, sfyyy, sfyyz, sfyzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, betay,
         &sfyxx, &sfyxy, &sfyxz, &sfyyy, &sfyyz, &sfyzz,
         crho, sigma, R, SYM, ANTI, SYM, Symmetry, 0, sst,
@@ -403,7 +403,7 @@ __global__ void cpbc_main_kernel(
         gx, gy, gz);
 
     // betaz: SYM,SYM,ANTI
-    double sfzxx, sfzxy, sfzxz, sfzyy, sfzyz, sfzzz;
+    float sfzxx, sfzxy, sfzxz, sfzyy, sfzyz, sfzzz;
     d_point_fdderivs_shc_gw<GW>(ex, pex, betaz,
         &sfzxx, &sfzxy, &sfzxz, &sfzyy, &sfzyz, &sfzzz,
         crho, sigma, R, SYM, SYM, ANTI, Symmetry, 0, sst,
@@ -416,9 +416,9 @@ __global__ void cpbc_main_kernel(
     // -----------------------------------------------------------------
     // Call d_cpbc_point to compute the RHS outputs
     // -----------------------------------------------------------------
-    double rKhat, rTheta;
-    double rA11, rA12, rA13, rA22, rA23, rA33;
-    double rG1, rG2, rG3;
+    float rKhat, rTheta;
+    float rA11, rA12, rA13, rA22, rA23, rA33;
+    float rG1, rG2, rG3;
 
     d_cpbc_point(
         R[gz], x[idx], y[idx], z[idx],
@@ -499,31 +499,31 @@ __global__ void cpbc_main_kernel(
 __global__ void cpbc_zero_rhs_kernel(
     int ex0, int ex1,
     int pex0, int pex1,
-    double* __restrict__ TZ_rhs,
-    double* __restrict__ chi_rhs,
-    double* __restrict__ trK_rhs,
-    double* __restrict__ gxx_rhs,
-    double* __restrict__ gxy_rhs,
-    double* __restrict__ gxz_rhs,
-    double* __restrict__ gyy_rhs,
-    double* __restrict__ gyz_rhs,
-    double* __restrict__ gzz_rhs,
-    double* __restrict__ Axx_rhs,
-    double* __restrict__ Axy_rhs,
-    double* __restrict__ Axz_rhs,
-    double* __restrict__ Ayy_rhs,
-    double* __restrict__ Ayz_rhs,
-    double* __restrict__ Azz_rhs,
-    double* __restrict__ Gamx_rhs,
-    double* __restrict__ Gamy_rhs,
-    double* __restrict__ Gamz_rhs,
-    double* __restrict__ Lap_rhs,
-    double* __restrict__ betax_rhs,
-    double* __restrict__ betay_rhs,
-    double* __restrict__ betaz_rhs,
-    double* __restrict__ dtSfx_rhs,
-    double* __restrict__ dtSfy_rhs,
-    double* __restrict__ dtSfz_rhs,
+    float* __restrict__ TZ_rhs,
+    float* __restrict__ chi_rhs,
+    float* __restrict__ trK_rhs,
+    float* __restrict__ gxx_rhs,
+    float* __restrict__ gxy_rhs,
+    float* __restrict__ gxz_rhs,
+    float* __restrict__ gyy_rhs,
+    float* __restrict__ gyz_rhs,
+    float* __restrict__ gzz_rhs,
+    float* __restrict__ Axx_rhs,
+    float* __restrict__ Axy_rhs,
+    float* __restrict__ Axz_rhs,
+    float* __restrict__ Ayy_rhs,
+    float* __restrict__ Ayz_rhs,
+    float* __restrict__ Azz_rhs,
+    float* __restrict__ Gamx_rhs,
+    float* __restrict__ Gamy_rhs,
+    float* __restrict__ Gamz_rhs,
+    float* __restrict__ Lap_rhs,
+    float* __restrict__ betax_rhs,
+    float* __restrict__ betay_rhs,
+    float* __restrict__ betaz_rhs,
+    float* __restrict__ dtSfx_rhs,
+    float* __restrict__ dtSfy_rhs,
+    float* __restrict__ dtSfz_rhs,
     int k_start, int k_end)
 {
     int gx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -570,7 +570,7 @@ __global__ void cpbc_zero_rhs_kernel(
 __global__ void repo_extro_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
-    double* __restrict__ f,
+    float* __restrict__ f,
     int k_base,      // 0-based start of ghost zone (ex2 - ghost_width)
     int tpp,         // 0=Lagrange, 1=CG, 2=extended Lagrange
     int gw)          // ghost_width
@@ -587,7 +587,7 @@ __global__ void repo_extro_kernel(
         int NP = gw * 2 + 1;
         for (int k = k_base; k < ex2; ++k) {
             size_t idx = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * k);
-            double f_local[16];
+            float f_local[16];
             size_t base = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * (k - NP));
             for (int n = 0; n < NP; ++n)
                 f_local[n] = f[base + n * zstride];
@@ -598,7 +598,7 @@ __global__ void repo_extro_kernel(
         int NP = gw * 2;
         for (int k = k_base; k < ex2; ++k) {
             size_t idx = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * k);
-            double f_local[16];
+            float f_local[16];
             size_t base = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * (k - NP));
             for (int n = 0; n < NP; ++n)
                 f_local[n] = f[base + n * zstride];
@@ -608,7 +608,7 @@ __global__ void repo_extro_kernel(
         // Extended Lagrange: NP = ghost_width*2+1 + CPBC_ghost_width
         int NP = gw * 2 + 1 + gw;
         int NI = NP - gw;
-        double f_local[32];
+        float f_local[32];
         // Gather the tail NP values from (ex2-NP) to (ex2-1)
         size_t base = (size_t)gi + (size_t)pex0 * ((size_t)gj + (size_t)pex1 * (ex2 - NP));
         for (int n = 0; n < NP; ++n)
@@ -630,45 +630,45 @@ template<int GW>
 void gpu_david_milton_cpbc_ss_launch_impl(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double *crho, double *sigma, double *R,
-    double *x, double *y, double *z,
-    double *drhodx, double *drhody, double *drhodz,
-    double *dsigmadx, double *dsigmady, double *dsigmadz,
-    double *dRdx, double *dRdy, double *dRdz,
-    double *drhodxx, double *drhodxy, double *drhodxz,
-    double *drhodyy, double *drhodyz, double *drhodzz,
-    double *dsigmadxx, double *dsigmadxy, double *dsigmadxz,
-    double *dsigmadyy, double *dsigmadyz, double *dsigmadzz,
-    double *dRdxx, double *dRdxy, double *dRdxz,
-    double *dRdyy, double *dRdyz, double *dRdzz,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double *TZ, double *chi, double *trK,
-    double *dxx, double *gxy, double *gxz,
-    double *dyy, double *gyz, double *dzz,
-    double *Axx, double *Axy, double *Axz,
-    double *Ayy, double *Ayz, double *Azz,
-    double *Gamx, double *Gamy, double *Gamz,
-    double *Lap, double *betax, double *betay, double *betaz,
-    double *dtSfx, double *dtSfy, double *dtSfz,
-    double *TZ_rhs, double *chi_rhs, double *trK_rhs,
-    double *gxx_rhs, double *gxy_rhs, double *gxz_rhs,
-    double *gyy_rhs, double *gyz_rhs, double *gzz_rhs,
-    double *Axx_rhs, double *Axy_rhs, double *Axz_rhs,
-    double *Ayy_rhs, double *Ayz_rhs, double *Azz_rhs,
-    double *Gamx_rhs, double *Gamy_rhs, double *Gamz_rhs,
-    double *Lap_rhs, double *betax_rhs, double *betay_rhs, double *betaz_rhs,
-    double *dtSfx_rhs, double *dtSfy_rhs, double *dtSfz_rhs,
-    double *pGamxxx, double *pGamxxy, double *pGamxxz,
-    double *pGamxyy, double *pGamxyz, double *pGamxzz,
-    double *pGamyxx, double *pGamyxy, double *pGamyxz,
-    double *pGamyyy, double *pGamyyz, double *pGamyzz,
-    double *pGamzxx, double *pGamzxy, double *pGamzxz,
-    double *pGamzyy, double *pGamzyz, double *pGamzzz,
-    double *Rxx, double *Rxy, double *Rxz,
-    double *Ryy, double *Ryz, double *Rzz,
-    double *Gmxcon, double *Gmycon, double *Gmzcon,
-    int Symmetry, double eps, int sst,
+    float *crho, float *sigma, float *R,
+    float *x, float *y, float *z,
+    float *drhodx, float *drhody, float *drhodz,
+    float *dsigmadx, float *dsigmady, float *dsigmadz,
+    float *dRdx, float *dRdy, float *dRdz,
+    float *drhodxx, float *drhodxy, float *drhodxz,
+    float *drhodyy, float *drhodyz, float *drhodzz,
+    float *dsigmadxx, float *dsigmadxy, float *dsigmadxz,
+    float *dsigmadyy, float *dsigmadyz, float *dsigmadzz,
+    float *dRdxx, float *dRdxy, float *dRdxz,
+    float *dRdyy, float *dRdyz, float *dRdzz,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float *TZ, float *chi, float *trK,
+    float *dxx, float *gxy, float *gxz,
+    float *dyy, float *gyz, float *dzz,
+    float *Axx, float *Axy, float *Axz,
+    float *Ayy, float *Ayz, float *Azz,
+    float *Gamx, float *Gamy, float *Gamz,
+    float *Lap, float *betax, float *betay, float *betaz,
+    float *dtSfx, float *dtSfy, float *dtSfz,
+    float *TZ_rhs, float *chi_rhs, float *trK_rhs,
+    float *gxx_rhs, float *gxy_rhs, float *gxz_rhs,
+    float *gyy_rhs, float *gyz_rhs, float *gzz_rhs,
+    float *Axx_rhs, float *Axy_rhs, float *Axz_rhs,
+    float *Ayy_rhs, float *Ayz_rhs, float *Azz_rhs,
+    float *Gamx_rhs, float *Gamy_rhs, float *Gamz_rhs,
+    float *Lap_rhs, float *betax_rhs, float *betay_rhs, float *betaz_rhs,
+    float *dtSfx_rhs, float *dtSfy_rhs, float *dtSfz_rhs,
+    float *pGamxxx, float *pGamxxy, float *pGamxxz,
+    float *pGamxyy, float *pGamxyz, float *pGamxzz,
+    float *pGamyxx, float *pGamyxy, float *pGamyxz,
+    float *pGamyyy, float *pGamyyz, float *pGamyzz,
+    float *pGamzxx, float *pGamzxy, float *pGamzxz,
+    float *pGamzyy, float *pGamzyz, float *pGamzzz,
+    float *Rxx, float *Rxy, float *Rxz,
+    float *Ryy, float *Ryz, float *Rzz,
+    float *Gmxcon, float *Gmycon, float *Gmzcon,
+    int Symmetry, float eps, int sst,
     bool has_outer)
 {
     (void)dtSfx; (void)dtSfy; (void)dtSfz;
@@ -855,45 +855,45 @@ void gpu_david_milton_cpbc_ss_launch_impl(
 void gpu_david_milton_cpbc_ss_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double *crho, double *sigma, double *R,
-    double *x, double *y, double *z,
-    double *drhodx, double *drhody, double *drhodz,
-    double *dsigmadx, double *dsigmady, double *dsigmadz,
-    double *dRdx, double *dRdy, double *dRdz,
-    double *drhodxx, double *drhodxy, double *drhodxz,
-    double *drhodyy, double *drhodyz, double *drhodzz,
-    double *dsigmadxx, double *dsigmadxy, double *dsigmadxz,
-    double *dsigmadyy, double *dsigmadyz, double *dsigmadzz,
-    double *dRdxx, double *dRdxy, double *dRdxz,
-    double *dRdyy, double *dRdyz, double *dRdzz,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double *TZ, double *chi, double *trK,
-    double *dxx, double *gxy, double *gxz,
-    double *dyy, double *gyz, double *dzz,
-    double *Axx, double *Axy, double *Axz,
-    double *Ayy, double *Ayz, double *Azz,
-    double *Gamx, double *Gamy, double *Gamz,
-    double *Lap, double *betax, double *betay, double *betaz,
-    double *dtSfx, double *dtSfy, double *dtSfz,
-    double *TZ_rhs, double *chi_rhs, double *trK_rhs,
-    double *gxx_rhs, double *gxy_rhs, double *gxz_rhs,
-    double *gyy_rhs, double *gyz_rhs, double *gzz_rhs,
-    double *Axx_rhs, double *Axy_rhs, double *Axz_rhs,
-    double *Ayy_rhs, double *Ayz_rhs, double *Azz_rhs,
-    double *Gamx_rhs, double *Gamy_rhs, double *Gamz_rhs,
-    double *Lap_rhs, double *betax_rhs, double *betay_rhs, double *betaz_rhs,
-    double *dtSfx_rhs, double *dtSfy_rhs, double *dtSfz_rhs,
-    double *pGamxxx, double *pGamxxy, double *pGamxxz,
-    double *pGamxyy, double *pGamxyz, double *pGamxzz,
-    double *pGamyxx, double *pGamyxy, double *pGamyxz,
-    double *pGamyyy, double *pGamyyz, double *pGamyzz,
-    double *pGamzxx, double *pGamzxy, double *pGamzxz,
-    double *pGamzyy, double *pGamzyz, double *pGamzzz,
-    double *Rxx, double *Rxy, double *Rxz,
-    double *Ryy, double *Ryz, double *Rzz,
-    double *Gmxcon, double *Gmycon, double *Gmzcon,
-    int Symmetry, double eps, int sst,
+    float *crho, float *sigma, float *R,
+    float *x, float *y, float *z,
+    float *drhodx, float *drhody, float *drhodz,
+    float *dsigmadx, float *dsigmady, float *dsigmadz,
+    float *dRdx, float *dRdy, float *dRdz,
+    float *drhodxx, float *drhodxy, float *drhodxz,
+    float *drhodyy, float *drhodyz, float *drhodzz,
+    float *dsigmadxx, float *dsigmadxy, float *dsigmadxz,
+    float *dsigmadyy, float *dsigmadyz, float *dsigmadzz,
+    float *dRdxx, float *dRdxy, float *dRdxz,
+    float *dRdyy, float *dRdyz, float *dRdzz,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float *TZ, float *chi, float *trK,
+    float *dxx, float *gxy, float *gxz,
+    float *dyy, float *gyz, float *dzz,
+    float *Axx, float *Axy, float *Axz,
+    float *Ayy, float *Ayz, float *Azz,
+    float *Gamx, float *Gamy, float *Gamz,
+    float *Lap, float *betax, float *betay, float *betaz,
+    float *dtSfx, float *dtSfy, float *dtSfz,
+    float *TZ_rhs, float *chi_rhs, float *trK_rhs,
+    float *gxx_rhs, float *gxy_rhs, float *gxz_rhs,
+    float *gyy_rhs, float *gyz_rhs, float *gzz_rhs,
+    float *Axx_rhs, float *Axy_rhs, float *Axz_rhs,
+    float *Ayy_rhs, float *Ayz_rhs, float *Azz_rhs,
+    float *Gamx_rhs, float *Gamy_rhs, float *Gamz_rhs,
+    float *Lap_rhs, float *betax_rhs, float *betay_rhs, float *betaz_rhs,
+    float *dtSfx_rhs, float *dtSfy_rhs, float *dtSfz_rhs,
+    float *pGamxxx, float *pGamxxy, float *pGamxxz,
+    float *pGamxyy, float *pGamxyz, float *pGamxzz,
+    float *pGamyxx, float *pGamyxy, float *pGamyxz,
+    float *pGamyyy, float *pGamyyz, float *pGamyzz,
+    float *pGamzxx, float *pGamzxy, float *pGamzxz,
+    float *pGamzyy, float *pGamzyz, float *pGamzzz,
+    float *Rxx, float *Rxy, float *Rxz,
+    float *Ryy, float *Ryz, float *Rzz,
+    float *Gmxcon, float *Gmycon, float *Gmzcon,
+    int Symmetry, float eps, int sst,
     bool has_outer)
 {
     gpu_david_milton_cpbc_ss_launch_impl<ghost_width>(
@@ -940,16 +940,16 @@ void gpu_david_milton_cpbc_ss_launch(
 void gpu_david_milton_extroplate_ss_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double *crho, double *sigma, double *R,
-    double *TZ, double *chi, double *trK,
-    double *dxx, double *gxy, double *gxz,
-    double *dyy, double *gyz, double *dzz,
-    double *Axx, double *Axy, double *Axz,
-    double *Ayy, double *Ayz, double *Azz,
-    double *Gmx, double *Gmy, double *Gmz,
-    double *Lap, double *betax, double *betay, double *betaz,
-    double *dtSfx, double *dtSfy, double *dtSfz,
-    double zmin, double zmax,
+    float *crho, float *sigma, float *R,
+    float *TZ, float *chi, float *trK,
+    float *dxx, float *gxy, float *gxz,
+    float *dyy, float *gyz, float *dzz,
+    float *Axx, float *Axy, float *Axz,
+    float *Ayy, float *Ayz, float *Azz,
+    float *Gmx, float *Gmy, float *Gmz,
+    float *Lap, float *betax, float *betay, float *betaz,
+    float *dtSfx, float *dtSfy, float *dtSfz,
+    float zmin, float zmax,
     bool has_outer)
 {
     (void)crho; (void)sigma; (void)R;
@@ -981,7 +981,7 @@ void gpu_david_milton_extroplate_ss_launch(
         1);
 
     // List of 25 field pointers to extrapolate
-    double* fields[25] = {
+    float* fields[25] = {
         TZ, chi, dxx, dyy, dzz,
         gxy, gxz, gyz,
         trK,

@@ -26,10 +26,10 @@ template<int GW>
 __global__ void fderivs_sh_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ f,
-    double* __restrict__ fx, double* __restrict__ fy, double* __restrict__ fz,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double SYM1, double SYM2, double SYM3,
+    const float* __restrict__ f,
+    float* __restrict__ fx, float* __restrict__ fy, float* __restrict__ fz,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff, int sst)
 {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -40,7 +40,7 @@ __global__ void fderivs_sh_kernel(
     int ex[3] = {ex0, ex1, ex2};
     int pex[3] = {pex0, pex1, pex2};
 
-    double lfx, lfy, lfz;
+    float lfx, lfy, lfz;
     d_fderivs_sh_point_gw<GW>(ex, pex, f, &lfx, &lfy, &lfz,
         X, Y, Z, SYM1, SYM2, SYM3, symmetry, onoff, sst, i, j, k);
 
@@ -57,11 +57,11 @@ template<int GW>
 __global__ void fdderivs_sh_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ f,
-    double* __restrict__ fxx, double* __restrict__ fxy, double* __restrict__ fxz,
-    double* __restrict__ fyy, double* __restrict__ fyz, double* __restrict__ fzz,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double SYM1, double SYM2, double SYM3,
+    const float* __restrict__ f,
+    float* __restrict__ fxx, float* __restrict__ fxy, float* __restrict__ fxz,
+    float* __restrict__ fyy, float* __restrict__ fyz, float* __restrict__ fzz,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff, int sst)
 {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -72,7 +72,7 @@ __global__ void fdderivs_sh_kernel(
     int ex[3] = {ex0, ex1, ex2};
     int pex[3] = {pex0, pex1, pex2};
 
-    double lfxx, lfxy, lfxz, lfyy, lfyz, lfzz;
+    float lfxx, lfxy, lfxz, lfyy, lfyz, lfzz;
     d_fdderivs_sh_point_gw<GW>(ex, pex, f,
         &lfxx, &lfxy, &lfxz, &lfyy, &lfyz, &lfzz,
         X, Y, Z, SYM1, SYM2, SYM3, symmetry, onoff, sst, i, j, k);
@@ -93,11 +93,11 @@ template<int GW>
 __global__ void kodis_sh_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ f,
-    double* __restrict__ f_rhs,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* __restrict__ f,
+    float* __restrict__ f_rhs,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -119,11 +119,11 @@ template<int GW>
 __global__ void kodis_shor_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ f,
-    double* __restrict__ f_rhs,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* __restrict__ f,
+    float* __restrict__ f_rhs,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -145,11 +145,11 @@ template<int GW>
 __global__ void kodis_shcr_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ f,
-    double* __restrict__ f_rhs,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* __restrict__ f,
+    float* __restrict__ f_rhs,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -171,11 +171,11 @@ template<int GW>
 __global__ void kodis_sh_new_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ f,
-    double* __restrict__ f_rhs,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* __restrict__ f,
+    float* __restrict__ f_rhs,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -199,10 +199,10 @@ template<int GW>
 void gpu_fderivs_sh_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* fx, double* fy, double* fz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const float* f,
+    float* fx, float* fy, float* fz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff, int sst)
 {
     dim3 blockDim(8, 8, 4);
@@ -221,10 +221,10 @@ void gpu_fderivs_sh_launch_impl(
 void gpu_fderivs_sh_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* fx, double* fy, double* fz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const float* f,
+    float* fx, float* fy, float* fz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff, int sst)
 {
     gpu_fderivs_sh_launch_impl<ghost_width>(
@@ -237,11 +237,11 @@ template<int GW>
 void gpu_fdderivs_sh_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* fxx, double* fxy, double* fxz,
-    double* fyy, double* fyz, double* fzz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const float* f,
+    float* fxx, float* fxy, float* fxz,
+    float* fyy, float* fyz, float* fzz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff, int sst)
 {
     dim3 blockDim(8, 8, 4);
@@ -260,11 +260,11 @@ void gpu_fdderivs_sh_launch_impl(
 void gpu_fdderivs_sh_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* fxx, double* fxy, double* fxz,
-    double* fyy, double* fyz, double* fzz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const float* f,
+    float* fxx, float* fxy, float* fxz,
+    float* fyy, float* fyz, float* fzz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff, int sst)
 {
     gpu_fdderivs_sh_launch_impl<ghost_width>(
@@ -277,11 +277,11 @@ template<int GW>
 void gpu_kodis_sh_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     dim3 blockDim(8, 8, 4);
     dim3 gridDim(
@@ -299,11 +299,11 @@ void gpu_kodis_sh_launch_impl(
 void gpu_kodis_sh_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     gpu_kodis_sh_launch_impl<ghost_width>(
         stream, ex, pex, f, f_rhs,
@@ -315,11 +315,11 @@ template<int GW>
 void gpu_kodis_shor_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     dim3 blockDim(8, 8, 4);
     dim3 gridDim(
@@ -337,11 +337,11 @@ void gpu_kodis_shor_launch_impl(
 void gpu_kodis_shor_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     gpu_kodis_shor_launch_impl<ghost_width>(
         stream, ex, pex, f, f_rhs,
@@ -353,11 +353,11 @@ template<int GW>
 void gpu_kodis_shcr_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     dim3 blockDim(8, 8, 4);
     dim3 gridDim(
@@ -375,11 +375,11 @@ void gpu_kodis_shcr_launch_impl(
 void gpu_kodis_shcr_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     gpu_kodis_shcr_launch_impl<ghost_width>(
         stream, ex, pex, f, f_rhs,
@@ -391,11 +391,11 @@ template<int GW>
 void gpu_kodis_sh_new_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     dim3 blockDim(8, 8, 4);
     dim3 gridDim(
@@ -413,11 +413,11 @@ void gpu_kodis_sh_new_launch_impl(
 void gpu_kodis_sh_new_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* f,
-    double* f_rhs,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst)
+    const float* f,
+    float* f_rhs,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst)
 {
     gpu_kodis_sh_new_launch_impl<ghost_width>(
         stream, ex, pex, f, f_rhs,

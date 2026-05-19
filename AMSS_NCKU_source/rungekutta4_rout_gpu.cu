@@ -9,10 +9,10 @@
 __global__ void rungekutta4_rout_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
-    const double* __restrict__ f0,
-    double* __restrict__ f1,
-    double* __restrict__ f_rhs,
-    double dT,
+    const float* __restrict__ f0,
+    float* __restrict__ f1,
+    float* __restrict__ f_rhs,
+    float dT,
     int step
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -25,11 +25,11 @@ __global__ void rungekutta4_rout_kernel(
     if (step == 0) {
         f1[idx] = f0[idx] + 0.5 * dT * f_rhs[idx];
     } else if (step == 1) {
-        double f1_val = f1[idx];
+        float f1_val = f1[idx];
         f_rhs[idx] = f_rhs[idx] + 2.0 * f1_val;
         f1[idx]    = f0[idx] + 0.5 * dT * f1_val;
     } else if (step == 2) {
-        double f1_val = f1[idx];
+        float f1_val = f1[idx];
         f_rhs[idx] = f_rhs[idx] + 2.0 * f1_val;
         f1[idx]    = f0[idx] + dT * f1_val;
     } else if (step == 3) {
@@ -45,7 +45,7 @@ __global__ void fused_rungekutta4_rout_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
     FusedRK4Vars vars,
-    double dT,
+    float dT,
     int step
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -63,14 +63,14 @@ __global__ void fused_rungekutta4_rout_kernel(
     }
     else if (step == 1) {
         for (int v = 0; v < vars.num_vars; ++v) {
-            double f1_val = vars.f1[v][idx];
+            float f1_val = vars.f1[v][idx];
             vars.f_rhs[v][idx] = vars.f_rhs[v][idx] + 2.0 * f1_val;
             vars.f1[v][idx]    = vars.f0[v][idx] + 0.5 * dT * f1_val;
         }
     }
     else if (step == 2) {
         for (int v = 0; v < vars.num_vars; ++v) {
-            double f1_val = vars.f1[v][idx];
+            float f1_val = vars.f1[v][idx];
             vars.f_rhs[v][idx] = vars.f_rhs[v][idx] + 2.0 * f1_val;
             vars.f1[v][idx]    = vars.f0[v][idx] + dT * f1_val;
         }
@@ -84,7 +84,7 @@ __global__ void fused_rungekutta4_rout_kernel(
 
 void gpu_fused_rungekutta4_rout_launch(
     cudaStream_t &stream,
-    int ex[3], int pex[3], double dT,
+    int ex[3], int pex[3], float dT,
     FusedRK4Vars vars, int RK4_step
 ) {
     if (vars.num_vars == 0) return;
@@ -103,8 +103,8 @@ void gpu_fused_rungekutta4_rout_launch(
 
 void gpu_rungekutta4_rout_launch(
     cudaStream_t &stream,
-    int ex[3], int pex[3], double dT,
-    const double* d_f0, double* d_f1, double* d_f_rhs, int RK4_step
+    int ex[3], int pex[3], float dT,
+    const float* d_f0, float* d_f1, float* d_f_rhs, int RK4_step
 ) {
     dim3 block(32, 4, 2);
     dim3 grid(
@@ -125,10 +125,10 @@ void gpu_rungekutta4_rout_launch(
 __global__ void icn_rout_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
-    const double* __restrict__ f0,
-    double* __restrict__ f1,
-    double* __restrict__ f_rhs,
-    double dT,
+    const float* __restrict__ f0,
+    float* __restrict__ f1,
+    float* __restrict__ f_rhs,
+    float dT,
     int step
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -147,8 +147,8 @@ __global__ void icn_rout_kernel(
 
 void gpu_icn_rout_launch(
     cudaStream_t &stream,
-    int ex[3], int pex[3], double dT,
-    const double* d_f0, double* d_f1, double* d_f_rhs, int step
+    int ex[3], int pex[3], float dT,
+    const float* d_f0, float* d_f1, float* d_f_rhs, int step
 ) {
     dim3 block(32, 4, 2);
     dim3 grid(
@@ -169,10 +169,10 @@ void gpu_icn_rout_launch(
 __global__ void euler_rout_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
-    const double* __restrict__ f0,
-    const double* __restrict__ f_rhs,
-    double dT,
-    double* __restrict__ f1
+    const float* __restrict__ f0,
+    const float* __restrict__ f_rhs,
+    float dT,
+    float* __restrict__ f1
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -186,8 +186,8 @@ __global__ void euler_rout_kernel(
 
 void gpu_euler_rout_launch(
     cudaStream_t &stream,
-    int ex[3], int pex[3], double dT,
-    const double* d_f0, double* d_f1, const double* d_f_rhs
+    int ex[3], int pex[3], float dT,
+    const float* d_f0, float* d_f1, const float* d_f_rhs
 ) {
     dim3 block(32, 4, 2);
     dim3 grid(

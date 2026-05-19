@@ -139,7 +139,7 @@ void cgh::compose_cgh(int nprocs)
 void cgh::sethandle(monitor *ErrorMonitor)
 {
     int BH_num;
-    Porgls = new double **[levels];
+    Porgls = new float **[levels];
     char filename[100];
     {
         map<string, string>::iterator iter = parameters::str_par.find("inputpar");
@@ -194,9 +194,9 @@ void cgh::sethandle(monitor *ErrorMonitor)
     }
     for (int lev = 0; lev < levels; lev++)
     {
-        Porgls[lev] = new double *[BH_num];
+        Porgls[lev] = new float *[BH_num];
         for (int i = 0; i < BH_num; i++)
-            Porgls[lev][i] = new double[dim];
+            Porgls[lev][i] = new float[dim];
     }
     // read parameter from file
     {
@@ -284,7 +284,7 @@ void cgh::sethandle(monitor *ErrorMonitor)
             }
      }
 #else
-                double xxc[dim], dis0, dis1;
+                float xxc[dim], dis0, dis1;
                 for (int i = 0; i < dim; i++)
                     xxc[i] = (bbox[lev][grd][i] + bbox[lev][grd][i + dim]) / 2;
                 int bht = 0;
@@ -341,7 +341,7 @@ void cgh::checkPatchList(MyList<Patch> *PatL, bool buflog)
 
 //================================================================================================
 
-void cgh::Regrid(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
+void cgh::Regrid(int Symmetry, int BH_num, float **Porgbr, float **Porg0,
                                  MyList<var> *OldList, MyList<var> *StateList,
                                  MyList<var> *FutureList, MyList<var> *tmList, bool BB,
                                  monitor *ErrorMonitor)
@@ -351,11 +351,11 @@ void cgh::Regrid(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
     {
         bool tot_flag = false;
         bool *lev_flag;
-        double **tmpPorg;
-        tmpPorg = new double *[BH_num];
+        float **tmpPorg;
+        tmpPorg = new float *[BH_num];
         for (int bhi = 0; bhi < BH_num; bhi++)
         {
-            tmpPorg[bhi] = new double[dim];
+            tmpPorg[bhi] = new float[dim];
             for (int i = 0; i < dim; i++)
                 tmpPorg[bhi][i] = Porgbr[bhi][i];
         }
@@ -367,10 +367,10 @@ void cgh::Regrid(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
             {
                 int flag;
                 int do_every = 2;
-                double dX = PatL[lev]->data->blb->data->getdX(0);
-                double dY = PatL[lev]->data->blb->data->getdX(1);
-                double dZ = PatL[lev]->data->blb->data->getdX(2);
-                double rr;
+                float dX = PatL[lev]->data->blb->data->getdX(0);
+                float dY = PatL[lev]->data->blb->data->getdX(1);
+                float dZ = PatL[lev]->data->blb->data->getdX(2);
+                float rr;
                 // make sure that the grid corresponds to the black hole
                 int bhi = 0;
                 for (bhi = 0; bhi < BH_num; bhi++)
@@ -509,7 +509,7 @@ void cgh::Regrid(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
 
 #if (PSTR == 1 || PSTR == 2 || PSTR == 3)
 #warning "Regrid is not implimented yet"
-void cgh::Regrid_fake(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
+void cgh::Regrid_fake(int Symmetry, int BH_num, float **Porgbr, float **Porg0,
                                             MyList<var> *OldList, MyList<var> *StateList,
                                             MyList<var> *FutureList, MyList<var> *tmList, bool BB,
                                             monitor *ErrorMonitor)
@@ -519,11 +519,11 @@ void cgh::Regrid_fake(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
     {
         bool tot_flag = false;
         bool *lev_flag;
-        double **tmpPorg;
-        tmpPorg = new double *[BH_num];
+        float **tmpPorg;
+        tmpPorg = new float *[BH_num];
         for (int bhi = 0; bhi < BH_num; bhi++)
         {
-            tmpPorg[bhi] = new double[dim];
+            tmpPorg[bhi] = new float[dim];
             for (int i = 0; i < dim; i++)
                 tmpPorg[bhi][i] = Porgbr[bhi][i];
         }
@@ -535,10 +535,10 @@ void cgh::Regrid_fake(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
             {
                 int flag;
                 int do_every = 2;
-                double dX = PatL[lev]->data->blb->data->getdX(0);
-                double dY = PatL[lev]->data->blb->data->getdX(1);
-                double dZ = PatL[lev]->data->blb->data->getdX(2);
-                double rr;
+                float dX = PatL[lev]->data->blb->data->getdX(0);
+                float dY = PatL[lev]->data->blb->data->getdX(1);
+                float dZ = PatL[lev]->data->blb->data->getdX(2);
+                float rr;
                 // make sure that the grid corresponds to the black hole
                 int bhi = 0;
                 for (bhi = 0; bhi < BH_num; bhi++)
@@ -806,10 +806,10 @@ void cgh::read_bbox(int Symmetry, char *filename)
 
     grids = new int[levels];
     shape = new int **[levels];
-    handle = new double **[levels];
-    bbox = new double **[levels];
+    handle = new float **[levels];
+    bbox = new float **[levels];
     PatL = new MyList<Patch> *[levels];
-    Lt = new double[levels];
+    Lt = new float[levels];
 #if (RPB == 1)
     bdsul = new MyList<Parallel::pointstru_bam> *[levels];
     rsul = new MyList<Parallel::pointstru_bam> *[levels];
@@ -850,13 +850,13 @@ void cgh::read_bbox(int Symmetry, char *filename)
     for (int sind1 = 0; sind1 < levels; sind1++)
     {
         shape[sind1] = new int *[grids[sind1]];
-        handle[sind1] = new double *[grids[sind1]];
-        bbox[sind1] = new double *[grids[sind1]];
+        handle[sind1] = new float *[grids[sind1]];
+        bbox[sind1] = new float *[grids[sind1]];
         for (int sind2 = 0; sind2 < grids[sind1]; sind2++)
         {
             shape[sind1][sind2] = new int[dim];
-            handle[sind1][sind2] = new double[dim];
-            bbox[sind1][sind2] = new double[2 * dim];
+            handle[sind1][sind2] = new float[dim];
+            bbox[sind1][sind2] = new float[2 * dim];
         }
     }
     // read parameter from file
@@ -916,7 +916,7 @@ void cgh::read_bbox(int Symmetry, char *filename)
     {
 
         // boxes align check
-        double DH0[dim];
+        float DH0[dim];
         for (int i = 0; i < dim; i++)
 #ifdef Vertex
 #ifdef Cell
@@ -1050,7 +1050,7 @@ MyList<Patch> *cgh::construct_patchlist(int lev, int Symmetry)
     gs = boxes;
     while (gs)
     {
-        double tbb[2 * dim];
+        float tbb[2 * dim];
         if (tmPat)
         {
             gp->next = new MyList<Patch>;
@@ -1086,8 +1086,8 @@ MyList<Patch> *cgh::construct_patchlist(int lev, int Symmetry)
 
 
 bool cgh::Interp_One_Point(MyList<var> *VarList,
-                                                     double *XX, /*input global Cartesian coordinate*/
-                                                     double *Shellf, int Symmetry)
+                                                     float *XX, /*input global Cartesian coordinate*/
+                                                     float *Shellf, int Symmetry)
 {
     int lev = levels - 1;
     while (lev >= 0)
@@ -1105,7 +1105,7 @@ bool cgh::Interp_One_Point(MyList<var> *VarList,
 }
 
 
-void cgh::Regrid_Onelevel(int lev, int Symmetry, int BH_num, double **Porgbr, double **Porg0,
+void cgh::Regrid_Onelevel(int lev, int Symmetry, int BH_num, float **Porgbr, float **Porg0,
                                                     MyList<var> *OldList, MyList<var> *StateList,
                                                     MyList<var> *FutureList, MyList<var> *tmList, bool BB,
                                                     monitor *ErrorMonitor)
@@ -1116,11 +1116,11 @@ void cgh::Regrid_Onelevel(int lev, int Symmetry, int BH_num, double **Porgbr, do
     //   misc::tillherecheck(Commlev[lev],start_rank[lev],"start Regrid_Onelevel");
     // for moving part
     bool tot_flag = false;
-    double **tmpPorg;
-    tmpPorg = new double *[BH_num];
+    float **tmpPorg;
+    tmpPorg = new float *[BH_num];
     for (int bhi = 0; bhi < BH_num; bhi++)
     {
-        tmpPorg[bhi] = new double[dim];
+        tmpPorg[bhi] = new float[dim];
         for (int i = 0; i < dim; i++)
             tmpPorg[bhi][i] = Porgls[lev][bhi][i];
     }
@@ -1129,10 +1129,10 @@ void cgh::Regrid_Onelevel(int lev, int Symmetry, int BH_num, double **Porgbr, do
     {
         int flag;
         int do_every = 2;
-        double dX = PatL[lev]->data->blb->data->getdX(0);
-        double dY = PatL[lev]->data->blb->data->getdX(1);
-        double dZ = PatL[lev]->data->blb->data->getdX(2);
-        double rr;
+        float dX = PatL[lev]->data->blb->data->getdX(0);
+        float dY = PatL[lev]->data->blb->data->getdX(1);
+        float dZ = PatL[lev]->data->blb->data->getdX(2);
+        float rr;
         // make sure that the grid corresponds to the black hole
         int bhi = 0;
         for (bhi = 0; bhi < BH_num; bhi++)
@@ -1301,8 +1301,8 @@ void cgh::settrfls(const int lev)
 
 bool cgh::Interp_N_Points_GPU(
     MyList<var> *VarList,
-    int NN, double *d_XX_0, double *d_XX_1, double *d_XX_2,
-    double *d_shellf, int *d_weight, int Symmetry
+    int NN, float *d_XX_0, float *d_XX_1, float *d_XX_2,
+    float *d_shellf, int *d_weight, int Symmetry
 ) {
     int lev = levels - 1;
     bool success = true;

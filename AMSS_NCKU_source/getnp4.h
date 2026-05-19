@@ -38,164 +38,164 @@
 
 extern "C"
 {
-        void f_getnp4old(int *, double *, double *, double *,
-                         double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *,
-                         double *, double *, double *, double *,
-                         double *, double *, int &);
+        void f_getnp4old(int *, float *, float *, float *,
+                         float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *,
+                         float *, float *, float *, float *,
+                         float *, float *, int &);
 }
 
 extern "C"
 {
-        void f_getnp4old_ss(int *, double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *,
-                            double *, double *, double *,
-                            double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *,
-                            double *, double *, double *, double *,
-                            double *, double *, int &, int &);
+        void f_getnp4old_ss(int *, float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *,
+                            float *, float *, float *,
+                            float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *,
+                            float *, float *, float *, float *,
+                            float *, float *, int &, int &);
 }
 
 extern "C"
 {
-        void f_getnp4oldscalar(int *, double *, double *, double *,
-                               double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *,
-                               double *, double *, double *, double *,
-                               double *, double *, int &);
+        void f_getnp4oldscalar(int *, float *, float *, float *,
+                               float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *,
+                               float *, float *, float *, float *,
+                               float *, float *, int &);
 }
 
 extern "C"
 {
-        void f_getnp4oldscalar_ss(int *, double *, double *, double *, double *, double *, double *,
-                                  double *, double *, double *,
-                                  double *, double *, double *,
-                                  double *, double *, double *,
-                                  double *, double *, double *, double *, double *, double *,
-                                  double *, double *, double *, double *, double *, double *,
-                                  double *, double *, double *, double *, double *, double *,
-                                  double *, double *, double *,
-                                  double *, double *, double *, double *, double *, double *,
-                                  double *, double *, double *, double *, double *, double *,
-                                  double *, double *, double *,
-                                  double *, double *, double *, double *,
-                                  double *, double *, int &, int &);
+        void f_getnp4oldscalar_ss(int *, float *, float *, float *, float *, float *, float *,
+                                  float *, float *, float *,
+                                  float *, float *, float *,
+                                  float *, float *, float *,
+                                  float *, float *, float *, float *, float *, float *,
+                                  float *, float *, float *, float *, float *, float *,
+                                  float *, float *, float *, float *, float *, float *,
+                                  float *, float *, float *,
+                                  float *, float *, float *, float *, float *, float *,
+                                  float *, float *, float *, float *, float *, float *,
+                                  float *, float *, float *,
+                                  float *, float *, float *, float *,
+                                  float *, float *, int &, int &);
 }
 
 extern "C"
 {
-        void f_getnp4(int *, double *, double *, double *,
-                      double *, double *,
-                      double *, double *, double *, double *, double *, double *,
-                      double *, double *, double *, double *, double *, double *,
-                      double *, double *, double *, double *, double *, double *,
-                      double *, double *, double *, double *, double *, double *,
-                      double *, double *, double *, double *, double *, double *,
-                      double *, double *, double *, double *, double *, double *,
-                      double *, double *, int &);
+        void f_getnp4(int *, float *, float *, float *,
+                      float *, float *,
+                      float *, float *, float *, float *, float *, float *,
+                      float *, float *, float *, float *, float *, float *,
+                      float *, float *, float *, float *, float *, float *,
+                      float *, float *, float *, float *, float *, float *,
+                      float *, float *, float *, float *, float *, float *,
+                      float *, float *, float *, float *, float *, float *,
+                      float *, float *, int &);
 }
 
 extern "C"
 {
-        void f_getnp4_point(double &, double &, double &,                               // XYZ
-                            double &, double &,                                         // chi,trK
-                            double &, double &, double &, double &, double &, double &, // gamma_ij
-                            double &, double &, double &, double &, double &, double &, // A_ij
-                            double &, double &, double &,                               // chi_i
-                            double &, double &, double &,                               // trK_i
-                            double &, double &, double &,                               // A_ijk
-                            double &, double &, double &,
-                            double &, double &, double &,
-                            double &, double &, double &,
-                            double &, double &, double &,
-                            double &, double &, double &,
-                            double &, double &, double &, double &, double &, double &, // Gam_ijk
-                            double &, double &, double &, double &, double &, double &,
-                            double &, double &, double &, double &, double &, double &,
-                            double &, double &, double &, double &, double &, double &, // R_ij
-                            double &, double &);
+        void f_getnp4_point(float &, float &, float &,                               // XYZ
+                            float &, float &,                                         // chi,trK
+                            float &, float &, float &, float &, float &, float &, // gamma_ij
+                            float &, float &, float &, float &, float &, float &, // A_ij
+                            float &, float &, float &,                               // chi_i
+                            float &, float &, float &,                               // trK_i
+                            float &, float &, float &,                               // A_ijk
+                            float &, float &, float &,
+                            float &, float &, float &,
+                            float &, float &, float &,
+                            float &, float &, float &,
+                            float &, float &, float &,
+                            float &, float &, float &, float &, float &, float &, // Gam_ijk
+                            float &, float &, float &, float &, float &, float &,
+                            float &, float &, float &, float &, float &, float &,
+                            float &, float &, float &, float &, float &, float &, // R_ij
+                            float &, float &);
 }
 
 extern "C"
 {
-        void f_getnp4_ss(int *, double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *,
-                         double *, double *, double *,
-                         double *, double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, double *, double *, double *, double *,
-                         double *, double *, int &, int &);
+        void f_getnp4_ss(int *, float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *,
+                         float *, float *, float *,
+                         float *, float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, float *, float *, float *, float *,
+                         float *, float *, int &, int &);
 }
 
 extern "C"
 {
-        void f_getnp4scalar(int *, double *, double *, double *,
-                            double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *, double *, double *,
-                            double *, double *, int &);
+        void f_getnp4scalar(int *, float *, float *, float *,
+                            float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *, float *, float *,
+                            float *, float *, int &);
 }
 
 extern "C"
 {
-        void f_getnp4scalar_ss(int *, double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *,
-                               double *, double *, double *,
-                               double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *,
-                               double *, double *, int &, int &);
+        void f_getnp4scalar_ss(int *, float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *,
+                               float *, float *, float *,
+                               float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *,
+                               float *, float *, int &, int &);
 }
 
 // GPU launch function (backward-compatible: GW=3, tetradtype=2)
 void gpu_getnp4_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi, const double* d_trK,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Axx, const double* d_Axy, const double* d_Axz,
-    const double* d_Ayy, const double* d_Ayz, const double* d_Azz,
-    const double* d_Gamxxx, const double* d_Gamxxy, const double* d_Gamxxz,
-    const double* d_Gamxyy, const double* d_Gamxyz, const double* d_Gamxzz,
-    const double* d_Gamyxx, const double* d_Gamyxy, const double* d_Gamyxz,
-    const double* d_Gamyyy, const double* d_Gamyyz, const double* d_Gamyzz,
-    const double* d_Gamzxx, const double* d_Gamzxy, const double* d_Gamzxz,
-    const double* d_Gamzyy, const double* d_Gamzyz, const double* d_Gamzzz,
-    const double* d_Rxx, const double* d_Rxy, const double* d_Rxz,
-    const double* d_Ryy, const double* d_Ryz, const double* d_Rzz,
-    double* d_Rpsi4, double* d_Ipsi4,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi, const float* d_trK,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Axx, const float* d_Axy, const float* d_Axz,
+    const float* d_Ayy, const float* d_Ayz, const float* d_Azz,
+    const float* d_Gamxxx, const float* d_Gamxxy, const float* d_Gamxxz,
+    const float* d_Gamxyy, const float* d_Gamxyz, const float* d_Gamxzz,
+    const float* d_Gamyxx, const float* d_Gamyxy, const float* d_Gamyxz,
+    const float* d_Gamyyy, const float* d_Gamyyz, const float* d_Gamyzz,
+    const float* d_Gamzxx, const float* d_Gamzxy, const float* d_Gamzxz,
+    const float* d_Gamzyy, const float* d_Gamzyz, const float* d_Gamzzz,
+    const float* d_Rxx, const float* d_Rxy, const float* d_Rxz,
+    const float* d_Ryy, const float* d_Ryz, const float* d_Rzz,
+    float* d_Rpsi4, float* d_Ipsi4,
     int symmetry
 );
 
@@ -204,21 +204,21 @@ template<int GW, int TETRAD>
 void gpu_getnp4_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi, const double* d_trK,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Axx, const double* d_Axy, const double* d_Axz,
-    const double* d_Ayy, const double* d_Ayz, const double* d_Azz,
-    const double* d_Gamxxx, const double* d_Gamxxy, const double* d_Gamxxz,
-    const double* d_Gamxyy, const double* d_Gamxyz, const double* d_Gamxzz,
-    const double* d_Gamyxx, const double* d_Gamyxy, const double* d_Gamyxz,
-    const double* d_Gamyyy, const double* d_Gamyyz, const double* d_Gamyzz,
-    const double* d_Gamzxx, const double* d_Gamzxy, const double* d_Gamzxz,
-    const double* d_Gamzyy, const double* d_Gamzyz, const double* d_Gamzzz,
-    const double* d_Rxx, const double* d_Rxy, const double* d_Rxz,
-    const double* d_Ryy, const double* d_Ryz, const double* d_Rzz,
-    double* d_Rpsi4, double* d_Ipsi4,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi, const float* d_trK,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Axx, const float* d_Axy, const float* d_Axz,
+    const float* d_Ayy, const float* d_Ayz, const float* d_Azz,
+    const float* d_Gamxxx, const float* d_Gamxxy, const float* d_Gamxxz,
+    const float* d_Gamxyy, const float* d_Gamxyz, const float* d_Gamxzz,
+    const float* d_Gamyxx, const float* d_Gamyxy, const float* d_Gamyxz,
+    const float* d_Gamyyy, const float* d_Gamyyz, const float* d_Gamyzz,
+    const float* d_Gamzxx, const float* d_Gamzxy, const float* d_Gamzxz,
+    const float* d_Gamzyy, const float* d_Gamzyz, const float* d_Gamzzz,
+    const float* d_Rxx, const float* d_Rxy, const float* d_Rxz,
+    const float* d_Ryy, const float* d_Ryz, const float* d_Rzz,
+    float* d_Rpsi4, float* d_Ipsi4,
     int symmetry
 );
 
@@ -227,21 +227,21 @@ template<int GW, int TETRAD>
 void gpu_getnp4scalar_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi, const double* d_trK, const double* d_Sphi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Axx, const double* d_Axy, const double* d_Axz,
-    const double* d_Ayy, const double* d_Ayz, const double* d_Azz,
-    const double* d_Gamxxx, const double* d_Gamxxy, const double* d_Gamxxz,
-    const double* d_Gamxyy, const double* d_Gamxyz, const double* d_Gamxzz,
-    const double* d_Gamyxx, const double* d_Gamyxy, const double* d_Gamyxz,
-    const double* d_Gamyyy, const double* d_Gamyyz, const double* d_Gamyzz,
-    const double* d_Gamzxx, const double* d_Gamzxy, const double* d_Gamzxz,
-    const double* d_Gamzyy, const double* d_Gamzyz, const double* d_Gamzzz,
-    const double* d_Rxx, const double* d_Rxy, const double* d_Rxz,
-    const double* d_Ryy, const double* d_Ryz, const double* d_Rzz,
-    double* d_Rpsi4, double* d_Ipsi4,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi, const float* d_trK, const float* d_Sphi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Axx, const float* d_Axy, const float* d_Axz,
+    const float* d_Ayy, const float* d_Ayz, const float* d_Azz,
+    const float* d_Gamxxx, const float* d_Gamxxy, const float* d_Gamxxz,
+    const float* d_Gamxyy, const float* d_Gamxyz, const float* d_Gamxzz,
+    const float* d_Gamyxx, const float* d_Gamyxy, const float* d_Gamyxz,
+    const float* d_Gamyyy, const float* d_Gamyyz, const float* d_Gamyzz,
+    const float* d_Gamzxx, const float* d_Gamzxy, const float* d_Gamzxz,
+    const float* d_Gamzyy, const float* d_Gamzyz, const float* d_Gamzzz,
+    const float* d_Rxx, const float* d_Rxy, const float* d_Rxz,
+    const float* d_Ryy, const float* d_Ryz, const float* d_Rzz,
+    float* d_Rpsi4, float* d_Ipsi4,
     int symmetry
 );
 
@@ -249,21 +249,21 @@ void gpu_getnp4scalar_launch_impl(
 void gpu_getnp4scalar_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi, const double* d_trK, const double* d_Sphi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Axx, const double* d_Axy, const double* d_Axz,
-    const double* d_Ayy, const double* d_Ayz, const double* d_Azz,
-    const double* d_Gamxxx, const double* d_Gamxxy, const double* d_Gamxxz,
-    const double* d_Gamxyy, const double* d_Gamxyz, const double* d_Gamxzz,
-    const double* d_Gamyxx, const double* d_Gamyxy, const double* d_Gamyxz,
-    const double* d_Gamyyy, const double* d_Gamyyz, const double* d_Gamyzz,
-    const double* d_Gamzxx, const double* d_Gamzxy, const double* d_Gamzxz,
-    const double* d_Gamzyy, const double* d_Gamzyz, const double* d_Gamzzz,
-    const double* d_Rxx, const double* d_Rxy, const double* d_Rxz,
-    const double* d_Ryy, const double* d_Ryz, const double* d_Rzz,
-    double* d_Rpsi4, double* d_Ipsi4,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi, const float* d_trK, const float* d_Sphi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Axx, const float* d_Axy, const float* d_Axz,
+    const float* d_Ayy, const float* d_Ayz, const float* d_Azz,
+    const float* d_Gamxxx, const float* d_Gamxxy, const float* d_Gamxxz,
+    const float* d_Gamxyy, const float* d_Gamxyz, const float* d_Gamxzz,
+    const float* d_Gamyxx, const float* d_Gamyxy, const float* d_Gamyxz,
+    const float* d_Gamyyy, const float* d_Gamyyz, const float* d_Gamyzz,
+    const float* d_Gamzxx, const float* d_Gamzxy, const float* d_Gamzxz,
+    const float* d_Gamzyy, const float* d_Gamzyz, const float* d_Gamzzz,
+    const float* d_Rxx, const float* d_Rxy, const float* d_Rxz,
+    const float* d_Ryy, const float* d_Ryz, const float* d_Rzz,
+    float* d_Rpsi4, float* d_Ipsi4,
     int symmetry
 );
 
@@ -272,22 +272,22 @@ template<int GW>
 void gpu_bssn2adm_ricci_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi, const double* d_trK,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Axx, const double* d_Axy, const double* d_Axz,
-    const double* d_Ayy, const double* d_Ayz, const double* d_Azz,
-    double* d_Gamxxx, double* d_Gamxxy, double* d_Gamxxz,
-    double* d_Gamxyy, double* d_Gamxyz, double* d_Gamxzz,
-    double* d_Gamyxx, double* d_Gamyxy, double* d_Gamyxz,
-    double* d_Gamyyy, double* d_Gamyyz, double* d_Gamyzz,
-    double* d_Gamzxx, double* d_Gamzxy, double* d_Gamzxz,
-    double* d_Gamzyy, double* d_Gamzyz, double* d_Gamzzz,
-    double* d_Rxx, double* d_Rxy, double* d_Rxz,
-    double* d_Ryy, double* d_Ryz, double* d_Rzz,
-    double* d_temp_adm_dxx, double* d_temp_adm_gxy, double* d_temp_adm_gxz,
-    double* d_temp_adm_dyy, double* d_temp_adm_gyz, double* d_temp_adm_dzz,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi, const float* d_trK,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Axx, const float* d_Axy, const float* d_Axz,
+    const float* d_Ayy, const float* d_Ayz, const float* d_Azz,
+    float* d_Gamxxx, float* d_Gamxxy, float* d_Gamxxz,
+    float* d_Gamxyy, float* d_Gamxyz, float* d_Gamxzz,
+    float* d_Gamyxx, float* d_Gamyxy, float* d_Gamyxz,
+    float* d_Gamyyy, float* d_Gamyyz, float* d_Gamyzz,
+    float* d_Gamzxx, float* d_Gamzxy, float* d_Gamzxz,
+    float* d_Gamzyy, float* d_Gamzyz, float* d_Gamzzz,
+    float* d_Rxx, float* d_Rxy, float* d_Rxz,
+    float* d_Ryy, float* d_Ryz, float* d_Rzz,
+    float* d_temp_adm_dxx, float* d_temp_adm_gxy, float* d_temp_adm_gxz,
+    float* d_temp_adm_dyy, float* d_temp_adm_gyz, float* d_temp_adm_dzz,
     int symmetry
 );
 

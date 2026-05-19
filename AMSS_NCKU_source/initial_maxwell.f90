@@ -21,28 +21,28 @@
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ext
-  real*8,  dimension(ext(1)), intent(in) :: X
-  real*8,  dimension(ext(2)), intent(in) :: Y
-  real*8,  dimension(ext(3)), intent(in) :: Z
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: chi
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass,Qchar
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ext(1)), intent(in) :: X
+  real,  dimension(ext(2)), intent(in) :: Y
+  real,  dimension(ext(3)), intent(in) :: Z
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: chi
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass,Qchar
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ext(1),ext(2),ext(3))::psi,phi
+  real,dimension(ext(1),ext(2),ext(3))::psi,phi
   integer :: i,j,k,bhi
-  real*8 :: M,Q,Px,Py,Pz,PP,Sx,Sy,Sz,SS
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8 :: u,u1,u2,u3,u4
-  real*8 :: mup,mus,b,ell
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0,FOUR=4.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Q,Px,Py,Pz,PP,Sx,Sy,Sz,SS
+  real :: nx,ny,nz,rr,tmp
+  real :: u,u1,u2,u3,u4
+  real :: mup,mus,b,ell
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0,FOUR=4.e0
+  real,parameter::TINYRR=1.d-14
 !sanity check: M/Q = constant
   M = mass(1)
   Q = Qchar(1)
@@ -79,36 +79,36 @@
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = ONE + u + HLF*M/rr
      phi(i,j,k) = Q/rr
@@ -156,36 +156,36 @@
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = psi(i,j,k) + u + HLF*M/rr
      phi(i,j,k) = phi(i,j,k) + Q/rr
@@ -231,7 +231,7 @@
   enddo
 !$OMP END PARALLEL DO
 
-  psi = dsqrt(psi**2 - phi*phi/FOUR)
+  psi = sqrt(psi**2 - phi*phi/FOUR)
   chi = ONE / psi **4 - ONE
 
   Lap = ONE / ( psi * psi ) - ONE
@@ -304,26 +304,26 @@
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ext
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(in) :: X,Y,Z
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: chi
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass,Qchar
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ext(1),ext(2),ext(3)), intent(in) :: X,Y,Z
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: chi
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass,Qchar
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ext(1),ext(2),ext(3))::psi,phi
+  real,dimension(ext(1),ext(2),ext(3))::psi,phi
   integer :: i,j,k,bhi
-  real*8 :: M,Q,Px,Py,Pz,PP,Sx,Sy,Sz,SS
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8 :: u,u1,u2,u3,u4
-  real*8 :: mup,mus,b,ell
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0,FOUR=4.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Q,Px,Py,Pz,PP,Sx,Sy,Sz,SS
+  real :: nx,ny,nz,rr,tmp
+  real :: u,u1,u2,u3,u4
+  real :: mup,mus,b,ell
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0,FOUR=4.e0
+  real,parameter::TINYRR=1.d-14
 !sanity check: M/Q = constant
   M = mass(1)
   Q = Qchar(1)
@@ -360,36 +360,36 @@
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = ONE + u + HLF*M/rr
      phi(i,j,k) = Q/rr
@@ -437,36 +437,36 @@
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-     u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-         +8.4d1*dlog(ell)/b)/4.d1/b**2
-     u3 = ell/2.d1*(1.d0+ell+ell**2-4.d0*ell**3+2.d0*ell**4)
-     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.d0*ell**3)
+     u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+     u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+         +8.4d1*log(ell)/b)/4.d1/b**2
+     u3 = ell/2.d1*(1.e0+ell+ell**2-4.e0*ell**3+2.e0*ell**4)
+     u4 = ell**2/1.d1*(1.d1-2.5d1*ell+2.1d1*ell**2-6.e0*ell**3)
 
      tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-     u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-         6.d0*u3/M**4*SS**2*(1.d0+mus**2) + u4/M**3*tmp
+     u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+         6.e0*u3/M**4*SS**2*(1.e0+mus**2) + u4/M**3*tmp
 
      psi(i,j,k) = psi(i,j,k) + u + HLF*M/rr
      phi(i,j,k) = phi(i,j,k) + Q/rr
@@ -512,7 +512,7 @@
   enddo
 !$OMP END PARALLEL DO
 
-  psi = dsqrt(psi**2 - phi*phi/FOUR)
+  psi = sqrt(psi**2 - phi*phi/FOUR)
   chi = ONE / psi **4 - ONE
 
   Lap = ONE / ( psi * psi ) - ONE
@@ -584,26 +584,26 @@
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ext
-  real*8,  dimension(ext(1)), intent(in) :: X
-  real*8,  dimension(ext(2)), intent(in) :: Y
-  real*8,  dimension(ext(3)), intent(in) :: Z
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(inout) :: chi
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass,Qchar
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ext(1)), intent(in) :: X
+  real,  dimension(ext(2)), intent(in) :: Y
+  real,  dimension(ext(3)), intent(in) :: Z
+  real,  dimension(ext(1),ext(2),ext(3)), intent(inout) :: chi
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass,Qchar
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ext(1),ext(2),ext(3))::psi,phi
+  real,dimension(ext(1),ext(2),ext(3))::psi,phi
   integer :: i,j,k,bhi
-  real*8 :: M,Q,Px,Py,Pz,Sx,Sy,Sz
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0,FOUR=4.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Q,Px,Py,Pz,Sx,Sy,Sz
+  real :: nx,ny,nz,rr,tmp
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0,FOUR=4.e0
+  real,parameter::TINYRR=1.d-14
 
 !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Q,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ext(3)
@@ -622,8 +622,8 @@
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -674,8 +674,8 @@
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2)-X(1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
@@ -724,7 +724,7 @@
   enddo
 !$OMP END PARALLEL DO
 
-  psi = dsqrt(psi**2 - phi*phi/FOUR)
+  psi = sqrt(psi**2 - phi*phi/FOUR)
   chi = ONE / psi **4 - ONE
 
   Lap = ONE / ( psi * psi ) - ONE
@@ -797,24 +797,24 @@
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ext
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(in) :: X,Y,Z
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(inout) :: chi
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ext(1),ext(2),ext(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass,Qchar
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ext(1),ext(2),ext(3)), intent(in) :: X,Y,Z
+  real,  dimension(ext(1),ext(2),ext(3)), intent(inout) :: chi
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ext(1),ext(2),ext(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass,Qchar
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ext(1),ext(2),ext(3))::psi,phi
+  real,dimension(ext(1),ext(2),ext(3))::psi,phi
   integer :: i,j,k,bhi
-  real*8 :: M,Q,Px,Py,Pz,Sx,Sy,Sz
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0,FOUR=4.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Q,Px,Py,Pz,Sx,Sy,Sz
+  real :: nx,ny,nz,rr,tmp
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0,FOUR=4.e0
+  real,parameter::TINYRR=1.d-14
 
 !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,bhi,M,Q,Px,Py,Pz,Sx,Sy,Sz,nx,ny,nz,rr,tmp)
   do k = 1,ext(3)
@@ -833,7 +833,7 @@
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr
@@ -885,7 +885,7 @@
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
       if(rr.lt.TINYRR) rr=TINYRR
       nx = nx / rr
       ny = ny / rr
@@ -935,7 +935,7 @@
   enddo
 !$OMP END PARALLEL DO
 
-  psi = dsqrt(psi**2 - phi*phi/FOUR)
+  psi = sqrt(psi**2 - phi*phi/FOUR)
   chi = ONE / psi **4 - ONE
 
   Lap = ONE / ( psi * psi ) - ONE

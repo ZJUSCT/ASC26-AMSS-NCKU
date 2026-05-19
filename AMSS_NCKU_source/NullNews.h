@@ -35,72 +35,72 @@
 
 extern "C"
 {
-	void f_drive_null_news(int *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *,
-						   double *, double *, double *, double *,
-						   double *, double *,
-						   double *, double *, double *, double *,
-						   double *, double *, double *, double *,
-						   double *, double *, double *, double *,
-						   double *, double *, double &, int &);
+	void f_drive_null_news(int *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *,
+						   float *, float *, float *, float *,
+						   float *, float *,
+						   float *, float *, float *, float *,
+						   float *, float *, float *, float *,
+						   float *, float *, float *, float *,
+						   float *, float *, float &, int &);
 }
 
 extern "C"
 {
-	void f_drive_null_news_diff(int *, double *, double *, double *,
-								double *, double *, double *, double *, double *, double *, double *, double *,
-								double *, double *, double *, double *,
-								double *, double *, double *, double *,
-								double *, double *,
-								double *, double *, double *, double *,
-								double *, double *, double *, double *,
-								double *, double *, double *, double *,
-								double *, double *, double &, int &, double &);
+	void f_drive_null_news_diff(int *, float *, float *, float *,
+								float *, float *, float *, float *, float *, float *, float *, float *,
+								float *, float *, float *, float *,
+								float *, float *, float *, float *,
+								float *, float *,
+								float *, float *, float *, float *,
+								float *, float *, float *, float *,
+								float *, float *, float *, float *,
+								float *, float *, float &, int &, float &);
 }
 
 extern "C"
 {
-	void f_omega_rhs(int *, double *, double *, double *,
-					 double *, double *, double *, double *,
-					 double *, double *, double *, double *,
-					 double *, double *);
+	void f_omega_rhs(int *, float *, float *, float *,
+					 float *, float *, float *, float *,
+					 float *, float *, float *, float *,
+					 float *, float *);
 }
 
 extern "C"
 {
-	void f_get_exact_omega(int *, double *, double *, double *,
-						   double *,
-						   int &, double &, double &);
+	void f_get_exact_omega(int *, float *, float *, float *,
+						   float *,
+						   int &, float &, float &);
 }
 
 extern "C"
 {
-	void f_get_null_news2(int *, double *, double *, double *,
-						  double *, double *,
-						  double *, double *, double *, double *,
-						  double *, double *, double *,
-						  double *, double *, double *,
-						  double *, double *, double &, int &);
+	void f_get_null_news2(int *, float *, float *, float *,
+						  float *, float *,
+						  float *, float *, float *, float *,
+						  float *, float *, float *,
+						  float *, float *, float *,
+						  float *, float *, float &, int &);
 }
 
 extern "C"
 {
-	void f_get_omega_and_dtomega_pre(int *, double *, double *, double *,
-									 double *, double *, double *,
-									 double *, double *, double &);
+	void f_get_omega_and_dtomega_pre(int *, float *, float *, float *,
+									 float *, float *, float *,
+									 float *, float *, float &);
 }
 
 extern "C"
 {
-	void f_get_dtomega(int *, double *, double *, double *,
-					   double *, double *, double *,
-					   double *, double *, double &);
+	void f_get_dtomega(int *, float *, float *, float *,
+					   float *, float *, float *,
+					   float *, float *, float &);
 }
 
 extern "C"
 {
-	void f_get_omega_and_dtomega_LN(double &, int *, double *, double *, double *,
-									double *, double *, double &, int &);
+	void f_get_omega_and_dtomega_LN(float &, int *, float *, float *, float *,
+									float *, float *, float &, int &);
 }
 #endif /* NULLNEWS_H */

@@ -263,10 +263,10 @@ namespace AHFinderDirect
 							"        other_outer_perp_minus_overlap=%g   <--(against this)\n",
 							my_patch().name(), my_edge().name(),
 							other_patch().name(), other_edge().name(),
-							double(my_edge().grid_outer_perp()),
-							patch_overlap_width, double(other_overlap),
-							double(other_edge().grid_outer_perp()),
-							double(other_outer_perp_minus_overlap)); /*NOTREACHED*/
+							float(my_edge().grid_outer_perp()),
+							patch_overlap_width, float(other_overlap),
+							float(other_edge().grid_outer_perp()),
+							float(other_outer_perp_minus_overlap)); /*NOTREACHED*/
 
 		//
 		// set up the iperp interpatch coordinate mapping
@@ -300,9 +300,9 @@ namespace AHFinderDirect
 							"        ==> patches aren't commensurate in the perpendicular coordinate!\n",
 							my_patch().name(), my_edge().name(),
 							other_patch().name(), other_edge().name(),
-							sample_iperp, double(sample_perp),
-							double(other_sample_perp),
-							double(fp_other_sample_iperp)); /*NOTREACHED*/
+							sample_iperp, float(sample_perp),
+							float(other_sample_perp),
+							float(fp_other_sample_iperp)); /*NOTREACHED*/
 		const int other_sample_iperp = jtutil::round<fp>::to_integer(fp_other_sample_iperp);
 
 		// compute the +/- sign (direction) of the iperp --> other_iperp mapping
@@ -312,7 +312,7 @@ namespace AHFinderDirect
 		// iperp <--> perp mappings.
 		//
 		// ... signs encoded as (floating-point) +/- 1.0
-		const double iperp_map_sign_pm1 = jtutil::signum(my_edge().perp_map().delta_fp()) * jtutil::signum(other_edge().perp_map().delta_fp());
+		const float iperp_map_sign_pm1 = jtutil::signum(my_edge().perp_map().delta_fp()) * jtutil::signum(other_edge().perp_map().delta_fp());
 		// ... signs encoded as is_plus bool flag
 		const bool is_iperp_map_plus = (iperp_map_sign_pm1 > 0.0);
 

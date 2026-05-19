@@ -12,9 +12,9 @@
 #define PI M_PI
 
 __global__ void scale_normals_kernel(
-    int n_tot, double rex, 
-    const double* d_nx, const double* d_ny, const double* d_nz,
-    double* d_pox_0, double* d_pox_1, double* d_pox_2
+    int n_tot, float rex, 
+    const float* d_nx, const float* d_ny, const float* d_nz,
+    float* d_pox_0, float* d_pox_1, float* d_pox_2
 ) {
     int n = blockIdx.x * blockDim.x + threadIdx.x;
     if (n < n_tot) {
@@ -25,9 +25,9 @@ __global__ void scale_normals_kernel(
 }
 
 void gpu_scale_normals_launch(
-    cudaStream_t stream, int n_tot, double rex, 
-    const double* d_nx, const double* d_ny, const double* d_nz,
-    double* d_pox_0, double* d_pox_1, double* d_pox_2
+    cudaStream_t stream, int n_tot, float rex, 
+    const float* d_nx, const float* d_ny, const float* d_nz,
+    float* d_pox_0, float* d_pox_1, float* d_pox_2
 ) {
     int blockSize = 256;
     int gridSize = (n_tot + blockSize - 1) / blockSize;
@@ -39,43 +39,43 @@ void gpu_scale_normals_launch(
 
 __global__ void surf_MassPAng_kernel(
     int Nmin, int Nmax, int N_phi, int InList, int Symmetry,
-    const double* d_shellf, 
-    const double* d_pox_0, const double* d_pox_1, const double* d_pox_2,
-    const double* d_nx, const double* d_ny, const double* d_nz,
-    const double* d_wtcostheta,
-    double* d_reductions
+    const float* d_shellf, 
+    const float* d_pox_0, const float* d_pox_1, const float* d_pox_2,
+    const float* d_nx, const float* d_ny, const float* d_nz,
+    const float* d_wtcostheta,
+    float* d_reductions
 ) {
     int n = Nmin + blockIdx.x * blockDim.x + threadIdx.x;
     
     // 线程局部的累加器
-    double mass = 0, px = 0, py = 0, pz = 0, sx = 0, sy = 0, sz = 0;
+    float mass = 0, px = 0, py = 0, pz = 0, sx = 0, sy = 0, sz = 0;
 
     if (n <= Nmax) {
         int i = n / N_phi; 
         
         // 提取物理量
-        double Chi = d_shellf[InList * n + 3];
-        double TRK = d_shellf[InList * n + 4];
-        double Gxx = d_shellf[InList * n + 5] + 1.0;
-        double Gxy = d_shellf[InList * n + 6];
-        double Gxz = d_shellf[InList * n + 7];
-        double Gyy = d_shellf[InList * n + 8] + 1.0;
-        double Gyz = d_shellf[InList * n + 9];
-        double Gzz = d_shellf[InList * n + 10] + 1.0;
-        double axx = d_shellf[InList * n + 11];
-        double axy = d_shellf[InList * n + 12];
-        double axz = d_shellf[InList * n + 13];
-        double ayy = d_shellf[InList * n + 14];
-        double ayz = d_shellf[InList * n + 15];
-        double azz = d_shellf[InList * n + 16];
+        float Chi = d_shellf[InList * n + 3];
+        float TRK = d_shellf[InList * n + 4];
+        float Gxx = d_shellf[InList * n + 5] + 1.0;
+        float Gxy = d_shellf[InList * n + 6];
+        float Gxz = d_shellf[InList * n + 7];
+        float Gyy = d_shellf[InList * n + 8] + 1.0;
+        float Gyz = d_shellf[InList * n + 9];
+        float Gzz = d_shellf[InList * n + 10] + 1.0;
+        float axx = d_shellf[InList * n + 11];
+        float axy = d_shellf[InList * n + 12];
+        float axz = d_shellf[InList * n + 13];
+        float ayy = d_shellf[InList * n + 14];
+        float ayz = d_shellf[InList * n + 15];
+        float azz = d_shellf[InList * n + 16];
 
         Chi = 1.0 / (1.0 + Chi); // exp(4*phi)
-        double Psi = Chi * sqrt(Chi); // Psi^6
+        float Psi = Chi * sqrt(Chi); // Psi^6
 
-        double wt = d_wtcostheta[i];
-        double nx = d_nx[n];
-        double ny = d_ny[n];
-        double nz = d_nz[n];
+        float wt = d_wtcostheta[i];
+        float nx = d_nx[n];
+        float ny = d_ny[n];
+        float nz = d_nz[n];
         
         // 1. 计算 Mass
 #ifdef GaussInt
@@ -85,29 +85,29 @@ __global__ void surf_MassPAng_kernel(
 #endif
 
         // 2. 逆度规运算
-        double gupzz_denom = Gxx * Gyy * Gzz + Gxy * Gyz * Gxz + Gxz * Gxy * Gyz -
+        float gupzz_denom = Gxx * Gyy * Gzz + Gxy * Gyz * Gxz + Gxz * Gxy * Gyz -
                              Gxz * Gyy * Gxz - Gxy * Gxy * Gzz - Gxx * Gyz * Gyz;
-        double gupxx = (Gyy * Gzz - Gyz * Gyz) / gupzz_denom;
-        double gupxy = -(Gxy * Gzz - Gyz * Gxz) / gupzz_denom;
-        double gupxz = (Gxy * Gyz - Gyy * Gxz) / gupzz_denom;
-        double gupyy = (Gxx * Gzz - Gxz * Gxz) / gupzz_denom;
-        double gupyz = -(Gxx * Gyz - Gxy * Gxz) / gupzz_denom;
-        double gupzz = (Gxx * Gyy - Gxy * Gxy) / gupzz_denom;
+        float gupxx = (Gyy * Gzz - Gyz * Gyz) / gupzz_denom;
+        float gupxy = -(Gxy * Gzz - Gyz * Gxz) / gupzz_denom;
+        float gupxz = (Gxy * Gyz - Gyy * Gxz) / gupzz_denom;
+        float gupyy = (Gxx * Gzz - Gxz * Gxz) / gupzz_denom;
+        float gupyz = -(Gxx * Gyz - Gxy * Gxz) / gupzz_denom;
+        float gupzz = (Gxx * Gyy - Gxy * Gxy) / gupzz_denom;
 
-        double aupxx = gupxx * axx + gupxy * axy + gupxz * axz;
-        double aupxy = gupxx * axy + gupxy * ayy + gupxz * ayz;
-        double aupxz = gupxx * axz + gupxy * ayz + gupxz * azz;
-        double aupyx = gupxy * axx + gupyy * axy + gupyz * axz;
-        double aupyy = gupxy * axy + gupyy * ayy + gupyz * ayz;
-        double aupyz = gupxy * axz + gupyy * ayz + gupyz * azz;
-        double aupzx = gupxz * axx + gupyz * axy + gupzz * axz;
-        double aupzy = gupxz * axy + gupyz * ayy + gupzz * ayz;
-        double aupzz = gupxz * axz + gupyz * ayz + gupzz * azz;
+        float aupxx = gupxx * axx + gupxy * axy + gupxz * axz;
+        float aupxy = gupxx * axy + gupxy * ayy + gupxz * ayz;
+        float aupxz = gupxx * axz + gupxy * ayz + gupxz * azz;
+        float aupyx = gupxy * axx + gupyy * axy + gupyz * axz;
+        float aupyy = gupxy * axy + gupyy * ayy + gupyz * ayz;
+        float aupyz = gupxy * axz + gupyy * ayz + gupyz * azz;
+        float aupzx = gupxz * axx + gupyz * axy + gupzz * axz;
+        float aupzy = gupxz * axy + gupyz * ayy + gupzz * ayz;
+        float aupzz = gupxz * axz + gupyz * ayz + gupzz * azz;
 
-        double px_coord = d_pox_0[n];
-        double py_coord = d_pox_1[n];
-        double pz_coord = d_pox_2[n];
-        const double f1o8 = 0.125;
+        float px_coord = d_pox_0[n];
+        float py_coord = d_pox_1[n];
+        float pz_coord = d_pox_2[n];
+        const float f1o8 = 0.125;
 
         // 3. 计算 Angular Momentum
         if (Symmetry == 0) {
@@ -157,7 +157,7 @@ __global__ void surf_MassPAng_kernel(
         }
     }
 
-    __shared__ double s_red[7];
+    __shared__ float s_red[7];
     if (threadIdx.x == 0) {
         for (int k = 0; k < 7; k++) s_red[k] = 0.0;
     }
@@ -186,10 +186,10 @@ __global__ void surf_MassPAng_kernel(
 void gpu_surf_MassPAng_launch(
     cudaStream_t stream,
     int Nmin, int Nmax, int N_phi, int InList, int Symmetry,
-    const double* d_shellf, 
-    const double* d_pox_0, const double* d_pox_1, const double* d_pox_2,
-    const double* d_nx, const double* d_ny, const double* d_nz,
-    const double* d_wtcostheta, double* d_reductions
+    const float* d_shellf, 
+    const float* d_pox_0, const float* d_pox_1, const float* d_pox_2,
+    const float* d_nx, const float* d_ny, const float* d_nz,
+    const float* d_wtcostheta, float* d_reductions
 ) {
     int num_elements = Nmax - Nmin + 1;
     if (num_elements <= 0) return;
@@ -207,12 +207,12 @@ void gpu_surf_MassPAng_launch(
 }
 
 void surface_integral::gpu_surf_MassPAng(
-    double rex, int lev, cgh *GH, var *chi, var *trK,
+    float rex, int lev, cgh *GH, var *chi, var *trK,
     var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
     var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
     var *Gmx, var *Gmy, var *Gmz,
     var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs, // temparay memory for mass^i
-    double *Rout, monitor *Monitor
+    float *Rout, monitor *Monitor
 ) {
     if (myrank == 0 && GH->grids[lev] != 1)
         if (Monitor && Monitor->outfile)
@@ -255,11 +255,11 @@ void surface_integral::gpu_surf_MassPAng(
     }
     GPUManager::getInstance().synchronize_all();
 
-    double *d_pox[3];
-    for (int i = 0; i < 3; i++) d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
+    float *d_pox[3];
+    for (int i = 0; i < 3; i++) d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(n_tot, this->stream);
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float* d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GH->PatL[lev]->data->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
     int mp, Lp, Nmin, Nmax;
@@ -274,7 +274,7 @@ void surface_integral::gpu_surf_MassPAng(
         Nmax = Nmin + mp - 1;
     }
 
-    double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    float* d_reductions = GPUManager::getInstance().allocate_device_memory<float>(7, this->stream);
     GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
@@ -282,30 +282,30 @@ void surface_integral::gpu_surf_MassPAng(
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
 
-    double h_reductions[7] = {0};
+    float h_reductions[7] = {0};
 
 #if MPI_CUDA_AWARE
     // 确保内核计算完成
     GPUManager::synchronize_stream(this->stream);
     // CUDA MPI：一次性完成长度为 7 的规约
-    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     // 拷贝结果回 CPU 进行后续系数相乘
     GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
 #else
-    double h_reductions_local[7] = {0};
+    float h_reductions_local[7] = {0};
     GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 #endif
 
     // 最后乘上积分面元权重及常数系数
 #ifdef GaussInt
-    double scale_mass = rex * rex * dphi * factor;
-    double scale_ang  = scale_mass * (1.0 / PI);
+    float scale_mass = rex * rex * dphi * factor;
+    float scale_ang  = scale_mass * (1.0 / PI);
 #else
-    double scale_mass = rex * rex * dphi * dcostheta * factor;
-    double scale_ang  = scale_mass * (1.0 / PI);
+    float scale_mass = rex * rex * dphi * dcostheta * factor;
+    float scale_ang  = scale_mass * (1.0 / PI);
 #endif
 
     Rout[0] = h_reductions[0] * scale_mass; // mass
@@ -329,12 +329,12 @@ void surface_integral::gpu_surf_MassPAng(
 __global__ void surf_Wave_kernel(
     int Nmin, int Nmax, int N_phi, int Symmetry,
     int spinw, int maxl, int NN,
-    const double* d_shellf, 
-    const double* d_wtcostheta, const double* d_arcostheta,
-    double dphi,
-    double Rpsi4_SoA_0, double Rpsi4_SoA_1, double Rpsi4_SoA_2, // 通过值传递小数组
-    double Ipsi4_SoA_0, double Ipsi4_SoA_1, double Ipsi4_SoA_2,
-    double* d_RP_out, double* d_IP_out
+    const float* d_shellf, 
+    const float* d_wtcostheta, const float* d_arcostheta,
+    float dphi,
+    float Rpsi4_SoA_0, float Rpsi4_SoA_1, float Rpsi4_SoA_2, // 通过值传递小数组
+    float Ipsi4_SoA_0, float Ipsi4_SoA_1, float Ipsi4_SoA_2,
+    float* d_RP_out, float* d_IP_out
 ) {
     int n = Nmin + blockIdx.x * blockDim.x + threadIdx.x;
     if (n > Nmax) return;
@@ -347,24 +347,24 @@ __global__ void surf_Wave_kernel(
     else if (Symmetry == 1) lpsy = 2;
     else if (Symmetry == 2) lpsy = 8;
 
-    double wt = d_wtcostheta[i];
+    float wt = d_wtcostheta[i];
 
     int countlm = 0;
     for (int pl = spinw; pl <= maxl; pl++) {
         for (int pm = -pl; pm <= pl; pm++) {
-            double costheta_base = d_arcostheta[i];
-            double phi_base = (j + 0.5) * dphi;
-            double psi4RR_base = d_shellf[2 * n];
-            double psi4II_base = d_shellf[2 * n + 1];
+            float costheta_base = d_arcostheta[i];
+            float phi_base = (j + 0.5) * dphi;
+            float psi4RR_base = d_shellf[2 * n];
+            float psi4II_base = d_shellf[2 * n + 1];
 
-            double local_RP = 0.0;
-            double local_IP = 0.0;
+            float local_RP = 0.0;
+            float local_IP = 0.0;
 
             for (int lp = 0; lp < lpsy; lp++) {
-                double costheta = costheta_base;
-                double phi_angle = phi_base;
-                double psi4RR = psi4RR_base;
-                double psi4II = psi4II_base;
+                float costheta = costheta_base;
+                float phi_angle = phi_base;
+                float psi4RR = psi4RR_base;
+                float psi4II = psi4II_base;
 
                 switch (lp) {
                     case 0: // +++ (theta, phi)
@@ -409,10 +409,10 @@ __global__ void surf_Wave_kernel(
                         break;
                 }
 
-                double cosmphi = cos(pm * phi_angle);
-                double sinmphi = sin(pm * phi_angle);
+                float cosmphi = cos(pm * phi_angle);
+                float sinmphi = sin(pm * phi_angle);
 
-                double thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
+                float thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
 
 #ifdef GaussInt
                 local_RP += thetap * (psi4RR * cosmphi + psi4II * sinmphi) * wt;
@@ -435,12 +435,12 @@ void gpu_surf_Wave_launch(
     cudaStream_t stream,
     int Nmin, int Nmax, int N_phi, int Symmetry,
     int spinw, int maxl, int NN,
-    const double* d_shellf,
-    const double* d_wtcostheta, const double* d_arcostheta,
-    double dphi,
-    double Rpsi4_SoA_0, double Rpsi4_SoA_1, double Rpsi4_SoA_2,
-    double Ipsi4_SoA_0, double Ipsi4_SoA_1, double Ipsi4_SoA_2,
-    double* d_RP_out, double* d_IP_out
+    const float* d_shellf,
+    const float* d_wtcostheta, const float* d_arcostheta,
+    float dphi,
+    float Rpsi4_SoA_0, float Rpsi4_SoA_1, float Rpsi4_SoA_2,
+    float Ipsi4_SoA_0, float Ipsi4_SoA_1, float Ipsi4_SoA_2,
+    float* d_RP_out, float* d_IP_out
 ) {
     int num_elements = Nmax - Nmin + 1;
     if (num_elements <= 0) return;
@@ -461,8 +461,8 @@ void gpu_surf_Wave_launch(
 }
 
 void surface_integral::gpu_surf_Wave(
-    double rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
-    int spinw, int maxl, int NN, double *RP, double *IP,
+    float rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
+    int spinw, int maxl, int NN, float *RP, float *IP,
     monitor *Monitor
 ) {
     if (myrank == 0 && GH->grids[lev] != 1) {
@@ -477,13 +477,13 @@ void surface_integral::gpu_surf_Wave(
     MyList<var> *DG_List = new MyList<var>(Rpsi4);
     DG_List->insert(Ipsi4);
 
-    double *d_pox[3];
+    float *d_pox[3];
     for (int i = 0; i < 3; i++) {
-        d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
+        d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(n_tot, this->stream);
     }
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float* d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GH->PatL[lev]->data->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
     int mp, Lp, Nmin, Nmax;
@@ -498,13 +498,13 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    float *d_RP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
+    float *d_IP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
-    double R_SoA[3] = {Rpsi4->SoA[0], Rpsi4->SoA[1], Rpsi4->SoA[2]};
-    double I_SoA[3] = {Ipsi4->SoA[0], Ipsi4->SoA[1], Ipsi4->SoA[2]};
+    float R_SoA[3] = {Rpsi4->SoA[0], Rpsi4->SoA[1], Rpsi4->SoA[2]};
+    float I_SoA[3] = {Ipsi4->SoA[0], Ipsi4->SoA[1], Ipsi4->SoA[2]};
 
     gpu_surf_Wave_launch(
         this->stream,
@@ -520,22 +520,22 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::synchronize_stream(this->stream);
     
     // 直接在 GPU 上做就地规约
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
     // 将最终规约后的结果拉回目标数组 RP/IP 中
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
 #else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
+    float *h_RP_local = new float[NN];
+    float *h_IP_local = new float[NN];
     GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
 
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_RP_local, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_IP_local, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     
     delete[] h_RP_local;
     delete[] h_IP_local;
@@ -543,9 +543,9 @@ void surface_integral::gpu_surf_Wave(
 
     // 根据分配律，最后在目标 CPU 数组上统一乘上常数项即可，避免在规约前浪费 N 次运算开销
 #ifdef GaussInt
-    double scale = rex * dphi;
+    float scale = rex * dphi;
 #else
-    double scale = rex * dphi * dcostheta;
+    float scale = rex * dphi * dcostheta;
 #endif
     for (int ii = 0; ii < NN; ii++) {
         RP[ii] *= scale;
@@ -567,8 +567,8 @@ void surface_integral::gpu_surf_Wave(
 // ============================================================
 
 void surface_integral::gpu_surf_Wave(
-    double rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
-    int spinw, int maxl, int NN, double *RP, double *IP,
+    float rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
+    int spinw, int maxl, int NN, float *RP, float *IP,
     monitor *Monitor, MPI_Comm Comm_here
 ) {
     int lmyrank;
@@ -585,13 +585,13 @@ void surface_integral::gpu_surf_Wave(
     MyList<var> *DG_List = new MyList<var>(Rpsi4);
     DG_List->insert(Ipsi4);
 
-    double *d_pox[3];
+    float *d_pox[3];
     for (int i = 0; i < 3; i++) {
-        d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
+        d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(n_tot, this->stream);
     }
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float* d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GH->PatL[lev]->data->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
     int cpusize_here;
@@ -609,13 +609,13 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    float *d_RP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
+    float *d_IP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
-    double R_SoA[3] = {Rpsi4->SoA[0], Rpsi4->SoA[1], Rpsi4->SoA[2]};
-    double I_SoA[3] = {Ipsi4->SoA[0], Ipsi4->SoA[1], Ipsi4->SoA[2]};
+    float R_SoA[3] = {Rpsi4->SoA[0], Rpsi4->SoA[1], Rpsi4->SoA[2]};
+    float I_SoA[3] = {Ipsi4->SoA[0], Ipsi4->SoA[1], Ipsi4->SoA[2]};
 
     gpu_surf_Wave_launch(
         this->stream,
@@ -629,27 +629,27 @@ void surface_integral::gpu_surf_Wave(
 
 #if MPI_CUDA_AWARE
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, Comm_here);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_FLOAT, MPI_SUM, Comm_here);
+    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_FLOAT, MPI_SUM, Comm_here);
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
 #else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
+    float *h_RP_local = new float[NN];
+    float *h_IP_local = new float[NN];
     GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, Comm_here);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(h_RP_local, RP, NN, MPI_FLOAT, MPI_SUM, Comm_here);
+    MPI_Allreduce(h_IP_local, IP, NN, MPI_FLOAT, MPI_SUM, Comm_here);
     delete[] h_RP_local;
     delete[] h_IP_local;
 #endif
 
 #ifdef GaussInt
-    double scale = rex * dphi;
+    float scale = rex * dphi;
 #else
-    double scale = rex * dphi * dcostheta;
+    float scale = rex * dphi * dcostheta;
 #endif
     for (int ii = 0; ii < NN; ii++) {
         RP[ii] *= scale;
@@ -671,8 +671,8 @@ void surface_integral::gpu_surf_Wave(
 // ============================================================
 
 void surface_integral::gpu_surf_Wave(
-    double rex, int lev, ShellPatch *GH, var *Rpsi4, var *Ipsi4,
-    int spinw, int maxl, int NN, double *RP, double *IP,
+    float rex, int lev, ShellPatch *GH, var *Rpsi4, var *Ipsi4,
+    int spinw, int maxl, int NN, float *RP, float *IP,
     monitor *Monitor
 ) {
     const int InList = 2;
@@ -680,13 +680,13 @@ void surface_integral::gpu_surf_Wave(
     MyList<var> *DG_List = new MyList<var>(Rpsi4);
     DG_List->insert(Ipsi4);
 
-    double *d_pox[3];
+    float *d_pox[3];
     for (int i = 0; i < 3; i++) {
-        d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
+        d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(n_tot, this->stream);
     }
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float* d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GH->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
     int mp = n_tot / cpusize;
@@ -701,13 +701,13 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    float *d_RP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
+    float *d_IP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
-    double R_SoA[3] = {Rpsi4->SoA[0], Rpsi4->SoA[1], Rpsi4->SoA[2]};
-    double I_SoA[3] = {Ipsi4->SoA[0], Ipsi4->SoA[1], Ipsi4->SoA[2]};
+    float R_SoA[3] = {Rpsi4->SoA[0], Rpsi4->SoA[1], Rpsi4->SoA[2]};
+    float I_SoA[3] = {Ipsi4->SoA[0], Ipsi4->SoA[1], Ipsi4->SoA[2]};
 
     gpu_surf_Wave_launch(
         this->stream,
@@ -721,27 +721,27 @@ void surface_integral::gpu_surf_Wave(
 
 #if MPI_CUDA_AWARE
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
 #else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
+    float *h_RP_local = new float[NN];
+    float *h_IP_local = new float[NN];
     GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_RP_local, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_IP_local, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     delete[] h_RP_local;
     delete[] h_IP_local;
 #endif
 
 #ifdef GaussInt
-    double scale = rex * dphi;
+    float scale = rex * dphi;
 #else
-    double scale = rex * dphi * dcostheta;
+    float scale = rex * dphi * dcostheta;
 #endif
     for (int ii = 0; ii < NN; ii++) {
         RP[ii] *= scale;
@@ -766,10 +766,10 @@ void surface_integral::gpu_surf_Wave(
 __global__ void surf_Wave_NullShell_kernel(
     int Nmin, int Nmax, int N_phi, int Symmetry,
     int spinw, int maxl, int NN,
-    const double* d_shellf,
-    const double* d_wtcostheta, const double* d_arcostheta,
-    double dphi,
-    double* d_RP_out, double* d_IP_out
+    const float* d_shellf,
+    const float* d_wtcostheta, const float* d_arcostheta,
+    float dphi,
+    float* d_RP_out, float* d_IP_out
 ) {
     int n = Nmin + blockIdx.x * blockDim.x + threadIdx.x;
     if (n > Nmax) return;
@@ -782,25 +782,25 @@ __global__ void surf_Wave_NullShell_kernel(
     else if (Symmetry == 1) lpsy = 2;
     else if (Symmetry == 2) lpsy = 8;
 
-    double wt = d_wtcostheta[i];
-    double costheta_base = d_arcostheta[i];
+    float wt = d_wtcostheta[i];
+    float costheta_base = d_arcostheta[i];
 
     int countlm = 0;
     for (int pl = spinw; pl <= maxl; pl++) {
         for (int pm = -pl; pm <= pl; pm++) {
-            double phi_base = (j + 0.5) * dphi;
-            double psi4RR_base = d_shellf[2 * n];
-            double psi4II_base = d_shellf[2 * n + 1];
+            float phi_base = (j + 0.5) * dphi;
+            float psi4RR_base = d_shellf[2 * n];
+            float psi4II_base = d_shellf[2 * n + 1];
 
-            double local_RP = 0.0;
-            double local_IP = 0.0;
+            float local_RP = 0.0;
+            float local_IP = 0.0;
 
             for (int lp = 0; lp < lpsy; lp++) {
-                double costheta = costheta_base;
-                double phi_angle = phi_base;
-                double cosmphi, sinmphi;
-                double psi4RR = psi4RR_base; // no SoA multiplication
-                double psi4II = psi4II_base;
+                float costheta = costheta_base;
+                float phi_angle = phi_base;
+                float cosmphi, sinmphi;
+                float psi4RR = psi4RR_base; // no SoA multiplication
+                float psi4II = psi4II_base;
 
                 switch (lp) {
                     case 0:
@@ -852,7 +852,7 @@ __global__ void surf_Wave_NullShell_kernel(
                         break;
                 }
 
-                double thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
+                float thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
 
 #ifdef GaussInt
                 local_RP += thetap * (psi4RR * cosmphi + psi4II * sinmphi) * wt;
@@ -875,10 +875,10 @@ void gpu_surf_Wave_NullShell_launch(
     cudaStream_t stream,
     int Nmin, int Nmax, int N_phi, int Symmetry,
     int spinw, int maxl, int NN,
-    const double* d_shellf,
-    const double* d_wtcostheta, const double* d_arcostheta,
-    double dphi,
-    double* d_RP_out, double* d_IP_out
+    const float* d_shellf,
+    const float* d_wtcostheta, const float* d_arcostheta,
+    float dphi,
+    float* d_RP_out, float* d_IP_out
 ) {
     int num_elements = Nmax - Nmin + 1;
     if (num_elements <= 0) return;
@@ -901,8 +901,8 @@ void gpu_surf_Wave_NullShell_launch(
 // ============================================================
 
 void surface_integral::gpu_surf_Wave(
-    double rex, int lev, NullShellPatch2 *GH, var *Rpsi4, var *Ipsi4,
-    int spinw, int maxl, int NN, double *RP, double *IP,
+    float rex, int lev, NullShellPatch2 *GH, var *Rpsi4, var *Ipsi4,
+    int spinw, int maxl, int NN, float *RP, float *IP,
     monitor *Monitor
 ) {
     const int InList = 2;
@@ -911,16 +911,16 @@ void surface_integral::gpu_surf_Wave(
     DG_List->insert(Ipsi4);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++) {
         pox[0][n] = rex * nx_g[n];
         pox[1][n] = rex * ny_g[n];
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf = new double[n_tot * InList];
+    float *shellf = new float[n_tot * InList];
     GH->Interp_Points_2D(DG_List, n_tot, pox, shellf, Symmetry);
 
     int mp = n_tot / cpusize;
@@ -935,11 +935,11 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float *d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GPUManager::getInstance().sync_to_gpu(shellf, d_shellf, n_tot * InList, this->stream);
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    float *d_RP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
+    float *d_IP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -953,28 +953,28 @@ void surface_integral::gpu_surf_Wave(
 
 #if MPI_CUDA_AWARE
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
 #else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
+    float *h_RP_local = new float[NN];
+    float *h_IP_local = new float[NN];
     GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_RP_local, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_IP_local, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     delete[] h_RP_local;
     delete[] h_IP_local;
 #endif
 
     // No rex multiplication for null shell
 #ifdef GaussInt
-    double scale = dphi;
+    float scale = dphi;
 #else
-    double scale = dphi * dcostheta;
+    float scale = dphi * dcostheta;
 #endif
     for (int ii = 0; ii < NN; ii++) {
         RP[ii] *= scale;
@@ -995,8 +995,8 @@ void surface_integral::gpu_surf_Wave(
 // ============================================================
 
 void surface_integral::gpu_surf_Wave(
-    double rex, int lev, NullShellPatch *GH, var *Rpsi4, var *Ipsi4,
-    int spinw, int maxl, int NN, double *RP, double *IP,
+    float rex, int lev, NullShellPatch *GH, var *Rpsi4, var *Ipsi4,
+    int spinw, int maxl, int NN, float *RP, float *IP,
     monitor *Monitor
 ) {
     const int InList = 2;
@@ -1005,16 +1005,16 @@ void surface_integral::gpu_surf_Wave(
     DG_List->insert(Ipsi4);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++) {
         pox[0][n] = rex * nx_g[n];
         pox[1][n] = rex * ny_g[n];
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf = new double[n_tot * InList];
+    float *shellf = new float[n_tot * InList];
     GH->Interp_Points_2D(DG_List, n_tot, pox, shellf, Symmetry);
 
     int mp = n_tot / cpusize;
@@ -1029,11 +1029,11 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float *d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GPUManager::getInstance().sync_to_gpu(shellf, d_shellf, n_tot * InList, this->stream);
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    float *d_RP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
+    float *d_IP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1047,27 +1047,27 @@ void surface_integral::gpu_surf_Wave(
 
 #if MPI_CUDA_AWARE
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
 #else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
+    float *h_RP_local = new float[NN];
+    float *h_IP_local = new float[NN];
     GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_RP_local, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_IP_local, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     delete[] h_RP_local;
     delete[] h_IP_local;
 #endif
 
 #ifdef GaussInt
-    double scale = dphi;
+    float scale = dphi;
 #else
-    double scale = dphi * dcostheta;
+    float scale = dphi * dcostheta;
 #endif
     for (int ii = 0; ii < NN; ii++) {
         RP[ii] *= scale;
@@ -1088,12 +1088,12 @@ void surface_integral::gpu_surf_Wave(
 // ============================================================
 
 void surface_integral::gpu_surf_MassPAng(
-    double rex, int lev, cgh *GH, var *chi, var *trK,
+    float rex, int lev, cgh *GH, var *chi, var *trK,
     var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
     var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
     var *Gmx, var *Gmy, var *Gmz,
     var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs,
-    double *Rout, monitor *Monitor, MPI_Comm Comm_here
+    float *Rout, monitor *Monitor, MPI_Comm Comm_here
 ) {
     int lmyrank;
     MPI_Comm_rank(Comm_here, &lmyrank);
@@ -1139,12 +1139,12 @@ void surface_integral::gpu_surf_MassPAng(
     DG_List->insert(Axx); DG_List->insert(Axy); DG_List->insert(Axz);
     DG_List->insert(Ayy); DG_List->insert(Ayz); DG_List->insert(Azz);
 
-    double *d_pox[3];
+    float *d_pox[3];
     for (int i = 0; i < 3; i++)
-        d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
+        d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(n_tot, this->stream);
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float* d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GH->PatL[lev]->data->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
     int cpusize_here;
@@ -1162,7 +1162,7 @@ void surface_integral::gpu_surf_MassPAng(
         Nmax = Nmin + mp - 1;
     }
 
-    double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    float* d_reductions = GPUManager::getInstance().allocate_device_memory<float>(7, this->stream);
     GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
@@ -1170,26 +1170,26 @@ void surface_integral::gpu_surf_MassPAng(
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
 
-    double h_reductions[7] = {0};
+    float h_reductions[7] = {0};
 
 #if MPI_CUDA_AWARE
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_FLOAT, MPI_SUM, Comm_here);
     GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
 #else
-    double h_reductions_local[7] = {0};
+    float h_reductions_local[7] = {0};
     GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_FLOAT, MPI_SUM, Comm_here);
 #endif
 
 #ifdef GaussInt
-    double scale_mass = rex * rex * dphi * factor;
-    double scale_ang  = scale_mass * (1.0 / PI);
+    float scale_mass = rex * rex * dphi * factor;
+    float scale_ang  = scale_mass * (1.0 / PI);
 #else
-    double scale_mass = rex * rex * dphi * dcostheta * factor;
-    double scale_ang  = scale_mass * (1.0 / PI);
+    float scale_mass = rex * rex * dphi * dcostheta * factor;
+    float scale_ang  = scale_mass * (1.0 / PI);
 #endif
 
     Rout[0] = h_reductions[0] * scale_mass;
@@ -1216,12 +1216,12 @@ void surface_integral::gpu_surf_MassPAng(
 // ============================================================
 
 void surface_integral::gpu_surf_MassPAng(
-    double rex, int lev, ShellPatch *GH, var *chi, var *trK,
+    float rex, int lev, ShellPatch *GH, var *chi, var *trK,
     var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
     var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
     var *Gmx, var *Gmy, var *Gmz,
     var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs,
-    double *Rout, monitor *Monitor
+    float *Rout, monitor *Monitor
 ) {
     if (lev != 0) {
         if (myrank == 0) {
@@ -1276,12 +1276,12 @@ void surface_integral::gpu_surf_MassPAng(
     DG_List->insert(Axx); DG_List->insert(Axy); DG_List->insert(Axz);
     DG_List->insert(Ayy); DG_List->insert(Ayz); DG_List->insert(Azz);
 
-    double *d_pox[3];
+    float *d_pox[3];
     for (int i = 0; i < 3; i++)
-        d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
+        d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(n_tot, this->stream);
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float* d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GH->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
     int mp = n_tot / cpusize;
@@ -1296,7 +1296,7 @@ void surface_integral::gpu_surf_MassPAng(
         Nmax = Nmin + mp - 1;
     }
 
-    double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    float* d_reductions = GPUManager::getInstance().allocate_device_memory<float>(7, this->stream);
     GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
@@ -1304,26 +1304,26 @@ void surface_integral::gpu_surf_MassPAng(
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
 
-    double h_reductions[7] = {0};
+    float h_reductions[7] = {0};
 
 #if MPI_CUDA_AWARE
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
 #else
-    double h_reductions_local[7] = {0};
+    float h_reductions_local[7] = {0};
     GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 #endif
 
 #ifdef GaussInt
-    double scale_mass = rex * rex * dphi * factor;
-    double scale_ang  = scale_mass * (1.0 / PI);
+    float scale_mass = rex * rex * dphi * factor;
+    float scale_ang  = scale_mass * (1.0 / PI);
 #else
-    double scale_mass = rex * rex * dphi * dcostheta * factor;
-    double scale_ang  = scale_mass * (1.0 / PI);
+    float scale_mass = rex * rex * dphi * dcostheta * factor;
+    float scale_ang  = scale_mass * (1.0 / PI);
 #endif
 
     Rout[0] = h_reductions[0] * scale_mass;
@@ -1351,11 +1351,11 @@ __global__ void surf_Wave_EM_kernel(
     int Nmin, int Nmax, int N_phi, int Symmetry,
     int spinw, int maxl, int NN,
     const int InList,
-    const double* d_shellf,
-    const double* d_pox_0, const double* d_pox_1, const double* d_pox_2,
-    const double* d_wtcostheta, const double* d_arcostheta,
-    double dphi,
-    double* d_RP_out, double* d_IP_out
+    const float* d_shellf,
+    const float* d_pox_0, const float* d_pox_1, const float* d_pox_2,
+    const float* d_wtcostheta, const float* d_arcostheta,
+    float dphi,
+    float* d_RP_out, float* d_IP_out
 ) {
     int n = Nmin + blockIdx.x * blockDim.x + threadIdx.x;
     if (n > Nmax) return;
@@ -1368,44 +1368,44 @@ __global__ void surf_Wave_EM_kernel(
     else if (Symmetry == 1) lpsy = 2;
     else if (Symmetry == 2) lpsy = 8;
 
-    double wt = d_wtcostheta[i];
-    double costheta_base = d_arcostheta[i];
+    float wt = d_wtcostheta[i];
+    float costheta_base = d_arcostheta[i];
 
     int countlm = 0;
     for (int pl = spinw; pl <= maxl; pl++) {
         for (int pm = -pl; pm <= pl; pm++) {
-            double phi_base = (j + 0.5) * dphi;
+            float phi_base = (j + 0.5) * dphi;
 
-            double px  = d_pox_0[n];
-            double py  = d_pox_1[n];
-            double pz  = d_pox_2[n];
-            double pEx = d_shellf[InList * n];
-            double pEy = d_shellf[InList * n + 1];
-            double pEz = d_shellf[InList * n + 2];
-            double pBx = d_shellf[InList * n + 3];
-            double pBy = d_shellf[InList * n + 4];
-            double pBz = d_shellf[InList * n + 5];
-            double pchi = d_shellf[InList * n + 6];
-            double pgxx = d_shellf[InList * n + 7];
-            double pgxy = d_shellf[InList * n + 8];
-            double pgxz = d_shellf[InList * n + 9];
-            double pgyy = d_shellf[InList * n + 10];
-            double pgyz = d_shellf[InList * n + 11];
-            double pgzz = d_shellf[InList * n + 12];
+            float px  = d_pox_0[n];
+            float py  = d_pox_1[n];
+            float pz  = d_pox_2[n];
+            float pEx = d_shellf[InList * n];
+            float pEy = d_shellf[InList * n + 1];
+            float pEz = d_shellf[InList * n + 2];
+            float pBx = d_shellf[InList * n + 3];
+            float pBy = d_shellf[InList * n + 4];
+            float pBz = d_shellf[InList * n + 5];
+            float pchi = d_shellf[InList * n + 6];
+            float pgxx = d_shellf[InList * n + 7];
+            float pgxy = d_shellf[InList * n + 8];
+            float pgxz = d_shellf[InList * n + 9];
+            float pgyy = d_shellf[InList * n + 10];
+            float pgyz = d_shellf[InList * n + 11];
+            float pgzz = d_shellf[InList * n + 12];
 
-            double local_RP = 0.0;
-            double local_IP = 0.0;
+            float local_RP = 0.0;
+            float local_IP = 0.0;
 
             for (int lp = 0; lp < lpsy; lp++) {
-                double costheta = costheta_base;
-                double phi_angle = phi_base;
-                double cosmphi, sinmphi;
+                float costheta = costheta_base;
+                float phi_angle = phi_base;
+                float cosmphi, sinmphi;
 
-                double lpx = px, lpy = py, lpz = pz;
-                double lEx = pEx, lEy = pEy, lEz = pEz;
-                double lBx = pBx, lBy = pBy, lBz = pBz;
-                double lgxx = pgxx, lgxy = pgxy, lgxz = pgxz;
-                double lgyy = pgyy, lgyz = pgyz, lgzz = pgzz;
+                float lpx = px, lpy = py, lpz = pz;
+                float lEx = pEx, lEy = pEy, lEz = pEz;
+                float lBx = pBx, lBy = pBy, lBz = pBz;
+                float lgxx = pgxx, lgxy = pgxy, lgxz = pgxz;
+                float lgyy = pgyy, lgyz = pgyz, lgzz = pgzz;
 
                 switch (lp) {
                     case 0:
@@ -1473,12 +1473,12 @@ __global__ void surf_Wave_EM_kernel(
                         break;
                 }
 
-                double psi4RR, psi4II;
+                float psi4RR, psi4II;
                 getnpem2_point_device(lpx, lpy, lpz, pchi, lgxx, lgxy, lgxz, lgyy, lgyz, lgzz,
                                       lEx, lEy, lEz, lBx, lBy, lBz, psi4RR, psi4II);
 
-                double thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
-                double chi_scale = 1.0 / ((pchi + 1.0) * (pchi + 1.0));
+                float thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
+                float chi_scale = 1.0 / ((pchi + 1.0) * (pchi + 1.0));
 
 #ifdef GaussInt
                 local_RP += thetap * chi_scale * (psi4RR * cosmphi + psi4II * sinmphi) * wt;
@@ -1500,11 +1500,11 @@ static void gpu_surf_Wave_EM_launch(
     cudaStream_t stream,
     int Nmin, int Nmax, int N_phi, int Symmetry,
     int spinw, int maxl, int NN, int InList,
-    const double* d_shellf,
-    const double* d_pox_0, const double* d_pox_1, const double* d_pox_2,
-    const double* d_wtcostheta, const double* d_arcostheta,
-    double dphi,
-    double* d_RP_out, double* d_IP_out
+    const float* d_shellf,
+    const float* d_pox_0, const float* d_pox_1, const float* d_pox_2,
+    const float* d_wtcostheta, const float* d_arcostheta,
+    float dphi,
+    float* d_RP_out, float* d_IP_out
 ) {
     int num_elements = Nmax - Nmin + 1;
     if (num_elements <= 0) return;
@@ -1519,33 +1519,33 @@ static void gpu_surf_Wave_EM_launch(
 
 static void gpu_em_reduce_and_scale(
     cudaStream_t stream, int NN,
-    double* d_RP_out, double* d_IP_out,
-    double* RP, double* IP, double rex,
-    double dphi_val, double dcostheta_val
+    float* d_RP_out, float* d_IP_out,
+    float* RP, float* IP, float rex,
+    float dphi_val, float dcostheta_val
 ) {
 #if MPI_CUDA_AWARE
     GPUManager::synchronize_stream(stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, stream);
     GPUManager::synchronize_stream(stream);
 #else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
+    float *h_RP_local = new float[NN];
+    float *h_IP_local = new float[NN];
     GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, stream);
     GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, stream);
     GPUManager::synchronize_stream(stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_RP_local, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_IP_local, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     delete[] h_RP_local;
     delete[] h_IP_local;
 #endif
 
 #ifdef GaussInt
-    double scale = rex * dphi_val;
+    float scale = rex * dphi_val;
 #else
-    double scale = rex * dphi_val * dcostheta_val;
+    float scale = rex * dphi_val * dcostheta_val;
 #endif
     for (int ii = 0; ii < NN; ii++) {
         RP[ii] *= scale;
@@ -1555,10 +1555,10 @@ static void gpu_em_reduce_and_scale(
 
 // Tier 2.3: gpu_surf_Wave(ShellPatch*, Ex..Bz, chi, gxx..gzz)
 void surface_integral::gpu_surf_Wave(
-    double rex, int lev, ShellPatch *GH,
+    float rex, int lev, ShellPatch *GH,
     var *Ex, var *Ey, var *Ez, var *Bx, var *By, var *Bz,
     var *chi, var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
-    int spinw, int maxl, int NN, double *RP, double *IP,
+    int spinw, int maxl, int NN, float *RP, float *IP,
     monitor *Monitor
 ) {
     const int InList = 13;
@@ -1570,12 +1570,12 @@ void surface_integral::gpu_surf_Wave(
     DG_List->insert(gxx); DG_List->insert(gxy); DG_List->insert(gxz);
     DG_List->insert(gyy); DG_List->insert(gyz); DG_List->insert(gzz);
 
-    double *d_pox[3];
+    float *d_pox[3];
     for (int i = 0; i < 3; i++)
-        d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
+        d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(n_tot, this->stream);
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float* d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GH->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
     int mp = n_tot / cpusize;
@@ -1584,8 +1584,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    float *d_RP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
+    float *d_IP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1610,15 +1610,15 @@ void surface_integral::gpu_surf_Wave(
 
 // Tier 2.4: gpu_surf_Wave(ShellPatch*, Ex..Bz, chi, gxx..gzz, funcs)
 void surface_integral::gpu_surf_Wave(
-    double rex, int lev, ShellPatch *GH,
+    float rex, int lev, ShellPatch *GH,
     var *Ex, var *Ey, var *Ez, var *Bx, var *By, var *Bz,
     var *chi, var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
-    int spinw, int maxl, int NN, double *RP, double *IP,
+    int spinw, int maxl, int NN, float *RP, float *IP,
     monitor *Monitor,
-    void (*funcs)(double &, double &, double &,
-                  double &, double &, double &, double &, double &, double &, double &,
-                  double &, double &, double &, double &, double &, double &,
-                  double &, double &)
+    void (*funcs)(float &, float &, float &,
+                  float &, float &, float &, float &, float &, float &, float &,
+                  float &, float &, float &, float &, float &, float &,
+                  float &, float &)
 ) {
     const int InList = 13;
 
@@ -1629,12 +1629,12 @@ void surface_integral::gpu_surf_Wave(
     DG_List->insert(gxx); DG_List->insert(gxy); DG_List->insert(gxz);
     DG_List->insert(gyy); DG_List->insert(gyz); DG_List->insert(gzz);
 
-    double *d_pox[3];
+    float *d_pox[3];
     for (int i = 0; i < 3; i++)
-        d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
+        d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(n_tot, this->stream);
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float* d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GH->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
     int mp = n_tot / cpusize;
@@ -1643,8 +1643,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    float *d_RP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
+    float *d_IP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1669,15 +1669,15 @@ void surface_integral::gpu_surf_Wave(
 
 // Tier 2.5: gpu_surf_Wave(cgh*, Ex..Bz, chi, gxx..gzz, funcs)
 void surface_integral::gpu_surf_Wave(
-    double rex, int lev, cgh *GH,
+    float rex, int lev, cgh *GH,
     var *Ex, var *Ey, var *Ez, var *Bx, var *By, var *Bz,
     var *chi, var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
-    int spinw, int maxl, int NN, double *RP, double *IP,
+    int spinw, int maxl, int NN, float *RP, float *IP,
     monitor *Monitor,
-    void (*funcs)(double &, double &, double &,
-                  double &, double &, double &, double &, double &, double &, double &,
-                  double &, double &, double &, double &, double &, double &,
-                  double &, double &)
+    void (*funcs)(float &, float &, float &,
+                  float &, float &, float &, float &, float &, float &, float &,
+                  float &, float &, float &, float &, float &, float &,
+                  float &, float &)
 ) {
     if (myrank == 0 && GH->grids[lev] != 1) {
         if (Monitor && Monitor->outfile)
@@ -1695,12 +1695,12 @@ void surface_integral::gpu_surf_Wave(
     DG_List->insert(gxx); DG_List->insert(gxy); DG_List->insert(gxz);
     DG_List->insert(gyy); DG_List->insert(gyz); DG_List->insert(gzz);
 
-    double *d_pox[3];
+    float *d_pox[3];
     for (int i = 0; i < 3; i++)
-        d_pox[i] = GPUManager::getInstance().allocate_device_memory<double>(n_tot, this->stream);
+        d_pox[i] = GPUManager::getInstance().allocate_device_memory<float>(n_tot, this->stream);
     gpu_scale_normals_launch(this->stream, n_tot, rex, d_nx_g, d_ny_g, d_nz_g, d_pox[0], d_pox[1], d_pox[2]);
 
-    double* d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float* d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GH->PatL[lev]->data->Interp_Points_GPU(this->stream, DG_List, n_tot, d_pox, d_shellf, Symmetry);
 
     int mp = n_tot / cpusize;
@@ -1709,8 +1709,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    float *d_RP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
+    float *d_IP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1745,10 +1745,10 @@ __global__ void surf_Wave_PointPsi4_kernel(
     int Nmin, int Nmax, int N_phi, int Symmetry,
     int spinw, int maxl, int NN,
     const int InList,
-    const double* d_shellf,
-    const double* d_wtcostheta, const double* d_arcostheta,
-    double dphi,
-    double* d_RP_out, double* d_IP_out
+    const float* d_shellf,
+    const float* d_wtcostheta, const float* d_arcostheta,
+    float dphi,
+    float* d_RP_out, float* d_IP_out
 ) {
     int n = Nmin + blockIdx.x * blockDim.x + threadIdx.x;
     if (n > Nmax) return;
@@ -1761,107 +1761,107 @@ __global__ void surf_Wave_PointPsi4_kernel(
     else if (Symmetry == 1) lpsy = 2;
     else if (Symmetry == 2) lpsy = 8;
 
-    double wt = d_wtcostheta[i];
-    double costheta_base = d_arcostheta[i];
+    float wt = d_wtcostheta[i];
+    float costheta_base = d_arcostheta[i];
 
     int countlm = 0;
     for (int pl = spinw; pl <= maxl; pl++) {
         for (int pm = -pl; pm <= pl; pm++) {
-            double phi_base = (j + 0.5) * dphi;
+            float phi_base = (j + 0.5) * dphi;
 
             // Read all 62 vars at once
-            double pchi = d_shellf[InList * n];
-            double ptrK = d_shellf[InList * n + 1];
-            double pgxx = d_shellf[InList * n + 2];
-            double pgxy = d_shellf[InList * n + 3];
-            double pgxz = d_shellf[InList * n + 4];
-            double pgyy = d_shellf[InList * n + 5];
-            double pgyz = d_shellf[InList * n + 6];
-            double pgzz = d_shellf[InList * n + 7];
-            double pAxx = d_shellf[InList * n + 8];
-            double pAxy = d_shellf[InList * n + 9];
-            double pAxz = d_shellf[InList * n + 10];
-            double pAyy = d_shellf[InList * n + 11];
-            double pAyz = d_shellf[InList * n + 12];
-            double pAzz = d_shellf[InList * n + 13];
-            double pchix = d_shellf[InList * n + 14];
-            double pchiy = d_shellf[InList * n + 15];
-            double pchiz = d_shellf[InList * n + 16];
-            double ptrKx = d_shellf[InList * n + 17];
-            double ptrKy = d_shellf[InList * n + 18];
-            double ptrKz = d_shellf[InList * n + 19];
-            double pAxxx = d_shellf[InList * n + 20];
-            double pAxxy = d_shellf[InList * n + 21];
-            double pAxxz = d_shellf[InList * n + 22];
-            double pAxyx = d_shellf[InList * n + 23];
-            double pAxyy = d_shellf[InList * n + 24];
-            double pAxyz = d_shellf[InList * n + 25];
-            double pAxzx = d_shellf[InList * n + 26];
-            double pAxzy = d_shellf[InList * n + 27];
-            double pAxzz = d_shellf[InList * n + 28];
-            double pAyyx = d_shellf[InList * n + 29];
-            double pAyyy = d_shellf[InList * n + 30];
-            double pAyyz = d_shellf[InList * n + 31];
-            double pAyzx = d_shellf[InList * n + 32];
-            double pAyzy = d_shellf[InList * n + 33];
-            double pAyzz = d_shellf[InList * n + 34];
-            double pAzzx = d_shellf[InList * n + 35];
-            double pAzzy = d_shellf[InList * n + 36];
-            double pAzzz = d_shellf[InList * n + 37];
-            double pGamxxx = d_shellf[InList * n + 38];
-            double pGamxxy = d_shellf[InList * n + 39];
-            double pGamxxz = d_shellf[InList * n + 40];
-            double pGamxyy = d_shellf[InList * n + 41];
-            double pGamxyz = d_shellf[InList * n + 42];
-            double pGamxzz = d_shellf[InList * n + 43];
-            double pGamyxx = d_shellf[InList * n + 44];
-            double pGamyxy = d_shellf[InList * n + 45];
-            double pGamyxz = d_shellf[InList * n + 46];
-            double pGamyyy = d_shellf[InList * n + 47];
-            double pGamyyz = d_shellf[InList * n + 48];
-            double pGamyzz = d_shellf[InList * n + 49];
-            double pGamzxx = d_shellf[InList * n + 50];
-            double pGamzxy = d_shellf[InList * n + 51];
-            double pGamzxz = d_shellf[InList * n + 52];
-            double pGamzyy = d_shellf[InList * n + 53];
-            double pGamzyz = d_shellf[InList * n + 54];
-            double pGamzzz = d_shellf[InList * n + 55];
-            double pRxx = d_shellf[InList * n + 56];
-            double pRxy = d_shellf[InList * n + 57];
-            double pRxz = d_shellf[InList * n + 58];
-            double pRyy = d_shellf[InList * n + 59];
-            double pRyz = d_shellf[InList * n + 60];
-            double pRzz = d_shellf[InList * n + 61];
+            float pchi = d_shellf[InList * n];
+            float ptrK = d_shellf[InList * n + 1];
+            float pgxx = d_shellf[InList * n + 2];
+            float pgxy = d_shellf[InList * n + 3];
+            float pgxz = d_shellf[InList * n + 4];
+            float pgyy = d_shellf[InList * n + 5];
+            float pgyz = d_shellf[InList * n + 6];
+            float pgzz = d_shellf[InList * n + 7];
+            float pAxx = d_shellf[InList * n + 8];
+            float pAxy = d_shellf[InList * n + 9];
+            float pAxz = d_shellf[InList * n + 10];
+            float pAyy = d_shellf[InList * n + 11];
+            float pAyz = d_shellf[InList * n + 12];
+            float pAzz = d_shellf[InList * n + 13];
+            float pchix = d_shellf[InList * n + 14];
+            float pchiy = d_shellf[InList * n + 15];
+            float pchiz = d_shellf[InList * n + 16];
+            float ptrKx = d_shellf[InList * n + 17];
+            float ptrKy = d_shellf[InList * n + 18];
+            float ptrKz = d_shellf[InList * n + 19];
+            float pAxxx = d_shellf[InList * n + 20];
+            float pAxxy = d_shellf[InList * n + 21];
+            float pAxxz = d_shellf[InList * n + 22];
+            float pAxyx = d_shellf[InList * n + 23];
+            float pAxyy = d_shellf[InList * n + 24];
+            float pAxyz = d_shellf[InList * n + 25];
+            float pAxzx = d_shellf[InList * n + 26];
+            float pAxzy = d_shellf[InList * n + 27];
+            float pAxzz = d_shellf[InList * n + 28];
+            float pAyyx = d_shellf[InList * n + 29];
+            float pAyyy = d_shellf[InList * n + 30];
+            float pAyyz = d_shellf[InList * n + 31];
+            float pAyzx = d_shellf[InList * n + 32];
+            float pAyzy = d_shellf[InList * n + 33];
+            float pAyzz = d_shellf[InList * n + 34];
+            float pAzzx = d_shellf[InList * n + 35];
+            float pAzzy = d_shellf[InList * n + 36];
+            float pAzzz = d_shellf[InList * n + 37];
+            float pGamxxx = d_shellf[InList * n + 38];
+            float pGamxxy = d_shellf[InList * n + 39];
+            float pGamxxz = d_shellf[InList * n + 40];
+            float pGamxyy = d_shellf[InList * n + 41];
+            float pGamxyz = d_shellf[InList * n + 42];
+            float pGamxzz = d_shellf[InList * n + 43];
+            float pGamyxx = d_shellf[InList * n + 44];
+            float pGamyxy = d_shellf[InList * n + 45];
+            float pGamyxz = d_shellf[InList * n + 46];
+            float pGamyyy = d_shellf[InList * n + 47];
+            float pGamyyz = d_shellf[InList * n + 48];
+            float pGamyzz = d_shellf[InList * n + 49];
+            float pGamzxx = d_shellf[InList * n + 50];
+            float pGamzxy = d_shellf[InList * n + 51];
+            float pGamzxz = d_shellf[InList * n + 52];
+            float pGamzyy = d_shellf[InList * n + 53];
+            float pGamzyz = d_shellf[InList * n + 54];
+            float pGamzzz = d_shellf[InList * n + 55];
+            float pRxx = d_shellf[InList * n + 56];
+            float pRxy = d_shellf[InList * n + 57];
+            float pRxz = d_shellf[InList * n + 58];
+            float pRyy = d_shellf[InList * n + 59];
+            float pRyz = d_shellf[InList * n + 60];
+            float pRzz = d_shellf[InList * n + 61];
 
-            double local_RP = 0.0;
-            double local_IP = 0.0;
+            float local_RP = 0.0;
+            float local_IP = 0.0;
 
             for (int lp = 0; lp < lpsy; lp++) {
-                double costheta = costheta_base;
-                double phi_angle = phi_base;
-                double cosmphi, sinmphi;
+                float costheta = costheta_base;
+                float phi_angle = phi_base;
+                float cosmphi, sinmphi;
 
-                double lchi = pchi, ltrK = ptrK;
-                double lgxx = pgxx, lgxy = pgxy, lgxz = pgxz;
-                double lgyy = pgyy, lgyz = pgyz, lgzz = pgzz;
-                double lAxx = pAxx, lAxy = pAxy, lAxz = pAxz;
-                double lAyy = pAyy, lAyz = pAyz, lAzz = pAzz;
-                double lchix = pchix, lchiy = pchiy, lchiz = pchiz;
-                double ltrKx = ptrKx, ltrKy = ptrKy, ltrKz = ptrKz;
-                double lAxxx = pAxxx, lAxxy = pAxxy, lAxxz = pAxxz;
-                double lAxyx = pAxyx, lAxyy = pAxyy, lAxyz = pAxyz;
-                double lAxzx = pAxzx, lAxzy = pAxzy, lAxzz = pAxzz;
-                double lAyyx = pAyyx, lAyyy = pAyyy, lAyyz = pAyyz;
-                double lAyzx = pAyzx, lAyzy = pAyzy, lAyzz = pAyzz;
-                double lAzzx = pAzzx, lAzzy = pAzzy, lAzzz = pAzzz;
-                double lGamxxx = pGamxxx, lGamxxy = pGamxxy, lGamxxz = pGamxxz;
-                double lGamxyy = pGamxyy, lGamxyz = pGamxyz, lGamxzz = pGamxzz;
-                double lGamyxx = pGamyxx, lGamyxy = pGamyxy, lGamyxz = pGamyxz;
-                double lGamyyy = pGamyyy, lGamyyz = pGamyyz, lGamyzz = pGamyzz;
-                double lGamzxx = pGamzxx, lGamzxy = pGamzxy, lGamzxz = pGamzxz;
-                double lGamzyy = pGamzyy, lGamzyz = pGamzyz, lGamzzz = pGamzzz;
-                double lRxx = pRxx, lRxy = pRxy, lRxz = pRxz;
-                double lRyy = pRyy, lRyz = pRyz, lRzz = pRzz;
+                float lchi = pchi, ltrK = ptrK;
+                float lgxx = pgxx, lgxy = pgxy, lgxz = pgxz;
+                float lgyy = pgyy, lgyz = pgyz, lgzz = pgzz;
+                float lAxx = pAxx, lAxy = pAxy, lAxz = pAxz;
+                float lAyy = pAyy, lAyz = pAyz, lAzz = pAzz;
+                float lchix = pchix, lchiy = pchiy, lchiz = pchiz;
+                float ltrKx = ptrKx, ltrKy = ptrKy, ltrKz = ptrKz;
+                float lAxxx = pAxxx, lAxxy = pAxxy, lAxxz = pAxxz;
+                float lAxyx = pAxyx, lAxyy = pAxyy, lAxyz = pAxyz;
+                float lAxzx = pAxzx, lAxzy = pAxzy, lAxzz = pAxzz;
+                float lAyyx = pAyyx, lAyyy = pAyyy, lAyyz = pAyyz;
+                float lAyzx = pAyzx, lAyzy = pAyzy, lAyzz = pAyzz;
+                float lAzzx = pAzzx, lAzzy = pAzzy, lAzzz = pAzzz;
+                float lGamxxx = pGamxxx, lGamxxy = pGamxxy, lGamxxz = pGamxxz;
+                float lGamxyy = pGamxyy, lGamxyz = pGamxyz, lGamxzz = pGamxzz;
+                float lGamyxx = pGamyxx, lGamyxy = pGamyxy, lGamyxz = pGamyxz;
+                float lGamyyy = pGamyyy, lGamyyz = pGamyyz, lGamyzz = pGamyzz;
+                float lGamzxx = pGamzxx, lGamzxy = pGamzxy, lGamzxz = pGamzxz;
+                float lGamzyy = pGamzyy, lGamzyz = pGamzyz, lGamzzz = pGamzzz;
+                float lRxx = pRxx, lRxy = pRxy, lRxz = pRxz;
+                float lRyy = pRyy, lRyz = pRyz, lRzz = pRzz;
 
                 // NOTE: px,py,pz are not flipped in this variant (see CPU code)
                 switch (lp) {
@@ -2005,7 +2005,7 @@ __global__ void surf_Wave_PointPsi4_kernel(
                         break;
                 }
 
-                double psi4RR, psi4II;
+                float psi4RR, psi4II;
                 d_getnp4_point<2>(0, 0, 0, lchi, ltrK,
                     lgxx, lgxy, lgxz, lgyy, lgyz, lgzz,
                     lAxx, lAxy, lAxz, lAyy, lAyz, lAzz,
@@ -2019,8 +2019,8 @@ __global__ void surf_Wave_PointPsi4_kernel(
                     lRxx, lRxy, lRxz, lRyy, lRyz, lRzz,
                     psi4RR, psi4II);
 
-                double thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
-                double chi_scale = 1.0 / ((lchi + 1.0) * (lchi + 1.0));
+                float thetap = sqrt((2.0 * pl + 1.0) / (4.0 * M_PI)) * misc::wigner_d_device(pl, pm, spinw, costheta);
+                float chi_scale = 1.0 / ((lchi + 1.0) * (lchi + 1.0));
 
 #ifdef GaussInt
                 local_RP += thetap * chi_scale * (psi4RR * cosmphi + psi4II * sinmphi) * wt;
@@ -2039,7 +2039,7 @@ __global__ void surf_Wave_PointPsi4_kernel(
 }
 
 void surface_integral::gpu_surf_Wave(
-    double rex, cgh *GH, ShellPatch *SH,
+    float rex, cgh *GH, ShellPatch *SH,
     var *chi, var *trK,
     var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
     var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
@@ -2055,7 +2055,7 @@ void surface_integral::gpu_surf_Wave(
     var *Gamyxx, var *Gamyxy, var *Gamyxz, var *Gamyyy, var *Gamyyz, var *Gamyzz,
     var *Gamzxx, var *Gamzxy, var *Gamzxz, var *Gamzyy, var *Gamzyz, var *Gamzzz,
     var *Rxx, var *Rxy, var *Rxz, var *Ryy, var *Ryz, var *Rzz,
-    int spinw, int maxl, int NN, double *RP, double *IP,
+    int spinw, int maxl, int NN, float *RP, float *IP,
     monitor *Monitor
 ) {
     const int InList = 62;
@@ -2084,20 +2084,20 @@ void surface_integral::gpu_surf_Wave(
     DG_List->insert(Ryy); DG_List->insert(Ryz); DG_List->insert(Rzz);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++) {
         pox[0][n] = rex * nx_g[n];
         pox[1][n] = rex * ny_g[n];
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf = new double[n_tot * InList];
+    float *shellf = new float[n_tot * InList];
     SR_Interp_Points(DG_List, GH, SH, n_tot, pox, shellf);
 
     // Copy shellf to GPU
-    double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
+    float *d_shellf = GPUManager::getInstance().allocate_device_memory<float>(n_tot * InList, this->stream);
     GPUManager::getInstance().sync_to_gpu(shellf, d_shellf, n_tot * InList, this->stream);
 
     int mp = n_tot / cpusize;
@@ -2106,8 +2106,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    float *d_RP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
+    float *d_IP_out = GPUManager::getInstance().allocate_device_memory<float>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -2122,27 +2122,27 @@ void surface_integral::gpu_surf_Wave(
 
 #if MPI_CUDA_AWARE
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
 #else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
+    float *h_RP_local = new float[NN];
+    float *h_IP_local = new float[NN];
     GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_RP_local, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_IP_local, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     delete[] h_RP_local;
     delete[] h_IP_local;
 #endif
 
 #ifdef GaussInt
-    double scale = rex * dphi;
+    float scale = rex * dphi;
 #else
-    double scale = rex * dphi * dcostheta;
+    float scale = rex * dphi * dcostheta;
 #endif
     for (int ii = 0; ii < NN; ii++) {
         RP[ii] *= scale;

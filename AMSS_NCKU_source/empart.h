@@ -17,30 +17,30 @@
 
 extern "C"
 {
-    int f_compute_rhs_empart(int *, double *, double *, double *,
-                             double *, double *, double *, double *, double *, double *, double *,
-                             double *, double *, double *, double *, double *,
-                             double *, double *, double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
-                             double *, double *, double *, double *, double *, double *, double *, double *,
-                             double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
-                             int &, int &, double &);
+    int f_compute_rhs_empart(int *, float *, float *, float *,
+                             float *, float *, float *, float *, float *, float *, float *,
+                             float *, float *, float *, float *, float *,
+                             float *, float *, float *, float *, float *, float *, float *, float *, float *, float *, float *, float *,
+                             float *, float *, float *, float *, float *, float *, float *, float *,
+                             float *, float *, float *, float *, float *, float *, float *, float *, float *, float *,
+                             int &, int &, float &);
 }
 
 extern "C"
 {
-    int f_compute_rhs_empart_ss(int *, double *, double *, double *, double *, double *, double *,
-                                double *, double *, double *,
-                                double *, double *, double *,
-                                double *, double *, double *,
-                                double *, double *, double *, double *, double *, double *,
-                                double *, double *, double *, double *, double *, double *,
-                                double *, double *, double *, double *, double *, double *,
-                                double *, double *, double *, double *, double *, double *, double *,
-                                double *, double *, double *, double *, double *,
-                                double *, double *, double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
-                                double *, double *, double *, double *, double *, double *, double *, double *,
-                                double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
-                                int &, int &, double &, int &);
+    int f_compute_rhs_empart_ss(int *, float *, float *, float *, float *, float *, float *,
+                                float *, float *, float *,
+                                float *, float *, float *,
+                                float *, float *, float *,
+                                float *, float *, float *, float *, float *, float *,
+                                float *, float *, float *, float *, float *, float *,
+                                float *, float *, float *, float *, float *, float *,
+                                float *, float *, float *, float *, float *, float *, float *,
+                                float *, float *, float *, float *, float *,
+                                float *, float *, float *, float *, float *, float *, float *, float *, float *, float *, float *, float *,
+                                float *, float *, float *, float *, float *, float *, float *, float *,
+                                float *, float *, float *, float *, float *, float *, float *, float *, float *, float *,
+                                int &, int &, float &, int &);
 }
 #ifdef newc
 #include <cuda_runtime.h>
@@ -48,40 +48,40 @@ extern "C"
 void gpu_compute_rhs_empart_launch(
     cudaStream_t &stream,
     int* ex, int* pex,
-    double* X, double* Y, double* Z,
-    double* chi, double* Jx, double* Jy, double* Jz, double* qchar,
-    double* dxx, double* dxy, double* dxz, double* dyy, double* dyz, double* dzz,
-    double* Lap, double* betax, double* betay, double* betaz, double* trK,
-    double* Ex, double* Ey, double* Ez, double* Bx, double* By, double* Bz,
-    double* Kpsi, double* Kphi,
-    double* Ex_rhs, double* Ey_rhs, double* Ez_rhs,
-    double* Bx_rhs, double* By_rhs, double* Bz_rhs,
-    double* Kpsi_rhs, double* Kphi_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz,
-    double* Syy, double* Syz, double* Szz,
-    int symmetry, int lev, double eps
+    float* X, float* Y, float* Z,
+    float* chi, float* Jx, float* Jy, float* Jz, float* qchar,
+    float* dxx, float* dxy, float* dxz, float* dyy, float* dyz, float* dzz,
+    float* Lap, float* betax, float* betay, float* betaz, float* trK,
+    float* Ex, float* Ey, float* Ez, float* Bx, float* By, float* Bz,
+    float* Kpsi, float* Kphi,
+    float* Ex_rhs, float* Ey_rhs, float* Ez_rhs,
+    float* Bx_rhs, float* By_rhs, float* Bz_rhs,
+    float* Kpsi_rhs, float* Kphi_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz,
+    float* Syy, float* Syz, float* Szz,
+    int symmetry, int lev, float eps
 );
 
 void gpu_compute_rhs_empart_ss_launch(
     cudaStream_t &stream,
     int* ex, int* pex,
-    double* crho, double* sigma, double* R,
-    double* drhodx, double* drhody, double* drhodz,
-    double* dsigmadx, double* dsigmady, double* dsigmadz,
-    double* dRdx, double* dRdy, double* dRdz,
-    double* chi, double* Jx, double* Jy, double* Jz, double* qchar,
-    double* dxx, double* dxy, double* dxz, double* dyy, double* dyz, double* dzz,
-    double* Lap, double* betax, double* betay, double* betaz, double* trK,
-    double* Ex, double* Ey, double* Ez, double* Bx, double* By, double* Bz,
-    double* Kpsi, double* Kphi,
-    double* Ex_rhs, double* Ey_rhs, double* Ez_rhs,
-    double* Bx_rhs, double* By_rhs, double* Bz_rhs,
-    double* Kpsi_rhs, double* Kphi_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz,
-    double* Syy, double* Syz, double* Szz,
-    int symmetry, int lev, double eps, int sst
+    float* crho, float* sigma, float* R,
+    float* drhodx, float* drhody, float* drhodz,
+    float* dsigmadx, float* dsigmady, float* dsigmadz,
+    float* dRdx, float* dRdy, float* dRdz,
+    float* chi, float* Jx, float* Jy, float* Jz, float* qchar,
+    float* dxx, float* dxy, float* dxz, float* dyy, float* dyz, float* dzz,
+    float* Lap, float* betax, float* betay, float* betaz, float* trK,
+    float* Ex, float* Ey, float* Ez, float* Bx, float* By, float* Bz,
+    float* Kpsi, float* Kphi,
+    float* Ex_rhs, float* Ey_rhs, float* Ez_rhs,
+    float* Bx_rhs, float* By_rhs, float* Bz_rhs,
+    float* Kpsi_rhs, float* Kphi_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz,
+    float* Syy, float* Syz, float* Szz,
+    int symmetry, int lev, float eps, int sst
 );
 #endif /* newc */
 

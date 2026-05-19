@@ -10,36 +10,36 @@ namespace AHFinderDirect
 {
 	namespace jtutil
 	{
-		double signum(double x)
+		float signum(float x)
 		{
 			if (x == 0.0)
 				then return 0.0;
 			else
 				return (x > 0.0) ? 1.0 : -1.0;
 		}
-		double hypot3(double x, double y, double z)
+		float hypot3(float x, float y, float z)
 		{
 			return sqrt(x * x + y * y + z * z);
 		}
-		double arctan_xy(double x, double y)
+		float arctan_xy(float x, float y)
 		{
 			return ((x == 0.0) && (y == 0.0)) ? 0.0 : atan2(y, x);
 		}
-		double modulo_reduce(double x, double xmod, double xmin, double xmax)
+		float modulo_reduce(float x, float xmod, float xmin, float xmax)
 		{
-			double xx = x;
+			float xx = x;
 
-			while (fuzzy<double>::LT(xx, xmin))
+			while (fuzzy<float>::LT(xx, xmin))
 			{
 				xx += xmod;
 			}
 
-			while (fuzzy<double>::GT(xx, xmax))
+			while (fuzzy<float>::GT(xx, xmax))
 			{
 				xx -= xmod;
 			}
 
-			if (!(fuzzy<double>::GE(xx, xmin) && fuzzy<double>::LE(xx, xmax)))
+			if (!(fuzzy<float>::GE(xx, xmin) && fuzzy<float>::LE(xx, xmax)))
 				then error_exit(ERROR_EXIT,
 								"***** modulo_reduce(): no modulo value is fuzzily within specified range!\n"
 								"                       x = %g   xmod = %g\n"

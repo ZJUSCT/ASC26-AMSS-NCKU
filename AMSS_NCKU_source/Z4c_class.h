@@ -40,9 +40,9 @@ using namespace std;
 class Z4c_class : public bssn_class
 {
 public:
-     Z4c_class(double Couranti, double StartTimei, double TotalTimei, double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
-               int Symmetryi, int checkruni, char *checkfilenamei, double numepssi, double numepsbi, double numepshi,
-               int a_levi, int maxli, int decni, double maxrexi, double drexi);
+     Z4c_class(float Couranti, float StartTimei, float TotalTimei, float DumpTimei, float d2DumpTimei, float CheckTimei, float AnasTimei,
+               int Symmetryi, int checkruni, char *checkfilenamei, float numepssi, float numepsbi, float numepshi,
+               int a_levi, int maxli, int decni, float maxrexi, float drexi);
      ~Z4c_class();
 
      void Initialize();

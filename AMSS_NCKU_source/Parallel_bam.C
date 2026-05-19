@@ -50,13 +50,13 @@ void Parallel::Constr_pointstr_OutBdLow2Hi(MyList<Patch> *PLf, MyList<Patch> *PL
    PL = PLf;
    while (PL)
    {
-      double dx, dy, dz;
+      float dx, dy, dz;
 
       dx = PL->data->blb->data->getdX(0);
       dy = PL->data->blb->data->getdX(1);
       dz = PL->data->blb->data->getdX(2);
 
-      double uub[3], llb[3];
+      float uub[3], llb[3];
 
       llb[0] = PL->data->bbox[0] + PL->data->lli[0] * dx;
       llb[1] = PL->data->bbox[1] + PL->data->lli[1] * dy;
@@ -65,7 +65,7 @@ void Parallel::Constr_pointstr_OutBdLow2Hi(MyList<Patch> *PLf, MyList<Patch> *PL
       uub[1] = PL->data->bbox[4] - PL->data->uui[1] * dy;
       uub[2] = PL->data->bbox[5] - PL->data->uui[2] * dz;
 
-      double x, y, z;
+      float x, y, z;
 
       for (int i = 0; i < PL->data->shape[0]; i++)
       {
@@ -145,7 +145,7 @@ void Parallel::Constr_pointstr_OutBdLow2Hi(MyList<Patch> *PLf, MyList<Patch> *PL
    ps = bdsul;
    while (ps)
    {
-      double x, y, z;
+      float x, y, z;
       x = ps->data->pox[0];
       y = ps->data->pox[1];
       z = ps->data->pox[2];
@@ -158,11 +158,11 @@ void Parallel::Constr_pointstr_OutBdLow2Hi(MyList<Patch> *PLf, MyList<Patch> *PL
          MyList<Block> *BP = PL->data->blb;
          while (flag && BP)
          {
-            double llb[3], uub[3];
+            float llb[3], uub[3];
 
             for (int i = 0; i < dim; i++)
             {
-               double DH = BP->data->getdX(i);
+               float DH = BP->data->getdX(i);
                uub[i] = (feq(BP->data->bbox[dim + i], PL->data->bbox[dim + i], DH / 2)) ? BP->data->bbox[dim + i] : BP->data->bbox[dim + i] - ghost_width * DH;
                llb[i] = (feq(BP->data->bbox[i], PL->data->bbox[i], DH / 2)) ? BP->data->bbox[i] : BP->data->bbox[i] + ghost_width * DH;
             }
@@ -194,11 +194,11 @@ void Parallel::Constr_pointstr_OutBdLow2Hi(MyList<Patch> *PLf, MyList<Patch> *PL
          MyList<Block> *BP = PL->data->blb;
          while (flag && BP)
          {
-            double llb[3], uub[3];
+            float llb[3], uub[3];
 
             for (int i = 0; i < dim; i++)
             {
-               double DH = BP->data->getdX(i);
+               float DH = BP->data->getdX(i);
                uub[i] = (feq(BP->data->bbox[dim + i], PL->data->bbox[dim + i], DH / 2)) ? BP->data->bbox[dim + i] : BP->data->bbox[dim + i] - ghost_width * DH;
                llb[i] = (feq(BP->data->bbox[i], PL->data->bbox[i], DH / 2)) ? BP->data->bbox[i] : BP->data->bbox[i] + ghost_width * DH;
             }
@@ -249,7 +249,7 @@ void Parallel::Constr_pointstr_Restrict(MyList<Patch> *PLf, MyList<Patch> *PLc,
 
       for (int i = 0; i < dim; i++)
       {
-         double DH = PL->data->blb->data->getdX(i);
+         float DH = PL->data->blb->data->getdX(i);
 
          gs->data->llb[i] = PL->data->bbox[i] + PL->data->lli[i] * DH;
          gs->data->uub[i] = PL->data->bbox[dim + i] - PL->data->uui[i] * DH;
@@ -299,13 +299,13 @@ void Parallel::Constr_pointstr_Restrict(MyList<Patch> *PLf, MyList<Patch> *PLc,
             PL = PL->next;
       }
 
-      double dx, dy, dz;
+      float dx, dy, dz;
 
       dx = PL->data->blb->data->getdX(0);
       dy = PL->data->blb->data->getdX(1);
       dz = PL->data->blb->data->getdX(2);
 
-      double x, y, z;
+      float x, y, z;
 
       for (int i = 0; i < PL->data->shape[0]; i++)
       {
@@ -387,7 +387,7 @@ void Parallel::Constr_pointstr_Restrict(MyList<Patch> *PLf, MyList<Patch> *PLc,
    ps = rsul;
    while (ps)
    {
-      double x, y, z;
+      float x, y, z;
       x = ps->data->pox[0];
       y = ps->data->pox[1];
       z = ps->data->pox[2];
@@ -400,11 +400,11 @@ void Parallel::Constr_pointstr_Restrict(MyList<Patch> *PLf, MyList<Patch> *PLc,
          MyList<Block> *BP = PL->data->blb;
          while (flag && BP)
          {
-            double llb[3], uub[3];
+            float llb[3], uub[3];
 
             for (int i = 0; i < dim; i++)
             {
-               double DH = BP->data->getdX(i);
+               float DH = BP->data->getdX(i);
                uub[i] = (feq(BP->data->bbox[dim + i], PL->data->bbox[dim + i], DH / 2)) ? BP->data->bbox[dim + i] : BP->data->bbox[dim + i] - ghost_width * DH;
                llb[i] = (feq(BP->data->bbox[i], PL->data->bbox[i], DH / 2)) ? BP->data->bbox[i] : BP->data->bbox[i] + ghost_width * DH;
             }
@@ -436,11 +436,11 @@ void Parallel::Constr_pointstr_Restrict(MyList<Patch> *PLf, MyList<Patch> *PLc,
          MyList<Block> *BP = PL->data->blb;
          while (flag && BP)
          {
-            double llb[3], uub[3];
+            float llb[3], uub[3];
 
             for (int i = 0; i < dim; i++)
             {
-               double DH = BP->data->getdX(i);
+               float DH = BP->data->getdX(i);
                uub[i] = (feq(BP->data->bbox[dim + i], PL->data->bbox[dim + i], DH / 2)) ? BP->data->bbox[dim + i] : BP->data->bbox[dim + i] - ghost_width * DH;
                llb[i] = (feq(BP->data->bbox[i], PL->data->bbox[i], DH / 2)) ? BP->data->bbox[i] : BP->data->bbox[i] + ghost_width * DH;
             }
@@ -485,9 +485,9 @@ void Parallel::intertransfer(MyList<Parallel::pointstru_bam> *&sul,
    stats = new MPI_Status[2 * cpusize];
    int req_no = 0;
 
-   double **send_data, **rec_data;
-   send_data = new double *[cpusize];
-   rec_data = new double *[cpusize];
+   float **send_data, **rec_data;
+   send_data = new float *[cpusize];
+   rec_data = new float *[cpusize];
    int length;
 
    for (node = 0; node < cpusize; node++)
@@ -498,7 +498,7 @@ void Parallel::intertransfer(MyList<Parallel::pointstru_bam> *&sul,
          // myrank: local; node : remote
          if (length = interdata_packer(0, sul, myrank, node, PACK, VarList1, VarList2, Symmetry))
          {
-            rec_data[node] = new double[length];
+            rec_data[node] = new float[length];
             if (!rec_data[node])
             {
                cout << "Parallel::intertransfer: out of memory when new in short transfer, place 1" << endl;
@@ -512,25 +512,25 @@ void Parallel::intertransfer(MyList<Parallel::pointstru_bam> *&sul,
          // send from this cpu to cpu#node
          if (length = interdata_packer(0, sul, myrank, node, PACK, VarList1, VarList2, Symmetry))
          {
-            send_data[node] = new double[length];
+            send_data[node] = new float[length];
             if (!send_data[node])
             {
                cout << "Parallel::intertransfer: out of memory when new in short transfer, place 2" << endl;
                MPI_Abort(MPI_COMM_WORLD, 1);
             }
             interdata_packer(send_data[node], sul, myrank, node, PACK, VarList1, VarList2, Symmetry);
-            MPI_Isend((void *)send_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+            MPI_Isend((void *)send_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
          }
          // receive from cpu#node to this cpu
          if (length = interdata_packer(0, sul, myrank, node, UNPACK, VarList1, VarList2, Symmetry))
          {
-            rec_data[node] = new double[length];
+            rec_data[node] = new float[length];
             if (!rec_data[node])
             {
                cout << "Parallel::intertransfer: out of memory when new in short transfer, place 3" << endl;
                MPI_Abort(MPI_COMM_WORLD, 1);
             }
-            MPI_Irecv((void *)rec_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+            MPI_Irecv((void *)rec_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
          }
       }
    }
@@ -556,7 +556,7 @@ void Parallel::intertransfer(MyList<Parallel::pointstru_bam> *&sul,
 }
 //   PACK: prepare target data in 'data'
 // UNPACK: copy target data from 'data' to corresponding numerical grids
-int Parallel::interdata_packer(double *data, MyList<Parallel::pointstru_bam> *sul, int myrank, int node, int dir,
+int Parallel::interdata_packer(float *data, MyList<Parallel::pointstru_bam> *sul, int myrank, int node, int dir,
                                MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry)
 {
    int DIM = dim;
@@ -604,12 +604,12 @@ int Parallel::interdata_packer(double *data, MyList<Parallel::pointstru_bam> *su
                   //			 sul->data->pox[0],sul->data->pox[1],sul->data->pox[2],ordn,varls->data->SoA,Symmetry);
                   if (sul->data->coef == 0)
                   {
-                     sul->data->coef = new double[ordn * dim];
+                     sul->data->coef = new float[ordn * dim];
                      for (int i = 0; i < dim; i++)
                      {
-                        double dd = sul->data->Bgs->getdX(i);
+                        float dd = sul->data->Bgs->getdX(i);
                         sul->data->sind[i] = int((sul->data->pox[i] - sul->data->Bgs->X[i][0]) / dd) - ordn / 2 + 1;
-                        double h1, h2;
+                        float h1, h2;
                         for (int j = 0; j < ordn; j++)
                         {
                            h1 = sul->data->Bgs->X[i][0] + (sul->data->sind[i] + j) * dd;

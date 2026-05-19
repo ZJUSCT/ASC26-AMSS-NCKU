@@ -90,8 +90,8 @@
 #define CCTK_INT2 short int
 #define CCTK_INT1 signed char
 
-#define CCTK_REAL16 long double
-#define CCTK_REAL8 double
+#define CCTK_REAL16 float
+#define CCTK_REAL8 float
 #define CCTK_REAL4 float
 
 #ifndef __cplusplus

@@ -4,11 +4,11 @@
 
 subroutine get_RT_parameters(m0o,Pp0o,Pm0o,apo,amo,bpo,bmo,cpo,cmo,gamo)
 implicit none
-real*8,intent(out) :: m0o,Pp0o,Pm0o,apo,amo,bpo,bmo,cpo,cmo,gamo
+real,intent(out) :: m0o,Pp0o,Pm0o,apo,amo,bpo,bmo,cpo,cmo,gamo
 
-real*8,parameter::m0=1.d0,Pp0=1.d0,Pm0=1.d0,ap=1.d0,am=1.d0
-real*8,parameter::bp=0.d0,bm=0.d0,cp=0.d0,cm=0.d0
-real*8,parameter::gam=0.5d0
+real,parameter::m0=1.e0,Pp0=1.e0,Pm0=1.e0,ap=1.e0,am=1.e0
+real,parameter::bp=0.e0,bm=0.e0,cp=0.e0,cm=0.e0
+real,parameter::gam=0.5e0
 
 m0o = m0
 Pp0o = Pp0
@@ -27,11 +27,11 @@ end subroutine get_RT_parameters
 
 !~~~~~~> Input parameters:
 
-  real*8, intent(in ):: P0,gam,a,b,c,gt,gp
+  real, intent(in ):: P0,gam,a,b,c,gt,gp
 
-  real*8::gont
+  real::gont
 
-  gont = dcosh(gam)+a*dsinh(gam)*dcos(gt)+dsinh(gam)*dsin(gt)*(b*dcos(gp)+c*dsin(gp))
+  gont = cosh(gam)+a*sinh(gam)*cos(gt)+sinh(gam)*sin(gt)*(b*cos(gp)+c*sin(gp))
 
   gont = P0*gont
 
@@ -43,40 +43,40 @@ subroutine get_initial_null2(ex,crho,sigma,XX,g22,g23,g33,sst,Rmin)
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3),sst
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::XX
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::g22,g23,g33
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::XX
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::g22,g23,g33
 
-double precision,dimension(ex(3))::R
-real*8 :: sr,ss,cr,cs
-real*8 :: sr2,ss2,cr2,cs2
+real,dimension(ex(3))::R
+real :: sr,ss,cr,cs
+real :: sr2,ss2,cr2,cs2
 integer :: i,j,k
-real*8 :: ggr,tgrho,tgsigma
-real*8 ::x,y,z,gr,gt,gp
-real*8,dimension(ex(1),ex(2),ex(3))::P
+real :: ggr,tgrho,tgsigma
+real ::x,y,z,gr,gt,gp
+real,dimension(ex(1),ex(2),ex(3))::P
 
-real*8 :: PI
+real :: PI
 
-real*8 :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
+real :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
 
-real*8::boostbhP
+real::boostbhP
 
 call get_RT_parameters(m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam)
 
 R = XX*Rmin/(1-XX)
 
-PI = dacos(-1.d0)
+PI = acos(-1.e0)
 
 !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,ggr,tgrho,tgsigma,x,y,z,gr,gt,gp)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
-     sr = dsin(crho(i))
-     ss = dsin(sigma(j))
-     cr = dcos(crho(i))
-     cs = dcos(sigma(j))
+     sr = sin(crho(i))
+     ss = sin(sigma(j))
+     cr = cos(crho(i))
+     cs = cos(sigma(j))
      sr2 = sr*sr
      ss2 = ss*ss
      cr2 = cr*cr
@@ -95,41 +95,41 @@ PI = dacos(-1.d0)
 !     g33(i,j,k) = R(k)*R(k)*g33(i,j,k)
 
 ! here fake global coordinate is enough  
-    gr = 1.d0
-    tgrho = dtan(crho(i))
-    tgsigma = dtan(sigma(j))
+    gr = 1.e0
+    tgrho = tan(crho(i))
+    tgsigma = tan(sigma(j))
     select case (sst)
     case (0)
-      z = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (1)
-      z = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (2)
-      x = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (3)
-      x = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (4)
-      y = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case (5)
-      y = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case default
       cycle
     end select
-    gt = dacos(z/gr)
-    gp = datan2(y,x)
+    gt = acos(z/gr)
+    gp = atan2(y,x)
 
-    P(i,j,k) = 1/(1/dsqrt(boostbhP(Pp0,gam,ap,bp,cp,gt,gp))+1/dsqrt(boostbhP(Pm0,gam,am,bm,cm,gt,gp)))**2
+    P(i,j,k) = 1/(1/sqrt(boostbhP(Pp0,gam,ap,bp,cp,gt,gp))+1/sqrt(boostbhP(Pm0,gam,am,bm,cm,gt,gp)))**2
 
   enddo
   enddo
@@ -154,39 +154,39 @@ subroutine get_initial_null2(ex,crho,sigma,XX,g22,g23,g33,sst,Rmin)
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3),sst
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::XX
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::g22,g23,g33
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::XX
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::g22,g23,g33
 
-double precision,dimension(ex(3))::R
-real*8 :: sr,ss,cr,cs
-real*8 :: sr2,ss2,cr2,cs2
+real,dimension(ex(3))::R
+real :: sr,ss,cr,cs
+real :: sr2,ss2,cr2,cs2
 integer :: i,j,k
-real*8 :: ggr,tgrho,tgsigma
-real*8 ::x,y,z,gr,gt,gp
-real*8,dimension(ex(1),ex(2),ex(3))::P
+real :: ggr,tgrho,tgsigma
+real ::x,y,z,gr,gt,gp
+real,dimension(ex(1),ex(2),ex(3))::P
 
-real*8 :: PI
+real :: PI
 
-real*8 :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
+real :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
 
-real*8::boostbhP
+real::boostbhP
 
 call get_RT_parameters(m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam)
 
 R = XX*Rmin/(1-XX)
 
-PI = dacos(-1.d0)
+PI = acos(-1.e0)
 
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
-     sr = dsin(crho(i))
-     ss = dsin(sigma(j))
-     cr = dcos(crho(i))
-     cs = dcos(sigma(j))
+     sr = sin(crho(i))
+     ss = sin(sigma(j))
+     cr = cos(crho(i))
+     cs = cos(sigma(j))
      sr2 = sr*sr
      ss2 = ss*ss
      cr2 = cr*cr
@@ -205,42 +205,42 @@ PI = dacos(-1.d0)
 !     g33(i,j,k) = R(k)*R(k)*g33(i,j,k)
 
 ! here fake global coordinate is enough  
-    gr = 1.d0
-    tgrho = dtan(crho(i))
-    tgsigma = dtan(sigma(j))
+    gr = 1.e0
+    tgrho = tan(crho(i))
+    tgsigma = tan(sigma(j))
     select case (sst)
     case (0)
-      z = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (1)
-      z = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (2)
-      x = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (3)
-      x = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (4)
-      y = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case (5)
-      y = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case default
       write(*,*) "get_initial_null2: not recognized sst = ",sst
       return
     end select
-    gt = dacos(z/gr)
-    gp = datan2(y,x)
+    gt = acos(z/gr)
+    gp = atan2(y,x)
 
-    P(i,j,k) = 1/(1/dsqrt(boostbhP(Pp0,gam,ap,bp,cp,gt,gp))+1/dsqrt(boostbhP(Pm0,gam,am,bm,cm,gt,gp)))**2
+    P(i,j,k) = 1/(1/sqrt(boostbhP(Pp0,gam,ap,bp,cp,gt,gp))+1/sqrt(boostbhP(Pm0,gam,am,bm,cm,gt,gp)))**2
 
   enddo
   enddo
@@ -256,18 +256,18 @@ end subroutine get_initial_null2
 subroutine std_covdiff(rho,sigma,fs,fr,fss,frr,frs,covf)
 implicit none
 ! argument variables
-real*8,intent(in) :: rho,sigma,fs,fr,fss,frr,frs
-real*8,intent(out):: covf
+real,intent(in) :: rho,sigma,fs,fr,fss,frr,frs
+real,intent(out):: covf
 
-real*8 :: t1,t2,t3,t4,t5,t6,t7,t8,t11,t12,t13,t15,t16,t19,t20
-real*8 :: t27,t28,t29,t32,t33,t34,t38,t39,t51,t54,t55,t58,t59
-real*8 :: t62,t71,t72,t88,t90,t91,t92,t93,t94,t95,t97,t98,t99
-real*8 :: t100,t104,t107,t108,t109,t112,t113,t117,t118,t121,t128,t132,t133,t136,t137,t140,t141
-real*8 :: t144,t152,t153,t154,t155,t160,t166,t169,t172,t175,t178,t181,t187,t199,t204,t205,t208
-real*8 :: t209,t216,t217,t223,t226,t227,t243,t250,t256,t267,t276,t284,t287,t290,t301,t303,t306
-real*8 :: t307,t310,t313,t314,t316,t319,t323,t326,t329,t338,t346,t356,t359,t368,t371,t376,t377
-real*8 :: t380,t385,t387,t391,t394,t398,t401,t404,t407,t412,t415,t420,t427,t450,t451,t456,t459
-real*8 :: t486,t487,t511,t516,t522,t532,t537,t546,t575,t586,t591,t595,t599,t295,t298
+real :: t1,t2,t3,t4,t5,t6,t7,t8,t11,t12,t13,t15,t16,t19,t20
+real :: t27,t28,t29,t32,t33,t34,t38,t39,t51,t54,t55,t58,t59
+real :: t62,t71,t72,t88,t90,t91,t92,t93,t94,t95,t97,t98,t99
+real :: t100,t104,t107,t108,t109,t112,t113,t117,t118,t121,t128,t132,t133,t136,t137,t140,t141
+real :: t144,t152,t153,t154,t155,t160,t166,t169,t172,t175,t178,t181,t187,t199,t204,t205,t208
+real :: t209,t216,t217,t223,t226,t227,t243,t250,t256,t267,t276,t284,t287,t290,t301,t303,t306
+real :: t307,t310,t313,t314,t316,t319,t323,t326,t329,t338,t346,t356,t359,t368,t371,t376,t377
+real :: t380,t385,t387,t391,t394,t398,t401,t404,t407,t412,t415,t420,t427,t450,t451,t456,t459
+real :: t486,t487,t511,t516,t522,t532,t537,t546,t575,t586,t591,t595,t599,t295,t298
 
       t1 = cos(sigma);
       t2 = t1*t1;
@@ -442,24 +442,24 @@ subroutine get_gauge_g00_K(ex,crho,sigma,X,g22,g23,g33, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3)
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::X
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::Theta22,Theta23,Theta33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::g00
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::X
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::Theta22,Theta23,Theta33
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::g00
 
 
-double precision,dimension(ex(3))::R
-real*8,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
+real,dimension(ex(3))::R
+real,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
 
-real*8 :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
-real*8 :: fr,fs,frr,fss,frs,covf
+real :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
+real :: fr,fs,frr,fss,frs,covf
 
 integer :: i,j,k
 
-real*8 :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
+real :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
 
 call get_RT_parameters(m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam)
 
@@ -473,10 +473,10 @@ gup33 = g22/det
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
-     sr = dsin(crho(i))
-     ss = dsin(sigma(j))
-     cr = dcos(crho(i))
-     cs = dcos(sigma(j))
+     sr = sin(crho(i))
+     ss = sin(sigma(j))
+     cr = cos(crho(i))
+     cs = cos(sigma(j))
      sr2 = sr*sr
      ss2 = ss*ss
      cr2 = cr*cr
@@ -509,7 +509,7 @@ gup33 = g22/det
 
      call std_covdiff(crho(i),sigma(j),fs,fr,fss,frr,frs,covf)
 
-     KK(i,j,k) = dsqrt(det(i,j,k))*(1-0.25*covf/R(k)**2)
+     KK(i,j,k) = sqrt(det(i,j,k))*(1-0.25*covf/R(k)**2)
    enddo
    enddo
    enddo
@@ -526,24 +526,24 @@ subroutine get_gauge_g00(ex,crho,sigma,X,g22,g23,g33, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3),fp
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::X
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::Theta22,Theta23,Theta33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::g00
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::X
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::Theta22,Theta23,Theta33
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::g00
 
 
-double precision,dimension(ex(3))::R
-real*8,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
+real,dimension(ex(3))::R
+real,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
 
-real*8 :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
-real*8 :: fr,fs,frr,fss,frs,covf
+real :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
+real :: fr,fs,frr,fss,frs,covf
 
 integer :: i,j,k
 
-real*8 :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
+real :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
 
 call get_RT_parameters(m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam)
 
@@ -557,10 +557,10 @@ gup33 = g22/det
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
-     sr = dsin(crho(i))
-     ss = dsin(sigma(j))
-     cr = dcos(crho(i))
-     cs = dcos(sigma(j))
+     sr = sin(crho(i))
+     ss = sin(sigma(j))
+     cr = cos(crho(i))
+     cs = cos(sigma(j))
      sr2 = sr*sr
      ss2 = ss*ss
      cr2 = cr*cr
@@ -633,30 +633,30 @@ subroutine get_gauge_g00_K(ex,crho,sigma,X,g22,g23,g33, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3)
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::X
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::Theta22,Theta23,Theta33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::g00
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::X
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::Theta22,Theta23,Theta33
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::g00
 
 
-double precision,dimension(ex(3))::R
-real*8,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
+real,dimension(ex(3))::R
+real,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
 
-real*8 :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
-real*8 :: fr,fs,frr,fss,frs,covf
+real :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
+real :: fr,fs,frr,fss,frs,covf
 
 integer :: i,j,k
 
-real*8 :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
+real :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
 
 call get_RT_parameters(m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam)
 
 R = X*Rmin/(1-X)
 ! g22 is P
-det = dlog(g22**2)
+det = log(g22**2)
 
   do i=1,ex(1)
   do j=1,ex(2)
@@ -686,24 +686,24 @@ subroutine get_gauge_g00(ex,crho,sigma,X,g22,g23,g33, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3),fp
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::X
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::Theta22,Theta23,Theta33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::g00
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::X
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::Theta22,Theta23,Theta33
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::g00
 
 
-double precision,dimension(ex(3))::R
-real*8,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
+real,dimension(ex(3))::R
+real,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
 
-real*8 :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
-real*8 :: fr,fs,frr,fss,frs,covf
+real :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
+real :: fr,fs,frr,fss,frs,covf
 
 integer :: i,j,k
 
-real*8 :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
+real :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
 
 call get_RT_parameters(m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam)
 
@@ -757,24 +757,24 @@ subroutine get_gauge_g00_real(ex,crho,sigma,X,g22,g23,g33, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3)
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::X
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::Theta22,Theta23,Theta33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::g00
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::X
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::Theta22,Theta23,Theta33
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::g00
 
 
-double precision,dimension(ex(3))::R
-real*8,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
+real,dimension(ex(3))::R
+real,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
 
-real*8 :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
-real*8 :: fr,fs,frr,fss,frs,covf
+real :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
+real :: fr,fs,frr,fss,frs,covf
 
 integer :: i,j,k
 
-real*8 :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
+real :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
 
 call get_RT_parameters(m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam)
 
@@ -788,10 +788,10 @@ gup33 = g22/det
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
-     sr = dsin(crho(i))
-     ss = dsin(sigma(j))
-     cr = dcos(crho(i))
-     cs = dcos(sigma(j))
+     sr = sin(crho(i))
+     ss = sin(sigma(j))
+     cr = cos(crho(i))
+     cs = cos(sigma(j))
      sr2 = sr*sr
      ss2 = ss*ss
      cr2 = cr*cr
@@ -824,7 +824,7 @@ gup33 = g22/det
 
      call std_covdiff(crho(i),sigma(j),fs,fr,fss,frr,frs,covf)
 
-     KK(i,j,k) = dsqrt(det(i,j,k))*(1-0.25*covf/R(k)**2)
+     KK(i,j,k) = sqrt(det(i,j,k))*(1-0.25*covf/R(k)**2)
 
      g00(i,j,k) = 2*m0/R(k)**3-KK(i,j,k)/R(k)**2 &
                  -(gup22(i,j,k)*Theta22(i,j,k)+2*gup23(i,j,k)*Theta23(i,j,k)+gup33(i,j,k)*Theta33(i,j,k))/2/R(k)
@@ -842,32 +842,32 @@ subroutine get_null_boundary2(ex,crho,sigma,X,g22,g23,g33, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3)
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::X
-real*8,dimension(ex(1),ex(2),ex(3)),intent(inout)::g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(inout)::g01,p02,p03,g02,g03
-real*8,dimension(ex(1),ex(2),ex(3)),intent(inout)::Theta22,Theta23,Theta33
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::X
+real,dimension(ex(1),ex(2),ex(3)),intent(inout)::g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(inout)::g01,p02,p03,g02,g03
+real,dimension(ex(1),ex(2),ex(3)),intent(inout)::Theta22,Theta23,Theta33
 
 #if 1
-real*8 :: fact
+real :: fact
 
 !fact = X(1)/X(2)*((1-X(2))/(1-X(1)))
 !fact = fact**2
 ! since we used gAB/r^2 instead of gAB, so fact = 1
-fact = 1.d0
+fact = 1.e0
 
 g22(:,:,1) = g22(:,:,2)*fact
 g23(:,:,1) = g23(:,:,2)*fact
 g33(:,:,1) = g33(:,:,2)*fact
 
-g01(:,:,1) = -1.d0
+g01(:,:,1) = -1.e0
 
-p02(:,:,1) = 0.d0
-p03(:,:,1) = 0.d0
-g02(:,:,1) = 0.d0
-g03(:,:,1) = 0.d0
+p02(:,:,1) = 0.e0
+p03(:,:,1) = 0.e0
+g02(:,:,1) = 0.e0
+g03(:,:,1) = 0.e0
 
 ! have done in get_gauge_g00 
 !Theta22(:,:,1) = Theta22(:,:,2)*fact
@@ -886,43 +886,43 @@ subroutine get_initial_null3(ex,crho,sigma,XX,g22,g23,g33,sst,Rmin)
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3),sst
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::XX
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::g22,g23,g33
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::XX
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::g22,g23,g33
 
-double precision,dimension(ex(3))::R
-real*8 :: sr,ss,cr,cs
-real*8 :: sr2,ss2,cr2,cs2
+real,dimension(ex(3))::R
+real :: sr,ss,cr,cs
+real :: sr2,ss2,cr2,cs2
 integer :: i,j,k
-real*8 :: ggr,tgrho,tgsigma
-real*8 ::x,y,z,gr,gt,gp
+real :: ggr,tgrho,tgsigma
+real ::x,y,z,gr,gt,gp
 
-real*8 :: gxx,gxy,gyy,tc,ts,PI
+real :: gxx,gxy,gyy,tc,ts,PI
 
-double complex :: Zslm,II,Jr,ctp
-double complex :: swtf,z220
+complex :: Zslm,II,Jr,ctp
+complex :: swtf,z220
 
-double complex :: beta0,C1,C2,mx,my,mlx,mly
+complex :: beta0,C1,C2,mx,my,mlx,mly
 integer :: nu,m
 
 call initial_null_paramter(beta0,C1,C2,nu,m)
 
-  II = dcmplx(0.d0,1.d0)
+  II = cmplx(0.e0,1.e0)
 
 R = XX*Rmin/(1-XX)
 
-PI = dacos(-1.d0)
+PI = acos(-1.e0)
 
 !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,ggr,tgrho,tgsigma,x,y,z,gr,gt,gp,gxx,gxy,gyy,tc,ts,swtf,z220,mx,my,mlx,mly,Jr,ctp)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
-     sr = dsin(crho(i))
-     ss = dsin(sigma(j))
-     cr = dcos(crho(i))
-     cs = dcos(sigma(j))
+     sr = sin(crho(i))
+     ss = sin(sigma(j))
+     cr = cos(crho(i))
+     cs = cos(sigma(j))
      sr2 = sr*sr
      ss2 = ss*ss
      cr2 = cr*cr
@@ -935,73 +935,73 @@ PI = dacos(-1.d0)
      gyy = cr2*gxx
      gxx = cs2*gxx
 ! here fake global coordinate is enough  
-    gr = 1.d0
-    tgrho = dtan(crho(i))
-    tgsigma = dtan(sigma(j))
-    tc = dsqrt((1.d0-dsin(crho(i))*dsin(sigma(j)))/2.d0)
-    ts = dsqrt((1.d0+dsin(crho(i))*dsin(sigma(j)))/2.d0)
+    gr = 1.e0
+    tgrho = tan(crho(i))
+    tgsigma = tan(sigma(j))
+    tc = sqrt((1.e0-sin(crho(i))*sin(sigma(j)))/2.e0)
+    ts = sqrt((1.e0+sin(crho(i))*sin(sigma(j)))/2.e0)
     select case (sst)
     case (0)
-      z = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (1)
-      z = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (2)
-      x = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (3)
-      x = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (4)
-      y = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case (5)
-      y = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case default
       cycle
     end select
-    gt = dacos(z/gr)
-    gp = datan2(y,x)
+    gt = acos(z/gr)
+    gp = atan2(y,x)
 
-    swtf = 2.d0*tc*ts*(ts+II*tc)/dcos(sigma(j))
-    if(sst==1 .or. sst==3 .or. sst==4) swtf = dconjg(swtf)
+    swtf = 2.e0*tc*ts*(ts+II*tc)/cos(sigma(j))
+    if(sst==1 .or. sst==3 .or. sst==4) swtf = conjg(swtf)
     select case (sst)
     case (0,1)
-      swtf = swtf/(dcos(gp)+II*dcos(gt)*dsin(gp))*(dcos(gt)**2+dsin(gt)**2*dcos(gp)**2)
+      swtf = swtf/(cos(gp)+II*cos(gt)*sin(gp))*(cos(gt)**2+sin(gt)**2*cos(gp)**2)
     case (2,3)
-      swtf = II*swtf*dsin(gt)
+      swtf = II*swtf*sin(gt)
     case (4,5)
-      swtf = -II*swtf*dsin(gt)
+      swtf = -II*swtf*sin(gt)
     end select
 
     z220 = Zslm(2,2,m,gt,gp)*swtf**2
 
     if(sst==1 .or. sst==3 .or. sst==4)then
-      mx = 2*tc*ts*(ts-II*tc)/dcos(sigma(j))
-      my = 2*tc*ts*(ts+II*tc)/dcos(crho(i))
+      mx = 2*tc*ts*(ts-II*tc)/cos(sigma(j))
+      my = 2*tc*ts*(ts+II*tc)/cos(crho(i))
     else
-      mx = 2*tc*ts*(ts+II*tc)/dcos(sigma(j))
-      my = 2*tc*ts*(ts-II*tc)/dcos(crho(i))
+      mx = 2*tc*ts*(ts+II*tc)/cos(sigma(j))
+      my = 2*tc*ts*(ts-II*tc)/cos(crho(i))
     endif
     mlx = gxx*mx+gxy*my
     mly = gxy*mx+gyy*my
-    Jr = (2.4d1*beta0+3.d0*II*nu*C1-II*nu**3*C2)/3.6d1+C1/4.d0/R(k)-C2/1.2d1/R(k)**3
-    Jr = dsqrt(dble((2-1)*2*(2+1)*(2+2)))*dreal(Jr)*z220
+    Jr = (2.4d1*beta0+3.e0*II*nu*C1-II*nu**3*C2)/3.6d1+C1/4.e0/R(k)-C2/1.2d1/R(k)**3
+    Jr = sqrt(real((2-1)*2*(2+1)*(2+2)))*real(Jr)*z220
 
-    ctp = Jr*mlx*mlx+dsqrt(1+abs(Jr)**2)*dconjg(mlx)*mlx
-    g22(i,j,k) = dreal(ctp)
-    ctp = Jr*mlx*mly+dsqrt(1+abs(Jr)**2)*dconjg(mlx)*mly
-    g23(i,j,k) = dreal(ctp)
-    ctp = Jr*mly*mly+dsqrt(1+abs(Jr)**2)*dconjg(mly)*mly
-    g33(i,j,k) = dreal(ctp)
+    ctp = Jr*mlx*mlx+sqrt(1+abs(Jr)**2)*conjg(mlx)*mlx
+    g22(i,j,k) = real(ctp)
+    ctp = Jr*mlx*mly+sqrt(1+abs(Jr)**2)*conjg(mlx)*mly
+    g23(i,j,k) = real(ctp)
+    ctp = Jr*mly*mly+sqrt(1+abs(Jr)**2)*conjg(mly)*mly
+    g33(i,j,k) = real(ctp)
 
   enddo
   enddo
@@ -1021,101 +1021,101 @@ subroutine get_g00_with_t(time,ex,crho,sigma,XX,g00,Rmin,sst)
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3),sst
-real*8,intent(in) :: time,Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::XX
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::g00
+real,intent(in) :: time,Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::XX
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::g00
 
-double precision,dimension(ex(3))::R
-real*8 :: sr,ss,cr,cs
-real*8 :: sr2,ss2,cr2,cs2
+real,dimension(ex(3))::R
+real :: sr,ss,cr,cs
+real :: sr2,ss2,cr2,cs2
 integer :: i,j,k
-real*8 :: ggr,tgrho,tgsigma
-real*8 ::x,y,z,gr,gt,gp
+real :: ggr,tgrho,tgsigma
+real ::x,y,z,gr,gt,gp
 
-real*8 :: tc,ts,PI
+real :: tc,ts,PI
 
-double complex :: Zslm,II,Jr,Ur,Wr
-double complex :: swtf,z020,z120,z220
+complex :: Zslm,II,Jr,Ur,Wr
+complex :: swtf,z020,z120,z220
 
-double complex :: beta0,C1,C2
+complex :: beta0,C1,C2
 integer :: nu,m
 
 call initial_null_paramter(beta0,C1,C2,nu,m)
 
-  II = dcmplx(0.d0,1.d0)
+  II = cmplx(0.e0,1.e0)
 
 R = XX*Rmin/(1-XX)
 
-PI = dacos(-1.d0)
+PI = acos(-1.e0)
 
 !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,ggr,tgrho,tgsigma,x,y,z,gr,gt,gp,tc,ts,swtf,z020,z120,z220,Jr,Ur,Wr)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
-     sr = dsin(crho(i))
-     ss = dsin(sigma(j))
-     cr = dcos(crho(i))
-     cs = dcos(sigma(j))
+     sr = sin(crho(i))
+     ss = sin(sigma(j))
+     cr = cos(crho(i))
+     cs = cos(sigma(j))
      sr2 = sr*sr
      ss2 = ss*ss
      cr2 = cr*cr
      cs2 = cs*cs
 
 ! here fake global coordinate is enough  
-    gr = 1.d0
-    tgrho = dtan(crho(i))
-    tgsigma = dtan(sigma(j))
-    tc = dsqrt((1.d0-dsin(crho(i))*dsin(sigma(j)))/2.d0)
-    ts = dsqrt((1.d0+dsin(crho(i))*dsin(sigma(j)))/2.d0)
+    gr = 1.e0
+    tgrho = tan(crho(i))
+    tgsigma = tan(sigma(j))
+    tc = sqrt((1.e0-sin(crho(i))*sin(sigma(j)))/2.e0)
+    ts = sqrt((1.e0+sin(crho(i))*sin(sigma(j)))/2.e0)
     select case (sst)
     case (0)
-      z = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (1)
-      z = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (2)
-      x = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (3)
-      x = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (4)
-      y = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case (5)
-      y = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case default
       cycle
     end select
-    gt = dacos(z/gr)
-    gp = datan2(y,x)
+    gt = acos(z/gr)
+    gp = atan2(y,x)
 
-    swtf = 2.d0*tc*ts*(ts+II*tc)/dcos(sigma(j))
-    if(sst==1 .or. sst==3 .or. sst==4) swtf = dconjg(swtf)
+    swtf = 2.e0*tc*ts*(ts+II*tc)/cos(sigma(j))
+    if(sst==1 .or. sst==3 .or. sst==4) swtf = conjg(swtf)
     select case (sst)
     case (0,1)
-      swtf = swtf/(dcos(gp)+II*dcos(gt)*dsin(gp))*(dcos(gt)**2+dsin(gt)**2*dcos(gp)**2)
+      swtf = swtf/(cos(gp)+II*cos(gt)*sin(gp))*(cos(gt)**2+sin(gt)**2*cos(gp)**2)
     case (2,3)
-      swtf = II*swtf*dsin(gt)
+      swtf = II*swtf*sin(gt)
     case (4,5)
-      swtf = -II*swtf*dsin(gt)
+      swtf = -II*swtf*sin(gt)
     end select
 
     z020 = Zslm(0,2,m,gt,gp)
     z120 = Zslm(1,2,m,gt,gp)*swtf
     z220 = Zslm(2,2,m,gt,gp)*swtf**2
 
-    Jr = (2.4d1*beta0+3.d0*II*nu*C1-II*nu**3*C2)/3.6d1+C1/4.d0/R(k)-C2/1.2d1/R(k)**3
+    Jr = (2.4d1*beta0+3.e0*II*nu*C1-II*nu**3*C2)/3.6d1+C1/4.e0/R(k)-C2/1.2d1/R(k)**3
     Ur = (-24*II*nu*beta0+3*nu*nu*C1-nu**4*C2)/36+2*beta0/R(k)+C1/2/R(k)**2+ &
          II*nu*C2/3/R(k)**3+C2/4/R(k)**4
     Wr = (24*II*nu*beta0-2*nu*C1+nu**4*C2)/6+ &
@@ -1126,11 +1126,11 @@ PI = dacos(-1.d0)
     Ur = Ur*exp(II*nu*time)
     Wr = Wr*exp(II*nu*time)
 
-    g00(i,j,k) = 2*(2*(2+1)*dsqrt(dble((2-1)*2*(2+1)*(2+2)))*dreal(Ur)**2* &
-                    dreal(Jr)*dreal(z120**2*dconjg(z220))+ &
-                    2*(2+1)*dsqrt(1+(2-1)*2*(2+1)*(2+2)*dreal(Jr)**2*abs(z220)**2)* &
-                    dreal(Ur)**2*abs(z120)**2)-(1/R(k)**2+dreal(z020*Wr)/R(k))* &
-                    exp(2*dreal(z020*beta0*exp(II*nu*time)))
+    g00(i,j,k) = 2*(2*(2+1)*sqrt(real((2-1)*2*(2+1)*(2+2)))*real(Ur)**2* &
+                    real(Jr)*real(z120**2*conjg(z220))+ &
+                    2*(2+1)*sqrt(1+(2-1)*2*(2+1)*(2+2)*real(Jr)**2*abs(z220)**2)* &
+                    real(Ur)**2*abs(z120)**2)-(1/R(k)**2+real(z020*Wr)/R(k))* &
+                    exp(2*real(z020*beta0*exp(II*nu*time)))
 
   enddo
   enddo
@@ -1153,45 +1153,45 @@ subroutine get_null_boundary3(time,ex,crho,sigma,XX,g22,g23,g33, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3),sst
-real*8,intent(in) ::time,Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::XX
-real*8,dimension(ex(1),ex(2),ex(3)),intent(inout)::g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(inout)::g01,p02,p03,g02,g03
-real*8,dimension(ex(1),ex(2),ex(3)),intent(inout)::Theta22,Theta23,Theta33
+real,intent(in) ::time,Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::XX
+real,dimension(ex(1),ex(2),ex(3)),intent(inout)::g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(inout)::g01,p02,p03,g02,g03
+real,dimension(ex(1),ex(2),ex(3)),intent(inout)::Theta22,Theta23,Theta33
 
-double precision,dimension(ex(3))::R
-real*8 :: sr,ss,cr,cs
-real*8 :: sr2,ss2,cr2,cs2
+real,dimension(ex(3))::R
+real :: sr,ss,cr,cs
+real :: sr2,ss2,cr2,cs2
 integer :: i,j,k
-real*8 :: ggr,tgrho,tgsigma
-real*8 ::x,y,z,gr,gt,gp
+real :: ggr,tgrho,tgsigma
+real ::x,y,z,gr,gt,gp
 
-real*8 :: gxx,gxy,gyy,tc,ts,PI
+real :: gxx,gxy,gyy,tc,ts,PI
 
-double complex :: Zslm,II,Jr,ctp,Jrp,Jrt,Ur,Urp,Wr
-double complex :: swtf,z020,z120,z220
+complex :: Zslm,II,Jr,ctp,Jrp,Jrt,Ur,Urp,Wr
+complex :: swtf,z020,z120,z220
 
-double complex :: beta0,C1,C2,mx,my,mlx,mly
+complex :: beta0,C1,C2,mx,my,mlx,mly
 integer :: nu,m
 
 call initial_null_paramter(beta0,C1,C2,nu,m)
 
-  II = dcmplx(0.d0,1.d0)
+  II = cmplx(0.e0,1.e0)
 
 R = XX*Rmin/(1-XX)
 
-PI = dacos(-1.d0)
+PI = acos(-1.e0)
 
 !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(SHARED) PRIVATE(i,j,k,sr,ss,cr,cs,sr2,ss2,cr2,cs2,ggr,tgrho,tgsigma,x,y,z,gr,gt,gp,gxx,gxy,gyy,tc,ts,swtf,z020,z120,z220,mx,my,mlx,mly,Jr,Jrp,Jrt,Ur,Urp,Wr,ctp)
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
-     sr = dsin(crho(i))
-     ss = dsin(sigma(j))
-     cr = dcos(crho(i))
-     cs = dcos(sigma(j))
+     sr = sin(crho(i))
+     ss = sin(sigma(j))
+     cr = cos(crho(i))
+     cs = cos(sigma(j))
      sr2 = sr*sr
      ss2 = ss*ss
      cr2 = cr*cr
@@ -1204,51 +1204,51 @@ PI = dacos(-1.d0)
      gyy = cr2*gxx
      gxx = cs2*gxx
 ! here fake global coordinate is enough  
-    gr = 1.d0
-    tgrho = dtan(crho(i))
-    tgsigma = dtan(sigma(j))
-    tc = dsqrt((1.d0-dsin(crho(i))*dsin(sigma(j)))/2.d0)
-    ts = dsqrt((1.d0+dsin(crho(i))*dsin(sigma(j)))/2.d0)
+    gr = 1.e0
+    tgrho = tan(crho(i))
+    tgsigma = tan(sigma(j))
+    tc = sqrt((1.e0-sin(crho(i))*sin(sigma(j)))/2.e0)
+    ts = sqrt((1.e0+sin(crho(i))*sin(sigma(j)))/2.e0)
     select case (sst)
     case (0)
-      z = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (1)
-      z = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (2)
-      x = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (3)
-      x = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (4)
-      y = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case (5)
-      y = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case default
       cycle
     end select
-    gt = dacos(z/gr)
-    gp = datan2(y,x)
+    gt = acos(z/gr)
+    gp = atan2(y,x)
 
-    swtf = 2.d0*tc*ts*(ts+II*tc)/dcos(sigma(j))
-    if(sst==1 .or. sst==3 .or. sst==4) swtf = dconjg(swtf)
+    swtf = 2.e0*tc*ts*(ts+II*tc)/cos(sigma(j))
+    if(sst==1 .or. sst==3 .or. sst==4) swtf = conjg(swtf)
     select case (sst)
     case (0,1)
-      swtf = swtf/(dcos(gp)+II*dcos(gt)*dsin(gp))*(dcos(gt)**2+dsin(gt)**2*dcos(gp)**2)
+      swtf = swtf/(cos(gp)+II*cos(gt)*sin(gp))*(cos(gt)**2+sin(gt)**2*cos(gp)**2)
     case (2,3)
-      swtf = II*swtf*dsin(gt)
+      swtf = II*swtf*sin(gt)
     case (4,5)
-      swtf = -II*swtf*dsin(gt)
+      swtf = -II*swtf*sin(gt)
     end select
 
     z020 = Zslm(0,2,m,gt,gp)
@@ -1256,18 +1256,18 @@ PI = dacos(-1.d0)
     z220 = Zslm(2,2,m,gt,gp)*swtf**2
 
     if(sst==1 .or. sst==3 .or. sst==4)then
-      mx = 2*tc*ts*(ts-II*tc)/dcos(sigma(j))
-      my = 2*tc*ts*(ts+II*tc)/dcos(crho(i))
+      mx = 2*tc*ts*(ts-II*tc)/cos(sigma(j))
+      my = 2*tc*ts*(ts+II*tc)/cos(crho(i))
     else
-      mx = 2*tc*ts*(ts+II*tc)/dcos(sigma(j))
-      my = 2*tc*ts*(ts-II*tc)/dcos(crho(i))
+      mx = 2*tc*ts*(ts+II*tc)/cos(sigma(j))
+      my = 2*tc*ts*(ts-II*tc)/cos(crho(i))
     endif
     mlx = gxx*mx+gxy*my
     mly = gxy*mx+gyy*my
 
-    Jr = (2.4d1*beta0+3.d0*II*nu*C1-II*nu**3*C2)/3.6d1+C1/4.d0/R(k)-C2/1.2d1/R(k)**3
+    Jr = (2.4d1*beta0+3.e0*II*nu*C1-II*nu**3*C2)/3.6d1+C1/4.e0/R(k)-C2/1.2d1/R(k)**3
 ! Jrp = d Jr/d X instead of d Jr/d r    
-    Jrp = -C1/4.d0/Rmin/XX(k)**2+C2/1.2d1*3/R(k)**2/Rmin/XX(k)**2
+    Jrp = -C1/4.e0/Rmin/XX(k)**2+C2/1.2d1*3/R(k)**2/Rmin/XX(k)**2
     Ur = (-24*II*nu*beta0+3*nu*nu*C1-nu**4*C2)/36+2*beta0/R(k)+C1/2/R(k)**2+ &
          II*nu*C2/3/R(k)**3+C2/4/R(k)**4
     Urp = -2*beta0/Rmin/XX(k)**2-C1/R(k)/Rmin/XX(k)**2- &
@@ -1283,34 +1283,34 @@ PI = dacos(-1.d0)
     Urp = Urp*exp(II*nu*time)
     Wr = Wr*exp(II*nu*time)
 
-    Jr = dsqrt(dble((2-1)*2*(2+1)*(2+2)))*dreal(Jr)*z220
-    Jrt = dsqrt(dble((2-1)*2*(2+1)*(2+2)))*dreal(Jrt)*z220
-    Jrp = dsqrt(dble((2-1)*2*(2+1)*(2+2)))*dreal(Jrp)*z220
+    Jr = sqrt(real((2-1)*2*(2+1)*(2+2)))*real(Jr)*z220
+    Jrt = sqrt(real((2-1)*2*(2+1)*(2+2)))*real(Jrt)*z220
+    Jrp = sqrt(real((2-1)*2*(2+1)*(2+2)))*real(Jrp)*z220
 
-    g01(i,j,k) = -dexp(2*dreal(z020*beta0*exp(II*nu*time)))
+    g01(i,j,k) = -exp(2*real(z020*beta0*exp(II*nu*time)))
 #if 1
-    g02(i,j,k) = -dsqrt(dble(2*(2+1)))*dreal(Ur)*dreal(mlx*(z120*dconjg(z220)* &
-                  dconjg(Jr)+dsqrt(1+abs(Jr)**2)*dconjg(z120)))
-    g03(i,j,k) = -dsqrt(dble(2*(2+1)))*dreal(Ur)*dreal(mly*(z120*dconjg(z220)* &
-                  dconjg(Jr)+dsqrt(1+abs(Jr)**2)*dconjg(z120)))
+    g02(i,j,k) = -sqrt(real(2*(2+1)))*real(Ur)*real(mlx*(z120*conjg(z220)* &
+                  conjg(Jr)+sqrt(1+abs(Jr)**2)*conjg(z120)))
+    g03(i,j,k) = -sqrt(real(2*(2+1)))*real(Ur)*real(mly*(z120*conjg(z220)* &
+                  conjg(Jr)+sqrt(1+abs(Jr)**2)*conjg(z120)))
 #elif 0
     mlx = mlx/swtf
     mly = mly/swtf
-    g02(i,j,k) = dreal(mlx)
-    g03(i,j,k) = dreal(mly)
+    g02(i,j,k) = real(mlx)
+    g03(i,j,k) = real(mly)
     !if(sst==0 .and. crho(1) <-0.9 .and. sigma(1) <-0.9 .and. XX(1)<0.18182)write(*,*)g02(i,j,k),g03(i,j,k)
     !if(crho(1) <-0.9 .and. sigma(1) <-0.9 .and. XX(1)<0.18182)write(*,*)g02(i,j,k),g03(i,j,k)
 #else   
     select case (sst)
     case (0,1)
-      tc =-dcos(gp)/(dcos(gt)**2*dcos(gp)**2-dcos(gt)**2-dcos(gp)**2)
-      ts = dsin(gp)/(1-dsin(gt)**2*dcos(gp)**2)
+      tc =-cos(gp)/(cos(gt)**2*cos(gp)**2-cos(gt)**2-cos(gp)**2)
+      ts = sin(gp)/(1-sin(gt)**2*cos(gp)**2)
     case (2,3)
       tc = 0
-      ts = dcos(gp)/(dcos(gt)**2*dcos(gp)**2-dcos(gt)**2-dcos(gp)**2)
+      ts = cos(gp)/(cos(gt)**2*cos(gp)**2-cos(gt)**2-cos(gp)**2)
     case (4,5)
       tc = 0
-      ts =-dsin(gp)/(1-dsin(gt)**2*dcos(gp)**2)
+      ts =-sin(gp)/(1-sin(gt)**2*cos(gp)**2)
     end select
     g02(i,j,k) = gxx*tc+gxy*ts
     g03(i,j,k) = gxy*tc+gyy*ts
@@ -1318,28 +1318,28 @@ PI = dacos(-1.d0)
     if(crho(1) <-0.9 .and. sigma(1) <-0.9 .and. XX(1)<0.18182)write(*,*)g02(i,j,k),g03(i,j,k),sst
     stop
 #endif
-    p02(i,j,k) = -dsqrt(dble(2*(2+1)))*dreal(Urp)*dreal(mlx*(z120*dconjg(Jr)+ &
-                  dsqrt(1+abs(Jr)**2)*dconjg(z120))) &
-                 -dsqrt(dble(2*(2+1)))*dreal(Ur)*dreal(mlx*(z120*dconjg(Jrp)+ &
-                  abs(Jrp)*abs(Jr)/dsqrt(1+abs(Jr)**2)*dconjg(z120)))
-    p03(i,j,k) = -dsqrt(dble(2*(2+1)))*dreal(Urp)*dreal(mly*(z120*dconjg(Jr)+ &
-                  dsqrt(1+abs(Jr)**2)*dconjg(z120))) &
-                 -dsqrt(dble(2*(2+1)))*dreal(Ur)*dreal(mly*(z120*dconjg(Jrp)+ &
-                  abs(Jrp)*abs(Jr)/dsqrt(1+abs(Jr)**2)*dconjg(z120)))
+    p02(i,j,k) = -sqrt(real(2*(2+1)))*real(Urp)*real(mlx*(z120*conjg(Jr)+ &
+                  sqrt(1+abs(Jr)**2)*conjg(z120))) &
+                 -sqrt(real(2*(2+1)))*real(Ur)*real(mlx*(z120*conjg(Jrp)+ &
+                  abs(Jrp)*abs(Jr)/sqrt(1+abs(Jr)**2)*conjg(z120)))
+    p03(i,j,k) = -sqrt(real(2*(2+1)))*real(Urp)*real(mly*(z120*conjg(Jr)+ &
+                  sqrt(1+abs(Jr)**2)*conjg(z120))) &
+                 -sqrt(real(2*(2+1)))*real(Ur)*real(mly*(z120*conjg(Jrp)+ &
+                  abs(Jrp)*abs(Jr)/sqrt(1+abs(Jr)**2)*conjg(z120)))
 
-    ctp = dconjg(Jr)*mlx*mlx+dsqrt(1+abs(Jr)**2)*dconjg(mlx)*mlx
-    g22(i,j,k) = dreal(ctp)
-    ctp = dconjg(Jr)*mlx*mly+dsqrt(1+abs(Jr)**2)*dconjg(mlx)*mly
-    g23(i,j,k) = dreal(ctp)
-    ctp = dconjg(Jr)*mly*mly+dsqrt(1+abs(Jr)**2)*dconjg(mly)*mly
-    g33(i,j,k) = dreal(ctp)
+    ctp = conjg(Jr)*mlx*mlx+sqrt(1+abs(Jr)**2)*conjg(mlx)*mlx
+    g22(i,j,k) = real(ctp)
+    ctp = conjg(Jr)*mlx*mly+sqrt(1+abs(Jr)**2)*conjg(mlx)*mly
+    g23(i,j,k) = real(ctp)
+    ctp = conjg(Jr)*mly*mly+sqrt(1+abs(Jr)**2)*conjg(mly)*mly
+    g33(i,j,k) = real(ctp)
 
-    ctp = dconjg(Jrt)*mlx*mlx+abs(Jr)*abs(Jrt)/dsqrt(1+abs(Jr)**2)*dconjg(mlx)*mlx
-    Theta22(i,j,k) = dreal(ctp)
-    ctp = dconjg(Jrt)*mlx*mly+abs(Jr)*abs(Jrt)/dsqrt(1+abs(Jr)**2)*dconjg(mlx)*mly
-    Theta23(i,j,k) = dreal(ctp)
-    ctp = dconjg(Jrt)*mly*mly+abs(Jr)*abs(Jrt)/dsqrt(1+abs(Jr)**2)*dconjg(mly)*mly
-    Theta33(i,j,k) = dreal(ctp)
+    ctp = conjg(Jrt)*mlx*mlx+abs(Jr)*abs(Jrt)/sqrt(1+abs(Jr)**2)*conjg(mlx)*mlx
+    Theta22(i,j,k) = real(ctp)
+    ctp = conjg(Jrt)*mlx*mly+abs(Jr)*abs(Jrt)/sqrt(1+abs(Jr)**2)*conjg(mlx)*mly
+    Theta23(i,j,k) = real(ctp)
+    ctp = conjg(Jrt)*mly*mly+abs(Jr)*abs(Jrt)/sqrt(1+abs(Jr)**2)*conjg(mly)*mly
+    Theta33(i,j,k) = real(ctp)
 
   enddo
   enddo

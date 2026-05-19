@@ -21,7 +21,7 @@ namespace AHFinderDirect
 				then error_exit(ERROR_EXIT,
 								"***** cpm_map::cpm_map (mirror):\n"
 								"        fixed_point=%g isn't (fuzzily) integral or half-integral!\n",
-								double(fixed_point)); /*NOTREACHED*/
+								float(fixed_point)); /*NOTREACHED*/
 
 			offset_ = round<fp_t>::to_integer(d_offset);
 
@@ -74,8 +74,8 @@ namespace AHFinderDirect
 								"        fp_offset=%g isn't fuzzily integral!\n"
 								"        ==> sample_i=%g --> sample_j=%g\n"
 								"            doesn't fuzzily specify an  integer --> integer  mapping!\n",
-								double(fp_offset),
-								double(sample_i), double(sample_j)); /*NOTREACHED*/
+								float(fp_offset),
+								float(sample_i), float(sample_j)); /*NOTREACHED*/
 
 			offset_ = round<fp_t>::to_integer(fp_offset);
 
@@ -87,7 +87,6 @@ namespace AHFinderDirect
 		}
 
 		template class cpm_map<float>;
-		template class cpm_map<double>;
 
 	} // namespace jtutil
 } // namespace AHFinderDirect

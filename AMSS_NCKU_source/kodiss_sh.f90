@@ -24,23 +24,23 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 
 !~~~~~~ other variables
 
-  real*8, dimension(2) :: SoA
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1)+2,-1:ex(2)+2,ex(3))   :: fh
+  real, dimension(2) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1)+2,-1:ex(2)+2,ex(3))   :: fh
   integer :: imin,jmin,kmin,imax,jmax,kmax
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,parameter   :: cof = 1.6d1 ! 2^4
-  real*8,  parameter :: F4=4.d0,F6=6.d0
+  real,parameter   :: cof = 1.6d1 ! 2^4
+  real,  parameter :: F4=4.e0,F6=6.e0
   integer::i,j,k
 
   dX = X(2)-X(1)
@@ -56,11 +56,11 @@ real*8,intent(in) :: eps
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -1
-     if(dabs(Y(1)) < dY) jmin = -1
+     if(abs(X(1)) < dX) imin = -1
+     if(abs(Y(1)) < dY) jmin = -1
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -1
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+2
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -1
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+2
   endif
 
   if(sst==0)then
@@ -122,23 +122,23 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 
 !~~~~~~ other variables
 
-  real*8, dimension(2) :: SoA
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1)+2,-1:ex(2)+2,ex(3))   :: fh
+  real, dimension(2) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1)+2,-1:ex(2)+2,ex(3))   :: fh
   integer :: imin,jmin,kmin,imax,jmax,kmax
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,parameter   :: cof = 1.6d1 ! 2^4
-  real*8,  parameter :: F4=4.d0,F6=6.d0
+  real,parameter   :: cof = 1.6d1 ! 2^4
+  real,  parameter :: F4=4.e0,F6=6.e0
   integer::i,j,k
 
   dX = X(2)-X(1)
@@ -154,11 +154,11 @@ real*8,intent(in) :: eps
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -1
-     if(dabs(Y(1)) < dY) jmin = -1
+     if(abs(X(1)) < dX) imin = -1
+     if(abs(Y(1)) < dY) jmin = -1
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -1
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+2
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -1
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+2
   endif
 
   if(sst==0)then
@@ -222,21 +222,21 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 ! local variables
-real*8, dimension(2) :: SoA
-real*8, dimension(-1:ex(1)+2,-1:ex(2)+2,ex(3))   :: fh
+real, dimension(2) :: SoA
+real, dimension(-1:ex(1)+2,-1:ex(2)+2,ex(3))   :: fh
 integer :: imin,jmin,kmin,imax,jmax,kmax
 integer :: i,j,k
-real*8  :: dX,dY,dZ
-real*8,  parameter :: cof = 1.6d1 ! 2^4
-real*8,  parameter :: F4=4.d0,F6=6.d0
+real  :: dX,dY,dZ
+real,  parameter :: cof = 1.6d1 ! 2^4
+real,  parameter :: F4=4.e0,F6=6.e0
 integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
 
 !rhs_i = rhs_i + eps/dx/cof*(f_i-3 - 6*f_i-2 + 15*f_i-1 - 20*f_i + 15*f_i+1 - 6*f_i+2 + f_i+3)
@@ -254,11 +254,11 @@ integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -1
-     if(dabs(Y(1)) < dY) jmin = -1
+     if(abs(X(1)) < dX) imin = -1
+     if(abs(Y(1)) < dY) jmin = -1
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -1
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+2
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -1
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+2
   endif
 
   if(sst==0)then
@@ -318,21 +318,21 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 ! local variables
-real*8, dimension(2) :: SoA
-real*8,dimension(-2:ex(1)+3,-2:ex(2)+3,ex(3))   :: fh
+real, dimension(2) :: SoA
+real,dimension(-2:ex(1)+3,-2:ex(2)+3,ex(3))   :: fh
 integer :: imin,jmin,kmin,imax,jmax,kmax
 integer :: i,j,k
-real*8  :: dX,dY,dZ
-real*8, parameter :: ONE=1.d0,SIX=6.d0,FIT=1.5d1,TWT=2.d1
-real*8,parameter::cof=6.4d1   ! 2^6
+real  :: dX,dY,dZ
+real, parameter :: ONE=1.e0,SIX=6.e0,FIT=1.5d1,TWT=2.d1
+real,parameter::cof=6.4d1   ! 2^6
 integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
 
 !rhs_i = rhs_i + eps/dx/cof*(f_i-3 - 6*f_i-2 + 15*f_i-1 - 20*f_i + 15*f_i+1 - 6*f_i+2 + f_i+3)
@@ -350,11 +350,11 @@ integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -2
-     if(dabs(Y(1)) < dY) jmin = -2
+     if(abs(X(1)) < dX) imin = -2
+     if(abs(Y(1)) < dY) jmin = -2
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -2
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+3
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -2
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+3
   endif
 
   if(sst==0)then
@@ -459,21 +459,21 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 ! local variables
-real*8, dimension(2) :: SoA
-real*8,dimension(-2:ex(1)+3,-2:ex(2)+3,ex(3))   :: fh
+real, dimension(2) :: SoA
+real,dimension(-2:ex(1)+3,-2:ex(2)+3,ex(3))   :: fh
 integer :: imin,jmin,kmin,imax,jmax,kmax
 integer :: i,j,k
-real*8  :: dX,dY,dZ
-real*8, parameter :: ONE=1.d0,SIX=6.d0,FIT=1.5d1,TWT=2.d1
-real*8,parameter::cof=6.4d1   ! 2^6
+real  :: dX,dY,dZ
+real, parameter :: ONE=1.e0,SIX=6.e0,FIT=1.5d1,TWT=2.d1
+real,parameter::cof=6.4d1   ! 2^6
 integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
 
 !rhs_i = rhs_i + eps/dx/cof*(f_i-3 - 6*f_i-2 + 15*f_i-1 - 20*f_i + 15*f_i+1 - 6*f_i+2 + f_i+3)
@@ -491,11 +491,11 @@ integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -2
-     if(dabs(Y(1)) < dY) jmin = -2
+     if(abs(X(1)) < dX) imin = -2
+     if(abs(Y(1)) < dY) jmin = -2
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -2
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+3
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -2
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+3
   endif
 
   if(sst==0)then
@@ -547,21 +547,21 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 ! local variables
-real*8, dimension(2) :: SoA
-real*8, dimension(-2:ex(1)+3,-2:ex(2)+3,ex(3))   :: fh
+real, dimension(2) :: SoA
+real, dimension(-2:ex(1)+3,-2:ex(2)+3,ex(3))   :: fh
 integer :: imin,jmin,kmin,imax,jmax,kmax
 integer :: i,j,k
-real*8  :: dX,dY,dZ
-real*8, parameter :: ONE=1.d0,SIX=6.d0,FIT=1.5d1,TWT=2.d1
-real*8,parameter::cof=6.4d1   ! 2^6
+real  :: dX,dY,dZ
+real, parameter :: ONE=1.e0,SIX=6.e0,FIT=1.5d1,TWT=2.d1
+real,parameter::cof=6.4d1   ! 2^6
 integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
 
 !rhs_i = rhs_i + eps/dx/cof*(f_i-3 - 6*f_i-2 + 15*f_i-1 - 20*f_i + 15*f_i+1 - 6*f_i+2 + f_i+3)
@@ -579,11 +579,11 @@ integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -2
-     if(dabs(Y(1)) < dY) jmin = -2
+     if(abs(X(1)) < dX) imin = -2
+     if(abs(Y(1)) < dY) jmin = -2
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -2
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+3
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -2
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+3
   endif
 
   if(sst==0)then
@@ -638,23 +638,23 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 
 !~~~~~~ other variables
 
-  real*8, dimension(2) :: SoA
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-3:ex(1)+4,-3:ex(2)+4,ex(3))   :: fh
+  real, dimension(2) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-3:ex(1)+4,-3:ex(2)+4,ex(3))   :: fh
   integer :: imin,jmin,kmin,imax,jmax,kmax
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: cof = 2.56d2 ! 2^8
-  real*8,  parameter :: F8=8.d0,F28=2.8d1,F56=5.6d1,F70=7.d1
+  real,  parameter :: cof = 2.56d2 ! 2^8
+  real,  parameter :: F8=8.e0,F28=2.8d1,F56=5.6d1,F70=7.d1
   integer::i,j,k
 
   dX = X(2)-X(1)
@@ -670,11 +670,11 @@ real*8,intent(in) :: eps
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -3
-     if(dabs(Y(1)) < dY) jmin = -3
+     if(abs(X(1)) < dX) imin = -3
+     if(abs(Y(1)) < dY) jmin = -3
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -3
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+4
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -3
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+4
   endif
 
   if(sst==0)then
@@ -743,21 +743,21 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 ! local variables
-real*8, dimension(2) :: SoA
-real*8, dimension(-3:ex(1)+4,-3:ex(2)+4,ex(3))   :: fh
+real, dimension(2) :: SoA
+real, dimension(-3:ex(1)+4,-3:ex(2)+4,ex(3))   :: fh
 integer :: imin,jmin,kmin,imax,jmax,kmax
 integer :: i,j,k
-real*8  :: dX,dY,dZ
-real*8,  parameter :: cof = 2.56d2 ! 2^8
-real*8,  parameter :: F8=8.d0,F28=2.8d1,F56=5.6d1,F70=7.d1
+real  :: dX,dY,dZ
+real,  parameter :: cof = 2.56d2 ! 2^8
+real,  parameter :: F8=8.e0,F28=2.8d1,F56=5.6d1,F70=7.d1
 integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
 
 !rhs_i = rhs_i + eps/dx/cof*(f_i-3 - 6*f_i-2 + 15*f_i-1 - 20*f_i + 15*f_i+1 - 6*f_i+2 + f_i+3)
@@ -775,11 +775,11 @@ integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -3
-     if(dabs(Y(1)) < dY) jmin = -3
+     if(abs(X(1)) < dX) imin = -3
+     if(abs(Y(1)) < dY) jmin = -3
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -3
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+4
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -3
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+4
   endif
 
   if(sst==0)then
@@ -847,23 +847,23 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 
 !~~~~~~ other variables
 
-  real*8, dimension(2) :: SoA
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-4:ex(1)+5,-4:ex(2)+5,ex(3))   :: fh
+  real, dimension(2) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-4:ex(1)+5,-4:ex(2)+5,ex(3))   :: fh
   integer :: imin,jmin,kmin,imax,jmax,kmax
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,parameter   :: cof = 1.024d3 ! 2^2r = 2^10
-  real*8,  parameter :: F10=1.d1,F45=4.5d1,F120=1.2d2,F210=2.1d2,F252=2.52d2
+  real,parameter   :: cof = 1.024d3 ! 2^2r = 2^10
+  real,  parameter :: F10=1.d1,F45=4.5d1,F120=1.2d2,F210=2.1d2,F252=2.52d2
   integer::i,j,k
 
   dX = X(2)-X(1)
@@ -879,11 +879,11 @@ real*8,intent(in) :: eps
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -4
-     if(dabs(Y(1)) < dY) jmin = -4
+     if(abs(X(1)) < dX) imin = -4
+     if(abs(Y(1)) < dY) jmin = -4
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -4
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+5
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -4
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+5
   endif
 
   if(sst==0)then
@@ -955,21 +955,21 @@ implicit none
 ! argument variables
 integer,intent(in) :: Symmetry,sst
 integer,dimension(3),intent(in)::ex
-real*8, dimension(1:3), intent(in) :: SoAi
-double precision,intent(in),dimension(ex(1))::X
-double precision,intent(in),dimension(ex(2))::Y
-double precision,intent(in),dimension(ex(3))::Z
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::f
-double precision,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
-real*8,intent(in) :: eps
+real, dimension(1:3), intent(in) :: SoAi
+real,intent(in),dimension(ex(1))::X
+real,intent(in),dimension(ex(2))::Y
+real,intent(in),dimension(ex(3))::Z
+real,intent(in),dimension(ex(1),ex(2),ex(3))::f
+real,intent(inout),dimension(ex(1),ex(2),ex(3))::f_rhs
+real,intent(in) :: eps
 ! local variables
-real*8, dimension(2) :: SoA
-real*8, dimension(-4:ex(1)+5,-4:ex(2)+5,ex(3))   :: fh
+real, dimension(2) :: SoA
+real, dimension(-4:ex(1)+5,-4:ex(2)+5,ex(3))   :: fh
 integer :: imin,jmin,kmin,imax,jmax,kmax
 integer :: i,j,k
-real*8  :: dX,dY,dZ
-real*8,parameter   :: cof = 1.024d3 ! 2^2r = 2^10
-real*8,  parameter :: F10=1.d1,F45=4.5d1,F120=1.2d2,F210=2.1d2,F252=2.52d2
+real  :: dX,dY,dZ
+real,parameter   :: cof = 1.024d3 ! 2^2r = 2^10
+real,  parameter :: F10=1.d1,F45=4.5d1,F120=1.2d2,F210=2.1d2,F252=2.52d2
 integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
 
 !rhs_i = rhs_i + eps/dx/cof*(f_i-3 - 6*f_i-2 + 15*f_i-1 - 20*f_i + 15*f_i+1 - 6*f_i+2 + f_i+3)
@@ -987,11 +987,11 @@ integer, parameter :: NO_SYMM=0, EQ_SYMM=1, OCTANT=2
   kmin = 1
 
   if(Symmetry == OCTANT)then
-     if(dabs(X(1)) < dX) imin = -4
-     if(dabs(Y(1)) < dY) jmin = -4
+     if(abs(X(1)) < dX) imin = -4
+     if(abs(Y(1)) < dY) jmin = -4
   elseif(Symmetry == EQ_SYMM)then
-     if((sst==2.or.sst==4).and.dabs(Y(1)) < dY) jmin = -4
-     if((sst==3.or.sst==5).and.dabs(Y(ex(2))) < dY) jmax=ex(2)+5
+     if((sst==2.or.sst==4).and.abs(Y(1)) < dY) jmin = -4
+     if((sst==3.or.sst==5).and.abs(Y(ex(2))) < dY) jmax=ex(2)+5
   endif
 
   if(sst==0)then

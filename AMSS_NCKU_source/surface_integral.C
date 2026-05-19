@@ -109,14 +109,14 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
 
 #ifdef GaussInt
     //  weight function cover all of [0,pi]
-    arcostheta = new double[N_theta];
-    wtcostheta = new double[N_theta];
+    arcostheta = new float[N_theta];
+    wtcostheta = new float[N_theta];
 #endif
 
     stream = GPUManager::getInstance().get_stream();
 
-    d_arcostheta = GPUManager::getInstance().allocate_device_memory<double>(N_theta);
-    d_wtcostheta = GPUManager::getInstance().allocate_device_memory<double>(N_theta);
+    d_arcostheta = GPUManager::getInstance().allocate_device_memory<float>(N_theta);
+    d_wtcostheta = GPUManager::getInstance().allocate_device_memory<float>(N_theta);
 
 #ifdef GaussInt
     // note: theta in [0,pi/2], upper half sphere, corresponds to 1 < costheta < 0
@@ -157,18 +157,18 @@ surface_integral::surface_integral(int iSymmetry) : Symmetry(iSymmetry) {
 
 #ifndef GaussInt
     //  weight function cover all of [0,pi]
-    arcostheta = new double[N_theta];
+    arcostheta = new float[N_theta];
 #endif
     n_tot = N_theta * N_phi;
-    nx_g = new double[n_tot];
-    ny_g = new double[n_tot];
-    nz_g = new double[n_tot];
-    d_nx_g = GPUManager::getInstance().allocate_device_memory<double>(n_tot);
-    d_ny_g = GPUManager::getInstance().allocate_device_memory<double>(n_tot);
-    d_nz_g = GPUManager::getInstance().allocate_device_memory<double>(n_tot);
+    nx_g = new float[n_tot];
+    ny_g = new float[n_tot];
+    nz_g = new float[n_tot];
+    d_nx_g = GPUManager::getInstance().allocate_device_memory<float>(n_tot);
+    d_ny_g = GPUManager::getInstance().allocate_device_memory<float>(n_tot);
+    d_nz_g = GPUManager::getInstance().allocate_device_memory<float>(n_tot);
 
     int n = 0;
-    double costheta, sintheta, ph;
+    float costheta, sintheta, ph;
 
     for (int i = 0; i < N_theta; ++i) {
 #ifndef GaussInt
@@ -213,8 +213,8 @@ surface_integral::~surface_integral() {
 //  spin weighted spinw component of psi4, general routine
 //  l takes from spinw to maxl; m takes from -l to l
 //|----------------------------------------------------------------
-void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
-                                                                 int spinw, int maxl, int NN, double *RP, double *IP,
+void surface_integral::surf_Wave(float rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
+                                                                 int spinw, int maxl, int NN, float *RP, float *IP,
                                                                  monitor *Monitor) // NN is the length of RP and IP
 {
     if (myrank == 0 && GH->grids[lev] != 1) {
@@ -230,9 +230,9 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
     DG_List->insert(Ipsi4);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -240,8 +240,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     Helper::move_to_gpu_whole(GH->PatL[lev], myrank, DG_List);
     GH->PatL[lev]->data->Interp_Points(DG_List, n_tot, pox, shellf, Symmetry);
@@ -264,9 +264,9 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
 
     //|~~~~~> Integrate the dot product of Dphi with the surface normal.
 
-    double *RP_out, *IP_out;
-    RP_out = new double[NN];
-    IP_out = new double[NN];
+    float *RP_out, *IP_out;
+    RP_out = new float[NN];
+    IP_out = new float[NN];
 
     for (int ii = 0; ii < NN; ii++)
     {
@@ -274,8 +274,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
         IP_out[ii] = 0;
     }
     // theta part
-    double costheta, thetap;
-    double cosmphi, sinmphi;
+    float costheta, thetap;
+    float cosmphi, sinmphi;
 
     int i, j;
     int lpsy = 0;
@@ -286,7 +286,7 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
     else if (Symmetry == 2)
         lpsy = 8;
 
-    double psi4RR, psi4II;
+    float psi4RR, psi4II;
     for (n = Nmin; n <= Nmax; n++)
     {
         //       need round off always
@@ -374,8 +374,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
     }
     //|------+  Communicate and sum the results from each processor.
 
-    MPI_Allreduce(RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(RP_out, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(IP_out, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
     //|------= Free memory.
 
@@ -387,8 +387,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
     delete[] IP_out;
     DG_List->clearList();
 }
-void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
-                                                                 int spinw, int maxl, int NN, double *RP, double *IP,
+void surface_integral::surf_Wave(float rex, int lev, cgh *GH, var *Rpsi4, var *Ipsi4,
+                                                                 int spinw, int maxl, int NN, float *RP, float *IP,
                                                                  monitor *Monitor, MPI_Comm Comm_here) // NN is the length of RP and IP
 {
     //   misc::tillherecheck(GH->Commlev[lev],GH->start_rank[lev],"start surface_integral::surf_Wave");
@@ -408,9 +408,9 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
     DG_List->insert(Ipsi4);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -418,8 +418,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     //    misc::tillherecheck(GH->Commlev[lev],GH->start_rank[lev],"before Interp_Points");
 
@@ -448,9 +448,9 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
 
     //|~~~~~> Integrate the dot product of Dphi with the surface normal.
 
-    double *RP_out, *IP_out;
-    RP_out = new double[NN];
-    IP_out = new double[NN];
+    float *RP_out, *IP_out;
+    RP_out = new float[NN];
+    IP_out = new float[NN];
 
     for (int ii = 0; ii < NN; ii++)
     {
@@ -458,8 +458,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
         IP_out[ii] = 0;
     }
     // theta part
-    double costheta, thetap;
-    double cosmphi, sinmphi;
+    float costheta, thetap;
+    float cosmphi, sinmphi;
 
     int i, j;
     int lpsy = 0;
@@ -470,7 +470,7 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
     else if (Symmetry == 2)
         lpsy = 8;
 
-    double psi4RR, psi4II;
+    float psi4RR, psi4II;
     for (n = Nmin; n <= Nmax; n++)
     {
         //       need round off always
@@ -568,8 +568,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
     }
     //|------+  Communicate and sum the results from each processor.
 
-    MPI_Allreduce(RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, Comm_here);
-    MPI_Allreduce(IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(RP_out, RP, NN, MPI_FLOAT, MPI_SUM, Comm_here);
+    MPI_Allreduce(IP_out, IP, NN, MPI_FLOAT, MPI_SUM, Comm_here);
 
     //|------= Free memory.
 
@@ -584,8 +584,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH, var *Rpsi4, var *
 //|----------------------------------------------------------------
 //  for shell patch
 //|----------------------------------------------------------------
-void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH, var *Rpsi4, var *Ipsi4,
-                                                                 int spinw, int maxl, int NN, double *RP, double *IP,
+void surface_integral::surf_Wave(float rex, int lev, ShellPatch *GH, var *Rpsi4, var *Ipsi4,
+                                                                 int spinw, int maxl, int NN, float *RP, float *IP,
                                                                  monitor *Monitor) // NN is the length of RP and IP
 {
     const int InList = 2;
@@ -594,9 +594,9 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH, var *Rpsi4
     DG_List->insert(Ipsi4);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -604,8 +604,8 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH, var *Rpsi4
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     GH->Interp_Points(DG_List, n_tot, pox, shellf, Symmetry);
 
@@ -627,9 +627,9 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH, var *Rpsi4
 
     //|~~~~~> Integrate the dot product of Dphi with the surface normal.
 
-    double *RP_out, *IP_out;
-    RP_out = new double[NN];
-    IP_out = new double[NN];
+    float *RP_out, *IP_out;
+    RP_out = new float[NN];
+    IP_out = new float[NN];
 
     for (int ii = 0; ii < NN; ii++)
     {
@@ -637,8 +637,8 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH, var *Rpsi4
         IP_out[ii] = 0;
     }
     // theta part
-    double costheta, thetap;
-    double cosmphi, sinmphi;
+    float costheta, thetap;
+    float cosmphi, sinmphi;
 
     int i, j;
     int lpsy = 0;
@@ -649,7 +649,7 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH, var *Rpsi4
     else if (Symmetry == 2)
         lpsy = 8;
 
-    double psi4RR, psi4II;
+    float psi4RR, psi4II;
     for (n = Nmin; n <= Nmax; n++)
     {
         //       need round off always
@@ -747,8 +747,8 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH, var *Rpsi4
     }
     //|------+  Communicate and sum the results from each processor.
 
-    MPI_Allreduce(RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(RP_out, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(IP_out, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
     //|------= Free memory.
 
@@ -764,10 +764,10 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH, var *Rpsi4
 //  for shell patch
 //  for EM wave specially symmetric case
 //|----------------------------------------------------------------
-void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
+void surface_integral::surf_Wave(float rex, int lev, ShellPatch *GH,
                                                                  var *Ex, var *Ey, var *Ez, var *Bx, var *By, var *Bz,
                                                                  var *chi, var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
-                                                                 int spinw, int maxl, int NN, double *RP, double *IP,
+                                                                 int spinw, int maxl, int NN, float *RP, float *IP,
                                                                  monitor *Monitor) // NN is the length of RP and IP
 {
     const int InList = 13;
@@ -787,9 +787,9 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
     DG_List->insert(gzz);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -797,8 +797,8 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     GH->Interp_Points(DG_List, n_tot, pox, shellf, Symmetry);
 
@@ -820,9 +820,9 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
 
     //|~~~~~> Integrate the dot product of Dphi with the surface normal.
 
-    double *RP_out, *IP_out;
-    RP_out = new double[NN];
-    IP_out = new double[NN];
+    float *RP_out, *IP_out;
+    RP_out = new float[NN];
+    IP_out = new float[NN];
 
     for (int ii = 0; ii < NN; ii++)
     {
@@ -830,8 +830,8 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
         IP_out[ii] = 0;
     }
     // theta part
-    double costheta, thetap;
-    double cosmphi, sinmphi;
+    float costheta, thetap;
+    float cosmphi, sinmphi;
 
     int i, j;
     int lpsy = 0;
@@ -842,10 +842,10 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
     else if (Symmetry == 2)
         lpsy = 8;
 
-    double psi4RR, psi4II;
-    double px, py, pz;
-    double pEx, pEy, pEz, pBx, pBy, pBz;
-    double pchi, pgxx, pgxy, pgxz, pgyy, pgyz, pgzz;
+    float psi4RR, psi4II;
+    float px, py, pz;
+    float pEx, pEy, pEz, pBx, pBy, pBz;
+    float pchi, pgxx, pgxy, pgxz, pgyy, pgyz, pgzz;
     for (n = Nmin; n <= Nmax; n++)
     {
         //       need round off always
@@ -996,8 +996,8 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
     }
     //|------+  Communicate and sum the results from each processor.
 
-    MPI_Allreduce(RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(RP_out, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(IP_out, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
     //|------= Free memory.
 
@@ -1014,15 +1014,15 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
 //  for EM wave specially symmetric case
 //  unify for phi1 and phi2
 //|----------------------------------------------------------------
-void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
+void surface_integral::surf_Wave(float rex, int lev, ShellPatch *GH,
                                                                  var *Ex, var *Ey, var *Ez, var *Bx, var *By, var *Bz,
                                                                  var *chi, var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
-                                                                 int spinw, int maxl, int NN, double *RP, double *IP,
+                                                                 int spinw, int maxl, int NN, float *RP, float *IP,
                                                                  monitor *Monitor,
-                                                                 void (*funcs)(double &, double &, double &,
-                                                                                             double &, double &, double &, double &, double &, double &, double &,
-                                                                                             double &, double &, double &, double &, double &, double &,
-                                                                                             double &, double &)) // NN is the length of RP and IP
+                                                                 void (*funcs)(float &, float &, float &,
+                                                                                             float &, float &, float &, float &, float &, float &, float &,
+                                                                                             float &, float &, float &, float &, float &, float &,
+                                                                                             float &, float &)) // NN is the length of RP and IP
 {
     const int InList = 13;
 
@@ -1041,9 +1041,9 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
     DG_List->insert(gzz);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -1051,14 +1051,14 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     GH->Interp_Points(DG_List, n_tot, pox, shellf, Symmetry);
 
-    double *RP_out, *IP_out;
-    RP_out = new double[NN];
-    IP_out = new double[NN];
+    float *RP_out, *IP_out;
+    RP_out = new float[NN];
+    IP_out = new float[NN];
 
     for (int ii = 0; ii < NN; ii++)
     {
@@ -1083,8 +1083,8 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
     }
 
     // theta part
-    double costheta, thetap;
-    double cosmphi, sinmphi;
+    float costheta, thetap;
+    float cosmphi, sinmphi;
 
     int i, j;
     int lpsy = 0;
@@ -1095,10 +1095,10 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
     else if (Symmetry == 2)
         lpsy = 8;
 
-    double psi4RR, psi4II;
-    double px, py, pz;
-    double pEx, pEy, pEz, pBx, pBy, pBz;
-    double pchi, pgxx, pgxy, pgxz, pgyy, pgyz, pgzz;
+    float psi4RR, psi4II;
+    float px, py, pz;
+    float pEx, pEy, pEz, pBx, pBy, pBz;
+    float pchi, pgxx, pgxy, pgxz, pgyy, pgyz, pgzz;
     for (n = Nmin; n <= Nmax; n++)
     {
         //       need round off always
@@ -1250,8 +1250,8 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
     }
     //|------+  Communicate and sum the results from each processor.
 
-    MPI_Allreduce(RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(RP_out, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(IP_out, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
     //|------= Free memory.
 
@@ -1268,15 +1268,15 @@ void surface_integral::surf_Wave(double rex, int lev, ShellPatch *GH,
 //  for EM wave specially symmetric case
 //  unify for phi1 and phi2
 //|----------------------------------------------------------------
-void surface_integral::surf_Wave(double rex, int lev, cgh *GH,
+void surface_integral::surf_Wave(float rex, int lev, cgh *GH,
                                                                  var *Ex, var *Ey, var *Ez, var *Bx, var *By, var *Bz,
                                                                  var *chi, var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
-                                                                 int spinw, int maxl, int NN, double *RP, double *IP,
+                                                                 int spinw, int maxl, int NN, float *RP, float *IP,
                                                                  monitor *Monitor,
-                                                                 void (*funcs)(double &, double &, double &,
-                                                                                             double &, double &, double &, double &, double &, double &, double &,
-                                                                                             double &, double &, double &, double &, double &, double &,
-                                                                                             double &, double &)) // NN is the length of RP and IP
+                                                                 void (*funcs)(float &, float &, float &,
+                                                                                             float &, float &, float &, float &, float &, float &, float &,
+                                                                                             float &, float &, float &, float &, float &, float &,
+                                                                                             float &, float &)) // NN is the length of RP and IP
 {
     const int InList = 13;
 
@@ -1295,9 +1295,9 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH,
     DG_List->insert(gzz);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -1305,14 +1305,14 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH,
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     GH->PatL[lev]->data->Interp_Points(DG_List, n_tot, pox, shellf, Symmetry);
 
-    double *RP_out, *IP_out;
-    RP_out = new double[NN];
-    IP_out = new double[NN];
+    float *RP_out, *IP_out;
+    RP_out = new float[NN];
+    IP_out = new float[NN];
 
     for (int ii = 0; ii < NN; ii++)
     {
@@ -1324,8 +1324,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH,
 // for debug    
     if(myrank==0)
     {
-        double costheta, thetap;
-        double cosmphi,sinmphi;
+        float costheta, thetap;
+        float cosmphi,sinmphi;
 
         int i,j;
         int lpsy=0;
@@ -1333,10 +1333,10 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH,
         else if( Symmetry == 1 )     lpsy=2;
         else if( Symmetry == 2 )     lpsy=8;
 
-        double psi4RR,psi4II;
-        double px,py,pz;
-        double pEx,pEy,pEz,pBx,pBy,pBz;
-        double pchi,pgxx,pgxy,pgxz,pgyy,pgyz,pgzz;
+        float psi4RR,psi4II;
+        float px,py,pz;
+        float pEx,pEy,pEz,pBx,pBy,pBz;
+        float pchi,pgxx,pgxy,pgxz,pgyy,pgyz,pgzz;
         for( n = 0; n <= n_tot-1; n++) 
          {
 //       need round off always	     
@@ -1518,8 +1518,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH,
     }
 
     // theta part
-    double costheta, thetap;
-    double cosmphi, sinmphi;
+    float costheta, thetap;
+    float cosmphi, sinmphi;
 
     int i, j;
     int lpsy = 0;
@@ -1530,10 +1530,10 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH,
     else if (Symmetry == 2)
         lpsy = 8;
 
-    double psi4RR, psi4II;
-    double px, py, pz;
-    double pEx, pEy, pEz, pBx, pBy, pBz;
-    double pchi, pgxx, pgxy, pgxz, pgyy, pgyz, pgzz;
+    float psi4RR, psi4II;
+    float px, py, pz;
+    float pEx, pEy, pEz, pBx, pBy, pBz;
+    float pchi, pgxx, pgxy, pgxz, pgyy, pgyz, pgzz;
     for (n = Nmin; n <= Nmax; n++)
     {
         //       need round off always
@@ -1685,8 +1685,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH,
     }
     //|------+  Communicate and sum the results from each processor.
 
-    MPI_Allreduce(RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(RP_out, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(IP_out, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
     //|------= Free memory.
 
@@ -1702,8 +1702,8 @@ void surface_integral::surf_Wave(double rex, int lev, cgh *GH,
 //  for null shell patch2
 //|----------------------------------------------------------------
 // rex is x instead of r
-void surface_integral::surf_Wave(double rex, int lev, NullShellPatch2 *GH, var *Rpsi4, var *Ipsi4,
-                                                                 int spinw, int maxl, int NN, double *RP, double *IP,
+void surface_integral::surf_Wave(float rex, int lev, NullShellPatch2 *GH, var *Rpsi4, var *Ipsi4,
+                                                                 int spinw, int maxl, int NN, float *RP, float *IP,
                                                                  monitor *Monitor) // NN is the length of RP and IP
 // spinw 0 for scalar; 1 for electricmagnetic wave; 2 for gravitaitonal wave
 // we always assume spinw >= 0
@@ -1715,9 +1715,9 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch2 *GH, var *
 
     int n;
     // since we used x instead of r, these global coordinates are fake
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -1725,8 +1725,8 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch2 *GH, var *
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     GH->Interp_Points_2D(DG_List, n_tot, pox, shellf, Symmetry);
 
@@ -1748,9 +1748,9 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch2 *GH, var *
 
     //|~~~~~> Integrate the dot product of Dphi with the surface normal.
 
-    double *RP_out, *IP_out;
-    RP_out = new double[NN];
-    IP_out = new double[NN];
+    float *RP_out, *IP_out;
+    RP_out = new float[NN];
+    IP_out = new float[NN];
 
     for (int ii = 0; ii < NN; ii++)
     {
@@ -1758,8 +1758,8 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch2 *GH, var *
         IP_out[ii] = 0;
     }
     // theta part
-    double costheta, thetap;
-    double cosmphi, sinmphi;
+    float costheta, thetap;
+    float cosmphi, sinmphi;
 
     int i, j;
     int lpsy = 0;
@@ -1770,7 +1770,7 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch2 *GH, var *
     else if (Symmetry == 2)
         lpsy = 8;
 
-    double psi4RR, psi4II;
+    float psi4RR, psi4II;
     for (n = Nmin; n <= Nmax; n++)
     {
         //       need round off always
@@ -1871,8 +1871,8 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch2 *GH, var *
     }
     //|------+  Communicate and sum the results from each processor.
 
-    MPI_Allreduce(RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(RP_out, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(IP_out, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
     //|------= Free memory.
 
@@ -1888,8 +1888,8 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch2 *GH, var *
 //  for null shell patch
 //|----------------------------------------------------------------
 // rex is x instead of r
-void surface_integral::surf_Wave(double rex, int lev, NullShellPatch *GH, var *Rpsi4, var *Ipsi4,
-                                                                 int spinw, int maxl, int NN, double *RP, double *IP,
+void surface_integral::surf_Wave(float rex, int lev, NullShellPatch *GH, var *Rpsi4, var *Ipsi4,
+                                                                 int spinw, int maxl, int NN, float *RP, float *IP,
                                                                  monitor *Monitor) // NN is the length of RP and IP
 // spinw 0 for scalar; 1 for electricmagnetic wave; 2 for gravitaitonal wave
 // we always assume spinw >= 0
@@ -1901,9 +1901,9 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch *GH, var *R
 
     int n;
     // since we used x instead of r, these global coordinates are fake
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -1911,8 +1911,8 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch *GH, var *R
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     GH->Interp_Points_2D(DG_List, n_tot, pox, shellf, Symmetry);
 
@@ -1934,9 +1934,9 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch *GH, var *R
 
     //|~~~~~> Integrate the dot product of Dphi with the surface normal.
 
-    double *RP_out, *IP_out;
-    RP_out = new double[NN];
-    IP_out = new double[NN];
+    float *RP_out, *IP_out;
+    RP_out = new float[NN];
+    IP_out = new float[NN];
 
     for (int ii = 0; ii < NN; ii++)
     {
@@ -1944,8 +1944,8 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch *GH, var *R
         IP_out[ii] = 0;
     }
     // theta part
-    double costheta, thetap;
-    double cosmphi, sinmphi;
+    float costheta, thetap;
+    float cosmphi, sinmphi;
 
     int i, j;
     int lpsy = 0;
@@ -1956,7 +1956,7 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch *GH, var *R
     else if (Symmetry == 2)
         lpsy = 8;
 
-    double psi4RR, psi4II;
+    float psi4RR, psi4II;
     for (n = Nmin; n <= Nmax; n++)
     {
         //       need round off always
@@ -2057,8 +2057,8 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch *GH, var *R
     }
     //|------+  Communicate and sum the results from each processor.
 
-    MPI_Allreduce(RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(RP_out, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(IP_out, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
     //|------= Free memory.
 
@@ -2075,12 +2075,12 @@ void surface_integral::surf_Wave(double rex, int lev, NullShellPatch *GH, var *R
 //| ADM mass, linear momentum and angular momentum
 //|
 //|----------------------------------------------------
-void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var *trK,
+void surface_integral::surf_MassPAng(float rex, int lev, cgh *GH, var *chi, var *trK,
                                      var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
                                      var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
                                      var *Gmx, var *Gmy, var *Gmz,
                                      var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs, // temparay memory for mass^i
-                                     double *Rout, monitor *Monitor)
+                                     float *Rout, monitor *Monitor)
 {
   if (myrank == 0 && GH->grids[lev] != 1) {
     if (Monitor && Monitor->outfile)
@@ -2089,7 +2089,7 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
       cout << "WARNING: surface integral on multipatches" << endl;
   }
 
-  double mass, px, py, pz, sx, sy, sz;
+  float mass, px, py, pz, sx, sy, sz;
 
   MyList<Patch> *Pp = GH->PatL[lev];
   while (Pp)
@@ -2136,9 +2136,9 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
   DG_List->insert(Azz);
 
   int n;
-  double *pox[3];
+  float *pox[3];
   for (int i = 0; i < 3; i++)
-    pox[i] = new double[n_tot];
+    pox[i] = new float[n_tot];
   for (n = 0; n < n_tot; n++)
   {
     pox[0][n] = rex * nx_g[n];
@@ -2151,19 +2151,19 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
     }
   }
 
-  double *shellf;
-  shellf = new double[n_tot * InList];
+  float *shellf;
+  shellf = new float[n_tot * InList];
 
   // we have assumed there is only one box on this level,
   // so we do not need loop boxes
   GH->PatL[lev]->data->Interp_Points(DG_List, n_tot, pox, shellf, Symmetry);
 
-  double Mass_out = 0;
-  double ang_outx, ang_outy, ang_outz;
-  double p_outx, p_outy, p_outz;
+  float Mass_out = 0;
+  float ang_outx, ang_outy, ang_outz;
+  float p_outx, p_outy, p_outz;
   ang_outx = ang_outy = ang_outz = 0.0;
   p_outx = p_outy = p_outz = 0.0;
-  const double f1o8 = 0.125;
+  const float f1o8 = 0.125;
 
   int mp, Lp, Nmin, Nmax;
 
@@ -2181,11 +2181,11 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
     Nmax = Nmin + mp - 1;
   }
 
-  double Chi, Psi;
-  double Gxx, Gxy, Gxz, Gyy, Gyz, Gzz;
-  double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
-  double TRK, axx, axy, axz, ayy, ayz, azz;
-  double aupxx, aupxy, aupxz, aupyx, aupyy, aupyz, aupzx, aupzy, aupzz;
+  float Chi, Psi;
+  float Gxx, Gxy, Gxz, Gyy, Gyz, Gzz;
+  float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+  float TRK, axx, axy, axz, ayy, ayz, azz;
+  float aupxx, aupxy, aupxz, aupyx, aupyy, aupyz, aupzx, aupzy, aupzz;
   int i;
   for (n = Nmin; n <= Nmax; n++)
   {
@@ -2301,15 +2301,15 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
     }
   }
 
-  MPI_Allreduce(&Mass_out, &mass, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&Mass_out, &mass, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
-  MPI_Allreduce(&ang_outx, &sx, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-  MPI_Allreduce(&ang_outy, &sy, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-  MPI_Allreduce(&ang_outz, &sz, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&ang_outx, &sx, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&ang_outy, &sy, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&ang_outz, &sz, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
-  MPI_Allreduce(&p_outx, &px, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-  MPI_Allreduce(&p_outy, &py, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-  MPI_Allreduce(&p_outz, &pz, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&p_outx, &px, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&p_outy, &py, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&p_outz, &pz, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 #ifdef GaussInt
   mass = mass * rex * rex * dphi * factor;
 
@@ -2347,12 +2347,12 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
   DG_List->clearList();
 }
 
-void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var *trK,
+void surface_integral::surf_MassPAng(float rex, int lev, cgh *GH, var *chi, var *trK,
                                                                          var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
                                                                          var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
                                                                          var *Gmx, var *Gmy, var *Gmz,
                                                                          var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs, // temparay memory for mass^i
-                                                                         double *Rout, monitor *Monitor, MPI_Comm Comm_here)
+                                                                         float *Rout, monitor *Monitor, MPI_Comm Comm_here)
 {
     int lmyrank;
     MPI_Comm_rank(Comm_here, &lmyrank);
@@ -2363,7 +2363,7 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
             cout << "WARNING: surface integral on multipatches" << endl;
     }
 
-    double mass, px, py, pz, sx, sy, sz;
+    float mass, px, py, pz, sx, sy, sz;
 
     MyList<Patch> *Pp = GH->PatL[lev];
     while (Pp)
@@ -2410,9 +2410,9 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
     DG_List->insert(Azz);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -2420,19 +2420,19 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     // we have assumed there is only one box on this level,
     // so we do not need loop boxes
     GH->PatL[lev]->data->Interp_Points(DG_List, n_tot, pox, shellf, Symmetry, Comm_here);
 
-    double Mass_out = 0;
-    double ang_outx, ang_outy, ang_outz;
-    double p_outx, p_outy, p_outz;
+    float Mass_out = 0;
+    float ang_outx, ang_outy, ang_outz;
+    float p_outx, p_outy, p_outz;
     ang_outx = ang_outy = ang_outz = 0.0;
     p_outx = p_outy = p_outz = 0.0;
-    const double f1o8 = 0.125;
+    const float f1o8 = 0.125;
 
     int mp, Lp, Nmin, Nmax;
 
@@ -2453,11 +2453,11 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
         Nmax = Nmin + mp - 1;
     }
 
-    double Chi, Psi;
-    double Gxx, Gxy, Gxz, Gyy, Gyz, Gzz;
-    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
-    double TRK, axx, axy, axz, ayy, ayz, azz;
-    double aupxx, aupxy, aupxz, aupyx, aupyy, aupyz, aupzx, aupzy, aupzz;
+    float Chi, Psi;
+    float Gxx, Gxy, Gxz, Gyy, Gyz, Gzz;
+    float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    float TRK, axx, axy, axz, ayy, ayz, azz;
+    float aupxx, aupxy, aupxz, aupyx, aupyy, aupyz, aupzx, aupzy, aupzz;
     int i;
     for (n = Nmin; n <= Nmax; n++)
     {
@@ -2569,15 +2569,15 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
         }
     }
 
-    MPI_Allreduce(&Mass_out, &mass, 1, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(&Mass_out, &mass, 1, MPI_FLOAT, MPI_SUM, Comm_here);
 
-    MPI_Allreduce(&ang_outx, &sx, 1, MPI_DOUBLE, MPI_SUM, Comm_here);
-    MPI_Allreduce(&ang_outy, &sy, 1, MPI_DOUBLE, MPI_SUM, Comm_here);
-    MPI_Allreduce(&ang_outz, &sz, 1, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(&ang_outx, &sx, 1, MPI_FLOAT, MPI_SUM, Comm_here);
+    MPI_Allreduce(&ang_outy, &sy, 1, MPI_FLOAT, MPI_SUM, Comm_here);
+    MPI_Allreduce(&ang_outz, &sz, 1, MPI_FLOAT, MPI_SUM, Comm_here);
 
-    MPI_Allreduce(&p_outx, &px, 1, MPI_DOUBLE, MPI_SUM, Comm_here);
-    MPI_Allreduce(&p_outy, &py, 1, MPI_DOUBLE, MPI_SUM, Comm_here);
-    MPI_Allreduce(&p_outz, &pz, 1, MPI_DOUBLE, MPI_SUM, Comm_here);
+    MPI_Allreduce(&p_outx, &px, 1, MPI_FLOAT, MPI_SUM, Comm_here);
+    MPI_Allreduce(&p_outy, &py, 1, MPI_FLOAT, MPI_SUM, Comm_here);
+    MPI_Allreduce(&p_outz, &pz, 1, MPI_FLOAT, MPI_SUM, Comm_here);
 
 #ifdef GaussInt
     mass = mass * rex * rex * dphi * factor;
@@ -2618,12 +2618,12 @@ void surface_integral::surf_MassPAng(double rex, int lev, cgh *GH, var *chi, var
 //|----------------------------------------------------------------
 //  for shell patch
 //|----------------------------------------------------------------
-void surface_integral::surf_MassPAng(double rex, int lev, ShellPatch *GH, var *chi, var *trK,
+void surface_integral::surf_MassPAng(float rex, int lev, ShellPatch *GH, var *chi, var *trK,
                                                                          var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
                                                                          var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
                                                                          var *Gmx, var *Gmy, var *Gmz,
                                                                          var *Sfx_rhs, var *Sfy_rhs, var *Sfz_rhs, // temparay memory for mass^i
-                                                                         double *Rout, monitor *Monitor)
+                                                                         float *Rout, monitor *Monitor)
 {
     if (lev != 0)
     {
@@ -2637,7 +2637,7 @@ void surface_integral::surf_MassPAng(double rex, int lev, ShellPatch *GH, var *c
         return;
     }
 
-    double mass, px, py, pz, sx, sy, sz;
+    float mass, px, py, pz, sx, sy, sz;
 
     MyList<ss_patch> *Pp = GH->PatL;
     while (Pp)
@@ -2695,9 +2695,9 @@ void surface_integral::surf_MassPAng(double rex, int lev, ShellPatch *GH, var *c
     DG_List->insert(Azz);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -2705,19 +2705,19 @@ void surface_integral::surf_MassPAng(double rex, int lev, ShellPatch *GH, var *c
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     // we have assumed there is only one box on this level,
     // so we do not need loop boxes
     GH->Interp_Points(DG_List, n_tot, pox, shellf, Symmetry);
 
-    double Mass_out = 0;
-    double ang_outx, ang_outy, ang_outz;
-    double p_outx, p_outy, p_outz;
+    float Mass_out = 0;
+    float ang_outx, ang_outy, ang_outz;
+    float p_outx, p_outy, p_outz;
     ang_outx = ang_outy = ang_outz = 0.0;
     p_outx = p_outy = p_outz = 0.0;
-    const double f1o8 = 0.125;
+    const float f1o8 = 0.125;
 
     int mp, Lp, Nmin, Nmax;
 
@@ -2735,11 +2735,11 @@ void surface_integral::surf_MassPAng(double rex, int lev, ShellPatch *GH, var *c
         Nmax = Nmin + mp - 1;
     }
 
-    double Chi, Psi;
-    double Gxx, Gxy, Gxz, Gyy, Gyz, Gzz;
-    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
-    double TRK, axx, axy, axz, ayy, ayz, azz;
-    double aupxx, aupxy, aupxz, aupyx, aupyy, aupyz, aupzx, aupzy, aupzz;
+    float Chi, Psi;
+    float Gxx, Gxy, Gxz, Gyy, Gyz, Gzz;
+    float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    float TRK, axx, axy, axz, ayy, ayz, azz;
+    float aupxx, aupxy, aupxz, aupyx, aupyy, aupyz, aupzx, aupzy, aupzz;
     int i;
     for (n = Nmin; n <= Nmax; n++)
     {
@@ -2854,15 +2854,15 @@ void surface_integral::surf_MassPAng(double rex, int lev, ShellPatch *GH, var *c
         }
     }
 
-    MPI_Allreduce(&Mass_out, &mass, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&Mass_out, &mass, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
-    MPI_Allreduce(&ang_outx, &sx, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(&ang_outy, &sy, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(&ang_outz, &sz, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&ang_outx, &sx, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&ang_outy, &sy, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&ang_outz, &sz, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
-    MPI_Allreduce(&p_outx, &px, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(&p_outy, &py, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(&p_outz, &pz, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&p_outx, &px, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&p_outy, &py, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&p_outz, &pz, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
 #ifdef GaussInt
     mass = mass * rex * rex * dphi * factor;
@@ -2904,7 +2904,7 @@ void surface_integral::surf_MassPAng(double rex, int lev, ShellPatch *GH, var *c
 //  do not discriminate box and shell
 //  for Gravitational wave specially symmetric case
 //|----------------------------------------------------------------
-void surface_integral::surf_Wave(double rex, cgh *GH, ShellPatch *SH,
+void surface_integral::surf_Wave(float rex, cgh *GH, ShellPatch *SH,
                                                                  var *chi, var *trK,
                                                                  var *gxx, var *gxy, var *gxz, var *gyy, var *gyz, var *gzz,
                                                                  var *Axx, var *Axy, var *Axz, var *Ayy, var *Ayz, var *Azz,
@@ -2920,7 +2920,7 @@ void surface_integral::surf_Wave(double rex, cgh *GH, ShellPatch *SH,
                                                                  var *Gamyxx, var *Gamyxy, var *Gamyxz, var *Gamyyy, var *Gamyyz, var *Gamyzz,
                                                                  var *Gamzxx, var *Gamzxy, var *Gamzxz, var *Gamzyy, var *Gamzyz, var *Gamzzz,
                                                                  var *Rxx, var *Rxy, var *Rxz, var *Ryy, var *Ryz, var *Rzz,
-                                                                 int spinw, int maxl, int NN, double *RP, double *IP,
+                                                                 int spinw, int maxl, int NN, float *RP, float *IP,
                                                                  monitor *Monitor) // NN is the length of RP and IP
 {
     const int InList = 62;
@@ -2989,9 +2989,9 @@ void surface_integral::surf_Wave(double rex, cgh *GH, ShellPatch *SH,
     DG_List->insert(Rzz);
 
     int n;
-    double *pox[3];
+    float *pox[3];
     for (int i = 0; i < 3; i++)
-        pox[i] = new double[n_tot];
+        pox[i] = new float[n_tot];
     for (n = 0; n < n_tot; n++)
     {
         pox[0][n] = rex * nx_g[n];
@@ -2999,14 +2999,14 @@ void surface_integral::surf_Wave(double rex, cgh *GH, ShellPatch *SH,
         pox[2][n] = rex * nz_g[n];
     }
 
-    double *shellf;
-    shellf = new double[n_tot * InList];
+    float *shellf;
+    shellf = new float[n_tot * InList];
 
     SR_Interp_Points(DG_List, GH, SH, n_tot, pox, shellf);
 
-    double *RP_out, *IP_out;
-    RP_out = new double[NN];
-    IP_out = new double[NN];
+    float *RP_out, *IP_out;
+    RP_out = new float[NN];
+    IP_out = new float[NN];
 
     for (int ii = 0; ii < NN; ii++)
     {
@@ -3031,8 +3031,8 @@ void surface_integral::surf_Wave(double rex, cgh *GH, ShellPatch *SH,
     }
 
     // theta part
-    double costheta, thetap;
-    double cosmphi, sinmphi;
+    float costheta, thetap;
+    float cosmphi, sinmphi;
 
     int i, j;
     int lpsy = 0;
@@ -3043,22 +3043,22 @@ void surface_integral::surf_Wave(double rex, cgh *GH, ShellPatch *SH,
     else if (Symmetry == 2)
         lpsy = 8;
 
-    double psi4RR, psi4II;
-    double px, py, pz;
-    double pchi, ptrK, pgxx, pgxy, pgxz, pgyy, pgyz, pgzz;
-    double pAxx, pAxy, pAxz, pAyy, pAyz, pAzz;
-    double pchix, pchiy, pchiz;
-    double ptrKx, ptrKy, ptrKz;
-    double pAxxx, pAxxy, pAxxz;
-    double pAxyx, pAxyy, pAxyz;
-    double pAxzx, pAxzy, pAxzz;
-    double pAyyx, pAyyy, pAyyz;
-    double pAyzx, pAyzy, pAyzz;
-    double pAzzx, pAzzy, pAzzz;
-    double pGamxxx, pGamxxy, pGamxxz, pGamxyy, pGamxyz, pGamxzz;
-    double pGamyxx, pGamyxy, pGamyxz, pGamyyy, pGamyyz, pGamyzz;
-    double pGamzxx, pGamzxy, pGamzxz, pGamzyy, pGamzyz, pGamzzz;
-    double pRxx, pRxy, pRxz, pRyy, pRyz, pRzz;
+    float psi4RR, psi4II;
+    float px, py, pz;
+    float pchi, ptrK, pgxx, pgxy, pgxz, pgyy, pgyz, pgzz;
+    float pAxx, pAxy, pAxz, pAyy, pAyz, pAzz;
+    float pchix, pchiy, pchiz;
+    float ptrKx, ptrKy, ptrKz;
+    float pAxxx, pAxxy, pAxxz;
+    float pAxyx, pAxyy, pAxyz;
+    float pAxzx, pAxzy, pAxzz;
+    float pAyyx, pAyyy, pAyyz;
+    float pAyzx, pAyzy, pAyzz;
+    float pAzzx, pAzzy, pAzzz;
+    float pGamxxx, pGamxxy, pGamxxz, pGamxyy, pGamxyz, pGamxzz;
+    float pGamyxx, pGamyxy, pGamyxz, pGamyyy, pGamyyz, pGamyzz;
+    float pGamzxx, pGamzxy, pGamzxz, pGamzyy, pGamzyz, pGamzzz;
+    float pRxx, pRxy, pRxz, pRyy, pRyz, pRzz;
     for (n = Nmin; n <= Nmax; n++)
     {
         //       need round off always
@@ -3441,8 +3441,8 @@ void surface_integral::surf_Wave(double rex, cgh *GH, ShellPatch *SH,
     }
     //|------+  Communicate and sum the results from each processor.
 
-    MPI_Allreduce(RP_out, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(IP_out, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(RP_out, RP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(IP_out, IP, NN, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
     //|------= Free memory.
 
@@ -3458,7 +3458,7 @@ void surface_integral::surf_Wave(double rex, cgh *GH, ShellPatch *SH,
 //  do not discriminate box and shell
 //|----------------------------------------------------------------
 bool surface_integral::SR_Interp_Points(MyList<var> *VarList, cgh *GH, ShellPatch *SH,
-                                                                                int NN, double **XX, double *Shellf)
+                                                                                int NN, float **XX, float *Shellf)
 {
     MyList<var> *varl;
     int num_var = 0;
@@ -3469,7 +3469,7 @@ bool surface_integral::SR_Interp_Points(MyList<var> *VarList, cgh *GH, ShellPatc
         varl = varl->next;
     }
 
-    double pox[3];
+    float pox[3];
     for (int i = 0; i < NN; i++)
     {
         for (int j = 0; j < 3; j++)

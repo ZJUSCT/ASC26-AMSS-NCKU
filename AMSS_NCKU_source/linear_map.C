@@ -64,7 +64,7 @@ namespace AHFinderDirect
 								"        and fp range [%g(%g)%g]\n"
 								"        are (fuzzily) inconsistent!\n",
 								min_int(), max_int(),
-								double(min_fp_in), double(delta_fp()), double(max_fp_in));
+								float(min_fp_in), float(delta_fp()), float(max_fp_in));
 			/*NOTREACHED*/
 		}
 
@@ -83,8 +83,8 @@ namespace AHFinderDirect
 								"***** linear_map<fp_t>::fp_int_of_fp:\n"
 								"        fp value x=%g is (fuzzily) outside the grid!\n"
 								"        {min(delta)max}_fp = %g(%g)%g\n",
-								double(x),
-								double(min_fp()), double(delta_fp()), double(max_fp()));
+								float(x),
+								float(min_fp()), float(delta_fp()), float(max_fp()));
 			/*NOTREACHED*/
 
 			return inverse_delta_ * (x - origin_);
@@ -125,15 +125,15 @@ namespace AHFinderDirect
 				error_exit(ERROR_EXIT,
 						   noninteger_msg,
 						   "*****",
-						   double(x),
-						   double(min_fp()), double(delta_fp()), double(max_fp()));
+						   float(x),
+						   float(min_fp()), float(delta_fp()), float(max_fp()));
 				/*NOTREACHED*/
 
 			case nia_warning:
 				printf(noninteger_msg,
 					   "---",
-					   double(x),
-					   double(min_fp()), double(delta_fp()), double(max_fp()));
+					   float(x),
+					   float(min_fp()), float(delta_fp()), float(max_fp()));
 				// fall through
 
 			case nia_round:
@@ -193,15 +193,15 @@ namespace AHFinderDirect
 				error_exit(ERROR_EXIT,
 						   noninteger_msg,
 						   "*****",
-						   double(delta_x),
-						   double(min_fp()), double(delta_fp()), double(max_fp()));
+						   float(delta_x),
+						   float(min_fp()), float(delta_fp()), float(max_fp()));
 				/*NOTREACHED*/
 
 			case nia_warning:
 				printf(noninteger_msg,
 					   "---",
-					   double(delta_x),
-					   double(min_fp()), double(delta_fp()), double(max_fp()));
+					   float(delta_x),
+					   float(min_fp()), float(delta_fp()), float(max_fp()));
 				// fall through
 
 			case nia_round:
@@ -234,7 +234,7 @@ namespace AHFinderDirect
 		//
 
 		template class linear_map<float>;
-		template class linear_map<double>;
+		template class linear_map<float>;
 
 		//******************************************************************************
 		//******************************************************************************

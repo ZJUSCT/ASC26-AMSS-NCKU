@@ -48,20 +48,20 @@ int main(int argc, char *argv[])
   }
 
   /* read properties of the binary file */
-  double time;
+  float time;
   int nx, ny, nz;
-  double xmin, xmax, ymin, ymax, zmin, zmax;
+  float xmin, xmax, ymin, ymax, zmin, zmax;
   infile1.seekg(0, ios::beg);
-  infile1.read((char *)&time, sizeof(double));
+  infile1.read((char *)&time, sizeof(float));
   infile1.read((char *)&nx, sizeof(int));
   infile1.read((char *)&ny, sizeof(int));
   infile1.read((char *)&nz, sizeof(int));
-  infile1.read((char *)&xmin, sizeof(double));
-  infile1.read((char *)&xmax, sizeof(double));
-  infile1.read((char *)&ymin, sizeof(double));
-  infile1.read((char *)&ymax, sizeof(double));
-  infile1.read((char *)&zmin, sizeof(double));
-  infile1.read((char *)&zmax, sizeof(double));
+  infile1.read((char *)&xmin, sizeof(float));
+  infile1.read((char *)&xmax, sizeof(float));
+  infile1.read((char *)&ymin, sizeof(float));
+  infile1.read((char *)&ymax, sizeof(float));
+  infile1.read((char *)&zmin, sizeof(float));
+  infile1.read((char *)&zmax, sizeof(float));
 
   /* get rid of any 4 character suffix */
   set_fname(argv[2]);
@@ -84,10 +84,10 @@ int main(int argc, char *argv[])
   cout << "   zmin, zmax : " << setw(16) << zmin << setw(16) << zmax << endl;
   cout << "\n";
 
-  double *data;
-  data = new double[nx * ny * nz];
+  float *data;
+  data = new float[nx * ny * nz];
   int i = 0, j = 0, k = 0;
-  infile1.read((char *)data, nx * ny * nz * sizeof(double));
+  infile1.read((char *)data, nx * ny * nz * sizeof(float));
   infile1.close();
   //
   //
@@ -102,21 +102,21 @@ int main(int argc, char *argv[])
       cerr << "\a Can't open " << argv[3] << " for input." << endl;
       exit(1);
     }
-    double *indata;
-    indata = new double[nx * ny * nz];
+    float *indata;
+    indata = new float[nx * ny * nz];
     // read in header
     infile1.seekg(0, ios::beg);
     int nxin, nyin, nzin;
-    infile1.read((char *)&time, sizeof(double));
+    infile1.read((char *)&time, sizeof(float));
     infile1.read((char *)&nxin, sizeof(int));
     infile1.read((char *)&nyin, sizeof(int));
     infile1.read((char *)&nzin, sizeof(int));
-    infile1.read((char *)&xmin, sizeof(double));
-    infile1.read((char *)&xmax, sizeof(double));
-    infile1.read((char *)&ymin, sizeof(double));
-    infile1.read((char *)&ymax, sizeof(double));
-    infile1.read((char *)&zmin, sizeof(double));
-    infile1.read((char *)&zmax, sizeof(double));
+    infile1.read((char *)&xmin, sizeof(float));
+    infile1.read((char *)&xmax, sizeof(float));
+    infile1.read((char *)&ymin, sizeof(float));
+    infile1.read((char *)&ymax, sizeof(float));
+    infile1.read((char *)&zmin, sizeof(float));
+    infile1.read((char *)&zmax, sizeof(float));
     if (nxin != nx || nyin != ny || nzin != nz)
     {
       cerr << "\a Number of indices do not agree! " << endl;
@@ -124,17 +124,17 @@ int main(int argc, char *argv[])
     }
     cout << " Comparing with data at time " << time << "\n"
          << endl;
-    infile1.read((char *)indata, nx * ny * nz * sizeof(double));
+    infile1.read((char *)indata, nx * ny * nz * sizeof(float));
     infile1.close();
     for (i = 0; i < nx * ny * nz; i++)
       data[i] -= indata[i];
   }
 
-  double *X, *Y, *Z;
-  X = new double[nx];
-  Y = new double[ny];
-  Z = new double[nz];
-  double dd;
+  float *X, *Y, *Z;
+  X = new float[nx];
+  Y = new float[ny];
+  Z = new float[nz];
+  float dd;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -168,7 +168,7 @@ int main(int argc, char *argv[])
   ext[0] = nx;
   ext[1] = ny;
   ext[2] = nz;
-  void writefile(int *ext, double *XX, double *YY, double *ZZ, double *datain,
+  void writefile(int *ext, float *XX, float *YY, float *ZZ, float *datain,
                  char *filename, const char *flag);
   writefile(ext, X, Y, Z, data, argv[2], argv[1]);
 
@@ -203,7 +203,7 @@ void set_fname(char *fname)
 //|----------------------------------------------------------------------------
 //  writefile
 //|----------------------------------------------------------------------------
-void writefile(int *ext, double *XX, double *YY, double *ZZ, double *datain,
+void writefile(int *ext, float *XX, float *YY, float *ZZ, float *datain,
                char *filename, const char *flag)
 {
   int nx = ext[0], ny = ext[1], nz = ext[2];

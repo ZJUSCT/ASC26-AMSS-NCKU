@@ -41,12 +41,12 @@ using namespace std;
 // The modified members and methods are defined below (and in the header Z4c_class.h).
 // The remaining members/methods are inherited from `bssn_class` (declared in bssn_class.h).
 
-Z4c_class::Z4c_class(double Couranti, double StartTimei, double TotalTimei, 
-                     double DumpTimei, double d2DumpTimei, 
-                     double CheckTimei, double AnasTimei,
+Z4c_class::Z4c_class(float Couranti, float StartTimei, float TotalTimei, 
+                     float DumpTimei, float d2DumpTimei, 
+                     float CheckTimei, float AnasTimei,
                      int Symmetryi, int checkruni, char *checkfilenamei, 
-                     double numepssi, double numepsbi, double numepshi,
-                     int a_levi, int maxli, int decni, double maxrexi, double drexi) 
+                     float numepssi, float numepsbi, float numepshi,
+                     int a_levi, int maxli, int decni, float maxrexi, float drexi) 
                      : bssn_class(Couranti, StartTimei, TotalTimei, 
                                   DumpTimei, d2DumpTimei, CheckTimei, AnasTimei,
                                   Symmetryi, checkruni, checkfilenamei, numepssi, numepsbi, numepshi,
@@ -118,7 +118,7 @@ void Z4c_class::Initialize()
     CheckPoint->readcheck_sh(SH, myrank);
 #endif
 
-  double h = GH->PatL[0]->data->blb->data->getdX(0);
+  float h = GH->PatL[0]->data->blb->data->getdX(0);
   for (int i = 1; i < dim; i++)
     h = Mymin(h, GH->PatL[0]->data->blb->data->getdX(i));
   dT = Courant * h;
@@ -172,15 +172,15 @@ Z4c_class::~Z4c_class()
 
 void Z4c_class::Step(int lev, int YN)
 {
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 #ifdef With_AHF
   AH_Step_Find(lev, dT_lev);
 #endif
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double ndeps = numepss;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -499,7 +499,7 @@ void Z4c_class::Step(int lev, int YN)
       prev_clock = curr_clock;
       curr_clock = clock();
       cout << " Shell stuff synchronization used " 
-           << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+           << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -882,7 +882,7 @@ void Z4c_class::Step(int lev, int YN)
         prev_clock = curr_clock;
         curr_clock = clock();
         cout << " Shell stuff synchronization used " 
-             << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+             << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
              << " seconds! " << endl;
       }
     }
@@ -983,7 +983,7 @@ void Z4c_class::Step(int lev, int YN)
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+      cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -1060,16 +1060,16 @@ void Z4c_class::Step(int lev, int YN)
 void Z4c_class::Step(int lev, int YN)
 {
   //    Check_extrop();
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 #ifdef With_AHF
   AH_Step_Find(lev, dT_lev);
 #endif
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double fbeps = -0.1;
-  double ndeps = numepss;
+  float fbeps = -0.1;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -1571,7 +1571,7 @@ void Z4c_class::Step(int lev, int YN)
       prev_clock = curr_clock;
       curr_clock = clock();
       cout << " Shell stuff synchronization used " 
-           << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+           << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
 
@@ -2133,7 +2133,7 @@ void Z4c_class::Step(int lev, int YN)
         prev_clock = curr_clock;
         curr_clock = clock();
         cout << " Shell stuff synchronization used " 
-             << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+             << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
              << " seconds! " << endl;
       }
     }
@@ -2265,7 +2265,7 @@ void Z4c_class::Step(int lev, int YN)
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+      cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -2422,8 +2422,8 @@ void Z4c_class::Constraint_Out()
       // make sure the data consistent for higher levels
       if (lev > 0)
       {
-        double TRK4 = PhysTime;
-        double ndeps = numepsb;
+        float TRK4 = PhysTime;
+        float ndeps = numepsb;
         int pre = 0;
         MyList<Patch> *Pp = GH->PatL[lev];
         while (Pp)
@@ -2484,7 +2484,7 @@ void Z4c_class::Constraint_Out()
     SH->Synch(ConstraintList, Symmetry);
 #endif
 
-    double ConV[8];
+    float ConV[8];
 
 #ifdef WithShell
     ConV[0] = SH->L2Norm(Cons_Ham);
@@ -2546,8 +2546,8 @@ void Z4c_class::Interp_Constraint()
     // make sure the data consistent for higher levels
     if (lev > 0)
     {
-      double TRK4 = PhysTime;
-      double ndeps = numepsb;
+      float TRK4 = PhysTime;
+      float ndeps = numepsb;
       int pre = 0;
       MyList<Patch> *Pp = GH->PatL[lev];
       while (Pp)
@@ -2608,9 +2608,9 @@ void Z4c_class::Interp_Constraint()
   SH->Synch(ConstraintList, Symmetry);
 #endif
   //    interpolate
-  double *x1, *y1, *z1;
+  float *x1, *y1, *z1;
   const int n = 1000;
-  double lmax, lmin, dd;
+  float lmax, lmin, dd;
   lmin = 0;
 #ifdef WithShell
   lmax = SH->Rrange[1];
@@ -2629,9 +2629,9 @@ void Z4c_class::Interp_Constraint()
 #error Not define Vertex nor Cell
 #endif
 #endif
-  x1 = new double[n];
-  y1 = new double[n];
-  z1 = new double[n];
+  x1 = new float[n];
+  y1 = new float[n];
+  z1 = new float[n];
   for (int i = 0; i < n; i++)
   {
     x1[i] = 0;
@@ -2658,11 +2658,11 @@ void Z4c_class::Interp_Constraint()
     InList++;
     varl = varl->next;
   }
-  double *shellf;
-  shellf = new double[n * InList];
+  float *shellf;
+  shellf = new float[n * InList];
   for (int i = 0; i < n; i++)
   {
-    double XX[3];
+    float XX[3];
     XX[0] = x1[i];
     XX[1] = y1[i];
     XX[2] = z1[i];
@@ -2708,8 +2708,8 @@ void Z4c_class::Interp_Constraint()
 
 void Z4c_class::Compute_Constraint()
 {
-  double TRK4 = PhysTime;
-  double ndeps = numepsb;
+  float TRK4 = PhysTime;
+  float ndeps = numepsb;
   int pre = 0;
   int lev;
 

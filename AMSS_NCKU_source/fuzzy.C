@@ -48,12 +48,8 @@ namespace AHFinderDirect
     template <>
     float fuzzy<float>::tolerance_ = 1.0e-5; // about 100 * FLT_EPSILON
 
-    template <>
-    double fuzzy<double>::tolerance_ = 1.0e-12; // about 1e4 * DBL_EPSILON
-
     // template instantiations
     template class fuzzy<float>;
-    template class fuzzy<double>;
 
     //******************************************************************************
     //******************************************************************************

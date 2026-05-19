@@ -22,16 +22,16 @@
 
 namespace AHFinderDirect
 {
-	int lagrange_interp(double coor_orin, double dx, double *gf,
-						int PTS, double ipx, double *out, int *mposn, double *Jac,
+	int lagrange_interp(float coor_orin, float dx, float *gf,
+						int PTS, float ipx, float *out, int *mposn, float *Jac,
 						int ORD) // ORD-1 order lagrange interpolation
 	{
 		assert(PTS >= ORD);
 		int mi, mf;
 
-		double *L, *x;
-		L = new double[PTS];
-		x = new double[PTS];
+		float *L, *x;
+		L = new float[PTS];
+		x = new float[PTS];
 		int i, j, k;
 
 		//-- Determine molecular range
@@ -39,7 +39,7 @@ namespace AHFinderDirect
 		//             |
 		//   +-----+---x-+-----+-----+
 		//
-		mi = jtutil::round<double>::ceiling((ipx - coor_orin) / dx) - ORD / 2;
+		mi = jtutil::round<float>::ceiling((ipx - coor_orin) / dx) - ORD / 2;
 		mf = mi + ORD;
 		if (mi < 0)
 		{
@@ -190,26 +190,26 @@ namespace AHFinderDirect
 			// Jacobian_buffer has continuous memory allocation.
 
 			const CCTK_INT stride = my_edge().ghosted_par_stride();
-			double y[N_gridfn_data_points];
+			float y[N_gridfn_data_points];
 
 			for (int i = 0; i < N_gridfn_data_points; i++)
 			{
-				y[i] = *((double *)(*gridfn_data) + stride * i);
+				y[i] = *((float *)(*gridfn_data) + stride * i);
 			}
 
 			const int ORD = 6;
-			double Jac[ORD];
+			float Jac[ORD];
 			int posn; // of molecular, starting from 0
 			for (int i = 0; i < N_interp_points; i++)
 			{
 				status = lagrange_interp(gridfn_coord_origin_, gridfn_coord_delta_,
 										 y, N_gridfn_data_points,
-										 *((double *)interp_coords[0] + i), ((double *)(*interp_buffer) + i),
+										 *((float *)interp_coords[0] + i), ((float *)(*interp_buffer) + i),
 										 &posn, Jac, ORD);
 
 				*((int *)molecule_posn_ptrs[0] + i) = posn + 2;
 
-				memcpy((double *)(Jacobian_ptrs[0]) + Jacobian_buffer.min_k() +
+				memcpy((float *)(Jacobian_ptrs[0]) + Jacobian_buffer.min_k() +
 						   Jacobian_interp_point_stride * i,
 					   Jac, sizeof(Jac));
 			}

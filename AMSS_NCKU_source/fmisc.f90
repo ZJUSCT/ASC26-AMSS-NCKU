@@ -13,11 +13,11 @@
   implicit none
   integer,intent(in) :: wei
   integer,dimension(3),intent(in) ::ext_out
-  real*8,dimension(3) :: llbout,uubout
-  real*8,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
-  real*8,intent(in) :: xx,yy,zz,dv
+  real,dimension(3) :: llbout,uubout
+  real,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
+  real,intent(in) :: xx,yy,zz,dv
 
-  real*8,dimension(3) :: ho
+  real,dimension(3) :: ho
   integer :: i,j,k
 
 !sanity check
@@ -35,9 +35,9 @@
   else
     ho = (uubout-llbout)/(ext_out-1)
   endif    
-  i = idint((xx-llbout(1))/ho(1)+0.4)+1
-  j = idint((yy-llbout(2))/ho(2)+0.4)+1
-  k = idint((zz-llbout(3))/ho(3)+0.4)+1
+  i = int((xx-llbout(1))/ho(1)+0.4)+1
+  j = int((yy-llbout(2))/ho(2)+0.4)+1
+  k = int((zz-llbout(3))/ho(3)+0.4)+1
 
   if(i<1 .or. i>ext_out(1) .or. &
      j<1 .or. j>ext_out(2) .or. &
@@ -46,9 +46,9 @@
      write(*,*)"ext = ",ext_out
      stop
   endif
-  if(dabs(llbout(1)+(i-1)*ho(1)-xx)>ho(1)/2 .or. &
-     dabs(llbout(2)+(j-1)*ho(2)-yy)>ho(2)/2 .or. &
-     dabs(llbout(3)+(k-1)*ho(3)-zz)>ho(3)/2 )then    
+  if(abs(llbout(1)+(i-1)*ho(1)-xx)>ho(1)/2 .or. &
+     abs(llbout(2)+(j-1)*ho(2)-yy)>ho(2)/2 .or. &
+     abs(llbout(3)+(k-1)*ho(3)-zz)>ho(3)/2 )then    
      write(*,*)"fmisc.f90::pointcopy: llbout = ",llbout
      write(*,*)"fmisc.f90::pointcopy: ho = ",ho
      write(*,*)"fmisc.f90::pointcopy: x,y,z = ",llbout(1)+(i-1)*ho(1),llbout(2)+(j-1)*ho(2),llbout(3)+(k-1)*ho(3)
@@ -68,12 +68,12 @@
   implicit none
   integer,intent(in) :: wei
   integer,dimension(3),intent(in) ::ext_out,ext_in
-  real*8,dimension(3),intent(in) :: lcopy,ucopy
-  real*8,dimension(3) :: llbout,uubout,llbin,uubin
-  real*8,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
-  real*8,dimension(ext_in(1),ext_in(2),ext_in(3)),intent(in)::data_in
+  real,dimension(3),intent(in) :: lcopy,ucopy
+  real,dimension(3) :: llbout,uubout,llbin,uubin
+  real,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
+  real,dimension(ext_in(1),ext_in(2),ext_in(3)),intent(in)::data_in
 
-  real*8,dimension(3) :: ho,hi
+  real,dimension(3) :: ho,hi
   integer,dimension(3) :: illo,iuuo,illi,iuui
 
 !sanity check
@@ -107,10 +107,10 @@
       endif
     endif
   endif    
-  illo = idint((lcopy-llbout)/ho+0.4)+1
-  iuuo = ext_out - idint((uubout-ucopy)/ho+0.4)
-  illi = idint((lcopy-llbin)/hi+0.4)+1
-  iuui = ext_in - idint((uubin-ucopy)/hi+0.4)
+  illo = int((lcopy-llbout)/ho+0.4)+1
+  iuuo = ext_out - int((uubout-ucopy)/ho+0.4)
+  illi = int((lcopy-llbin)/hi+0.4)+1
+  iuui = ext_in - int((uubin-ucopy)/hi+0.4)
 
   if(any(llbout-lcopy>ho/2) .or. any(ucopy-uubout>ho/2))then
      write(*,*)"fmisc.f90::copy: llbout = ",llbout
@@ -154,22 +154,22 @@
 !~~~~~~> Input parameters:
 
   integer,                             intent(in) :: ex(1:3), symmetry,ORDN
-  real*8,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8,                              intent(out):: f_int
-  real*8,                              intent(in) :: x1,y1,z1
-  real*8, dimension(3),                intent(in) :: SoA
+  real,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real,                              intent(out):: f_int
+  real,                              intent(in) :: x1,y1,z1
+  real, dimension(3),                intent(in) :: SoA
 
 !~~~~~~> Other parameters:
 
   integer :: j,m,imin,jmin,kmin
   integer,dimension(3) :: cxB,cxT,cxI,cmin,cmax
-  real*8,dimension(3) :: cx
-  real*8, dimension(1:ORDN) :: x1a
-  real*8, dimension(1:ORDN,1:ORDN,1:ORDN) :: ya
+  real,dimension(3) :: cx
+  real, dimension(1:ORDN) :: x1a
+  real, dimension(1:ORDN,1:ORDN,1:ORDN) :: ya
   integer, parameter :: NO_SYMM = 0, EQUATORIAL = 1, OCTANT = 2
-  real*8 :: dX,dY,dZ,ddy
-  real*8, parameter :: ONE=1.d0
+  real :: dX,dY,dZ,ddy
+  real, parameter :: ONE=1.e0
   logical::decide3d
 
   imin = lbound(f,1)
@@ -182,18 +182,18 @@
 
   forall( j = 1:ordn ) x1a(j) = ( j - 1 )* ONE
 
-  cxI(1) = idint((x1-X(1))/dX+0.4)+1
-  cxI(2) = idint((y1-Y(1))/dY+0.4)+1
-  cxI(3) = idint((z1-Z(1))/dZ+0.4)+1
+  cxI(1) = int((x1-X(1))/dX+0.4)+1
+  cxI(2) = int((y1-Y(1))/dY+0.4)+1
+  cxI(3) = int((z1-Z(1))/dZ+0.4)+1
 
   cxB = cxI - ORDN/2+1
   cxT = cxB + ORDN - 1
        
   cmin = 1
   cmax = ex
-  if(Symmetry == OCTANT  .and.dabs(X(1))<dX) cmin(1) = -ORDN/2+2
-  if(Symmetry == OCTANT  .and.dabs(Y(1))<dY) cmin(2) = -ORDN/2+2
-  if(Symmetry /= NO_SYMM .and.dabs(Z(1))<dZ) cmin(3) = -ORDN/2+2
+  if(Symmetry == OCTANT  .and.abs(X(1))<dX) cmin(1) = -ORDN/2+2
+  if(Symmetry == OCTANT  .and.abs(Y(1))<dY) cmin(2) = -ORDN/2+2
+  if(Symmetry /= NO_SYMM .and.abs(Z(1))<dZ) cmin(3) = -ORDN/2+2
   do m =1,3
    if(cxB(m) < cmin(m))then
       cxB(m) = cmin(m)
@@ -238,9 +238,9 @@
 
   integer,                                 intent(in) :: ORDN,Symmetry
   integer,dimension(1:3)                 , intent(in) :: ex,cxB,cxT
-  real*8, dimension(1:3)                 , intent(in) :: SoA
-  real*8, dimension(ex(1),ex(2),ex(3))   , intent(in) :: f,fpi
-  real*8, dimension(cxB(1):cxT(1),cxB(2):cxT(2),cxB(3):cxT(3)), intent(out):: ya
+  real, dimension(1:3)                 , intent(in) :: SoA
+  real, dimension(ex(1),ex(2),ex(3))   , intent(in) :: f,fpi
+  real, dimension(cxB(1):cxT(1),cxB(2):cxT(2),cxB(3):cxT(3)), intent(out):: ya
   logical::gont
 
   integer,dimension(1:3) :: fmin1,fmin2,fmax1,fmax2
@@ -318,13 +318,13 @@ subroutine symmetry_bd(ord,extc,func,funcc,SoA)
 !~~~~~~> input arguments
   integer,intent(in) :: ord
   integer,dimension(3),   intent(in) :: extc
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
-  real*8, dimension(-ord+1:extc(1),-ord+1:extc(2),-ord+1:extc(3)),intent(out):: funcc
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real, dimension(-ord+1:extc(1),-ord+1:extc(2),-ord+1:extc(3)),intent(out):: funcc
+  real, dimension(1:3), intent(in) :: SoA
 
   integer::i
 
-  funcc = 0.d0
+  funcc = 0.e0
   funcc(1:extc(1),1:extc(2),1:extc(3)) = func
    do i=0,ord-1
       funcc(-i,1:extc(2),1:extc(3)) = funcc(i+2,1:extc(2),1:extc(3))*SoA(1)
@@ -344,13 +344,13 @@ subroutine symmetry_tbd(ord,extc,func,funcc,SoA)
 !~~~~~~> input arguments
   integer,intent(in) :: ord
   integer,dimension(3),   intent(in) :: extc
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
-  real*8, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,-ord+1:extc(3)+ord),intent(out):: funcc
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,-ord+1:extc(3)+ord),intent(out):: funcc
+  real, dimension(1:3), intent(in) :: SoA
 
   integer::i
 
-  funcc = 0.d0
+  funcc = 0.e0
   funcc(1:extc(1),1:extc(2),1:extc(3)) = func
    do i=0,ord-1
       funcc(-i,1:extc(2),1:extc(3)) = funcc(i+2,1:extc(2),1:extc(3))*SoA(1)
@@ -373,13 +373,13 @@ subroutine symmetry_stbd(ord,extc,func,funcc,SoA)
 !~~~~~~> input arguments
   integer,intent(in) :: ord
   integer,dimension(3),   intent(in) :: extc
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
-  real*8, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
-  real*8, dimension(2), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
+  real, dimension(2), intent(in) :: SoA
 
   integer::i
 
-  funcc = 0.d0
+  funcc = 0.e0
   funcc(1:extc(1),1:extc(2),1:extc(3)) = func
    do i=0,ord-1
       funcc(-i,1:extc(2),1:extc(3)) = funcc(i+2,1:extc(2),1:extc(3))*SoA(1)
@@ -398,13 +398,13 @@ subroutine symmetry_sntbd(ord,extc,func,funcc,SoA,actd)
 !~~~~~~> input arguments
   integer,intent(in) :: ord,actd
   integer,dimension(3),   intent(in) :: extc
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
-  real*8, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
-  real*8, intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
+  real, intent(in) :: SoA
 
   integer::i
 
-  funcc = 0.d0
+  funcc = 0.e0
   funcc(1:extc(1),1:extc(2),1:extc(3)) = func
   if(actd==0)then
    do i=0,ord-1
@@ -427,12 +427,12 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
   implicit none
   integer,             intent(in) :: wei,gord
   integer,dimension(3),intent(in) :: ext
-  real*8, dimension(3),intent(in) :: SoA
-  real*8, dimension(3) :: llb,uub
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in)   ::data_in
-  real*8, dimension(ext(1),ext(2)),       intent(inout)::data_out
+  real, dimension(3),intent(in) :: SoA
+  real, dimension(3) :: llb,uub
+  real, dimension(ext(1),ext(2),ext(3)),intent(in)   ::data_in
+  real, dimension(ext(1),ext(2)),       intent(inout)::data_out
 
-  real*8  :: dZ
+  real  :: dZ
   integer :: i,j,k
 
 !sanity check
@@ -443,7 +443,7 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
   endif
 
   dZ = (uub(3)-llb(3))/(ext(3)-1)
-  k = idint((0-llb(3))/dZ+0.4)+1
+  k = int((0-llb(3))/dZ+0.4)+1
      
   if(k < 1)then
       write(*,*) "d2dump: something must be wrong"
@@ -470,19 +470,19 @@ end subroutine d2dump
 !~~~~~~> Input parameters:
 
   integer,                             intent(in) :: ex(1:3), symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8,                              intent(out):: f_int
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real,                              intent(out):: f_int
   integer,                             intent(in) :: il,iu,jl,ju,kl,ku,ordn
-  real*8,                              intent(in) :: Dx,Dy,Dz,SoA(3)
+  real,                              intent(in) :: Dx,Dy,Dz,SoA(3)
 
 !~~~~~~> Other parameters:
 
   integer :: j,imin,jmin,kmin
-  real*8, dimension(1:ordn) :: x1a
-  real*8, dimension(1:ordn,1:ordn,1:ordn) :: ya
-  real*8, parameter :: ONE=1.d0
+  real, dimension(1:ordn) :: x1a
+  real, dimension(1:ordn,1:ordn,1:ordn) :: ya
+  real, parameter :: ONE=1.e0
   integer, parameter :: NO_SYMM = 0, EQUATORIAL = 1, OCTANT = 2
-  real*8 :: ddy,symX,symY,symZ
+  real :: ddy,symX,symY,symZ
 
   symX = SoA(1)
   symY = SoA(2)
@@ -582,7 +582,7 @@ end subroutine d2dump
   
   call polin3(x1a,x1a,x1a,ya,Dx,Dy,Dz,f_int,ddy,ordn)
 
-  if(.not.(dabs(f_int).ge.0))then
+  if(.not.(abs(f_int).ge.0))then
     write(*,*)"find nan in interp_2:",f_int,"inputs are:"
 !    write(*,*)ya
 !    write(*,*)"-----------------------------------------"
@@ -601,11 +601,11 @@ end subroutine d2dump
   implicit none
   integer,intent(in) :: wei
   integer,dimension(3),intent(in) ::ext_out
-  real*8,dimension(3) :: llbout,uubout
-  real*8,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
-  real*8,intent(in) :: xx,yy,zz,dv
+  real,dimension(3) :: llbout,uubout
+  real,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
+  real,intent(in) :: xx,yy,zz,dv
 
-  real*8,dimension(3) :: ho
+  real,dimension(3) :: ho
   integer :: i,j,k
 
 !sanity check
@@ -617,9 +617,9 @@ end subroutine d2dump
 
 !!!   
   ho = (uubout-llbout)/ext_out
-  i = idint((xx-llbout(1))/ho(1)+0.4)+1
-  j = idint((yy-llbout(2))/ho(2)+0.4)+1
-  k = idint((zz-llbout(3))/ho(3)+0.4)+1
+  i = int((xx-llbout(1))/ho(1)+0.4)+1
+  j = int((yy-llbout(2))/ho(2)+0.4)+1
+  k = int((zz-llbout(3))/ho(3)+0.4)+1
 
   if(i<1 .or. i>ext_out(1) .or. &
      j<1 .or. j>ext_out(2) .or. &
@@ -628,9 +628,9 @@ end subroutine d2dump
      write(*,*)"ext = ",ext_out
      stop
   endif
-  if(dabs(llbout(1)+(i-0.5)*ho(1)-xx)>ho(1)/2 .or. &
-     dabs(llbout(2)+(j-0.5)*ho(2)-yy)>ho(2)/2 .or. &
-     dabs(llbout(3)+(k-0.5)*ho(3)-zz)>ho(3)/2 )then    
+  if(abs(llbout(1)+(i-0.5)*ho(1)-xx)>ho(1)/2 .or. &
+     abs(llbout(2)+(j-0.5)*ho(2)-yy)>ho(2)/2 .or. &
+     abs(llbout(3)+(k-0.5)*ho(3)-zz)>ho(3)/2 )then    
      write(*,*)"fmisc.f90::pointcopy: llbout = ",llbout
      write(*,*)"fmisc.f90::pointcopy: ho = ",ho
      write(*,*)"fmisc.f90::pointcopy: x,y,z = ",llbout(1)+(i-0.5)*ho(1),llbout(2)+(j-0.5)*ho(2),llbout(3)+(k-0.5)*ho(3)
@@ -650,12 +650,12 @@ end subroutine d2dump
   implicit none
   integer,intent(in) :: wei
   integer,dimension(3),intent(in) ::ext_out,ext_in
-  real*8,dimension(3),intent(in) :: lcopy,ucopy
-  real*8,dimension(3) :: llbout,uubout,llbin,uubin
-  real*8,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
-  real*8,dimension(ext_in(1),ext_in(2),ext_in(3)),intent(in)::data_in
+  real,dimension(3),intent(in) :: lcopy,ucopy
+  real,dimension(3) :: llbout,uubout,llbin,uubin
+  real,dimension(ext_out(1),ext_out(2),ext_out(3)),intent(inout)::data_out
+  real,dimension(ext_in(1),ext_in(2),ext_in(3)),intent(in)::data_in
 
-  real*8,dimension(3) :: ho,hi
+  real,dimension(3) :: ho,hi
   integer,dimension(3) :: illo,iuuo,illi,iuui
 
 !sanity check
@@ -668,10 +668,10 @@ end subroutine d2dump
 !!!   
   ho = (uubout-llbout)/ext_out
   hi = (uubin-llbin)/ext_in
-  illo = idint((lcopy-llbout)/ho+0.4)+1
-  iuuo = ext_out - idint((uubout-ucopy)/ho+0.4)
-  illi = idint((lcopy-llbin)/hi+0.4)+1
-  iuui = ext_in - idint((uubin-ucopy)/hi+0.4)
+  illo = int((lcopy-llbout)/ho+0.4)+1
+  iuuo = ext_out - int((uubout-ucopy)/ho+0.4)
+  illi = int((lcopy-llbin)/hi+0.4)+1
+  iuui = ext_in - int((uubin-ucopy)/hi+0.4)
 
   if(any(llbout-lcopy>ho/2) .or. any(ucopy-uubout>ho/2))then
      write(*,*)"fmisc.f90::copy: llbout = ",llbout
@@ -715,22 +715,22 @@ end subroutine d2dump
 !~~~~~~> Input parameters:
 
   integer,                             intent(in) :: ex(1:3), symmetry,ORDN
-  real*8,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8,                              intent(out):: f_int
-  real*8,                              intent(in) :: x1,y1,z1
-  real*8, dimension(3),                intent(in) :: SoA
+  real,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real,                              intent(out):: f_int
+  real,                              intent(in) :: x1,y1,z1
+  real, dimension(3),                intent(in) :: SoA
 
 !~~~~~~> Other parameters:
 
   integer :: j,m,imin,jmin,kmin
   integer,dimension(3) :: cxB,cxT,cxI,cmin,cmax
-  real*8,dimension(3) :: cx
-  real*8, dimension(1:ORDN) :: x1a
-  real*8, dimension(1:ORDN,1:ORDN,1:ORDN) :: ya
+  real,dimension(3) :: cx
+  real, dimension(1:ORDN) :: x1a
+  real, dimension(1:ORDN,1:ORDN,1:ORDN) :: ya
   integer, parameter :: NO_SYMM = 0, EQUATORIAL = 1, OCTANT = 2
-  real*8 :: dX,dY,dZ,ddy
-  real*8, parameter :: ONE=1.d0
+  real :: dX,dY,dZ,ddy
+  real, parameter :: ONE=1.e0
   logical::decide3d
 
   imin = lbound(f,1)
@@ -743,18 +743,18 @@ end subroutine d2dump
 
   forall( j = 1:ordn ) x1a(j) = ( j - 1 )* ONE
 
-  cxI(1) = idint((x1-X(1))/dX+0.4)+1
-  cxI(2) = idint((y1-Y(1))/dY+0.4)+1
-  cxI(3) = idint((z1-Z(1))/dZ+0.4)+1
+  cxI(1) = int((x1-X(1))/dX+0.4)+1
+  cxI(2) = int((y1-Y(1))/dY+0.4)+1
+  cxI(3) = int((z1-Z(1))/dZ+0.4)+1
 
   cxB = cxI - ORDN/2+1
   cxT = cxB + ORDN - 1
        
   cmin = 1
   cmax = ex
-  if(Symmetry == OCTANT  .and.dabs(X(1))<dX) cmin(1) = -ORDN/2+1
-  if(Symmetry == OCTANT  .and.dabs(Y(1))<dY) cmin(2) = -ORDN/2+1
-  if(Symmetry /= NO_SYMM .and.dabs(Z(1))<dZ) cmin(3) = -ORDN/2+1
+  if(Symmetry == OCTANT  .and.abs(X(1))<dX) cmin(1) = -ORDN/2+1
+  if(Symmetry == OCTANT  .and.abs(Y(1))<dY) cmin(2) = -ORDN/2+1
+  if(Symmetry /= NO_SYMM .and.abs(Z(1))<dZ) cmin(3) = -ORDN/2+1
 
   do m =1,3
    if(cxB(m) < cmin(m))then
@@ -800,9 +800,9 @@ end subroutine d2dump
 
   integer,                                 intent(in) :: ORDN,Symmetry
   integer,dimension(1:3)                 , intent(in) :: ex,cxB,cxT
-  real*8, dimension(1:3)                 , intent(in) :: SoA
-  real*8, dimension(ex(1),ex(2),ex(3))   , intent(in) :: f,fpi
-  real*8, dimension(cxB(1):cxT(1),cxB(2):cxT(2),cxB(3):cxT(3)), intent(out):: ya
+  real, dimension(1:3)                 , intent(in) :: SoA
+  real, dimension(ex(1),ex(2),ex(3))   , intent(in) :: f,fpi
+  real, dimension(cxB(1):cxT(1),cxB(2):cxT(2),cxB(3):cxT(3)), intent(out):: ya
   logical::gont
 
   integer,dimension(1:3) :: fmin1,fmin2,fmax1,fmax2
@@ -880,13 +880,13 @@ subroutine symmetry_bd(ord,extc,func,funcc,SoA)
 !~~~~~~> input arguments
   integer,intent(in) :: ord
   integer,dimension(3),   intent(in) :: extc
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
-  real*8, dimension(-ord+1:extc(1),-ord+1:extc(2),-ord+1:extc(3)),intent(out):: funcc
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real, dimension(-ord+1:extc(1),-ord+1:extc(2),-ord+1:extc(3)),intent(out):: funcc
+  real, dimension(1:3), intent(in) :: SoA
 
   integer::i
 
-  funcc = 0.d0
+  funcc = 0.e0
   funcc(1:extc(1),1:extc(2),1:extc(3)) = func
    do i=0,ord-1
       funcc(-i,1:extc(2),1:extc(3)) = funcc(i+1,1:extc(2),1:extc(3))*SoA(1)
@@ -906,13 +906,13 @@ subroutine symmetry_tbd(ord,extc,func,funcc,SoA)
 !~~~~~~> input arguments
   integer,intent(in) :: ord
   integer,dimension(3),   intent(in) :: extc
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
-  real*8, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,-ord+1:extc(3)+ord),intent(out):: funcc
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,-ord+1:extc(3)+ord),intent(out):: funcc
+  real, dimension(1:3), intent(in) :: SoA
 
   integer::i
 
-  funcc = 0.d0
+  funcc = 0.e0
   funcc(1:extc(1),1:extc(2),1:extc(3)) = func
    do i=0,ord-1
       funcc(-i,1:extc(2),1:extc(3)) = funcc(i+1,1:extc(2),1:extc(3))*SoA(1)
@@ -935,13 +935,13 @@ subroutine symmetry_stbd(ord,extc,func,funcc,SoA)
 !~~~~~~> input arguments
   integer,intent(in) :: ord
   integer,dimension(3),   intent(in) :: extc
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
-  real*8, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
-  real*8, dimension(2), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
+  real, dimension(2), intent(in) :: SoA
 
   integer::i
 
-  funcc = 0.d0
+  funcc = 0.e0
   funcc(1:extc(1),1:extc(2),1:extc(3)) = func
    do i=0,ord-1
       funcc(-i,1:extc(2),1:extc(3)) = funcc(i+1,1:extc(2),1:extc(3))*SoA(1)
@@ -960,13 +960,13 @@ subroutine symmetry_sntbd(ord,extc,func,funcc,SoA,actd)
 !~~~~~~> input arguments
   integer,intent(in) :: ord,actd
   integer,dimension(3),   intent(in) :: extc
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
-  real*8, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
-  real*8, intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in ):: func
+  real, dimension(-ord+1:extc(1)+ord,-ord+1:extc(2)+ord,extc(3)),intent(out):: funcc
+  real, intent(in) :: SoA
 
   integer::i
 
-  funcc = 0.d0
+  funcc = 0.e0
   funcc(1:extc(1),1:extc(2),1:extc(3)) = func
   if(actd==0)then
    do i=0,ord-1
@@ -988,12 +988,12 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
   implicit none
   integer,intent(in) :: wei,gord
   integer,dimension(3),intent(in) ::ext
-  real*8,dimension(3),intent(in) :: SoA
-  real*8,dimension(3) :: llb,uub
-  real*8,dimension(ext(1),ext(2),ext(3)),intent(in)::data_in
-  real*8,dimension(ext(1),ext(2)),intent(inout)::data_out
+  real,dimension(3),intent(in) :: SoA
+  real,dimension(3) :: llb,uub
+  real,dimension(ext(1),ext(2),ext(3)),intent(in)::data_in
+  real,dimension(ext(1),ext(2)),intent(inout)::data_out
 
-  real*8 :: dZ
+  real :: dZ
   integer :: i,j,k
 
 !sanity check
@@ -1004,20 +1004,20 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
   endif
 
   dZ = (uub(3)-llb(3))/ext(3)
-  k = idint((0-llb(3))/dZ+0.4)+1
+  k = int((0-llb(3))/dZ+0.4)+1
 
   select case (gord)
   case (2)
      if(k > 2)then
          do i=1,ext(1)
          do j=1,ext(2)
-             data_out(i,j) = 0.5625d0*(data_in(i,j,k)+data_in(i,j,k-1))-0.0625d0*(data_in(i,j,k+1)+data_in(i,j,k-2))
+             data_out(i,j) = 0.5625e0*(data_in(i,j,k)+data_in(i,j,k-1))-0.0625e0*(data_in(i,j,k+1)+data_in(i,j,k-2))
          enddo
          enddo
      else if(k == 1)then
          do i=1,ext(1)
          do j=1,ext(2)
-             data_out(i,j) = 0.5625d0*(data_in(i,j,k)+SoA(3)*data_in(i,j,k))-0.0625d0*(data_in(i,j,k+1)+SoA(3)*data_in(i,j,k+1))
+             data_out(i,j) = 0.5625e0*(data_in(i,j,k)+SoA(3)*data_in(i,j,k))-0.0625e0*(data_in(i,j,k+1)+SoA(3)*data_in(i,j,k+1))
          enddo
          enddo
      else
@@ -1028,7 +1028,7 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
      if(k > 3)then
          do i=1,ext(1)
          do j=1,ext(2)
-             data_out(i,j) = 0.5859375d0*(data_in(i,j,k)+data_in(i,j,k-1))   &
+             data_out(i,j) = 0.5859375e0*(data_in(i,j,k)+data_in(i,j,k-1))   &
                            -0.9765625d-1*(data_in(i,j,k+1)+data_in(i,j,k-2)) &
                            +0.1171875d-1*(data_in(i,j,k+2)+data_in(i,j,k-3))
          enddo
@@ -1036,7 +1036,7 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
      else if(k == 1)then
          do i=1,ext(1)
          do j=1,ext(2)
-             data_out(i,j) = 0.5859375d0*(data_in(i,j,k)+SoA(3)*data_in(i,j,k))   &
+             data_out(i,j) = 0.5859375e0*(data_in(i,j,k)+SoA(3)*data_in(i,j,k))   &
                            -0.9765625d-1*(data_in(i,j,k+1)+SoA(3)*data_in(i,j,k+1)) &
                            +0.1171875d-1*(data_in(i,j,k+2)+SoA(3)*data_in(i,j,k+2))
          enddo
@@ -1049,8 +1049,8 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
      if(k > 4)then
          do i=1,ext(1)
          do j=1,ext(2)
-             data_out(i,j) = 0.5981445312d0*(data_in(i,j,k)+data_in(i,j,k-1))   &
-                            -0.1196289063d0*(data_in(i,j,k+1)+data_in(i,j,k-2)) &
+             data_out(i,j) = 0.5981445312e0*(data_in(i,j,k)+data_in(i,j,k-1))   &
+                            -0.1196289063e0*(data_in(i,j,k+1)+data_in(i,j,k-2)) &
                            +0.2392578125d-1*(data_in(i,j,k+2)+data_in(i,j,k-3)) &
                            -0.2441406250d-2*(data_in(i,j,k+3)+data_in(i,j,k-4))
          enddo
@@ -1058,8 +1058,8 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
      else if(k == 1)then
          do i=1,ext(1)
          do j=1,ext(2)
-             data_out(i,j) = 0.5981445312d0*(data_in(i,j,k)+SoA(3)*data_in(i,j,k))   &
-                            -0.1196289063d0*(data_in(i,j,k+1)+SoA(3)*data_in(i,j,k+1)) &
+             data_out(i,j) = 0.5981445312e0*(data_in(i,j,k)+SoA(3)*data_in(i,j,k))   &
+                            -0.1196289063e0*(data_in(i,j,k+1)+SoA(3)*data_in(i,j,k+1)) &
                            +0.2392578125d-1*(data_in(i,j,k+2)+SoA(3)*data_in(i,j,k+2)) &
                            -0.2441406250d-2*(data_in(i,j,k+3)+SoA(3)*data_in(i,j,k+3))
          enddo
@@ -1072,8 +1072,8 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
      if(k > 5)then
          do i=1,ext(1)
          do j=1,ext(2)
-             data_out(i,j) = 0.6056213378d0*(data_in(i,j,k)+data_in(i,j,k-1))   &
-                            -0.1345825196d0*(data_in(i,j,k+1)+data_in(i,j,k-2)) &
+             data_out(i,j) = 0.6056213378e0*(data_in(i,j,k)+data_in(i,j,k-1))   &
+                            -0.1345825196e0*(data_in(i,j,k+1)+data_in(i,j,k-2)) &
                            +0.3460693359d-1*(data_in(i,j,k+2)+data_in(i,j,k-3)) &
                            -0.6179809571d-2*(data_in(i,j,k+3)+data_in(i,j,k-4)) &
                            +0.5340576171d-3*(data_in(i,j,k+4)+data_in(i,j,k-5))
@@ -1082,8 +1082,8 @@ subroutine d2dump(wei,llb,uub,ext,data_in,data_out,gord,SoA)
      else if(k == 1)then
          do i=1,ext(1)
          do j=1,ext(2)
-             data_out(i,j) = 0.6056213378d0*(data_in(i,j,k)+SoA(3)*data_in(i,j,k))   &
-                            -0.1345825196d0*(data_in(i,j,k+1)+SoA(3)*data_in(i,j,k+1)) &
+             data_out(i,j) = 0.6056213378e0*(data_in(i,j,k)+SoA(3)*data_in(i,j,k))   &
+                            -0.1345825196e0*(data_in(i,j,k+1)+SoA(3)*data_in(i,j,k+1)) &
                            +0.3460693359d-1*(data_in(i,j,k+2)+SoA(3)*data_in(i,j,k+2)) &
                            -0.6179809571d-2*(data_in(i,j,k+3)+SoA(3)*data_in(i,j,k+3)) &
                            +0.5340576171d-3*(data_in(i,j,k+4)+SoA(3)*data_in(i,j,k+4))
@@ -1124,15 +1124,15 @@ end subroutine d2dump
 
 !~~~~~~> Input Parameter:
   integer,intent(in) :: ordn
-  real*8, dimension(ordn), intent(in) :: xa,ya
-  real*8, intent(in) :: x
-  real*8, intent(out) :: y,dy
+  real, dimension(ordn), intent(in) :: xa,ya
+  real, intent(in) :: x
+  real, intent(out) :: y,dy
 
 !~~~~~~> Other parameter:
 
   integer :: m,n,ns
-  real*8, dimension(ordn) :: c,d,den,ho
-  real*8 :: dif,dift
+  real, dimension(ordn) :: c,d,den,ho
+  real :: dif,dift
 
 !~~~~~~>
 
@@ -1188,16 +1188,16 @@ end subroutine d2dump
 
 !~~~~~~> Input parameters:
   integer,intent(in) :: ordn
-  real*8, dimension(1:ordn), intent(in) :: x1a,x2a
-  real*8, dimension(1:ordn,1:ordn), intent(in) :: ya
-  real*8, intent(in) :: x1,x2
-  real*8, intent(out) :: y,dy
+  real, dimension(1:ordn), intent(in) :: x1a,x2a
+  real, dimension(1:ordn,1:ordn), intent(in) :: ya
+  real, intent(in) :: x1,x2
+  real, intent(out) :: y,dy
 
 !~~~~~~> Other parameters:
 
   integer  :: i,m
-  real*8, dimension(ordn) :: ymtmp
-  real*8, dimension(ordn) :: yntmp
+  real, dimension(ordn) :: ymtmp
+  real, dimension(ordn) :: yntmp
 
   m=size(x1a)
   
@@ -1224,18 +1224,18 @@ end subroutine d2dump
 
 !~~~~~~> Input parameters:
   integer,intent(in) :: ordn
-  real*8, dimension(1:ordn), intent(in) :: x1a,x2a,x3a
-  real*8, dimension(1:ordn,1:ordn,1:ordn), intent(in) :: ya
-  real*8, intent(in) :: x1,x2,x3
-  real*8, intent(out) :: y,dy
+  real, dimension(1:ordn), intent(in) :: x1a,x2a,x3a
+  real, dimension(1:ordn,1:ordn,1:ordn), intent(in) :: ya
+  real, intent(in) :: x1,x2,x3
+  real, intent(out) :: y,dy
 
 !~~~~~~> Other parameters:
 
   integer  :: i,j,m,n
-  real*8, dimension(ordn,ordn) :: yatmp
-  real*8, dimension(ordn) :: ymtmp
-  real*8, dimension(ordn) :: yntmp
-  real*8, dimension(ordn) :: yqtmp
+  real, dimension(ordn,ordn) :: yatmp
+  real, dimension(ordn) :: ymtmp
+  real, dimension(ordn) :: yntmp
+  real, dimension(ordn) :: yqtmp
 
   m=size(x1a)
   n=size(x2a)
@@ -1266,14 +1266,14 @@ end subroutine d2dump
   implicit none
 !~~~~~~> Input parameters:
   integer,intent(in ):: ex(1:3)
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3)),xmin,ymin,zmin,xmax,ymax,zmax
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3)),xmin,ymin,zmin,xmax,ymax,zmax
   integer,intent(in)::gw
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8, intent(out) :: f_out
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real, intent(out) :: f_out
 !~~~~~~> Other variables:
 
-  real*8, parameter :: ZEO = 0.D0
-  real*8            :: dX, dY, dZ
+  real, parameter :: ZEO = 0.e0
+  real            :: dX, dY, dZ
   integer::imin,jmin,kmin
   integer::imax,jmax,kmax
   integer::i,j,k
@@ -1293,12 +1293,12 @@ end subroutine d2dump
 
 !for patch boundary (i.e., not ghost boundary)
 
-if(dabs(X(ex(1))-xmax) < dX) imax = ex(1)
-if(dabs(Y(ex(2))-ymax) < dY) jmax = ex(2)
-if(dabs(Z(ex(3))-zmax) < dZ) kmax = ex(3)
-if(dabs(X(1)-xmin) < dX) imin = 1
-if(dabs(Y(1)-ymin) < dY) jmin = 1
-if(dabs(Z(1)-zmin) < dZ) kmin = 1
+if(abs(X(ex(1))-xmax) < dX) imax = ex(1)
+if(abs(Y(ex(2))-ymax) < dY) jmax = ex(2)
+if(abs(Z(ex(3))-zmax) < dZ) kmax = ex(3)
+if(abs(X(1)-xmin) < dX) imin = 1
+if(abs(Y(1)-ymin) < dY) jmin = 1
+if(abs(Z(1)-zmin) < dZ) kmin = 1
 
 f_out = sum(f(imin:imax,jmin:jmax,kmin:kmax)*f(imin:imax,jmin:jmax,kmin:kmax))
 
@@ -1315,21 +1315,21 @@ f_out = f_out*dX*dY*dZ
   implicit none
 !~~~~~~> Input parameters:
   integer,intent(in ):: ex(1:3),Symmetry
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3)),xmin,ymin,zmin,xmax,ymax,zmax
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3)),xmin,ymin,zmin,xmax,ymax,zmax
   integer,intent(in)::gw,ogw
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8, intent(out) :: f_out
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real, intent(out) :: f_out
 !~~~~~~> Other variables:
 
-  real*8, parameter :: ZEO = 0.D0
-  real*8            :: dX, dY, dZ
+  real, parameter :: ZEO = 0.e0
+  real            :: dX, dY, dZ
   integer::imin,jmin,kmin
   integer::imax,jmax,kmax
   integer::i,j,k
 
-  real*8 :: PIo4
+  real :: PIo4
 
-  PIo4 = dacos(-1.d0)/4.d0
+  PIo4 = acos(-1.e0)/4.e0
 
   dX = X(2) - X(1)
   dY = Y(2) - Y(1)
@@ -1346,46 +1346,46 @@ f_out = f_out*dX*dY*dZ
 
 !for patch boundary (i.e., not ghost boundary)
 
-if(dabs(X(ex(1))-xmax) < dX)then
+if(abs(X(ex(1))-xmax) < dX)then
   if(X(ex(1))-PIo4 > dX)then
     imax = ex(1)-ogw             ! for overlap zone
   else
     imax = ex(1)
   endif
 endif
-if(dabs(Y(ex(2))-ymax) < dY)then
+if(abs(Y(ex(2))-ymax) < dY)then
   if(Y(ex(2))-PIo4 > dY)then
     jmax = ex(2)-ogw             ! for overlap zone
   else
     jmax = ex(2)
   endif
 endif
-if(dabs(Z(ex(3))-zmax) < dZ) kmax = ex(3)
+if(abs(Z(ex(3))-zmax) < dZ) kmax = ex(3)
 
-if(dabs(X(1)-xmin) < dX)then
+if(abs(X(1)-xmin) < dX)then
   if(X(1)+PIo4 < dX)then
     imin = 1+ogw             ! for overlap zone
   else
     imin = 1
   endif
 endif
-if(dabs(Y(1)-ymin) < dY)then
+if(abs(Y(1)-ymin) < dY)then
   if(Y(1)+PIo4 < dY)then
     jmin = 1+ogw             ! for overlap zone
   else
     jmin = 1
   endif
 endif
-if(dabs(Z(1)-zmin) < dZ) kmin = 1
+if(abs(Z(1)-zmin) < dZ) kmin = 1
 
 !for Symmetry ghost points
 if(Symmetry==1)then
-  if(dabs(ymin+gw*dY)<dY.and.Y(1)<0.d0) jmin = gw+1
-  if(dabs(ymax-gw*dY)<dY.and.Y(ex(2))>0.d0) jmax = ex(2)-gw
+  if(abs(ymin+gw*dY)<dY.and.Y(1)<0.e0) jmin = gw+1
+  if(abs(ymax-gw*dY)<dY.and.Y(ex(2))>0.e0) jmax = ex(2)-gw
 endif
 if(Symmetry==2)then
-  if(dabs(xmin+gw*dX)<dX.and.X(1)<0.d0) imin = gw+1
-  if(dabs(ymin+gw*dY)<dY.and.Y(1)<0.d0) jmin = gw+1
+  if(abs(xmin+gw*dX)<dX.and.X(1)<0.e0) imin = gw+1
+  if(abs(ymin+gw*dY)<dY.and.Y(1)<0.e0) jmin = gw+1
 endif
 
 f_out = sum(f(imin:imax,jmin:jmax,kmin:kmax)*f(imin:imax,jmin:jmax,kmin:kmax))
@@ -1404,22 +1404,22 @@ f_out = f_out*dX*dY*dZ
   implicit none
 !~~~~~~> Input parameters:
   integer,intent(in ):: ex(1:3),Symmetry
-  real*8, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3)),xmin,ymin,zmin,xmax,ymax,zmax
+  real, intent(in ):: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3)),xmin,ymin,zmin,xmax,ymax,zmax
   integer,intent(in)::gw,ogw
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8, intent(out) :: f_out
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real, intent(out) :: f_out
   integer,intent(out) :: Nout
 !~~~~~~> Other variables:
 
-  real*8, parameter :: ZEO = 0.D0
-  real*8            :: dX, dY, dZ
+  real, parameter :: ZEO = 0.e0
+  real            :: dX, dY, dZ
   integer::imin,jmin,kmin
   integer::imax,jmax,kmax
   integer::i,j,k
 
-  real*8 :: PIo4
+  real :: PIo4
 
-  PIo4 = dacos(-1.d0)/4.d0
+  PIo4 = acos(-1.e0)/4.e0
 
   dX = X(2) - X(1)
   dY = Y(2) - Y(1)
@@ -1436,46 +1436,46 @@ f_out = f_out*dX*dY*dZ
 
 !for patch boundary (i.e., not ghost boundary)
 
-if(dabs(X(ex(1))-xmax) < dX)then
+if(abs(X(ex(1))-xmax) < dX)then
   if(X(ex(1))-PIo4 > dX)then
     imax = ex(1)-ogw             ! for overlap zone
   else
     imax = ex(1)
   endif
 endif
-if(dabs(Y(ex(2))-ymax) < dY)then
+if(abs(Y(ex(2))-ymax) < dY)then
   if(Y(ex(2))-PIo4 > dY)then
     jmax = ex(2)-ogw             ! for overlap zone
   else
     jmax = ex(2)
   endif
 endif
-if(dabs(Z(ex(3))-zmax) < dZ) kmax = ex(3)
+if(abs(Z(ex(3))-zmax) < dZ) kmax = ex(3)
 
-if(dabs(X(1)-xmin) < dX)then
+if(abs(X(1)-xmin) < dX)then
   if(X(1)+PIo4 < dX)then
     imin = 1+ogw             ! for overlap zone
   else
     imin = 1
   endif
 endif
-if(dabs(Y(1)-ymin) < dY)then
+if(abs(Y(1)-ymin) < dY)then
   if(Y(1)+PIo4 < dY)then
     jmin = 1+ogw             ! for overlap zone
   else
     jmin = 1
   endif
 endif
-if(dabs(Z(1)-zmin) < dZ) kmin = 1
+if(abs(Z(1)-zmin) < dZ) kmin = 1
 
 !for Symmetry ghost points
 if(Symmetry==1)then
-  if(dabs(ymin+gw*dY)<dY.and.Y(1)<0.d0) jmin = gw+1
-  if(dabs(ymax-gw*dY)<dY.and.Y(ex(2))>0.d0) jmax = ex(2)-gw
+  if(abs(ymin+gw*dY)<dY.and.Y(1)<0.e0) jmin = gw+1
+  if(abs(ymax-gw*dY)<dY.and.Y(ex(2))>0.e0) jmax = ex(2)-gw
 endif
 if(Symmetry==2)then
-  if(dabs(xmin+gw*dX)<dX.and.X(1)<0.d0) imin = gw+1
-  if(dabs(ymin+gw*dY)<dY.and.Y(1)<0.d0) jmin = gw+1
+  if(abs(xmin+gw*dX)<dX.and.X(1)<0.e0) imin = gw+1
+  if(abs(ymin+gw*dY)<dY.and.Y(1)<0.e0) jmin = gw+1
 endif
 
 f_out = sum(f(imin:imax,jmin:jmax,kmin:kmax)*f(imin:imax,jmin:jmax,kmin:kmax))
@@ -1491,10 +1491,10 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   subroutine ScaneNaN(ext,X,Y,Z,f)
   implicit none
   integer,dimension(3),intent(in) :: ext
-  real*8,dimension(ext(1)) :: X
-  real*8,dimension(ext(2)) :: Y
-  real*8,dimension(ext(3)) :: Z
-  real*8,dimension(ext(1),ext(2),ext(3)) :: f
+  real,dimension(ext(1)) :: X
+  real,dimension(ext(2)) :: Y
+  real,dimension(ext(3)) :: Z
+  real,dimension(ext(1),ext(2),ext(3)) :: f
 
   integer :: i,j,k
 
@@ -1511,9 +1511,9 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   subroutine fwritefile(time,nx,ny,nz,xmin,xmax,ymin,ymax,zmin,zmax,NN,filename,data_out)
   implicit none
 
-  real*8,intent(in) :: time,xmin,xmax,ymin,ymax,zmin,zmax
+  real,intent(in) :: time,xmin,xmax,ymin,ymax,zmin,zmax
   integer,intent(in) :: nx,ny,nz,NN
-  real*8,dimension(nx,ny,nz),intent(in) :: data_out
+  real,dimension(nx,ny,nz),intent(in) :: data_out
   Character(Len=NN) :: filename
 
  
@@ -1532,10 +1532,10 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   subroutine average(ext,f1,f2,fout)
   implicit none
   integer,dimension(3),   intent(in) :: ext
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
+  real, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2
+  real, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
 
-  real*8,parameter::HLF=0.5d0
+  real,parameter::HLF=0.5e0
 
   fout = HLF*(f1+f2)
 
@@ -1546,8 +1546,8 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   subroutine average3(ext,f1,f2,fout)
   implicit none
   integer,dimension(3),   intent(in) :: ext
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
+  real, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2
+  real, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
 ! f1 ----------                ^
 !                fout ------p  | t
 ! f2 ----------                |
@@ -1558,7 +1558,7 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !    ^
 ! f=3/4*f_1 + 1/4*f_2
 
-  real*8,parameter::C1=0.75d0,C2=0.25d0
+  real,parameter::C1=0.75e0,C2=0.25e0
 
   fout = C1*f1+C2*f2
 
@@ -1569,8 +1569,8 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   subroutine average2(ext,f1,f2,f3,fout)
   implicit none
   integer,dimension(3),   intent(in) :: ext
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2,f3
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
+  real, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2,f3
+  real, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
 ! f1 ----------                ^
 !                fout ------   |
 ! f2 ----------                | t
@@ -1583,7 +1583,7 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !       ^
 ! f=3/8*f_1 + 3/4*f_2 - 1/8*f_3
 
-  real*8,parameter::C1=3.d0/8.d0,C2=3.d0/4.d0,C3=-1.d0/8.d0
+  real,parameter::C1=3.e0/8.e0,C2=3.e0/4.e0,C3=-1.e0/8.e0
 
   fout = C1*f1+C2*f2+C3*f3
 
@@ -1594,8 +1594,8 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   subroutine average2p(ext,f1,f2,f3,fout)
   implicit none
   integer,dimension(3),   intent(in) :: ext
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2,f3
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
+  real, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2,f3
+  real, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
 ! f1 ----------                ^
 !                fout ------p  |
 ! f2 ----------                | t
@@ -1608,7 +1608,7 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !        ^
 ! f=21/32*f_1 + 7/16*f_2 - 3/32*f_3
 
-  real*8,parameter::C1=5.d0/3.2d1,C2=1.5d1/1.6d1,C3=-3.d0/3.2d1
+  real,parameter::C1=5.e0/3.2d1,C2=1.5d1/1.6d1,C3=-3.e0/3.2d1
 
   fout = C1*f1+C2*f2+C3*f3
 
@@ -1619,8 +1619,8 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   subroutine average2m(ext,f1,f2,f3,fout)
   implicit none
   integer,dimension(3),   intent(in) :: ext
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2,f3
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
+  real, dimension(ext(1),ext(2),ext(3)),intent(in):: f1,f2,f3
+  real, dimension(ext(1),ext(2),ext(3)),intent(out):: fout
 ! f1 ----------                ^
 !                fout ------m  |
 ! f2 ----------                | t
@@ -1633,7 +1633,7 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !      ^
 ! f=5/32*f_1 + 15/16*f_2 - 3/32*f_3
 
-  real*8,parameter::C1=5.d0/3.2d1,C2=1.5d1/1.6d1,C3=-3.d0/3.2d1
+  real,parameter::C1=5.e0/3.2d1,C2=1.5d1/1.6d1,C3=-3.e0/3.2d1
 
   fout = C1*f1+C2*f2+C3*f3
 
@@ -1647,8 +1647,8 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !~~~~~~% Input parameters:
 
   integer ,intent(in):: ex(1:3)
-  real*8  ,intent(in):: TINNY
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(inout) ::chi0
+  real  ,intent(in):: TINNY
+  real, dimension(ex(1),ex(2),ex(3)),intent(inout) ::chi0
 
   where(chi0 < TINNY) chi0 = TINNY
 
@@ -1663,23 +1663,23 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !~~~~~~> Input parameters:
 
   integer,                             intent(in) :: ex(1:3), symmetry,ORDN,sst
-  real*8,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8,                              intent(out):: f_int
-  real*8,                              intent(in) :: x1,y1,z1
-  real*8, dimension(3),                intent(in) :: SoA
+  real,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real,                              intent(out):: f_int
+  real,                              intent(in) :: x1,y1,z1
+  real, dimension(3),                intent(in) :: SoA
   integer,dimension(3),                intent(in) :: inds
-  real*8, dimension(3*ORDN),           intent(in) :: coef
+  real, dimension(3*ORDN),           intent(in) :: coef
 
 !~~~~~~> Other parameters:
 
-  real*8, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,-ORDN+1:ex(3)+ORDN) :: fh
+  real, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,-ORDN+1:ex(3)+ORDN) :: fh
   integer :: m
   integer,dimension(3) :: cxB,cxT
-  real*8, dimension(ORDN,ORDN,ORDN) :: ya
-  real*8, dimension(ORDN,ORDN) :: tmp2
-  real*8, dimension(ORDN) :: tmp1
-  real*8, dimension(3) :: SoAh
+  real, dimension(ORDN,ORDN,ORDN) :: ya
+  real, dimension(ORDN,ORDN) :: tmp2
+  real, dimension(ORDN) :: tmp1
+  real, dimension(3) :: SoAh
 
 ! +1 because c++ gives 0 for first point
   cxB = inds+1  
@@ -1742,22 +1742,22 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !~~~~~~> Input parameters:
 
   integer,                             intent(in) :: ex(1:3), symmetry,ORDN,sst
-  real*8,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8,                              intent(out):: f_int
-  real*8,                              intent(in) :: x1,y1,z1
-  real*8, dimension(3),                intent(in) :: SoA
+  real,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real,                              intent(out):: f_int
+  real,                              intent(in) :: x1,y1,z1
+  real, dimension(3),                intent(in) :: SoA
   integer,dimension(3),                intent(in) :: inds
-  real*8, dimension(2*ORDN),           intent(in) :: coef
+  real, dimension(2*ORDN),           intent(in) :: coef
 
 !~~~~~~> Other parameters:
 
-  real*8, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,ex(3)) :: fh
+  real, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,ex(3)) :: fh
   integer :: m
   integer,dimension(2) :: cxB,cxT
-  real*8, dimension(ORDN,ORDN) :: ya
-  real*8, dimension(ORDN) :: tmp1
-  real*8, dimension(2) :: SoAh
+  real, dimension(ORDN,ORDN) :: ya
+  real, dimension(ORDN) :: tmp1
+  real, dimension(2) :: SoAh
 
 ! +1 because c++ gives 0 for first point
   cxB = inds(1:2)+1  
@@ -1810,21 +1810,21 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !~~~~~~> Input parameters:
 
   integer,                             intent(in) :: ex(1:3),symmetry,ORDN,sst,dumyd
-  real*8,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8,                              intent(out):: f_int
-  real*8,                              intent(in) :: x1,y1,z1
-  real*8, dimension(3),                intent(in) :: SoA
+  real,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real,                              intent(out):: f_int
+  real,                              intent(in) :: x1,y1,z1
+  real, dimension(3),                intent(in) :: SoA
   integer,dimension(3),                intent(in) :: indsi
-  real*8, dimension(ORDN),             intent(in) :: coef
+  real, dimension(ORDN),             intent(in) :: coef
 
 !~~~~~~> Other parameters:
 
-  real*8, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,ex(3)) :: fh
+  real, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,ex(3)) :: fh
   integer :: m
   integer :: cxB,cxT
-  real*8, dimension(ORDN) :: ya
-  real*8 :: SoAh
+  real, dimension(ORDN) :: ya
+  real :: SoAh
   integer,dimension(3) :: inds
 
 ! +1 because c++ gives 0 for first point
@@ -1903,24 +1903,24 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !~~~~~~> Input parameters:
 
   integer,                             intent(in) :: ex(1:3), symmetry,ORDN,sst
-  real*8,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8,                              intent(out):: f_int
-  real*8,                              intent(in) :: x1,y1,z1
-  real*8, dimension(3),                intent(in) :: SoA
+  real,intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real,                              intent(out):: f_int
+  real,                              intent(in) :: x1,y1,z1
+  real, dimension(3),                intent(in) :: SoA
 
 !~~~~~~> Other parameters:
 
-  real*8, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,-ORDN+1:ex(3)+ORDN) :: fh
-  real*8, dimension(3) :: SoAh
+  real, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,-ORDN+1:ex(3)+ORDN) :: fh
+  real, dimension(3) :: SoAh
   integer :: j,m,imin,jmin,kmin
   integer,dimension(3) :: cxB,cxT,cxI,cmin,cmax
-  real*8,dimension(3) :: cx
-  real*8, dimension(1:ORDN) :: x1a
-  real*8, dimension(1:ORDN,1:ORDN,1:ORDN) :: ya
+  real,dimension(3) :: cx
+  real, dimension(1:ORDN) :: x1a
+  real, dimension(1:ORDN,1:ORDN,1:ORDN) :: ya
   integer, parameter :: NO_SYMM = 0, EQUATORIAL = 1, OCTANT = 2
-  real*8 :: dX,dY,dZ,ddy
-  real*8, parameter :: ONE=1.d0
+  real :: dX,dY,dZ,ddy
+  real, parameter :: ONE=1.e0
 
   imin = lbound(f,1)
   jmin = lbound(f,2)
@@ -1932,9 +1932,9 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 
   forall( j = 1:ordn ) x1a(j) = ( j - 1 )* ONE
 
-  cxI(1) = idint((x1-X(1))/dX+0.4)+1
-  cxI(2) = idint((y1-Y(1))/dY+0.4)+1
-  cxI(3) = idint((z1-Z(1))/dZ+0.4)+1
+  cxI(1) = int((x1-X(1))/dX+0.4)+1
+  cxI(2) = int((y1-Y(1))/dY+0.4)+1
+  cxI(3) = int((z1-Z(1))/dZ+0.4)+1
 
   cxB = cxI - ORDN/2+1
   cxT = cxB + ORDN - 1
@@ -1994,24 +1994,24 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 !~~~~~~> Input parameters:
 
   integer,                             intent(in) :: ex(1:3),indZ,symmetry,ORDN,sst
-  real*8,intent(in) :: X(ex(1)),Y(ex(2))
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
-  real*8,                              intent(out):: f_int
-  real*8,                              intent(in) :: x1,y1
-  real*8, dimension(3),                intent(in) :: SoA
+  real,intent(in) :: X(ex(1)),Y(ex(2))
+  real, dimension(ex(1),ex(2),ex(3)),intent(in) :: f
+  real,                              intent(out):: f_int
+  real,                              intent(in) :: x1,y1
+  real, dimension(3),                intent(in) :: SoA
 
 !~~~~~~> Other parameters:
 
-  real*8, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,-ORDN+1:ex(3)+ORDN) :: fh
-  real*8, dimension(3) :: SoAh
+  real, dimension(-ORDN+1:ex(1)+ORDN,-ORDN+1:ex(2)+ORDN,-ORDN+1:ex(3)+ORDN) :: fh
+  real, dimension(3) :: SoAh
   integer :: j,m,imin,jmin,kmin
   integer,dimension(2) :: cxB,cxT,cxI,cmin,cmax
-  real*8,dimension(2) :: cx
-  real*8, dimension(1:ORDN) :: x1a
-  real*8, dimension(1:ORDN,1:ORDN) :: ya
+  real,dimension(2) :: cx
+  real, dimension(1:ORDN) :: x1a
+  real, dimension(1:ORDN,1:ORDN) :: ya
   integer, parameter :: NO_SYMM = 0, EQUATORIAL = 1, OCTANT = 2
-  real*8 :: dX,dY,ddy
-  real*8, parameter :: ONE=1.d0
+  real :: dX,dY,ddy
+  real, parameter :: ONE=1.e0
 
 ! sanity check
   if(indZ < 1 .or. indZ > ex(3))then
@@ -2028,8 +2028,8 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
 
   forall( j = 1:ordn ) x1a(j) = ( j - 1 )* ONE
 
-  cxI(1) = idint((x1-X(1))/dX+0.4)+1
-  cxI(2) = idint((y1-Y(1))/dY+0.4)+1
+  cxI(1) = int((x1-X(1))/dX+0.4)+1
+  cxI(2) = int((y1-Y(1))/dY+0.4)+1
 
   cxB = cxI - ORDN/2+1
   cxT = cxB + ORDN - 1
@@ -2087,18 +2087,18 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   function fWigner_d_function(l,m,s,costheta) result(gont)
   implicit none
   integer,intent(in) :: l,m,s
-  real*8,intent(in) :: costheta
+  real,intent(in) :: costheta
 
-  real*8 :: gont
+  real :: gont
 
   integer :: t,C1,C2
-  real*8 :: ffact,vv,sinht,cosht
+  real :: ffact,vv,sinht,cosht
 
   C1=max(0,m-s)
   C2=min(l+m,l-s)
   vv=0
-  sinht=dsqrt((1.d0-costheta)/2.d0)
-  cosht=dsqrt((1.d0+costheta)/2.d0);
+  sinht=sqrt((1.e0-costheta)/2.e0)
+  cosht=sqrt((1.e0+costheta)/2.e0);
   if(C1/2*2==C1)then
     do t=C1,C2,2
        vv=vv+cosht**(2*l+m-s-2*t)*sinht**(2*t+s-m)/(ffact(l+m-t)*ffact(l-s-t)*ffact(t)*ffact(t+s-m))
@@ -2115,7 +2115,7 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
     enddo
   endif
   
-  gont = vv*dsqrt(ffact(l+m)*ffact(l-m)*ffact(l+s)*ffact(l-s))
+  gont = vv*sqrt(ffact(l+m)*ffact(l-m)*ffact(l+s)*ffact(l-s))
 
   return
 
@@ -2125,7 +2125,7 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   implicit none
   integer,intent(in) :: N
 
-  real*8 :: gont
+  real :: gont
 
   integer :: i
 
@@ -2135,7 +2135,7 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
      return
   endif
 
-  gont = 1.d0
+  gont = 1.e0
   do i=1,N
      gont = gont*i
   enddo
@@ -2149,19 +2149,19 @@ Nout = (imax-imin+1)*(jmax-jmin+1)*(kmax-kmin+1)
   function Yslm(s,l,m,the,phi) result(gont)
   implicit none
   integer,intent(in) :: s,l,m
-  real*8,intent(in) :: the,phi
+  real,intent(in) :: the,phi
 
-  double complex :: gont
+  complex :: gont
 
-  real*8 :: fWigner_d_function,PI,rp
+  real :: fWigner_d_function,PI,rp
 
-  PI = dacos(-1.d0)
+  PI = acos(-1.e0)
 
-  rp = fWigner_d_function(l,m,s,dcos(the))
-  rp = rp*dsqrt((2*l+1.d0)/4.d0/PI)
+  rp = fWigner_d_function(l,m,s,cos(the))
+  rp = rp*sqrt((2*l+1.e0)/4.e0/PI)
   if(s/2*2.ne.s) rp = -rp
 
-  gont = dcmplx(dcos(m*phi),dsin(m*phi))
+  gont = cmplx(cos(m*phi),sin(m*phi))
 
   gont = rp*gont
 
@@ -2238,14 +2238,14 @@ subroutine find_maximum(ext,X,Y,Z,fun,val,pos,llb,uub)
   implicit none
 
   integer,intent(in) :: ext(3),llb(3),uub(3)
-  real*8 :: X(ext(1)),Y(ext(2)),Z(ext(3))
+  real :: X(ext(1)),Y(ext(2)),Z(ext(3))
   REAL*8, DIMENSION(ext(1),ext(2),ext(3)), intent(in) :: fun
-  real*8,intent(out) :: val,pos(3)
+  real,intent(out) :: val,pos(3)
 
   integer :: i,j,k,ii,jj,kk
-  real*8 :: tmp
+  real :: tmp
 
-  tmp = 0.d0
+  tmp = 0.e0
 
   ii=1
   jj=1
@@ -2254,8 +2254,8 @@ subroutine find_maximum(ext,X,Y,Z,fun,val,pos,llb,uub)
   do k=llb(3)+1,ext(3)-uub(3)
   do j=llb(2)+1,ext(2)-uub(2)
   do i=llb(1)+1,ext(1)-uub(1)
-      if(dabs(fun(i,j,k)) > tmp)then
-         tmp = dabs(fun(i,j,k))
+      if(abs(fun(i,j,k)) > tmp)then
+         tmp = abs(fun(i,j,k))
          ii = i
          jj = j
          kk = k

@@ -21,17 +21,17 @@
 // and the corresponding `if constexpr` stencil branches below.
 // ============================================================================
 __device__ void d_fderivs_newwb_gw(
-    const int ex[3], const int pex[3], const double* f,
-    double* fx, double* fy, double* fz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const int ex[3], const int pex[3], const float* f,
+    float* fx, float* fy, float* fz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff,
     int i, int j, int k
 ) {
     constexpr int GW = ghost_width, ORD = GW - 1;
-    const double dX = X[1] - X[0];
-    const double dY = Y[1] - Y[0];
-    const double dZ = Z[1] - Z[0];
+    const float dX = X[1] - X[0];
+    const float dY = Y[1] - Y[0];
+    const float dZ = Z[1] - Z[0];
     const int NO_SYMM = 0, EQ_SYMM = 1;
 
     int imax = ex[0] - 1, jmax = ex[1] - 1, kmax = ex[2] - 1;
@@ -40,7 +40,7 @@ __device__ void d_fderivs_newwb_gw(
     if (symmetry > EQ_SYMM && fabs(X[0]) < dX) imin = -ORD;
     if (symmetry > EQ_SYMM && fabs(Y[0]) < dY) jmin = -ORD;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                                      f, ii, jj, kk, SYM1, SYM2, SYM3);
     };
@@ -156,30 +156,30 @@ __device__ void d_fderivs_newwb_gw(
 // Template: Second derivatives with one-sided boundary fallback
 // ============================================================================
 __device__ void d_fdderivs_newwb_gw(
-    const int ex[3], const int pex[3], const double* f,
-    double* fxx, double* fxy, double* fxz,
-    double* fyy, double* fyz, double* fzz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const int ex[3], const int pex[3], const float* f,
+    float* fxx, float* fxy, float* fxz,
+    float* fyy, float* fyz, float* fzz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff,
     int i, int j, int k
 ) {
     constexpr int GW = ghost_width, ORD = GW - 1;
-    const double dX = X[1] - X[0];
-    const double dY = Y[1] - Y[0];
-    const double dZ = Z[1] - Z[0];
-    const double Sdxdx = 1.0 / (dX * dX);
-    const double Sdydy = 1.0 / (dY * dY);
-    const double Sdzdz = 1.0 / (dZ * dZ);
-    const double F4dxdx = 1.0 / (12.0 * dX * dX);
-    const double F4dydy = 1.0 / (12.0 * dY * dY);
-    const double F4dzdz = 1.0 / (12.0 * dZ * dZ);
-    const double Sdxdy = 0.25 / (dX * dY);
-    const double Sdxdz = 0.25 / (dX * dZ);
-    const double Sdydz = 0.25 / (dY * dZ);
-    const double F4dxdy = 1.0 / (144.0 * dX * dY);
-    const double F4dxdz = 1.0 / (144.0 * dX * dZ);
-    const double F4dydz = 1.0 / (144.0 * dY * dZ);
+    const float dX = X[1] - X[0];
+    const float dY = Y[1] - Y[0];
+    const float dZ = Z[1] - Z[0];
+    const float Sdxdx = 1.0 / (dX * dX);
+    const float Sdydy = 1.0 / (dY * dY);
+    const float Sdzdz = 1.0 / (dZ * dZ);
+    const float F4dxdx = 1.0 / (12.0 * dX * dX);
+    const float F4dydy = 1.0 / (12.0 * dY * dY);
+    const float F4dzdz = 1.0 / (12.0 * dZ * dZ);
+    const float Sdxdy = 0.25 / (dX * dY);
+    const float Sdxdz = 0.25 / (dX * dZ);
+    const float Sdydz = 0.25 / (dY * dZ);
+    const float F4dxdy = 1.0 / (144.0 * dX * dY);
+    const float F4dxdz = 1.0 / (144.0 * dX * dZ);
+    const float F4dydz = 1.0 / (144.0 * dY * dZ);
 
     const int NO_SYMM = 0, EQ_SYMM = 1;
     int imax = ex[0] - 1, jmax = ex[1] - 1, kmax = ex[2] - 1;
@@ -188,7 +188,7 @@ __device__ void d_fdderivs_newwb_gw(
     if (symmetry > EQ_SYMM && fabs(X[0]) < dX) imin = -ORD;
     if (symmetry > EQ_SYMM && fabs(Y[0]) < dY) jmin = -ORD;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                                      f, ii, jj, kk, SYM1, SYM2, SYM3);
     };
@@ -309,11 +309,11 @@ __device__ void d_fdderivs_newwb_gw(
         if constexpr (GW >= 5) {
             if (i+4 <= imax && i-4 >= imin && j+4 <= jmax && j-4 >= jmin) {
                 const int off8[] = {-4, -3, -2, -1, 1, 2, 3, 4};
-                const double c8[] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
-                double s = 0.0;
+                const float c8[] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
+                float s = 0.0;
                 #pragma unroll
                 for (int jn = 0; jn < 8; jn++) {
-                    double row = 0.0;
+                    float row = 0.0;
                     #pragma unroll
                     for (int in = 0; in < 8; in++)
                         row += c8[in] * fh(i+off8[in], j+off8[jn], k);
@@ -326,11 +326,11 @@ __device__ void d_fdderivs_newwb_gw(
         if constexpr (GW >= 4) {
             if (i+3 <= imax && i-3 >= imin && j+3 <= jmax && j-3 >= jmin) {
                 const int off6[] = {-3, -2, -1, 1, 2, 3};
-                const double c6[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
-                double s = 0.0;
+                const float c6[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
+                float s = 0.0;
                 #pragma unroll
                 for (int jn = 0; jn < 6; jn++) {
-                    double row = 0.0;
+                    float row = 0.0;
                     #pragma unroll
                     for (int in = 0; in < 6; in++)
                         row += c6[in] * fh(i+off6[in], j+off6[jn], k);
@@ -378,11 +378,11 @@ __device__ void d_fdderivs_newwb_gw(
         if constexpr (GW >= 5) {
             if (i+4 <= imax && i-4 >= imin && k+4 <= kmax && k-4 >= kmin) {
                 const int off8[] = {-4, -3, -2, -1, 1, 2, 3, 4};
-                const double c8[] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
-                double s = 0.0;
+                const float c8[] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
+                float s = 0.0;
                 #pragma unroll
                 for (int kn = 0; kn < 8; kn++) {
-                    double row = 0.0;
+                    float row = 0.0;
                     #pragma unroll
                     for (int in = 0; in < 8; in++)
                         row += c8[in] * fh(i+off8[in], j, k+off8[kn]);
@@ -395,11 +395,11 @@ __device__ void d_fdderivs_newwb_gw(
         if constexpr (GW >= 4) {
             if (i+3 <= imax && i-3 >= imin && k+3 <= kmax && k-3 >= kmin) {
                 const int off6[] = {-3, -2, -1, 1, 2, 3};
-                const double c6[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
-                double s = 0.0;
+                const float c6[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
+                float s = 0.0;
                 #pragma unroll
                 for (int kn = 0; kn < 6; kn++) {
-                    double row = 0.0;
+                    float row = 0.0;
                     #pragma unroll
                     for (int in = 0; in < 6; in++)
                         row += c6[in] * fh(i+off6[in], j, k+off6[kn]);
@@ -446,11 +446,11 @@ __device__ void d_fdderivs_newwb_gw(
         if constexpr (GW >= 5) {
             if (j+4 <= jmax && j-4 >= jmin && k+4 <= kmax && k-4 >= kmin) {
                 const int off8[] = {-4, -3, -2, -1, 1, 2, 3, 4};
-                const double c8[] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
-                double s = 0.0;
+                const float c8[] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
+                float s = 0.0;
                 #pragma unroll
                 for (int kn = 0; kn < 8; kn++) {
-                    double row = 0.0;
+                    float row = 0.0;
                     #pragma unroll
                     for (int jn = 0; jn < 8; jn++)
                         row += c8[jn] * fh(i, j+off8[jn], k+off8[kn]);
@@ -463,11 +463,11 @@ __device__ void d_fdderivs_newwb_gw(
         if constexpr (GW >= 4) {
             if (j+3 <= jmax && j-3 >= jmin && k+3 <= kmax && k-3 >= kmin) {
                 const int off6[] = {-3, -2, -1, 1, 2, 3};
-                const double c6[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
-                double s = 0.0;
+                const float c6[] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
+                float s = 0.0;
                 #pragma unroll
                 for (int kn = 0; kn < 6; kn++) {
-                    double row = 0.0;
+                    float row = 0.0;
                     #pragma unroll
                     for (int jn = 0; jn < 6; jn++)
                         row += c6[jn] * fh(i, j+off6[jn], k+off6[kn]);
@@ -516,17 +516,17 @@ __device__ void d_fdderivs_newwb_gw(
 // Single-direction first derivatives
 // ============================================================================
 __device__ void d_fdx_newwb_gw(
-    const int ex[3], const int pex[3], const double* f, double* fx,
-    const double* X, double SYM1, int symmetry, int onoff,
+    const int ex[3], const int pex[3], const float* f, float* fx,
+    const float* X, float SYM1, int symmetry, int onoff,
     int i, int j, int k
 ) {
     constexpr int GW = ghost_width, ORD = GW - 1;
-    const double dX = X[1] - X[0];
+    const float dX = X[1] - X[0];
     const int EQ_SYMM = 1;
     int imax = ex[0] - 1, imin = 0;
     if (symmetry > EQ_SYMM && fabs(X[0]) < dX) imin = -ORD;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                                      f, ii, jj, kk, SYM1, SYM1, SYM1);
     };
@@ -559,17 +559,17 @@ __device__ void d_fdx_newwb_gw(
 }
 
 __device__ void d_fdy_newwb_gw(
-    const int ex[3], const int pex[3], const double* f, double* fy,
-    const double* Y, double SYM2, int symmetry, int onoff,
+    const int ex[3], const int pex[3], const float* f, float* fy,
+    const float* Y, float SYM2, int symmetry, int onoff,
     int i, int j, int k
 ) {
     constexpr int GW = ghost_width, ORD = GW - 1;
-    const double dY = Y[1] - Y[0];
+    const float dY = Y[1] - Y[0];
     const int EQ_SYMM = 1;
     int jmax = ex[1] - 1, jmin = 0;
     if (symmetry > EQ_SYMM && fabs(Y[0]) < dY) jmin = -ORD;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                                      f, ii, jj, kk, SYM2, SYM2, SYM2);
     };
@@ -602,17 +602,17 @@ __device__ void d_fdy_newwb_gw(
 }
 
 __device__ void d_fdz_newwb_gw(
-    const int ex[3], const int pex[3], const double* f, double* fz,
-    const double* Z, double SYM3, int symmetry, int onoff,
+    const int ex[3], const int pex[3], const float* f, float* fz,
+    const float* Z, float SYM3, int symmetry, int onoff,
     int i, int j, int k
 ) {
     constexpr int GW = ghost_width, ORD = GW - 1;
-    const double dZ = Z[1] - Z[0];
+    const float dZ = Z[1] - Z[0];
     const int NO_SYMM = 0;
     int kmax = ex[2] - 1, kmin = 0;
     if (symmetry > NO_SYMM && fabs(Z[0]) < dZ) kmin = -ORD;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                                      f, ii, jj, kk, SYM3, SYM3, SYM3);
     };
@@ -648,18 +648,18 @@ __device__ void d_fdz_newwb_gw(
 // Single second derivative (fddxx)
 // ============================================================================
 __device__ void d_fddxx_newwb_gw(
-    const int ex[3], const int pex[3], const double* f, double* fxx,
-    const double* X, double SYM1, int symmetry, int onoff,
+    const int ex[3], const int pex[3], const float* f, float* fxx,
+    const float* X, float SYM1, int symmetry, int onoff,
     int i, int j, int k
 ) {
     constexpr int GW = ghost_width, ORD = GW - 1;
-    const double dX = X[1] - X[0];
-    const double Sdxdx = 1.0/(dX*dX), F4dxdx = 1.0/(12.0*dX*dX);
+    const float dX = X[1] - X[0];
+    const float Sdxdx = 1.0/(dX*dX), F4dxdx = 1.0/(12.0*dX*dX);
     const int EQ_SYMM = 1;
     int imax = ex[0] - 1, imin = 0;
     if (symmetry > EQ_SYMM && fabs(X[0]) < dX) imin = -ORD;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                                      f, ii, jj, kk, SYM1, SYM1, SYM1);
     };
@@ -698,16 +698,16 @@ __device__ void d_fddxx_newwb_gw(
 // ============================================================================
 #if ghost_width == 2
 __device__ void d_fdderivsdavid_newwb(
-    const int ex[3], const int pex[3], const double* f,
-    double* fxx, double* fxy, double* fxz,
-    double* fyy, double* fyz, double* fzz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const int ex[3], const int pex[3], const float* f,
+    float* fxx, float* fxy, float* fxz,
+    float* fyy, float* fyz, float* fzz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry,
     int i, int j, int k
 ) {
     const int ORD = 1;
-    const double dX = X[1] - X[0], dY = Y[1] - Y[0], dZ = Z[1] - Z[0];
+    const float dX = X[1] - X[0], dY = Y[1] - Y[0], dZ = Z[1] - Z[0];
     const int NO_SYMM = 0, EQ_SYMM = 1;
     int imax = ex[0] - 1, jmax = ex[1] - 1, kmax = ex[2] - 1;
     int imin = 0, jmin = 0, kmin = 0;
@@ -721,7 +721,7 @@ __device__ void d_fdderivsdavid_newwb(
     // Fortran fdderivsdavid loops 1..ex-1 (C: 0..ex-2), no one-sided fallback
     if (i >= imax || j >= jmax || k >= kmax) return;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                                      f, ii, jj, kk, SYM1, SYM2, SYM3);
     };
@@ -747,10 +747,10 @@ __device__ void d_fdderivsdavid_newwb(
 // Backward-compatible wrappers
 // ============================================================================
 __device__ __forceinline__ void d_fderivs_newwb_point(
-    const int ex[3], const int pex[3], const double* f,
-    double* fx, double* fy, double* fz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const int ex[3], const int pex[3], const float* f,
+    float* fx, float* fy, float* fz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff,
     int i, int j, int k
 ) {
@@ -758,11 +758,11 @@ __device__ __forceinline__ void d_fderivs_newwb_point(
 }
 
 __device__ __forceinline__ void d_fdderivs_newwb_point(
-    const int ex[3], const int pex[3], const double* f,
-    double* fxx, double* fxy, double* fxz,
-    double* fyy, double* fyz, double* fzz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const int ex[3], const int pex[3], const float* f,
+    float* fxx, float* fxy, float* fxz,
+    float* fyy, float* fyz, float* fzz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff,
     int i, int j, int k
 ) {
@@ -770,32 +770,32 @@ __device__ __forceinline__ void d_fdderivs_newwb_point(
 }
 
 __device__ __forceinline__ void d_fdx_newwb_point(
-    const int ex[3], const int pex[3], const double* f, double* fx,
-    const double* X, double SYM1, int symmetry, int onoff,
+    const int ex[3], const int pex[3], const float* f, float* fx,
+    const float* X, float SYM1, int symmetry, int onoff,
     int i, int j, int k
 ) {
     d_fdx_newwb_gw(ex, pex, f, fx, X, SYM1, symmetry, onoff, i, j, k);
 }
 
 __device__ __forceinline__ void d_fdy_newwb_point(
-    const int ex[3], const int pex[3], const double* f, double* fy,
-    const double* Y, double SYM2, int symmetry, int onoff,
+    const int ex[3], const int pex[3], const float* f, float* fy,
+    const float* Y, float SYM2, int symmetry, int onoff,
     int i, int j, int k
 ) {
     d_fdy_newwb_gw(ex, pex, f, fy, Y, SYM2, symmetry, onoff, i, j, k);
 }
 
 __device__ __forceinline__ void d_fdz_newwb_point(
-    const int ex[3], const int pex[3], const double* f, double* fz,
-    const double* Z, double SYM3, int symmetry, int onoff,
+    const int ex[3], const int pex[3], const float* f, float* fz,
+    const float* Z, float SYM3, int symmetry, int onoff,
     int i, int j, int k
 ) {
     d_fdz_newwb_gw(ex, pex, f, fz, Z, SYM3, symmetry, onoff, i, j, k);
 }
 
 __device__ __forceinline__ void d_fddxx_newwb_point(
-    const int ex[3], const int pex[3], const double* f, double* fxx,
-    const double* X, double SYM1, int symmetry, int onoff,
+    const int ex[3], const int pex[3], const float* f, float* fxx,
+    const float* X, float SYM1, int symmetry, int onoff,
     int i, int j, int k
 ) {
     d_fddxx_newwb_gw(ex, pex, f, fxx, X, SYM1, symmetry, onoff, i, j, k);

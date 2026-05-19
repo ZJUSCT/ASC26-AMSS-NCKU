@@ -11,34 +11,34 @@
 // ---------------------------------------------------------
 template<int TETRAD>
 __device__ __forceinline__ void d_setup_em_tetrad(
-    double X, double Y, double Z,
-    double dxx, double gxy, double gxz, double dyy, double gyz, double dzz,
-    double chi,
-    double& vx, double& vy, double& vz,
-    double& ux, double& uy, double& uz,
-    double& wx, double& wy, double& wz,
-    double& gupxx, double& gupxy, double& gupxz,
-    double& gupyy, double& gupyz, double& gupzz
+    float X, float Y, float Z,
+    float dxx, float gxy, float gxz, float dyy, float gyz, float dzz,
+    float chi,
+    float& vx, float& vy, float& vz,
+    float& ux, float& uy, float& uz,
+    float& wx, float& wy, float& wz,
+    float& gupxx, float& gupxy, float& gupxz,
+    float& gupyy, float& gupyz, float& gupzz
 )
 {
-    const double ZEO = 0.0;
-    const double ONE = 1.0;
-    const double TWO = 2.0;
-    const double TINYRR = 1e-14;
+    const float ZEO = 0.0;
+    const float ONE = 1.0;
+    const float TWO = 2.0;
+    const float TINYRR = 1e-14;
 
     // Physical metric
-    double l_gxx = dxx + ONE;
-    double l_gyy = dyy + ONE;
-    double l_gzz = dzz + ONE;
-    double l_gxy = gxy;
-    double l_gxz = gxz;
-    double l_gyz = gyz;
+    float l_gxx = dxx + ONE;
+    float l_gyy = dyy + ONE;
+    float l_gzz = dzz + ONE;
+    float l_gxy = gxy;
+    float l_gxz = gxz;
+    float l_gyz = gyz;
 
-    double chipn1 = chi + ONE;
-    double f = ONE / chipn1;
+    float chipn1 = chi + ONE;
+    float f = ONE / chipn1;
 
     // Metric inversion
-    double detG = l_gxx * l_gyy * l_gzz + l_gxy * l_gyz * l_gxz + l_gxz * l_gxy * l_gyz -
+    float detG = l_gxx * l_gyy * l_gzz + l_gxy * l_gyz * l_gxz + l_gxz * l_gxy * l_gyz -
                   l_gxz * l_gyy * l_gxz - l_gxy * l_gxy * l_gzz - l_gxx * l_gyz * l_gyz;
 
     gupxx =  (l_gyy * l_gzz - l_gyz * l_gyz) / detG;
@@ -67,12 +67,12 @@ __device__ __forceinline__ void d_setup_em_tetrad(
     // Gram-Schmidt orthonormalization (order depends on tetradtype)
     if constexpr (TETRAD == 2) {
         // Raise v with inverse metric, then same GS as TETRAD=0
-        double fxt = vx, fyt = vy, fzt = vz;
+        float fxt = vx, fyt = vy, fzt = vz;
         vx = gupxx * fxt + gupxy * fyt + gupxz * fzt;
         vy = gupxy * fxt + gupyy * fyt + gupyz * fzt;
         vz = gupxz * fxt + gupyz * fyt + gupzz * fzt;
 
-        double temp;
+        float temp;
         temp = l_gxx*vx*vx + l_gyy*vy*vy + l_gzz*vz*vz + (l_gxy*vx*vy + l_gxz*vx*vz + l_gyz*vy*vz)*TWO;
         temp = sqrt(temp*f);
         vx /= temp; vy /= temp; vz /= temp;
@@ -106,7 +106,7 @@ __device__ __forceinline__ void d_setup_em_tetrad(
     } else if constexpr (TETRAD == 0) {
         // Normalize v, project out v from u, normalize u,
         // project out v/u from w, normalize w
-        double temp;
+        float temp;
         temp = l_gxx*vx*vx + l_gyy*vy*vy + l_gzz*vz*vz + (l_gxy*vx*vy + l_gxz*vx*vz + l_gyz*vy*vz)*TWO;
         temp = sqrt(temp*f);
         vx /= temp; vy /= temp; vz /= temp;
@@ -140,7 +140,7 @@ __device__ __forceinline__ void d_setup_em_tetrad(
     } else if constexpr (TETRAD == 1) {
         // Normalize w, project out w from u, normalize u,
         // project out w/u from v, normalize v
-        double temp;
+        float temp;
 
         temp = l_gxx*wx*wx + l_gyy*wy*wy + l_gzz*wz*wz + (l_gxy*wx*wy + l_gxz*wx*wz + l_gyz*wy*wz)*TWO;
         temp = sqrt(temp*f);
@@ -179,18 +179,18 @@ __device__ __forceinline__ void d_setup_em_tetrad(
 // ---------------------------------------------------------
 template<int TETRAD>
 __device__ __forceinline__ void d_getnpem2_point(
-    double X, double Y, double Z,
-    double chi,
-    double dxx, double gxy, double gxz, double dyy, double gyz, double dzz,
-    double Ex, double Ey, double Ez,
-    double Bx, double By, double Bz,
-    double& Rphi2, double& Iphi2
+    float X, float Y, float Z,
+    float chi,
+    float dxx, float gxy, float gxz, float dyy, float gyz, float dzz,
+    float Ex, float Ey, float Ez,
+    float Bx, float By, float Bz,
+    float& Rphi2, float& Iphi2
 )
 {
-    const double ONE = 1.0;
+    const float ONE = 1.0;
 
-    double vx, vy, vz, ux, uy, uz, wx, wy, wz;
-    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    float vx, vy, vz, ux, uy, uz, wx, wy, wz;
+    float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
 
     d_setup_em_tetrad<TETRAD>(
         X, Y, Z,
@@ -200,34 +200,34 @@ __device__ __forceinline__ void d_getnpem2_point(
         gupxx, gupxy, gupxz, gupyy, gupyz, gupzz
     );
 
-    double chipn1 = chi + ONE;
+    float chipn1 = chi + ONE;
 
     // Physical metric (for lowering E)
-    double l_gxx = dxx + ONE;
-    double l_gyy = dyy + ONE;
-    double l_gzz = dzz + ONE;
-    double l_gxy = gxy;
-    double l_gxz = gxz;
-    double l_gyz = gyz;
+    float l_gxx = dxx + ONE;
+    float l_gyy = dyy + ONE;
+    float l_gzz = dzz + ONE;
+    float l_gxy = gxy;
+    float l_gxz = gxz;
+    float l_gyz = gyz;
 
     // Lower E with physical metric, scale by chipn1
-    double HEx = (l_gxx*Ex + l_gxy*Ey + l_gxz*Ez) * chipn1;
-    double HEy = (l_gxy*Ex + l_gyy*Ey + l_gyz*Ez) * chipn1;
-    double HEz = (l_gxz*Ex + l_gyz*Ey + l_gzz*Ez) * chipn1;
+    float HEx = (l_gxx*Ex + l_gxy*Ey + l_gxz*Ez) * chipn1;
+    float HEy = (l_gxy*Ex + l_gyy*Ey + l_gyz*Ez) * chipn1;
+    float HEz = (l_gxz*Ex + l_gyz*Ey + l_gzz*Ez) * chipn1;
 
     // f = chipn1^(-3/2) for EM field scaling
-    double t = sqrt(ONE / chipn1);
-    double f_em = t * t * t;
+    float t = sqrt(ONE / chipn1);
+    float f_em = t * t * t;
 
     // HB = f * (v x B)
-    double HBx = (vy*Bz - vz*By) * f_em;
-    double HBy = (vz*Bx - vx*Bz) * f_em;
-    double HBz = (vx*By - vy*Bx) * f_em;
+    float HBx = (vy*Bz - vz*By) * f_em;
+    float HBy = (vz*Bx - vx*Bz) * f_em;
+    float HBz = (vx*By - vy*Bx) * f_em;
 
     // Difference: HE - HB
-    double dx = HEx - HBx;
-    double dy = HEy - HBy;
-    double dz = HEz - HBz;
+    float dx = HEx - HBx;
+    float dy = HEy - HBy;
+    float dz = HEz - HBz;
 
     if constexpr (TETRAD == 1) {
         // Sperhake convention: m = (w + i*u)/sqrt(2)
@@ -252,18 +252,18 @@ __device__ __forceinline__ void d_getnpem2_point(
 // ---------------------------------------------------------
 template<int TETRAD>
 __device__ __forceinline__ void d_getnpem1_point(
-    double X, double Y, double Z,
-    double chi,
-    double dxx, double gxy, double gxz, double dyy, double gyz, double dzz,
-    double Ex, double Ey, double Ez,
-    double Bx, double By, double Bz,
-    double& Rphi1, double& Iphi1
+    float X, float Y, float Z,
+    float chi,
+    float dxx, float gxy, float gxz, float dyy, float gyz, float dzz,
+    float Ex, float Ey, float Ez,
+    float Bx, float By, float Bz,
+    float& Rphi1, float& Iphi1
 )
 {
-    const double ONE = 1.0;
+    const float ONE = 1.0;
 
-    double vx, vy, vz, ux, uy, uz, wx, wy, wz;
-    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    float vx, vy, vz, ux, uy, uz, wx, wy, wz;
+    float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
 
     d_setup_em_tetrad<TETRAD>(
         X, Y, Z,
@@ -273,32 +273,32 @@ __device__ __forceinline__ void d_getnpem1_point(
         gupxx, gupxy, gupxz, gupyy, gupyz, gupzz
     );
 
-    double chipn1 = chi + ONE;
+    float chipn1 = chi + ONE;
 
     // Physical metric (for lowering E)
-    double l_gxx = dxx + ONE;
-    double l_gyy = dyy + ONE;
-    double l_gzz = dzz + ONE;
-    double l_gxy = gxy;
-    double l_gxz = gxz;
-    double l_gyz = gyz;
+    float l_gxx = dxx + ONE;
+    float l_gyy = dyy + ONE;
+    float l_gzz = dzz + ONE;
+    float l_gxy = gxy;
+    float l_gxz = gxz;
+    float l_gyz = gyz;
 
     // Lower E with physical metric, scale by chipn1
-    double HEx = (l_gxx*Ex + l_gxy*Ey + l_gxz*Ez) * chipn1;
-    double HEy = (l_gxy*Ex + l_gyy*Ey + l_gyz*Ez) * chipn1;
-    double HEz = (l_gxz*Ex + l_gyz*Ey + l_gzz*Ez) * chipn1;
+    float HEx = (l_gxx*Ex + l_gxy*Ey + l_gxz*Ez) * chipn1;
+    float HEy = (l_gxy*Ex + l_gyy*Ey + l_gyz*Ez) * chipn1;
+    float HEz = (l_gxz*Ex + l_gyz*Ey + l_gzz*Ez) * chipn1;
 
     // Real part: HE dot v
     Rphi1 = HEx*vx + HEy*vy + HEz*vz;
 
     // f = chipn1^(-3/2) for EM field scaling
-    double t = sqrt(ONE / chipn1);
-    double f_em = t * t * t;
+    float t = sqrt(ONE / chipn1);
+    float f_em = t * t * t;
 
     // HB = f * (u x w)
-    double HBx = (uy*wz - uz*wy) * f_em;
-    double HBy = (uz*wx - ux*wz) * f_em;
-    double HBz = (ux*wy - uy*wx) * f_em;
+    float HBx = (uy*wz - uz*wy) * f_em;
+    float HBy = (uz*wx - ux*wz) * f_em;
+    float HBz = (ux*wy - uy*wx) * f_em;
 
     // Imaginary part: HB dot B
     Iphi1 = HBx*Bx + HBy*By + HBz*Bz;
@@ -314,13 +314,13 @@ template<int TETRAD>
 __global__ void getnpem2_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* X, const double* Y, const double* Z,
-    const double* chi,
-    const double* dxx, const double* gxy, const double* gxz,
-    const double* dyy, const double* gyz, const double* dzz,
-    const double* Ex, const double* Ey, const double* Ez,
-    const double* Bx, const double* By, const double* Bz,
-    double* Rphi2, double* Iphi2,
+    const float* X, const float* Y, const float* Z,
+    const float* chi,
+    const float* dxx, const float* gxy, const float* gxz,
+    const float* dyy, const float* gyz, const float* dzz,
+    const float* Ex, const float* Ey, const float* Ez,
+    const float* Bx, const float* By, const float* Bz,
+    float* Rphi2, float* Iphi2,
     int symmetry
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -331,11 +331,11 @@ __global__ void getnpem2_kernel(
 
     size_t idx = i + j * pex0 + k * (size_t)pex0 * pex1;
 
-    double l_X = X[idx];
-    double l_Y = Y[idx];
-    double l_Z = Z[idx];
+    float l_X = X[idx];
+    float l_Y = Y[idx];
+    float l_Z = Z[idx];
 
-    double l_Rphi2, l_Iphi2;
+    float l_Rphi2, l_Iphi2;
 
     d_getnpem2_point<TETRAD>(
         l_X, l_Y, l_Z,
@@ -358,13 +358,13 @@ template<int TETRAD>
 __global__ void getnpem1_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* X, const double* Y, const double* Z,
-    const double* chi,
-    const double* dxx, const double* gxy, const double* gxz,
-    const double* dyy, const double* gyz, const double* dzz,
-    const double* Ex, const double* Ey, const double* Ez,
-    const double* Bx, const double* By, const double* Bz,
-    double* Rphi1, double* Iphi1,
+    const float* X, const float* Y, const float* Z,
+    const float* chi,
+    const float* dxx, const float* gxy, const float* gxz,
+    const float* dyy, const float* gyz, const float* dzz,
+    const float* Ex, const float* Ey, const float* Ez,
+    const float* Bx, const float* By, const float* Bz,
+    float* Rphi1, float* Iphi1,
     int symmetry
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -375,11 +375,11 @@ __global__ void getnpem1_kernel(
 
     size_t idx = i + j * pex0 + k * (size_t)pex0 * pex1;
 
-    double l_X = X[idx];
-    double l_Y = Y[idx];
-    double l_Z = Z[idx];
+    float l_X = X[idx];
+    float l_Y = Y[idx];
+    float l_Z = Z[idx];
 
-    double l_Rphi1, l_Iphi1;
+    float l_Rphi1, l_Iphi1;
 
     d_getnpem1_point<TETRAD>(
         l_X, l_Y, l_Z,
@@ -402,13 +402,13 @@ __global__ void getnpem1_kernel(
 void gpu_getnpem2_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Ex, const double* d_Ey, const double* d_Ez,
-    const double* d_Bx, const double* d_By, const double* d_Bz,
-    double* d_Rphi2, double* d_Iphi2,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Ex, const float* d_Ey, const float* d_Ez,
+    const float* d_Bx, const float* d_By, const float* d_Bz,
+    float* d_Rphi2, float* d_Iphi2,
     int symmetry
 ) {
     dim3 blockDim(8, 8, 4);
@@ -461,13 +461,13 @@ void gpu_getnpem2_launch(
 void gpu_getnpem1_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Ex, const double* d_Ey, const double* d_Ez,
-    const double* d_Bx, const double* d_By, const double* d_Bz,
-    double* d_Rphi1, double* d_Iphi1,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Ex, const float* d_Ey, const float* d_Ez,
+    const float* d_Bx, const float* d_By, const float* d_Bz,
+    float* d_Rphi1, float* d_Iphi1,
     int symmetry
 ) {
     dim3 blockDim(8, 8, 4);

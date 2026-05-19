@@ -30,19 +30,19 @@ subroutine lopsided(ex,X,Y,Z,f,f_rhs,Sfx,Sfy,Sfz,Symmetry,SoA)
 !~~~~~~> Input parameters:
 
   integer, intent(in)  :: ex(1:3),Symmetry
-  real*8,  intent(in)  :: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8,dimension(ex(1),ex(2),ex(3)),intent(in)   :: f,Sfx,Sfy,Sfz
+  real,  intent(in)  :: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real,dimension(ex(1),ex(2),ex(3)),intent(in)   :: f,Sfx,Sfy,Sfz
 
-  real*8,dimension(ex(1),ex(2),ex(3)),intent(inout):: f_rhs
-  real*8,dimension(3),intent(in) ::SoA
+  real,dimension(ex(1),ex(2),ex(3)),intent(inout):: f_rhs
+  real,dimension(3),intent(in) ::SoA
 
 !~~~~~~> local variables:
 ! note index -1,0, so we have 2 extra points
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: dX,dY,dZ
-  real*8 :: d2dx,d2dy,d2dz
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0,TWO=2.d0,THR=3.d0,FOUR=4.d0
+  real :: dX,dY,dZ
+  real :: d2dx,d2dy,d2dz
+  real,  parameter :: ZEO=0.e0,ONE=1.e0,TWO=2.e0,THR=3.e0,FOUR=4.e0
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
 
   dX = X(2)-X(1)
@@ -60,9 +60,9 @@ subroutine lopsided(ex,X,Y,Z,f,f_rhs,Sfx,Sfy,Sfz,Symmetry,SoA)
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   call symmetry_bd(2,ex,f,fh,SoA)
 
@@ -189,21 +189,21 @@ subroutine lopsided(ex,X,Y,Z,f,f_rhs,Sfx,Sfy,Sfz,Symmetry,SoA)
 !~~~~~~> Input parameters:
 
   integer, intent(in)  :: ex(1:3),Symmetry
-  real*8,  intent(in)  :: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8,dimension(ex(1),ex(2),ex(3)),intent(in)   :: f,Sfx,Sfy,Sfz
+  real,  intent(in)  :: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real,dimension(ex(1),ex(2),ex(3)),intent(in)   :: f,Sfx,Sfy,Sfz
 
-  real*8,dimension(ex(1),ex(2),ex(3)),intent(inout):: f_rhs
-  real*8,dimension(3),intent(in) ::SoA
+  real,dimension(ex(1),ex(2),ex(3)),intent(inout):: f_rhs
+  real,dimension(3),intent(in) ::SoA
 
 !~~~~~~> local variables:
 ! note index -2,-1,0, so we have 3 extra points
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: dX,dY,dZ
-  real*8 :: d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F3=3.d0
-  real*8,  parameter :: TWO=2.d0,F6=6.0d0,F18=1.8d1
-  real*8,  parameter :: F12=1.2d1, F10=1.d1,EIT=8.d0
+  real :: dX,dY,dZ
+  real :: d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F3=3.e0
+  real,  parameter :: TWO=2.e0,F6=6.0e0,F18=1.8d1
+  real,  parameter :: F12=1.2d1, F10=1.d1,EIT=8.e0
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
 
   dX = X(2)-X(1)
@@ -225,9 +225,9 @@ subroutine lopsided(ex,X,Y,Z,f,f_rhs,Sfx,Sfy,Sfz,Symmetry,SoA)
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   call symmetry_bd(3,ex,f,fh,SoA)
 
@@ -509,22 +509,22 @@ subroutine lopsided(ex,X,Y,Z,f,f_rhs,Sfx,Sfy,Sfz,Symmetry,SoA)
 !~~~~~~> Input parameters:
 
   integer, intent(in)  :: ex(1:3),Symmetry
-  real*8,  intent(in)  :: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8,dimension(ex(1),ex(2),ex(3)),intent(in)   :: f,Sfx,Sfy,Sfz
+  real,  intent(in)  :: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real,dimension(ex(1),ex(2),ex(3)),intent(in)   :: f,Sfx,Sfy,Sfz
 
-  real*8,dimension(ex(1),ex(2),ex(3)),intent(inout):: f_rhs
-  real*8,dimension(3),intent(in) ::SoA
+  real,dimension(ex(1),ex(2),ex(3)),intent(inout):: f_rhs
+  real,dimension(3),intent(in) ::SoA
 
 !~~~~~~> local variables:
 
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: dX,dY,dZ
-  real*8 :: d60dx,d60dy,d60dz,d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,F24=2.4d1,F35=3.5d1,F80=8.d1,F30=3.d1,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
-  real*8,  parameter ::  F10=1.d1,F77=7.7d1,F150=1.5d2,F100=1.d2,F50=5.d1,F15=1.5d1
+  real :: dX,dY,dZ
+  real :: d60dx,d60dy,d60dz,d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,F24=2.4d1,F35=3.5d1,F80=8.d1,F30=3.d1,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
+  real,  parameter ::  F10=1.d1,F77=7.7d1,F150=1.5d2,F100=1.d2,F50=5.d1,F15=1.5d1
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
 
   dX = X(2)-X(1)
@@ -550,9 +550,9 @@ subroutine lopsided(ex,X,Y,Z,f,f_rhs,Sfx,Sfy,Sfz,Symmetry,SoA)
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   call symmetry_bd(4,ex,f,fh,SoA)
 
@@ -720,23 +720,23 @@ subroutine lopsided(ex,X,Y,Z,f,f_rhs,Sfx,Sfy,Sfz,Symmetry,SoA)
 !~~~~~~> Input parameters:
 
   integer, intent(in)  :: ex(1:3),Symmetry
-  real*8,  intent(in)  :: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
-  real*8,dimension(ex(1),ex(2),ex(3)),intent(in)   :: f,Sfx,Sfy,Sfz
+  real,  intent(in)  :: X(1:ex(1)),Y(1:ex(2)),Z(1:ex(3))
+  real,dimension(ex(1),ex(2),ex(3)),intent(in)   :: f,Sfx,Sfy,Sfz
 
-  real*8,dimension(ex(1),ex(2),ex(3)),intent(inout):: f_rhs
-  real*8,dimension(3),intent(in) ::SoA
+  real,dimension(ex(1),ex(2),ex(3)),intent(inout):: f_rhs
+  real,dimension(3),intent(in) ::SoA
 
 !~~~~~~> local variables:
 
-  real*8,dimension(-4:ex(1),-4:ex(2),-4:ex(3))   :: fh
+  real,dimension(-4:ex(1),-4:ex(2),-4:ex(3))   :: fh
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: dX,dY,dZ
-  real*8 :: d840dx,d840dy,d840dz,d60dx,d60dy,d60dz,d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,F30=3.d1,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1,F140=1.4d2,THR=3.d0
-  real*8,  parameter :: F840=8.4d2,F5=5.d0,F420=4.2d2,F378=3.78d2,F1050=1.05d3
-  real*8,  parameter :: F32=3.2d1,F168=1.68d2,F672=6.72d2
+  real :: dX,dY,dZ
+  real :: d840dx,d840dy,d840dz,d60dx,d60dy,d60dz,d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,F30=3.d1,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1,F140=1.4d2,THR=3.e0
+  real,  parameter :: F840=8.4d2,F5=5.e0,F420=4.2d2,F378=3.78d2,F1050=1.05d3
+  real,  parameter :: F32=3.2d1,F168=1.68d2,F672=6.72d2
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
 
   dX = X(2)-X(1)
@@ -766,9 +766,9 @@ subroutine lopsided(ex,X,Y,Z,f,f_rhs,Sfx,Sfy,Sfz,Symmetry,SoA)
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -4
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -4
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -4
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -4
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -4
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -4
 
   call symmetry_bd(5,ex,f,fh,SoA)
 

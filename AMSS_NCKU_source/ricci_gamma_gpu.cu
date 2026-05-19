@@ -12,24 +12,24 @@
 // ============================================================================
 __device__ __forceinline__ void d_ricci_gamma_point(
     const int ex[3], const int pex[3],
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ chi,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz,
-    double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz,
-    double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz,
-    double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz,
-    double* Ryy, double* Ryz, double* Rzz,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ chi,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    const float* __restrict__ Gamx, const float* __restrict__ Gamy, const float* __restrict__ Gamz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz,
+    float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz,
+    float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz,
+    float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz,
+    float* Ryy, float* Ryz, float* Rzz,
     int symmetry,
     int i, int j, int k
 ) {
-    const double ONE = 1.0, TWO = 2.0, HALF = 0.5, F3o2 = 1.5;
-    const double SYM = 1.0, ANTI = -1.0;
+    const float ONE = 1.0, TWO = 2.0, HALF = 0.5, F3o2 = 1.5;
+    const float SYM = 1.0, ANTI = -1.0;
 
     // ========================================================================
     // Phase 1: Build metric and compute 1st derivatives
@@ -37,145 +37,145 @@ __device__ __forceinline__ void d_ricci_gamma_point(
 
     // g_ij = d_ij + delta_ij  (at this point)
     int idx = (k * pex[1] + j) * pex[0] + i;
-    double gxx_v = dxx[idx] + ONE;
-    double gyy_v = dyy[idx] + ONE;
-    double gzz_v = dzz[idx] + ONE;
-    double gxy_v = gxy[idx];
-    double gxz_v = gxz[idx];
-    double gyz_v = gyz[idx];
-    double chi_v = chi[idx];
-    double chin1 = fmax(chi_v + ONE, 1e-10);
+    float gxx_v = dxx[idx] + ONE;
+    float gyy_v = dyy[idx] + ONE;
+    float gzz_v = dzz[idx] + ONE;
+    float gxy_v = gxy[idx];
+    float gxz_v = gxz[idx];
+    float gyz_v = gyz[idx];
+    float chi_v = chi[idx];
+    float chin1 = fmaxf(chi_v + ONE, 1e-10);
 
     // 1st derivatives of chi
-    double chix, chiy, chiz;
+    float chix, chiy, chiz;
     d_fderivs_point(ex, pex, chi, &chix, &chiy, &chiz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
 
     // 1st derivatives of metric
-    double gxxx, gxxy, gxxz;
+    float gxxx, gxxy, gxxz;
     d_fderivs_point(ex, pex, dxx, &gxxx, &gxxy, &gxxz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
 
-    double gxyx, gxyy, gxyz_d;
+    float gxyx, gxyy, gxyz_d;
     d_fderivs_point(ex, pex, gxy, &gxyx, &gxyy, &gxyz_d, X, Y, Z, ANTI, ANTI, SYM, symmetry, 0, i, j, k);
 
-    double gxzx, gxzy, gxzz_d;
+    float gxzx, gxzy, gxzz_d;
     d_fderivs_point(ex, pex, gxz, &gxzx, &gxzy, &gxzz_d, X, Y, Z, ANTI, SYM, ANTI, symmetry, 0, i, j, k);
 
-    double gyyx, gyyy, gyyz;
+    float gyyx, gyyy, gyyz;
     d_fderivs_point(ex, pex, dyy, &gyyx, &gyyy, &gyyz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
 
-    double gyzx, gyzy, gyzz_d;
+    float gyzx, gyzy, gyzz_d;
     d_fderivs_point(ex, pex, gyz, &gyzx, &gyzy, &gyzz_d, X, Y, Z, SYM, ANTI, ANTI, symmetry, 0, i, j, k);
 
-    double gzzx, gzzy, gzzz_d;
+    float gzzx, gzzy, gzzz_d;
     d_fderivs_point(ex, pex, dzz, &gzzx, &gzzy, &gzzz_d, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
 
     // Inverse metric
-    double detg = gxx_v * gyy_v * gzz_v + gxy_v * gyz_v * gxz_v + gxz_v * gxy_v * gyz_v
+    float detg = gxx_v * gyy_v * gzz_v + gxy_v * gyz_v * gxz_v + gxz_v * gxy_v * gyz_v
                 - gxz_v * gyy_v * gxz_v - gxy_v * gxy_v * gzz_v - gxx_v * gyz_v * gyz_v;
-    double gupxx = (gyy_v * gzz_v - gyz_v * gyz_v) / detg;
-    double gupxy = -(gxy_v * gzz_v - gyz_v * gxz_v) / detg;
-    double gupxz = (gxy_v * gyz_v - gyy_v * gxz_v) / detg;
-    double gupyy = (gxx_v * gzz_v - gxz_v * gxz_v) / detg;
-    double gupyz = -(gxx_v * gyz_v - gxy_v * gxz_v) / detg;
-    double gupzz = (gxx_v * gyy_v - gxy_v * gxy_v) / detg;
+    float gupxx = (gyy_v * gzz_v - gyz_v * gyz_v) / detg;
+    float gupxy = -(gxy_v * gzz_v - gyz_v * gxz_v) / detg;
+    float gupxz = (gxy_v * gyz_v - gyy_v * gxz_v) / detg;
+    float gupyy = (gxx_v * gzz_v - gxz_v * gxz_v) / detg;
+    float gupyz = -(gxx_v * gyz_v - gxy_v * gxz_v) / detg;
+    float gupzz = (gxx_v * gyy_v - gxy_v * gxy_v) / detg;
 
     // ========================================================================
     // Phase 2: Second kind Christoffel symbols (18 components)
     // ========================================================================
 
-    double l_Gamxxx = HALF*( gupxx*gxxx + gupxy*(TWO*gxyx - gxxy ) + gupxz*(TWO*gxzx - gxxz ));
-    double l_Gamyxx = HALF*( gupxy*gxxx + gupyy*(TWO*gxyx - gxxy ) + gupyz*(TWO*gxzx - gxxz ));
-    double l_Gamzxx = HALF*( gupxz*gxxx + gupyz*(TWO*gxyx - gxxy ) + gupzz*(TWO*gxzx - gxxz ));
+    float l_Gamxxx = HALF*( gupxx*gxxx + gupxy*(TWO*gxyx - gxxy ) + gupxz*(TWO*gxzx - gxxz ));
+    float l_Gamyxx = HALF*( gupxy*gxxx + gupyy*(TWO*gxyx - gxxy ) + gupyz*(TWO*gxzx - gxxz ));
+    float l_Gamzxx = HALF*( gupxz*gxxx + gupyz*(TWO*gxyx - gxxy ) + gupzz*(TWO*gxzx - gxxz ));
 
-    double l_Gamxyy = HALF*( gupxx*(TWO*gxyy - gyyx ) + gupxy*gyyy + gupxz*(TWO*gyzy - gyyz ));
-    double l_Gamyyy = HALF*( gupxy*(TWO*gxyy - gyyx ) + gupyy*gyyy + gupyz*(TWO*gyzy - gyyz ));
-    double l_Gamzyy = HALF*( gupxz*(TWO*gxyy - gyyx ) + gupyz*gyyy + gupzz*(TWO*gyzy - gyyz ));
+    float l_Gamxyy = HALF*( gupxx*(TWO*gxyy - gyyx ) + gupxy*gyyy + gupxz*(TWO*gyzy - gyyz ));
+    float l_Gamyyy = HALF*( gupxy*(TWO*gxyy - gyyx ) + gupyy*gyyy + gupyz*(TWO*gyzy - gyyz ));
+    float l_Gamzyy = HALF*( gupxz*(TWO*gxyy - gyyx ) + gupyz*gyyy + gupzz*(TWO*gyzy - gyyz ));
 
-    double l_Gamxzz = HALF*( gupxx*(TWO*gxzz_d - gzzx ) + gupxy*(TWO*gyzz_d - gzzy ) + gupxz*gzzz_d);
-    double l_Gamyzz = HALF*( gupxy*(TWO*gxzz_d - gzzx ) + gupyy*(TWO*gyzz_d - gzzy ) + gupyz*gzzz_d);
-    double l_Gamzzz = HALF*( gupxz*(TWO*gxzz_d - gzzx ) + gupyz*(TWO*gyzz_d - gzzy ) + gupzz*gzzz_d);
+    float l_Gamxzz = HALF*( gupxx*(TWO*gxzz_d - gzzx ) + gupxy*(TWO*gyzz_d - gzzy ) + gupxz*gzzz_d);
+    float l_Gamyzz = HALF*( gupxy*(TWO*gxzz_d - gzzx ) + gupyy*(TWO*gyzz_d - gzzy ) + gupyz*gzzz_d);
+    float l_Gamzzz = HALF*( gupxz*(TWO*gxzz_d - gzzx ) + gupyz*(TWO*gyzz_d - gzzy ) + gupzz*gzzz_d);
 
-    double l_Gamxxy = HALF*( gupxx*gxxy + gupxy*gyyx + gupxz*( gxzy + gyzx - gxyz_d ) );
-    double l_Gamyxy = HALF*( gupxy*gxxy + gupyy*gyyx + gupyz*( gxzy + gyzx - gxyz_d ) );
-    double l_Gamzxy = HALF*( gupxz*gxxy + gupyz*gyyx + gupzz*( gxzy + gyzx - gxyz_d ) );
+    float l_Gamxxy = HALF*( gupxx*gxxy + gupxy*gyyx + gupxz*( gxzy + gyzx - gxyz_d ) );
+    float l_Gamyxy = HALF*( gupxy*gxxy + gupyy*gyyx + gupyz*( gxzy + gyzx - gxyz_d ) );
+    float l_Gamzxy = HALF*( gupxz*gxxy + gupyz*gyyx + gupzz*( gxzy + gyzx - gxyz_d ) );
 
-    double l_Gamxxz = HALF*( gupxx*gxxz + gupxy*( gxyz_d + gyzx - gxzy ) + gupxz*gzzx );
-    double l_Gamyxz = HALF*( gupxy*gxxz + gupyy*( gxyz_d + gyzx - gxzy ) + gupyz*gzzx );
-    double l_Gamzxz = HALF*( gupxz*gxxz + gupyz*( gxyz_d + gyzx - gxzy ) + gupzz*gzzx );
+    float l_Gamxxz = HALF*( gupxx*gxxz + gupxy*( gxyz_d + gyzx - gxzy ) + gupxz*gzzx );
+    float l_Gamyxz = HALF*( gupxy*gxxz + gupyy*( gxyz_d + gyzx - gxzy ) + gupyz*gzzx );
+    float l_Gamzxz = HALF*( gupxz*gxxz + gupyz*( gxyz_d + gyzx - gxzy ) + gupzz*gzzx );
 
-    double l_Gamxyz = HALF*( gupxx*( gxyz_d + gxzy - gyzx ) + gupxy*gyyz + gupxz*gzzy );
-    double l_Gamyyz = HALF*( gupxy*( gxyz_d + gxzy - gyzx ) + gupyy*gyyz + gupyz*gzzy );
-    double l_Gamzyz = HALF*( gupxz*( gxyz_d + gxzy - gyzx ) + gupyz*gyyz + gupzz*gzzy );
+    float l_Gamxyz = HALF*( gupxx*( gxyz_d + gxzy - gyzx ) + gupxy*gyyz + gupxz*gzzy );
+    float l_Gamyyz = HALF*( gupxy*( gxyz_d + gxzy - gyzx ) + gupyy*gyyz + gupyz*gzzy );
+    float l_Gamzyz = HALF*( gupxz*( gxyz_d + gxzy - gyzx ) + gupyz*gyyz + gupzz*gzzy );
 
     // ========================================================================
     // Phase 3: Contracted Christoffel + derivatives of Gam
     // ========================================================================
 
-    double Gamxa =       gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz +
+    float Gamxa =       gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz +
                   TWO*( gupxy * l_Gamxxy + gupxz * l_Gamxxz + gupyz * l_Gamxyz );
-    double Gamya =       gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz +
+    float Gamya =       gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz +
                   TWO*( gupxy * l_Gamyxy + gupxz * l_Gamyxz + gupyz * l_Gamyyz );
-    double Gamza =       gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz +
+    float Gamza =       gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz +
                   TWO*( gupxy * l_Gamzxy + gupxz * l_Gamzxz + gupyz * l_Gamzyz );
 
-    double Gamxx, Gamxy, Gamxz;
+    float Gamxx, Gamxy, Gamxz;
     d_fderivs_point(ex, pex, Gamx, &Gamxx, &Gamxy, &Gamxz, X, Y, Z, ANTI, SYM, SYM, symmetry, 0, i, j, k);
-    double Gamyx, Gamyy, Gamyz;
+    float Gamyx, Gamyy, Gamyz;
     d_fderivs_point(ex, pex, Gamy, &Gamyx, &Gamyy, &Gamyz, X, Y, Z, SYM, ANTI, SYM, symmetry, 0, i, j, k);
-    double Gamzx, Gamzy, Gamzz;
+    float Gamzx, Gamzy, Gamzz;
     d_fderivs_point(ex, pex, Gamz, &Gamzx, &Gamzy, &Gamzz, X, Y, Z, SYM, SYM, ANTI, symmetry, 0, i, j, k);
 
     // First kind connections g_ij,k
-    double gxxx_c = gxx_v * l_Gamxxx + gxy_v * l_Gamyxx + gxz_v * l_Gamzxx;
-    double gxyx_c = gxx_v * l_Gamxxy + gxy_v * l_Gamyxy + gxz_v * l_Gamzxy;
-    double gxzx_c = gxx_v * l_Gamxxz + gxy_v * l_Gamyxz + gxz_v * l_Gamzxz;
-    double gyyx_c = gxx_v * l_Gamxyy + gxy_v * l_Gamyyy + gxz_v * l_Gamzyy;
-    double gyzx_c = gxx_v * l_Gamxyz + gxy_v * l_Gamyyz + gxz_v * l_Gamzyz;
-    double gzzx_c = gxx_v * l_Gamxzz + gxy_v * l_Gamyzz + gxz_v * l_Gamzzz;
+    float gxxx_c = gxx_v * l_Gamxxx + gxy_v * l_Gamyxx + gxz_v * l_Gamzxx;
+    float gxyx_c = gxx_v * l_Gamxxy + gxy_v * l_Gamyxy + gxz_v * l_Gamzxy;
+    float gxzx_c = gxx_v * l_Gamxxz + gxy_v * l_Gamyxz + gxz_v * l_Gamzxz;
+    float gyyx_c = gxx_v * l_Gamxyy + gxy_v * l_Gamyyy + gxz_v * l_Gamzyy;
+    float gyzx_c = gxx_v * l_Gamxyz + gxy_v * l_Gamyyz + gxz_v * l_Gamzyz;
+    float gzzx_c = gxx_v * l_Gamxzz + gxy_v * l_Gamyzz + gxz_v * l_Gamzzz;
 
-    double gxxy_c = gxy_v * l_Gamxxx + gyy_v * l_Gamyxx + gyz_v * l_Gamzxx;
-    double gxyy_c = gxy_v * l_Gamxxy + gyy_v * l_Gamyxy + gyz_v * l_Gamzxy;
-    double gxzy_c = gxy_v * l_Gamxxz + gyy_v * l_Gamyxz + gyz_v * l_Gamzxz;
-    double gyyy_c = gxy_v * l_Gamxyy + gyy_v * l_Gamyyy + gyz_v * l_Gamzyy;
-    double gyzy_c = gxy_v * l_Gamxyz + gyy_v * l_Gamyyz + gyz_v * l_Gamzyz;
-    double gzzy_c = gxy_v * l_Gamxzz + gyy_v * l_Gamyzz + gyz_v * l_Gamzzz;
+    float gxxy_c = gxy_v * l_Gamxxx + gyy_v * l_Gamyxx + gyz_v * l_Gamzxx;
+    float gxyy_c = gxy_v * l_Gamxxy + gyy_v * l_Gamyxy + gyz_v * l_Gamzxy;
+    float gxzy_c = gxy_v * l_Gamxxz + gyy_v * l_Gamyxz + gyz_v * l_Gamzxz;
+    float gyyy_c = gxy_v * l_Gamxyy + gyy_v * l_Gamyyy + gyz_v * l_Gamzyy;
+    float gyzy_c = gxy_v * l_Gamxyz + gyy_v * l_Gamyyz + gyz_v * l_Gamzyz;
+    float gzzy_c = gxy_v * l_Gamxzz + gyy_v * l_Gamyzz + gyz_v * l_Gamzzz;
 
-    double gxxz_c = gxz_v * l_Gamxxx + gyz_v * l_Gamyxx + gzz_v * l_Gamzxx;
-    double gxyz_c = gxz_v * l_Gamxxy + gyz_v * l_Gamyxy + gzz_v * l_Gamzxy;
-    double gxzz_c = gxz_v * l_Gamxxz + gyz_v * l_Gamyxz + gzz_v * l_Gamzxz;
-    double gyyz_c = gxz_v * l_Gamxyy + gyz_v * l_Gamyyy + gzz_v * l_Gamzyy;
-    double gyzz_c = gxz_v * l_Gamxyz + gyz_v * l_Gamyyz + gzz_v * l_Gamzyz;
-    double gzzz_c = gxz_v * l_Gamxzz + gyz_v * l_Gamyzz + gzz_v * l_Gamzzz;
+    float gxxz_c = gxz_v * l_Gamxxx + gyz_v * l_Gamyxx + gzz_v * l_Gamzxx;
+    float gxyz_c = gxz_v * l_Gamxxy + gyz_v * l_Gamyxy + gzz_v * l_Gamzxy;
+    float gxzz_c = gxz_v * l_Gamxxz + gyz_v * l_Gamyxz + gzz_v * l_Gamzxz;
+    float gyyz_c = gxz_v * l_Gamxyy + gyz_v * l_Gamyyy + gzz_v * l_Gamzyy;
+    float gyzz_c = gxz_v * l_Gamxyz + gyz_v * l_Gamyyz + gzz_v * l_Gamzyz;
+    float gzzz_c = gxz_v * l_Gamxzz + gyz_v * l_Gamyzz + gzz_v * l_Gamzzz;
 
     // ========================================================================
     // Phase 4: Ricci tensor — second derivative part
     // ========================================================================
 
-    double fxx, fxy, fxz, fyy, fyz, fzz;
+    float fxx, fxy, fxz, fyy, fyz, fzz;
 
     // Rxx part from dxx 2nd derivatives
     d_fdderivs_point(ex, pex, dxx, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
-    double l_Rxx = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Rxx = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     // Ryy from dyy 2nd derivatives
     d_fdderivs_point(ex, pex, dyy, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
-    double l_Ryy = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Ryy = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     // Rzz from dzz 2nd derivatives
     d_fdderivs_point(ex, pex, dzz, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
-    double l_Rzz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Rzz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     // Rxy from gxy 2nd derivatives
     d_fdderivs_point(ex, pex, gxy, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, ANTI, ANTI, SYM, symmetry, 0, i, j, k);
-    double l_Rxy = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Rxy = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     // Rxz from gxz 2nd derivatives
     d_fdderivs_point(ex, pex, gxz, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, ANTI, SYM, ANTI, symmetry, 0, i, j, k);
-    double l_Rxz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Rxz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     // Ryz from gyz 2nd derivatives
     d_fdderivs_point(ex, pex, gyz, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, SYM, ANTI, ANTI, symmetry, 0, i, j, k);
-    double l_Ryz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Ryz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     // ========================================================================
     // Phase 4 continued: Add Christoffel products to Ricci
@@ -401,7 +401,7 @@ __device__ __forceinline__ void d_ricci_gamma_point(
     fyz = fyz - l_Gamxyz * chix - l_Gamyyz * chiy - l_Gamzyz * chiz;
     fzz = fzz - l_Gamxzz * chix - l_Gamyzz * chiy - l_Gamzzz * chiz;
 
-    double f = gupxx*(fxx - F3o2/chin1*chix*chix) +
+    float f = gupxx*(fxx - F3o2/chin1*chix*chix) +
                gupyy*(fyy - F3o2/chin1*chiy*chiy) +
                gupzz*(fzz - F3o2/chin1*chiz*chiz) +
          TWO*(gupxy*(fxy - F3o2/chin1*chix*chiy) +
@@ -419,9 +419,9 @@ __device__ __forceinline__ void d_ricci_gamma_point(
     // Phase 6: Physical Christoffel symbols
     // ========================================================================
 
-    double gxxx_ch = (gupxx*chix + gupxy*chiy + gupxz*chiz)/chin1;
-    double gxxy_ch = (gupxy*chix + gupyy*chiy + gupyz*chiz)/chin1;
-    double gxxz_ch = (gupxz*chix + gupyz*chiy + gupzz*chiz)/chin1;
+    float gxxx_ch = (gupxx*chix + gupxy*chiy + gupxz*chiz)/chin1;
+    float gxxy_ch = (gupxy*chix + gupyy*chiy + gupyz*chiz)/chin1;
+    float gxxz_ch = (gupxz*chix + gupyz*chiy + gupzz*chiz)/chin1;
 
     *Gamxxx = l_Gamxxx - ((chix+chix)/chin1 - gxx_v*gxxx_ch)*HALF;
     *Gamyxx = l_Gamyxx - (                    - gxx_v*gxxy_ch)*HALF;
@@ -456,19 +456,19 @@ __device__ __forceinline__ void d_ricci_gamma_point(
 __global__ void ricci_gamma_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ chi,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
-    double* __restrict__ Gamxxx, double* __restrict__ Gamxxy, double* __restrict__ Gamxxz,
-    double* __restrict__ Gamxyy, double* __restrict__ Gamxyz, double* __restrict__ Gamxzz,
-    double* __restrict__ Gamyxx, double* __restrict__ Gamyxy, double* __restrict__ Gamyxz,
-    double* __restrict__ Gamyyy, double* __restrict__ Gamyyz, double* __restrict__ Gamyzz,
-    double* __restrict__ Gamzxx, double* __restrict__ Gamzxy, double* __restrict__ Gamzxz,
-    double* __restrict__ Gamzyy, double* __restrict__ Gamzyz, double* __restrict__ Gamzzz,
-    double* __restrict__ Rxx, double* __restrict__ Rxy, double* __restrict__ Rxz,
-    double* __restrict__ Ryy, double* __restrict__ Ryz, double* __restrict__ Rzz,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ chi,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    const float* __restrict__ Gamx, const float* __restrict__ Gamy, const float* __restrict__ Gamz,
+    float* __restrict__ Gamxxx, float* __restrict__ Gamxxy, float* __restrict__ Gamxxz,
+    float* __restrict__ Gamxyy, float* __restrict__ Gamxyz, float* __restrict__ Gamxzz,
+    float* __restrict__ Gamyxx, float* __restrict__ Gamyxy, float* __restrict__ Gamyxz,
+    float* __restrict__ Gamyyy, float* __restrict__ Gamyyz, float* __restrict__ Gamyzz,
+    float* __restrict__ Gamzxx, float* __restrict__ Gamzxy, float* __restrict__ Gamzxz,
+    float* __restrict__ Gamzyy, float* __restrict__ Gamzyz, float* __restrict__ Gamzzz,
+    float* __restrict__ Rxx, float* __restrict__ Rxy, float* __restrict__ Rxz,
+    float* __restrict__ Ryy, float* __restrict__ Ryz, float* __restrict__ Rzz,
     int symmetry
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
@@ -483,13 +483,13 @@ __global__ void ricci_gamma_kernel(
     int ex[3]  = {ex0, ex1, ex2};
     int pex[3] = {pex0, pex1, pex2};
 
-    double l_Gamxxx, l_Gamxxy, l_Gamxxz;
-    double l_Gamxyy, l_Gamxyz, l_Gamxzz;
-    double l_Gamyxx, l_Gamyxy, l_Gamyxz;
-    double l_Gamyyy, l_Gamyyz, l_Gamyzz;
-    double l_Gamzxx, l_Gamzxy, l_Gamzxz;
-    double l_Gamzyy, l_Gamzyz, l_Gamzzz;
-    double l_Rxx, l_Rxy, l_Rxz, l_Ryy, l_Ryz, l_Rzz;
+    float l_Gamxxx, l_Gamxxy, l_Gamxxz;
+    float l_Gamxyy, l_Gamxyz, l_Gamxzz;
+    float l_Gamyxx, l_Gamyxy, l_Gamyxz;
+    float l_Gamyyy, l_Gamyyz, l_Gamyzz;
+    float l_Gamzxx, l_Gamzxy, l_Gamzxz;
+    float l_Gamzyy, l_Gamzyz, l_Gamzzz;
+    float l_Rxx, l_Rxy, l_Rxz, l_Ryy, l_Ryz, l_Rzz;
 
     d_ricci_gamma_point(
         ex, pex,
@@ -524,19 +524,19 @@ __global__ void ricci_gamma_kernel(
 void gpu_ricci_gamma_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Gamx, const double* d_Gamy, const double* d_Gamz,
-    double* d_Gamxxx, double* d_Gamxxy, double* d_Gamxxz,
-    double* d_Gamxyy, double* d_Gamxyz, double* d_Gamxzz,
-    double* d_Gamyxx, double* d_Gamyxy, double* d_Gamyxz,
-    double* d_Gamyyy, double* d_Gamyyz, double* d_Gamyzz,
-    double* d_Gamzxx, double* d_Gamzxy, double* d_Gamzxz,
-    double* d_Gamzyy, double* d_Gamzyz, double* d_Gamzzz,
-    double* d_Rxx, double* d_Rxy, double* d_Rxz,
-    double* d_Ryy, double* d_Ryz, double* d_Rzz,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Gamx, const float* d_Gamy, const float* d_Gamz,
+    float* d_Gamxxx, float* d_Gamxxy, float* d_Gamxxz,
+    float* d_Gamxyy, float* d_Gamxyz, float* d_Gamxzz,
+    float* d_Gamyxx, float* d_Gamyxy, float* d_Gamyxz,
+    float* d_Gamyyy, float* d_Gamyyz, float* d_Gamyzz,
+    float* d_Gamzxx, float* d_Gamzxy, float* d_Gamzxz,
+    float* d_Gamzyy, float* d_Gamzyz, float* d_Gamzzz,
+    float* d_Rxx, float* d_Rxy, float* d_Rxz,
+    float* d_Ryy, float* d_Ryz, float* d_Rzz,
     int symmetry
 ) {
     int total = ex[0] * ex[1] * ex[2];
@@ -570,149 +570,149 @@ void gpu_ricci_gamma_launch(
 // ============================================================================
 __device__ __forceinline__ void d_ricci_gamma_ss_point(
     const int ex[3], const int pex[3],
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ chi,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz,
-    double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz,
-    double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz,
-    double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz,
-    double* Ryy, double* Ryz, double* Rzz,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ chi,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    const float* __restrict__ Gamx, const float* __restrict__ Gamy, const float* __restrict__ Gamz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz,
+    float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz,
+    float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz,
+    float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz,
+    float* Ryy, float* Ryz, float* Rzz,
     int symmetry, int sst,
     int i, int j, int k
 ) {
-    const double ONE = 1.0, TWO = 2.0, HALF = 0.5, F3o2 = 1.5;
-    const double SYM = 1.0, ANTI = -1.0;
+    const float ONE = 1.0, TWO = 2.0, HALF = 0.5, F3o2 = 1.5;
+    const float SYM = 1.0, ANTI = -1.0;
 
     int idx = (k * pex[1] + j) * pex[0] + i;
-    double gxx_v = dxx[idx] + ONE;
-    double gyy_v = dyy[idx] + ONE;
-    double gzz_v = dzz[idx] + ONE;
-    double gxy_v = gxy[idx];
-    double gxz_v = gxz[idx];
-    double gyz_v = gyz[idx];
-    double chi_v = chi[idx];
-    double chin1 = fmax(chi_v + ONE, 1e-10);
+    float gxx_v = dxx[idx] + ONE;
+    float gyy_v = dyy[idx] + ONE;
+    float gzz_v = dzz[idx] + ONE;
+    float gxy_v = gxy[idx];
+    float gxz_v = gxz[idx];
+    float gyz_v = gyz[idx];
+    float chi_v = chi[idx];
+    float chin1 = fmaxf(chi_v + ONE, 1e-10);
 
     // 1st derivatives (shell)
-    double chix, chiy, chiz;
+    float chix, chiy, chiz;
     d_fderivs_sh_point(ex, pex, chi, &chix, &chiy, &chiz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
 
-    double gxxx, gxxy, gxxz;
+    float gxxx, gxxy, gxxz;
     d_fderivs_sh_point(ex, pex, dxx, &gxxx, &gxxy, &gxxz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
 
-    double gxyx, gxyy, gxyz_d;
+    float gxyx, gxyy, gxyz_d;
     d_fderivs_sh_point(ex, pex, gxy, &gxyx, &gxyy, &gxyz_d, X, Y, Z, ANTI, ANTI, SYM, symmetry, 0, sst, i, j, k);
 
-    double gxzx, gxzy, gxzz_d;
+    float gxzx, gxzy, gxzz_d;
     d_fderivs_sh_point(ex, pex, gxz, &gxzx, &gxzy, &gxzz_d, X, Y, Z, ANTI, SYM, ANTI, symmetry, 0, sst, i, j, k);
 
-    double gyyx, gyyy, gyyz;
+    float gyyx, gyyy, gyyz;
     d_fderivs_sh_point(ex, pex, dyy, &gyyx, &gyyy, &gyyz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
 
-    double gyzx, gyzy, gyzz_d;
+    float gyzx, gyzy, gyzz_d;
     d_fderivs_sh_point(ex, pex, gyz, &gyzx, &gyzy, &gyzz_d, X, Y, Z, SYM, ANTI, ANTI, symmetry, 0, sst, i, j, k);
 
-    double gzzx, gzzy, gzzz_d;
+    float gzzx, gzzy, gzzz_d;
     d_fderivs_sh_point(ex, pex, dzz, &gzzx, &gzzy, &gzzz_d, X, Y, Z, SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
 
     // Inverse metric
-    double detg = gxx_v * gyy_v * gzz_v + gxy_v * gyz_v * gxz_v + gxz_v * gxy_v * gyz_v
+    float detg = gxx_v * gyy_v * gzz_v + gxy_v * gyz_v * gxz_v + gxz_v * gxy_v * gyz_v
                 - gxz_v * gyy_v * gxz_v - gxy_v * gxy_v * gzz_v - gxx_v * gyz_v * gyz_v;
-    double gupxx = (gyy_v * gzz_v - gyz_v * gyz_v) / detg;
-    double gupxy = -(gxy_v * gzz_v - gyz_v * gxz_v) / detg;
-    double gupxz = (gxy_v * gyz_v - gyy_v * gxz_v) / detg;
-    double gupyy = (gxx_v * gzz_v - gxz_v * gxz_v) / detg;
-    double gupyz = -(gxx_v * gyz_v - gxy_v * gxz_v) / detg;
-    double gupzz = (gxx_v * gyy_v - gxy_v * gxy_v) / detg;
+    float gupxx = (gyy_v * gzz_v - gyz_v * gyz_v) / detg;
+    float gupxy = -(gxy_v * gzz_v - gyz_v * gxz_v) / detg;
+    float gupxz = (gxy_v * gyz_v - gyy_v * gxz_v) / detg;
+    float gupyy = (gxx_v * gzz_v - gxz_v * gxz_v) / detg;
+    float gupyz = -(gxx_v * gyz_v - gxy_v * gxz_v) / detg;
+    float gupzz = (gxx_v * gyy_v - gxy_v * gxy_v) / detg;
 
     // Second kind Christoffel symbols (18 components) — same formulas as Cartesian
-    double l_Gamxxx = HALF*( gupxx*gxxx + gupxy*(TWO*gxyx - gxxy ) + gupxz*(TWO*gxzx - gxxz ));
-    double l_Gamyxx = HALF*( gupxy*gxxx + gupyy*(TWO*gxyx - gxxy ) + gupyz*(TWO*gxzx - gxxz ));
-    double l_Gamzxx = HALF*( gupxz*gxxx + gupyz*(TWO*gxyx - gxxy ) + gupzz*(TWO*gxzx - gxxz ));
+    float l_Gamxxx = HALF*( gupxx*gxxx + gupxy*(TWO*gxyx - gxxy ) + gupxz*(TWO*gxzx - gxxz ));
+    float l_Gamyxx = HALF*( gupxy*gxxx + gupyy*(TWO*gxyx - gxxy ) + gupyz*(TWO*gxzx - gxxz ));
+    float l_Gamzxx = HALF*( gupxz*gxxx + gupyz*(TWO*gxyx - gxxy ) + gupzz*(TWO*gxzx - gxxz ));
 
-    double l_Gamxyy = HALF*( gupxx*(TWO*gxyy - gyyx ) + gupxy*gyyy + gupxz*(TWO*gyzy - gyyz ));
-    double l_Gamyyy = HALF*( gupxy*(TWO*gxyy - gyyx ) + gupyy*gyyy + gupyz*(TWO*gyzy - gyyz ));
-    double l_Gamzyy = HALF*( gupxz*(TWO*gxyy - gyyx ) + gupyz*gyyy + gupzz*(TWO*gyzy - gyyz ));
+    float l_Gamxyy = HALF*( gupxx*(TWO*gxyy - gyyx ) + gupxy*gyyy + gupxz*(TWO*gyzy - gyyz ));
+    float l_Gamyyy = HALF*( gupxy*(TWO*gxyy - gyyx ) + gupyy*gyyy + gupyz*(TWO*gyzy - gyyz ));
+    float l_Gamzyy = HALF*( gupxz*(TWO*gxyy - gyyx ) + gupyz*gyyy + gupzz*(TWO*gyzy - gyyz ));
 
-    double l_Gamxzz = HALF*( gupxx*(TWO*gxzz_d - gzzx ) + gupxy*(TWO*gyzz_d - gzzy ) + gupxz*gzzz_d);
-    double l_Gamyzz = HALF*( gupxy*(TWO*gxzz_d - gzzx ) + gupyy*(TWO*gyzz_d - gzzy ) + gupyz*gzzz_d);
-    double l_Gamzzz = HALF*( gupxz*(TWO*gxzz_d - gzzx ) + gupyz*(TWO*gyzz_d - gzzy ) + gupzz*gzzz_d);
+    float l_Gamxzz = HALF*( gupxx*(TWO*gxzz_d - gzzx ) + gupxy*(TWO*gyzz_d - gzzy ) + gupxz*gzzz_d);
+    float l_Gamyzz = HALF*( gupxy*(TWO*gxzz_d - gzzx ) + gupyy*(TWO*gyzz_d - gzzy ) + gupyz*gzzz_d);
+    float l_Gamzzz = HALF*( gupxz*(TWO*gxzz_d - gzzx ) + gupyz*(TWO*gyzz_d - gzzy ) + gupzz*gzzz_d);
 
-    double l_Gamxxy = HALF*( gupxx*gxxy + gupxy*gyyx + gupxz*( gxzy + gyzx - gxyz_d ) );
-    double l_Gamyxy = HALF*( gupxy*gxxy + gupyy*gyyx + gupyz*( gxzy + gyzx - gxyz_d ) );
-    double l_Gamzxy = HALF*( gupxz*gxxy + gupyz*gyyx + gupzz*( gxzy + gyzx - gxyz_d ) );
+    float l_Gamxxy = HALF*( gupxx*gxxy + gupxy*gyyx + gupxz*( gxzy + gyzx - gxyz_d ) );
+    float l_Gamyxy = HALF*( gupxy*gxxy + gupyy*gyyx + gupyz*( gxzy + gyzx - gxyz_d ) );
+    float l_Gamzxy = HALF*( gupxz*gxxy + gupyz*gyyx + gupzz*( gxzy + gyzx - gxyz_d ) );
 
-    double l_Gamxxz = HALF*( gupxx*gxxz + gupxy*( gxyz_d + gyzx - gxzy ) + gupxz*gzzx );
-    double l_Gamyxz = HALF*( gupxy*gxxz + gupyy*( gxyz_d + gyzx - gxzy ) + gupyz*gzzx );
-    double l_Gamzxz = HALF*( gupxz*gxxz + gupyz*( gxyz_d + gyzx - gxzy ) + gupzz*gzzx );
+    float l_Gamxxz = HALF*( gupxx*gxxz + gupxy*( gxyz_d + gyzx - gxzy ) + gupxz*gzzx );
+    float l_Gamyxz = HALF*( gupxy*gxxz + gupyy*( gxyz_d + gyzx - gxzy ) + gupyz*gzzx );
+    float l_Gamzxz = HALF*( gupxz*gxxz + gupyz*( gxyz_d + gyzx - gxzy ) + gupzz*gzzx );
 
-    double l_Gamxyz = HALF*( gupxx*( gxyz_d + gxzy - gyzx ) + gupxy*gyyz + gupxz*gzzy );
-    double l_Gamyyz = HALF*( gupxy*( gxyz_d + gxzy - gyzx ) + gupyy*gyyz + gupyz*gzzy );
-    double l_Gamzyz = HALF*( gupxz*( gxyz_d + gxzy - gyzx ) + gupyz*gyyz + gupzz*gzzy );
+    float l_Gamxyz = HALF*( gupxx*( gxyz_d + gxzy - gyzx ) + gupxy*gyyz + gupxz*gzzy );
+    float l_Gamyyz = HALF*( gupxy*( gxyz_d + gxzy - gyzx ) + gupyy*gyyz + gupyz*gzzy );
+    float l_Gamzyz = HALF*( gupxz*( gxyz_d + gxzy - gyzx ) + gupyz*gyyz + gupzz*gzzy );
 
     // Contracted Christoffel + Gam derivatives (shell)
-    double Gamxa =       gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz +
+    float Gamxa =       gupxx * l_Gamxxx + gupyy * l_Gamxyy + gupzz * l_Gamxzz +
                   TWO*( gupxy * l_Gamxxy + gupxz * l_Gamxxz + gupyz * l_Gamxyz );
-    double Gamya =       gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz +
+    float Gamya =       gupxx * l_Gamyxx + gupyy * l_Gamyyy + gupzz * l_Gamyzz +
                   TWO*( gupxy * l_Gamyxy + gupxz * l_Gamyxz + gupyz * l_Gamyyz );
-    double Gamza =       gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz +
+    float Gamza =       gupxx * l_Gamzxx + gupyy * l_Gamzyy + gupzz * l_Gamzzz +
                   TWO*( gupxy * l_Gamzxy + gupxz * l_Gamzxz + gupyz * l_Gamzyz );
 
-    double Gamxx, Gamxy, Gamxz;
+    float Gamxx, Gamxy, Gamxz;
     d_fderivs_sh_point(ex, pex, Gamx, &Gamxx, &Gamxy, &Gamxz, X, Y, Z, ANTI, SYM, SYM, symmetry, 0, sst, i, j, k);
-    double Gamyx, Gamyy, Gamyz;
+    float Gamyx, Gamyy, Gamyz;
     d_fderivs_sh_point(ex, pex, Gamy, &Gamyx, &Gamyy, &Gamyz, X, Y, Z, SYM, ANTI, SYM, symmetry, 0, sst, i, j, k);
-    double Gamzx, Gamzy, Gamzz;
+    float Gamzx, Gamzy, Gamzz;
     d_fderivs_sh_point(ex, pex, Gamz, &Gamzx, &Gamzy, &Gamzz, X, Y, Z, SYM, SYM, ANTI, symmetry, 0, sst, i, j, k);
 
     // First kind connections
-    double gxxx_c = gxx_v * l_Gamxxx + gxy_v * l_Gamyxx + gxz_v * l_Gamzxx;
-    double gxyx_c = gxx_v * l_Gamxxy + gxy_v * l_Gamyxy + gxz_v * l_Gamzxy;
-    double gxzx_c = gxx_v * l_Gamxxz + gxy_v * l_Gamyxz + gxz_v * l_Gamzxz;
-    double gyyx_c = gxx_v * l_Gamxyy + gxy_v * l_Gamyyy + gxz_v * l_Gamzyy;
-    double gyzx_c = gxx_v * l_Gamxyz + gxy_v * l_Gamyyz + gxz_v * l_Gamzyz;
-    double gzzx_c = gxx_v * l_Gamxzz + gxy_v * l_Gamyzz + gxz_v * l_Gamzzz;
+    float gxxx_c = gxx_v * l_Gamxxx + gxy_v * l_Gamyxx + gxz_v * l_Gamzxx;
+    float gxyx_c = gxx_v * l_Gamxxy + gxy_v * l_Gamyxy + gxz_v * l_Gamzxy;
+    float gxzx_c = gxx_v * l_Gamxxz + gxy_v * l_Gamyxz + gxz_v * l_Gamzxz;
+    float gyyx_c = gxx_v * l_Gamxyy + gxy_v * l_Gamyyy + gxz_v * l_Gamzyy;
+    float gyzx_c = gxx_v * l_Gamxyz + gxy_v * l_Gamyyz + gxz_v * l_Gamzyz;
+    float gzzx_c = gxx_v * l_Gamxzz + gxy_v * l_Gamyzz + gxz_v * l_Gamzzz;
 
-    double gxxy_c = gxy_v * l_Gamxxx + gyy_v * l_Gamyxx + gyz_v * l_Gamzxx;
-    double gxyy_c = gxy_v * l_Gamxxy + gyy_v * l_Gamyxy + gyz_v * l_Gamzxy;
-    double gxzy_c = gxy_v * l_Gamxxz + gyy_v * l_Gamyxz + gyz_v * l_Gamzxz;
-    double gyyy_c = gxy_v * l_Gamxyy + gyy_v * l_Gamyyy + gyz_v * l_Gamzyy;
-    double gyzy_c = gxy_v * l_Gamxyz + gyy_v * l_Gamyyz + gyz_v * l_Gamzyz;
-    double gzzy_c = gxy_v * l_Gamxzz + gyy_v * l_Gamyzz + gyz_v * l_Gamzzz;
+    float gxxy_c = gxy_v * l_Gamxxx + gyy_v * l_Gamyxx + gyz_v * l_Gamzxx;
+    float gxyy_c = gxy_v * l_Gamxxy + gyy_v * l_Gamyxy + gyz_v * l_Gamzxy;
+    float gxzy_c = gxy_v * l_Gamxxz + gyy_v * l_Gamyxz + gyz_v * l_Gamzxz;
+    float gyyy_c = gxy_v * l_Gamxyy + gyy_v * l_Gamyyy + gyz_v * l_Gamzyy;
+    float gyzy_c = gxy_v * l_Gamxyz + gyy_v * l_Gamyyz + gyz_v * l_Gamzyz;
+    float gzzy_c = gxy_v * l_Gamxzz + gyy_v * l_Gamyzz + gyz_v * l_Gamzzz;
 
-    double gxxz_c = gxz_v * l_Gamxxx + gyz_v * l_Gamyxx + gzz_v * l_Gamzxx;
-    double gxyz_c = gxz_v * l_Gamxxy + gyz_v * l_Gamyxy + gzz_v * l_Gamzxy;
-    double gxzz_c = gxz_v * l_Gamxxz + gyz_v * l_Gamyxz + gzz_v * l_Gamzxz;
-    double gyyz_c = gxz_v * l_Gamxyy + gyz_v * l_Gamyyy + gzz_v * l_Gamzyy;
-    double gyzz_c = gxz_v * l_Gamxyz + gyz_v * l_Gamyyz + gzz_v * l_Gamzyz;
-    double gzzz_c = gxz_v * l_Gamxzz + gyz_v * l_Gamyzz + gzz_v * l_Gamzzz;
+    float gxxz_c = gxz_v * l_Gamxxx + gyz_v * l_Gamyxx + gzz_v * l_Gamzxx;
+    float gxyz_c = gxz_v * l_Gamxxy + gyz_v * l_Gamyxy + gzz_v * l_Gamzxy;
+    float gxzz_c = gxz_v * l_Gamxxz + gyz_v * l_Gamyxz + gzz_v * l_Gamzxz;
+    float gyyz_c = gxz_v * l_Gamxyy + gyz_v * l_Gamyyy + gzz_v * l_Gamzyy;
+    float gyzz_c = gxz_v * l_Gamxyz + gyz_v * l_Gamyyz + gzz_v * l_Gamzyz;
+    float gzzz_c = gxz_v * l_Gamxzz + gyz_v * l_Gamyzz + gzz_v * l_Gamzzz;
 
     // Ricci tensor — second derivatives (shell)
-    double fxx, fxy, fxz, fyy, fyz, fzz;
+    float fxx, fxy, fxz, fyy, fyz, fzz;
 
     d_fdderivs_sh_point(ex, pex, dxx, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
-    double l_Rxx = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Rxx = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     d_fdderivs_sh_point(ex, pex, dyy, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
-    double l_Ryy = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Ryy = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     d_fdderivs_sh_point(ex, pex, dzz, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, sst, i, j, k);
-    double l_Rzz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Rzz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     d_fdderivs_sh_point(ex, pex, gxy, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, ANTI, ANTI, SYM, symmetry, 0, sst, i, j, k);
-    double l_Rxy = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Rxy = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     d_fdderivs_sh_point(ex, pex, gxz, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, ANTI, SYM, ANTI, symmetry, 0, sst, i, j, k);
-    double l_Rxz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Rxz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     d_fdderivs_sh_point(ex, pex, gyz, &fxx, &fxy, &fxz, &fyy, &fyz, &fzz, X, Y, Z, SYM, ANTI, ANTI, symmetry, 0, sst, i, j, k);
-    double l_Ryz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
+    float l_Ryz = gupxx*fxx + gupyy*fyy + gupzz*fzz + TWO*(gupxy*fxy + gupxz*fxz + gupyz*fyz);
 
     // Rxx Christoffel products (same as Cartesian)
     l_Rxx = -HALF * l_Rxx + gxx_v * Gamxx + gxy_v * Gamyx + gxz_v * Gamzx + Gamxa * gxxx_c + Gamya * gxyx_c + Gamza * gxzx_c +
@@ -777,7 +777,7 @@ __device__ __forceinline__ void d_ricci_gamma_ss_point(
     fyz = fyz - l_Gamxyz*chix - l_Gamyyz*chiy - l_Gamzyz*chiz;
     fzz = fzz - l_Gamxzz*chix - l_Gamyzz*chiy - l_Gamzzz*chiz;
 
-    double f = gupxx*(fxx-F3o2/chin1*chix*chix) + gupyy*(fyy-F3o2/chin1*chiy*chiy) + gupzz*(fzz-F3o2/chin1*chiz*chiz) +
+    float f = gupxx*(fxx-F3o2/chin1*chix*chix) + gupyy*(fyy-F3o2/chin1*chiy*chiy) + gupzz*(fzz-F3o2/chin1*chiz*chiz) +
         TWO*(gupxy*(fxy-F3o2/chin1*chix*chiy) + gupxz*(fxz-F3o2/chin1*chix*chiz) + gupyz*(fyz-F3o2/chin1*chiy*chiz));
 
     l_Rxx += (fxx-chix*chix/chin1/TWO+gxx_v*f)/chin1/TWO;
@@ -788,9 +788,9 @@ __device__ __forceinline__ void d_ricci_gamma_ss_point(
     l_Ryz += (fyz-chiy*chiz/chin1/TWO+gyz_v*f)/chin1/TWO;
 
     // Physical Christoffel symbols
-    double gxxx_ch = (gupxx*chix+gupxy*chiy+gupxz*chiz)/chin1;
-    double gxxy_ch = (gupxy*chix+gupyy*chiy+gupyz*chiz)/chin1;
-    double gxxz_ch = (gupxz*chix+gupyz*chiy+gupzz*chiz)/chin1;
+    float gxxx_ch = (gupxx*chix+gupxy*chiy+gupxz*chiz)/chin1;
+    float gxxy_ch = (gupxy*chix+gupyy*chiy+gupyz*chiz)/chin1;
+    float gxxz_ch = (gupxz*chix+gupyz*chiy+gupzz*chiz)/chin1;
 
     *Gamxxx = l_Gamxxx - ((chix+chix)/chin1 - gxx_v*gxxx_ch)*HALF;
     *Gamyxx = l_Gamyxx - (                     - gxx_v*gxxy_ch)*HALF;
@@ -821,19 +821,19 @@ __device__ __forceinline__ void d_ricci_gamma_ss_point(
 __global__ void ricci_gamma_ss_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ chi,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    const double* __restrict__ Gamx, const double* __restrict__ Gamy, const double* __restrict__ Gamz,
-    double* __restrict__ Gamxxx, double* __restrict__ Gamxxy, double* __restrict__ Gamxxz,
-    double* __restrict__ Gamxyy, double* __restrict__ Gamxyz, double* __restrict__ Gamxzz,
-    double* __restrict__ Gamyxx, double* __restrict__ Gamyxy, double* __restrict__ Gamyxz,
-    double* __restrict__ Gamyyy, double* __restrict__ Gamyyz, double* __restrict__ Gamyzz,
-    double* __restrict__ Gamzxx, double* __restrict__ Gamzxy, double* __restrict__ Gamzxz,
-    double* __restrict__ Gamzyy, double* __restrict__ Gamzyz, double* __restrict__ Gamzzz,
-    double* __restrict__ Rxx, double* __restrict__ Rxy, double* __restrict__ Rxz,
-    double* __restrict__ Ryy, double* __restrict__ Ryz, double* __restrict__ Rzz,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ chi,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    const float* __restrict__ Gamx, const float* __restrict__ Gamy, const float* __restrict__ Gamz,
+    float* __restrict__ Gamxxx, float* __restrict__ Gamxxy, float* __restrict__ Gamxxz,
+    float* __restrict__ Gamxyy, float* __restrict__ Gamxyz, float* __restrict__ Gamxzz,
+    float* __restrict__ Gamyxx, float* __restrict__ Gamyxy, float* __restrict__ Gamyxz,
+    float* __restrict__ Gamyyy, float* __restrict__ Gamyyz, float* __restrict__ Gamyzz,
+    float* __restrict__ Gamzxx, float* __restrict__ Gamzxy, float* __restrict__ Gamzxz,
+    float* __restrict__ Gamzyy, float* __restrict__ Gamzyz, float* __restrict__ Gamzzz,
+    float* __restrict__ Rxx, float* __restrict__ Rxy, float* __restrict__ Rxz,
+    float* __restrict__ Ryy, float* __restrict__ Ryz, float* __restrict__ Rzz,
     int symmetry, int sst
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
@@ -846,10 +846,10 @@ __global__ void ricci_gamma_ss_kernel(
     int ex[3]  = {ex0, ex1, ex2};
     int pex[3] = {pex0, pex1, pex2};
 
-    double l_Gamxxx, l_Gamxxy, l_Gamxxz, l_Gamxyy, l_Gamxyz, l_Gamxzz;
-    double l_Gamyxx, l_Gamyxy, l_Gamyxz, l_Gamyyy, l_Gamyyz, l_Gamyzz;
-    double l_Gamzxx, l_Gamzxy, l_Gamzxz, l_Gamzyy, l_Gamzyz, l_Gamzzz;
-    double l_Rxx, l_Rxy, l_Rxz, l_Ryy, l_Ryz, l_Rzz;
+    float l_Gamxxx, l_Gamxxy, l_Gamxxz, l_Gamxyy, l_Gamxyz, l_Gamxzz;
+    float l_Gamyxx, l_Gamyxy, l_Gamyxz, l_Gamyyy, l_Gamyyz, l_Gamyzz;
+    float l_Gamzxx, l_Gamzxy, l_Gamzxz, l_Gamzyy, l_Gamzyz, l_Gamzzz;
+    float l_Rxx, l_Rxy, l_Rxz, l_Ryy, l_Ryz, l_Rzz;
 
     d_ricci_gamma_ss_point(ex, pex, X, Y, Z, chi, dxx, gxy, gxz, dyy, gyz, dzz, Gamx, Gamy, Gamz,
         &l_Gamxxx, &l_Gamxxy, &l_Gamxxz, &l_Gamxyy, &l_Gamxyz, &l_Gamxzz,
@@ -874,19 +874,19 @@ __global__ void ricci_gamma_ss_kernel(
 void gpu_ricci_gamma_ss_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Gamx, const double* d_Gamy, const double* d_Gamz,
-    double* d_Gamxxx, double* d_Gamxxy, double* d_Gamxxz,
-    double* d_Gamxyy, double* d_Gamxyz, double* d_Gamxzz,
-    double* d_Gamyxx, double* d_Gamyxy, double* d_Gamyxz,
-    double* d_Gamyyy, double* d_Gamyyz, double* d_Gamyzz,
-    double* d_Gamzxx, double* d_Gamzxy, double* d_Gamzxz,
-    double* d_Gamzyy, double* d_Gamzyz, double* d_Gamzzz,
-    double* d_Rxx, double* d_Rxy, double* d_Rxz,
-    double* d_Ryy, double* d_Ryz, double* d_Rzz,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Gamx, const float* d_Gamy, const float* d_Gamz,
+    float* d_Gamxxx, float* d_Gamxxy, float* d_Gamxxz,
+    float* d_Gamxyy, float* d_Gamxyz, float* d_Gamxzz,
+    float* d_Gamyxx, float* d_Gamyxy, float* d_Gamyxz,
+    float* d_Gamyyy, float* d_Gamyyz, float* d_Gamyzz,
+    float* d_Gamzxx, float* d_Gamzxy, float* d_Gamzxz,
+    float* d_Gamzyy, float* d_Gamzyz, float* d_Gamzzz,
+    float* d_Rxx, float* d_Rxy, float* d_Rxz,
+    float* d_Ryy, float* d_Ryz, float* d_Rzz,
     int symmetry, int sst
 ) {
     int total = ex[0] * ex[1] * ex[2];

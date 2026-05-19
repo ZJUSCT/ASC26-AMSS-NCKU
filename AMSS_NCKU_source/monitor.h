@@ -37,8 +37,8 @@ public:
 
   ~monitor();
 
-  void writefile(double time, int NN, double *DDAT);
-  void writefile(double time, int NN, double *DDAT1, double *DDAT2);
+  void writefile(float time, int NN, float *DDAT);
+  void writefile(float time, int NN, float *DDAT1, float *DDAT2);
   void print_message(string head);
 };
 

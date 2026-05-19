@@ -29,7 +29,7 @@ using namespace std;
 namespace parameters
 {
     extern map<string,int> int_par;
-    extern map<string,double> dou_par;
+    extern map<string,float> dou_par;
     extern map<string,string> str_par;
 }
 #endif   /* PARAMETERS_H */

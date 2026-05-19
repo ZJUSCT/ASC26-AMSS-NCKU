@@ -20,23 +20,23 @@
 
 extern "C"
 {
-    void f_kodis_sh(int *, double *, double *, double *,
-                    double *, double *,
-                    double *, int &, double &, int &);
+    void f_kodis_sh(int *, float *, float *, float *,
+                    float *, float *,
+                    float *, int &, float &, int &);
 }
 
 extern "C"
 {
-    void f_kodis_shcr(int *, double *, double *, double *,
-                      double *, double *,
-                      double *, int &, double &, int &);
+    void f_kodis_shcr(int *, float *, float *, float *,
+                      float *, float *,
+                      float *, int &, float &, int &);
 }
 
 extern "C"
 {
-    void f_kodis_shor(int *, double *, double *, double *,
-                      double *, double *,
-                      double *, int &, double &, int &);
+    void f_kodis_shor(int *, float *, float *, float *,
+                      float *, float *,
+                      float *, int &, float &, int &);
 }
 
 #endif /* KODISS_H */

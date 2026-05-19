@@ -69,7 +69,7 @@ namespace AHFinderDirect
 	extern struct state state;
 
 	void AHFinderDirect_setup(MyList<var> *AHList, MyList<var> *GaugeList, bssn_class *ADM,
-							  int Symmetry, int HN, double *PhysTime)
+							  int Symmetry, int HN, float *PhysTime)
 	{
 		enum patch_system::patch_system_type ps_type;
 
@@ -161,10 +161,10 @@ namespace AHFinderDirect
 
 		MPI_Allreduce(&NNP, &NNP_out, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
 
-		state.Data = new double[NNP_out * 35];
-		state.oX = new double[NNP_out];
-		state.oY = new double[NNP_out];
-		state.oZ = new double[NNP_out];
+		state.Data = new float[NNP_out * 35];
+		state.oX = new float[NNP_out];
+		state.oY = new float[NNP_out];
+		state.oZ = new float[NNP_out];
 	}
 	void AHFinderDirect_cleanup()
 	{

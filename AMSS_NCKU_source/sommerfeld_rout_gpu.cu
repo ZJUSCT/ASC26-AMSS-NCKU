@@ -5,22 +5,22 @@
 #include "gpu_manager.h"
 #include "fmisc_gpu.cuh"
 
-constexpr double ZEO = 0.0;
-constexpr double ONE = 1.0;
-constexpr double TWO = 2.0;
+constexpr float ZEO = 0.0;
+constexpr float ONE = 1.0;
+constexpr float TWO = 2.0;
 constexpr int NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2, CORRECTSTEP = 1;
 
 __device__ __forceinline__ bool is_sommerfeld_boundary(
     int i, int j, int k,
     int ex0, int ex1, int ex2,
-    const double* X, const double* Y, const double* Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
+    const float* X, const float* Y, const float* Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
     int Symmetry
 ) {
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    double dZ = Z[1] - Z[0];
+    float dX = X[1] - X[0];
+    float dY = Y[1] - Y[0];
+    float dZ = Z[1] - Z[0];
 
     if (i == ex0 && fabs(X[ex0-1] - xmax) < dX) return true;
     if (j == ex1 && fabs(Y[ex1-1] - ymax) < dY) return true;
@@ -36,15 +36,15 @@ __device__ __forceinline__ bool is_sommerfeld_boundary(
 __global__ void sommerfeld_rout_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double inv_dX, double inv_dY, double inv_dZ,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float inv_dX, float inv_dY, float inv_dZ,
     bool bound_x_min, bool bound_x_max,
     bool bound_y_min, bool bound_y_max,
     bool bound_z_min, bool bound_z_max,
-    double dT,
-    const double* __restrict__ chi0, const double* __restrict__ Lap0,
-    const double* __restrict__ f0, double* __restrict__ f,
-    const double SYM1, const double SYM2, const double SYM3,
+    float dT,
+    const float* __restrict__ chi0, const float* __restrict__ Lap0,
+    const float* __restrict__ f0, float* __restrict__ f,
+    const float SYM1, const float SYM2, const float SYM3,
     int Symmetry,
     int precor
 ) {
@@ -69,11 +69,11 @@ __global__ void sommerfeld_rout_kernel(
         return;
     }
 
-    double R_sq = X[i0] * X[i0] + Y[j0] * Y[j0] + Z[k0] * Z[k0];
-    double r = (Lap0[idx] + 1.0) * sqrt(1.0 + chi0[idx]) * dT * rsqrt(R_sq);
-    double fac = 1.0 - r;
+    float R_sq = X[i0] * X[i0] + Y[j0] * Y[j0] + Z[k0] * Z[k0];
+    float r = (Lap0[idx] + 1.0) * sqrt(1.0 + chi0[idx]) * dT * rsqrt(R_sq);
+    float fac = 1.0 - r;
 
-    double cx_orig[3] = {r * X[i0] * inv_dX, r * Y[j0] * inv_dY, r * Z[k0] * inv_dZ};
+    float cx_orig[3] = {r * X[i0] * inv_dX, r * Y[j0] * inv_dY, r * Z[k0] * inv_dZ};
 
     int i = i0 + 1; int j = j0 + 1; int k = k0 + 1;
     int cxB_1b[3];
@@ -81,7 +81,7 @@ __global__ void sommerfeld_rout_kernel(
     cxB_1b[1] = (cx_orig[1] > 0.0) ? j - (int)trunc(cx_orig[1]) - 3 : j - (int)trunc(cx_orig[1]) - 2;
     cxB_1b[2] = (cx_orig[2] > 0.0) ? k - (int)trunc(cx_orig[2]) - 3 : k - (int)trunc(cx_orig[2]) - 2;
 
-    double cx_eval[3];
+    float cx_eval[3];
     for (int m = 0; m < 3; ++m) {
         cx_eval[m] = (cx_orig[m] > 0.0) ? trunc(cx_orig[m]) - cx_orig[m] + 3.0 : trunc(cx_orig[m]) - cx_orig[m] + 2.0;
     }
@@ -102,43 +102,43 @@ __global__ void sommerfeld_rout_kernel(
 
     int cxB_0b[3] = {cxB_1b[0] - 1, cxB_1b[1] - 1, cxB_1b[2] - 1};
 
-    double raw_wx[MAX_ORDN], raw_wy[MAX_ORDN], raw_wz[MAX_ORDN];
+    float raw_wx[MAX_ORDN], raw_wy[MAX_ORDN], raw_wz[MAX_ORDN];
     get_lagrange_weights(cx_eval[0], raw_wx);
     get_lagrange_weights(cx_eval[1], raw_wy);
     get_lagrange_weights(cx_eval[2], raw_wz);
 
-    const double SoA[3] = {SYM1, SYM2, SYM3};
+    const float SoA[3] = {SYM1, SYM2, SYM3};
     int idx_x[MAX_ORDN], idx_y[MAX_ORDN], idx_z[MAX_ORDN];
-    double wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
+    float wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
 
     for (int m = 0; m < MAX_ORDN; ++m) {
-        int g = cxB_0b[0] + m; double sign = 1.0;
+        int g = cxB_0b[0] + m; float sign = 1.0;
         if (g < 0) { g = -g - 1; sign *= SoA[0]; }
         if (g >= ex0) { g = 0; sign = 0.0; }
         idx_x[m] = g; wx[m] = raw_wx[m] * sign;
     }
     for (int m = 0; m < MAX_ORDN; ++m) {
-        int g = cxB_0b[1] + m; double sign = 1.0;
+        int g = cxB_0b[1] + m; float sign = 1.0;
         if (g < 0) { g = -g - 1; sign *= SoA[1]; }
         if (g >= ex1) { g = 0; sign = 0.0; }
         idx_y[m] = g; wy[m] = raw_wy[m] * sign;
     }
     for (int m = 0; m < MAX_ORDN; ++m) {
-        int g = cxB_0b[2] + m; double sign = 1.0;
+        int g = cxB_0b[2] + m; float sign = 1.0;
         if (g < 0) { g = -g - 1; sign *= SoA[2]; }
         if (g >= ex2) { g = 0; sign = 0.0; }
         idx_z[m] = g; wz[m] = raw_wz[m] * sign;
     }
 
-    double interp_val = 0.0;
+    float interp_val = 0.0;
 
     #pragma unroll
     for (int kk = 0; kk < MAX_ORDN; ++kk) {
-        double w_z_val = wz[kk];
+        float w_z_val = wz[kk];
         size_t z_offset = (size_t)idx_z[kk] * (size_t)pex1;
         #pragma unroll
         for (int jj = 0; jj < MAX_ORDN; ++jj) {
-            double w_zy_val = w_z_val * wy[jj];
+            float w_zy_val = w_z_val * wy[jj];
             size_t zy_offset = (z_offset + (size_t)idx_y[jj]) * (size_t)pex0;
             #pragma unroll
             for (int ii = 0; ii < MAX_ORDN; ++ii) {
@@ -153,20 +153,20 @@ __global__ void sommerfeld_rout_kernel(
 void gpu_sommerfeld_rout_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double dT, const double* d_chi0, const double* d_Lap0,
-    const double* d_f0, double* d_f, const double SoA[3],
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float dT, const float* d_chi0, const float* d_Lap0,
+    const float* d_f0, float* d_f, const float SoA[3],
     int Symmetry, int precor
 ) {
-    double dX = (xmax - xmin) / (ex[0] - 1);
-    double dY = (ymax - ymin) / (ex[1] - 1);
-    double dZ = (zmax - zmin) / (ex[2] - 1);
+    float dX = (xmax - xmin) / (ex[0] - 1);
+    float dY = (ymax - ymin) / (ex[1] - 1);
+    float dZ = (zmax - zmin) / (ex[2] - 1);
 
-    double inv_dX = 1.0 / dX;
-    double inv_dY = 1.0 / dY;
-    double inv_dZ = 1.0 / dZ;
+    float inv_dX = 1.0 / dX;
+    float inv_dY = 1.0 / dY;
+    float inv_dZ = 1.0 / dZ;
 
     bool bound_x_min = !(Symmetry == 2 && fabs(xmin) < dX / 2.0);
     bool bound_y_min = !(Symmetry == 2 && fabs(ymin) < dY / 2.0);
@@ -192,13 +192,13 @@ void gpu_sommerfeld_rout_launch(
 __global__ void sommerfeld_routbam_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double* __restrict__ f_rhs,
-    const double* __restrict__ f0,
-    double velocity,
-    const double SYM1, const double SYM2, const double SYM3,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float* __restrict__ f_rhs,
+    const float* __restrict__ f0,
+    float velocity,
+    const float SYM1, const float SYM2, const float SYM3,
     int Symmetry
 ) {
     int gx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -219,15 +219,15 @@ __global__ void sommerfeld_routbam_kernel(
     size_t idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * (size_t)gz);
     int ext[3] = {ex0, ex1, ex2};
     int pext[3] = {pex0, pex1, pex2};
-    const double SoA[3] = {SYM1, SYM2, SYM3};
+    const float SoA[3] = {SYM1, SYM2, SYM3};
 
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    double dZ = Z[1] - Z[0];
+    float dX = X[1] - X[0];
+    float dY = Y[1] - Y[0];
+    float dZ = Z[1] - Z[0];
 
-    double d2dx = 0.5 / dX;
-    double d2dy = 0.5 / dY;
-    double d2dz = 0.5 / dZ;
+    float d2dx = 0.5 / dX;
+    float d2dy = 0.5 / dY;
+    float d2dz = 0.5 / dZ;
 
     int imin_0b = 0, jmin_0b = 0, kmin_0b = 0;
     if (Symmetry > NO_SYMM && fabs(Z[0]) < dZ) kmin_0b = -1;
@@ -238,20 +238,20 @@ __global__ void sommerfeld_routbam_kernel(
     int jmax_0b = ex1 - 1;
     int kmax_0b = ex2 - 1;
 
-    double R_sq = X[gx] * X[gx] + Y[gy] * Y[gy] + Z[gz] * Z[gz];
-    double R_inv = rsqrt(R_sq);
+    float R_sq = X[gx] * X[gx] + Y[gy] * Y[gy] + Z[gz] * Z[gz];
+    float R_inv = rsqrt(R_sq);
 
-    double wx = velocity * X[gx] * R_inv;
-    double wy = velocity * Y[gy] * R_inv;
-    double wz = velocity * Z[gz] * R_inv;
+    float wx = velocity * X[gx] * R_inv;
+    float wy = velocity * Y[gy] * R_inv;
+    float wz = velocity * Z[gz] * R_inv;
 
-    double f_curr = f0[idx];
-    double fx = 0.0, fy = 0.0, fz = 0.0;
+    float f_curr = f0[idx];
+    float fx = 0.0, fy = 0.0, fz = 0.0;
 
     int sx = (wx > 0.0) ? -1 : ((wx < 0.0) ? 1 : 0);
     if (sx != 0) {
         int g1, g2;
-        double c0, c1, c2;
+        float c0, c1, c2;
         bool can_pref = (sx == -1) ? (gx - 2 >= imin_0b) : (gx + 2 <= imax_0b);
         bool can_cent = (gx - 1 >= imin_0b) && (gx + 1 <= imax_0b);
 
@@ -266,15 +266,15 @@ __global__ void sommerfeld_routbam_kernel(
             c0 = 3.0 * sx; c1 = -4.0 * sx; c2 = 1.0 * sx;
         }
 
-        double f1 = fetch_f_sym_0b_pad(f0, ext, pext, g1, gy, gz, SoA);
-        double f2 = fetch_f_sym_0b_pad(f0, ext, pext, g2, gy, gz, SoA);
+        float f1 = fetch_f_sym_0b_pad(f0, ext, pext, g1, gy, gz, SoA);
+        float f2 = fetch_f_sym_0b_pad(f0, ext, pext, g2, gy, gz, SoA);
         fx = d2dx * (c0 * f_curr + c1 * f1 + c2 * f2);
     }
 
     int sy = (wy > 0.0) ? -1 : ((wy < 0.0) ? 1 : 0);
     if (sy != 0) {
         int g1, g2;
-        double c0, c1, c2;
+        float c0, c1, c2;
         bool can_pref = (sy == -1) ? (gy - 2 >= jmin_0b) : (gy + 2 <= jmax_0b);
         bool can_cent = (gy - 1 >= jmin_0b) && (gy + 1 <= jmax_0b);
 
@@ -288,15 +288,15 @@ __global__ void sommerfeld_routbam_kernel(
             g1 = gy - sy; g2 = gy - 2 * sy;
             c0 = 3.0 * sy; c1 = -4.0 * sy; c2 = 1.0 * sy;
         }
-        double f1 = fetch_f_sym_0b_pad(f0, ext, pext, gx, g1, gz, SoA);
-        double f2 = fetch_f_sym_0b_pad(f0, ext, pext, gx, g2, gz, SoA);
+        float f1 = fetch_f_sym_0b_pad(f0, ext, pext, gx, g1, gz, SoA);
+        float f2 = fetch_f_sym_0b_pad(f0, ext, pext, gx, g2, gz, SoA);
         fy = d2dy * (c0 * f_curr + c1 * f1 + c2 * f2);
     }
 
     int sz = (wz > 0.0) ? -1 : ((wz < 0.0) ? 1 : 0);
     if (sz != 0) {
         int g1, g2;
-        double c0, c1, c2;
+        float c0, c1, c2;
         bool can_pref = (sz == -1) ? (gz - 2 >= kmin_0b) : (gz + 2 <= kmax_0b);
         bool can_cent = (gz - 1 >= kmin_0b) && (gz + 1 <= kmax_0b);
 
@@ -310,8 +310,8 @@ __global__ void sommerfeld_routbam_kernel(
             g1 = gz - sz; g2 = gz - 2 * sz;
             c0 = 3.0 * sz; c1 = -4.0 * sz; c2 = 1.0 * sz;
         }
-        double f1 = fetch_f_sym_0b_pad(f0, ext, pext, gx, gy, g1, SoA);
-        double f2 = fetch_f_sym_0b_pad(f0, ext, pext, gx, gy, g2, SoA);
+        float f1 = fetch_f_sym_0b_pad(f0, ext, pext, gx, gy, g1, SoA);
+        float f2 = fetch_f_sym_0b_pad(f0, ext, pext, gx, gy, g2, SoA);
         fz = d2dz * (c0 * f_curr + c1 * f1 + c2 * f2);
     }
 
@@ -321,11 +321,11 @@ __global__ void sommerfeld_routbam_kernel(
 void gpu_sommerfeld_routbam_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double* d_f_rhs, const double* d_f0,
-    double velocity, const double SoA[3], int Symmetry
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float* d_f_rhs, const float* d_f0,
+    float velocity, const float SoA[3], int Symmetry
 ) {
     dim3 block(8, 8, 4);
     dim3 grid((ex[0] + block.x - 1) / block.x,
@@ -342,13 +342,13 @@ void gpu_sommerfeld_routbam_launch(
 __global__ void fused_sommerfeld_rout_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double inv_dX, double inv_dY, double inv_dZ,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float inv_dX, float inv_dY, float inv_dZ,
     bool bound_x_min, bool bound_x_max, 
     bool bound_y_min, bool bound_y_max, 
     bool bound_z_min, bool bound_z_max,
-    double dT,
-    const double* __restrict__ chi0, const double* __restrict__ Lap0,
+    float dT,
+    const float* __restrict__ chi0, const float* __restrict__ Lap0,
     FusedSommerfeldVars vars,
     int Symmetry, int precor
 ) {
@@ -375,11 +375,11 @@ __global__ void fused_sommerfeld_rout_kernel(
     }
 
     // 几何计算提取到外层，所有变量复用
-    double R_sq = X[i0] * X[i0] + Y[j0] * Y[j0] + Z[k0] * Z[k0];
-    double r = (Lap0[ex_idx] + 1.0) * sqrt(1.0 + chi0[ex_idx]) * dT * rsqrt(R_sq);
-    double fac = 1.0 - r;
+    float R_sq = X[i0] * X[i0] + Y[j0] * Y[j0] + Z[k0] * Z[k0];
+    float r = (Lap0[ex_idx] + 1.0) * sqrt(1.0 + chi0[ex_idx]) * dT * rsqrt(R_sq);
+    float fac = 1.0 - r;
 
-    double cx_orig[3] = {r * X[i0] * inv_dX, r * Y[j0] * inv_dY, r * Z[k0] * inv_dZ};
+    float cx_orig[3] = {r * X[i0] * inv_dX, r * Y[j0] * inv_dY, r * Z[k0] * inv_dZ};
     
     int i = i0 + 1; int j = j0 + 1; int k = k0 + 1;
     int cxB_1b[3];
@@ -387,7 +387,7 @@ __global__ void fused_sommerfeld_rout_kernel(
     cxB_1b[1] = (cx_orig[1] > 0.0) ? j - (int)trunc(cx_orig[1]) - 3 : j - (int)trunc(cx_orig[1]) - 2;
     cxB_1b[2] = (cx_orig[2] > 0.0) ? k - (int)trunc(cx_orig[2]) - 3 : k - (int)trunc(cx_orig[2]) - 2;
 
-    double cx_eval[3];
+    float cx_eval[3];
     for (int m = 0; m < 3; ++m) {
         cx_eval[m] = (cx_orig[m] > 0.0) ? trunc(cx_orig[m]) - cx_orig[m] + 3.0 : trunc(cx_orig[m]) - cx_orig[m] + 2.0;
     }
@@ -408,46 +408,46 @@ __global__ void fused_sommerfeld_rout_kernel(
 
     int cxB_0b[3] = {cxB_1b[0] - 1, cxB_1b[1] - 1, cxB_1b[2] - 1};
 
-    double raw_wx[MAX_ORDN], raw_wy[MAX_ORDN], raw_wz[MAX_ORDN];
+    float raw_wx[MAX_ORDN], raw_wy[MAX_ORDN], raw_wz[MAX_ORDN];
     get_lagrange_weights(cx_eval[0], raw_wx);
     get_lagrange_weights(cx_eval[1], raw_wy);
     get_lagrange_weights(cx_eval[2], raw_wz);
 
     // 开始变量循环
     for (int v = 0; v < vars.num_vars; ++v) {
-        double SoA[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
+        float SoA[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
         int idx_x[MAX_ORDN], idx_y[MAX_ORDN], idx_z[MAX_ORDN];
-        double wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
+        float wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
 
         for (int m = 0; m < MAX_ORDN; ++m) {
-            int g = cxB_0b[0] + m; double sign = 1.0;
+            int g = cxB_0b[0] + m; float sign = 1.0;
             if (g < 0) { g = -g - 1; sign *= SoA[0]; }
             if (g >= ex0) { g = 0; sign = 0.0; } 
             idx_x[m] = g; wx[m] = raw_wx[m] * sign;
         }
         for (int m = 0; m < MAX_ORDN; ++m) {
-            int g = cxB_0b[1] + m; double sign = 1.0;
+            int g = cxB_0b[1] + m; float sign = 1.0;
             if (g < 0) { g = -g - 1; sign *= SoA[1]; }
             if (g >= ex1) { g = 0; sign = 0.0; } 
             idx_y[m] = g; wy[m] = raw_wy[m] * sign;
         }
         for (int m = 0; m < MAX_ORDN; ++m) {
-            int g = cxB_0b[2] + m; double sign = 1.0;
+            int g = cxB_0b[2] + m; float sign = 1.0;
             if (g < 0) { g = -g - 1; sign *= SoA[2]; }
             if (g >= ex2) { g = 0; sign = 0.0; } 
             idx_z[m] = g; wz[m] = raw_wz[m] * sign;
         }
 
-        double interp_val = 0.0;
-        const double* f0_v = vars.f0[v];
+        float interp_val = 0.0;
+        const float* f0_v = vars.f0[v];
 
         #pragma unroll
         for (int kk = 0; kk < MAX_ORDN; ++kk) {
-            double w_z_val = wz[kk];
+            float w_z_val = wz[kk];
             size_t z_offset = (size_t)idx_z[kk] * (size_t)pex1;
             #pragma unroll
             for (int jj = 0; jj < MAX_ORDN; ++jj) {
-                double w_zy_val = w_z_val * wy[jj];
+                float w_zy_val = w_z_val * wy[jj];
                 size_t zy_offset = (z_offset + (size_t)idx_y[jj]) * (size_t)pex0;
                 #pragma unroll
                 for (int ii = 0; ii < MAX_ORDN; ++ii) {
@@ -462,17 +462,17 @@ __global__ void fused_sommerfeld_rout_kernel(
 void gpu_fused_sommerfeld_rout_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double dT, const double* d_chi0, const double* d_Lap0,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float dT, const float* d_chi0, const float* d_Lap0,
     FusedSommerfeldVars vars,
     int Symmetry, int precor
 ) {
     if (vars.num_vars == 0) return;
-    double dX = (xmax - xmin) / (ex[0] - 1);
-    double dY = (ymax - ymin) / (ex[1] - 1);
-    double dZ = (zmax - zmin) / (ex[2] - 1);
+    float dX = (xmax - xmin) / (ex[0] - 1);
+    float dY = (ymax - ymin) / (ex[1] - 1);
+    float dZ = (zmax - zmin) / (ex[2] - 1);
 
     bool bound_x_min = !(Symmetry == 2 && fabs(xmin) < dX / 2.0);
     bool bound_y_min = !(Symmetry == 2 && fabs(ymin) < dY / 2.0);
@@ -495,9 +495,9 @@ void gpu_fused_sommerfeld_rout_launch(
 __global__ void fused_sommerfeld_routbam_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
     FusedSommerfeldVars vars,
     int Symmetry
 ) {
@@ -516,9 +516,9 @@ __global__ void fused_sommerfeld_routbam_kernel(
     int pext[3] = {pex0, pex1, pex2};
     (void)pex2;
 
-    double d2dx = 0.5 / (X[1] - X[0]);
-    double d2dy = 0.5 / (Y[1] - Y[0]);
-    double d2dz = 0.5 / (Z[1] - Z[0]);
+    float d2dx = 0.5 / (X[1] - X[0]);
+    float d2dy = 0.5 / (Y[1] - Y[0]);
+    float d2dz = 0.5 / (Z[1] - Z[0]);
 
     int imin_0b = 0, jmin_0b = 0, kmin_0b = 0;
     if (Symmetry > NO_SYMM && fabs(Z[0]) < (Z[1]-Z[0])) kmin_0b = -1;
@@ -527,26 +527,26 @@ __global__ void fused_sommerfeld_routbam_kernel(
 
     int imax_0b = ex0 - 1; int jmax_0b = ex1 - 1; int kmax_0b = ex2 - 1;
 
-    double R_sq = X[gx] * X[gx] + Y[gy] * Y[gy] + Z[gz] * Z[gz];
-    double R_inv = rsqrt(R_sq);
+    float R_sq = X[gx] * X[gx] + Y[gy] * Y[gy] + Z[gz] * Z[gz];
+    float R_inv = rsqrt(R_sq);
 
     // 开始变量循环
     for (int v = 0; v < vars.num_vars; ++v) {
-        double velocity = vars.propspeed[v];
-        double SoA[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
-        const double* f0 = vars.f0[v];
+        float velocity = vars.propspeed[v];
+        float SoA[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
+        const float* f0 = vars.f0[v];
 
-        double wx = velocity * X[gx] * R_inv;
-        double wy = velocity * Y[gy] * R_inv;
-        double wz = velocity * Z[gz] * R_inv;
+        float wx = velocity * X[gx] * R_inv;
+        float wy = velocity * Y[gy] * R_inv;
+        float wz = velocity * Z[gz] * R_inv;
 
-        double f_curr = f0[ex_idx]; 
-        double fx = 0.0, fy = 0.0, fz = 0.0;
+        float f_curr = f0[ex_idx]; 
+        float fx = 0.0, fy = 0.0, fz = 0.0;
 
         // ... 保留内部的 sx, sy, sz 判断与差分逻辑，仅需替换 f0 抓取 ...
         int sx = (wx > 0.0) ? -1 : ((wx < 0.0) ? 1 : 0);
         if (sx != 0) {
-            int g1, g2; double c0, c1, c2;
+            int g1, g2; float c0, c1, c2;
             bool can_pref = (sx == -1) ? (gx - 2 >= imin_0b) : (gx + 2 <= imax_0b);
             bool can_cent = (gx - 1 >= imin_0b) && (gx + 1 <= imax_0b);
             if (can_pref) { g1 = gx + sx; g2 = gx + 2 * sx; c0 = -3.0 * sx; c1 = 4.0 * sx; c2 = -1.0 * sx; } 
@@ -557,7 +557,7 @@ __global__ void fused_sommerfeld_routbam_kernel(
         
         int sy = (wy > 0.0) ? -1 : ((wy < 0.0) ? 1 : 0);
         if (sy != 0) {
-            int g1, g2; double c0, c1, c2;
+            int g1, g2; float c0, c1, c2;
             bool can_pref = (sy == -1) ? (gy - 2 >= jmin_0b) : (gy + 2 <= jmax_0b);
             bool can_cent = (gy - 1 >= jmin_0b) && (gy + 1 <= jmax_0b);
             if (can_pref) { g1 = gy + sy; g2 = gy + 2 * sy; c0 = -3.0 * sy; c1 = 4.0 * sy; c2 = -1.0 * sy; } 
@@ -568,7 +568,7 @@ __global__ void fused_sommerfeld_routbam_kernel(
 
         int sz = (wz > 0.0) ? -1 : ((wz < 0.0) ? 1 : 0);
         if (sz != 0) {
-            int g1, g2; double c0, c1, c2;
+            int g1, g2; float c0, c1, c2;
             bool can_pref = (sz == -1) ? (gz - 2 >= kmin_0b) : (gz + 2 <= kmax_0b);
             bool can_cent = (gz - 1 >= kmin_0b) && (gz + 1 <= kmax_0b);
             if (can_pref) { g1 = gz + sz; g2 = gz + 2 * sz; c0 = -3.0 * sz; c1 = 4.0 * sz; c2 = -1.0 * sz; } 
@@ -584,9 +584,9 @@ __global__ void fused_sommerfeld_routbam_kernel(
 void gpu_fused_sommerfeld_routbam_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
     FusedSommerfeldVars vars, int Symmetry
 ) {
     if (vars.num_vars == 0) return;
@@ -604,13 +604,13 @@ void gpu_fused_sommerfeld_routbam_launch(
 __global__ void sommerfeld_routbam_ss_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double* __restrict__ f_rhs,
-    const double* __restrict__ f0,
-    double velocity,
-    const double SYM1, const double SYM2, const double SYM3,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float* __restrict__ f_rhs,
+    const float* __restrict__ f0,
+    float velocity,
+    const float SYM1, const float SYM2, const float SYM3,
     int Symmetry
 ) {
     int gx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -622,13 +622,13 @@ __global__ void sommerfeld_routbam_ss_kernel(
     (void)X; (void)Y; (void)xmin; (void)ymin; (void)xmax; (void)ymax;
     (void)SYM1; (void)SYM2; (void)SYM3; (void)Symmetry;
 
-    double dZ = Z[1] - Z[0];
+    float dZ = Z[1] - Z[0];
 
     bool is_zmax = (gz + 1 == ex2 && fabs(Z[gz] - zmax) < dZ);
     bool is_zmin = (gz == 0 && fabs(Z[gz] - zmin) < dZ);
     if (!is_zmax && !is_zmin) return;
 
-    double d2dz = 0.5 / dZ;
+    float d2dz = 0.5 / dZ;
 
     int kmin_0b = 0;
     int kmax_0b = ex2 - 1;
@@ -636,8 +636,8 @@ __global__ void sommerfeld_routbam_ss_kernel(
     size_t idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * (size_t)gz);
 
     if (is_zmax) {
-        double f_curr = f0[idx];
-        double fz = 0.0;
+        float f_curr = f0[idx];
+        float fz = 0.0;
 
         if (velocity > 0.0) {
             if (gz - 2 >= kmin_0b) {
@@ -668,11 +668,11 @@ __global__ void sommerfeld_routbam_ss_kernel(
 void gpu_sommerfeld_routbam_ss_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    double* d_f_rhs, const double* d_f0,
-    double velocity, const double SoA[3], int Symmetry
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    float* d_f_rhs, const float* d_f0,
+    float velocity, const float SoA[3], int Symmetry
 ) {
     dim3 block(8, 8, 4);
     dim3 grid((ex[0] + block.x - 1) / block.x,
@@ -689,9 +689,9 @@ void gpu_sommerfeld_routbam_ss_launch(
 __global__ void fused_sommerfeld_routbam_ss_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
     FusedSommerfeldVars vars,
     int Symmetry
 ) {
@@ -704,13 +704,13 @@ __global__ void fused_sommerfeld_routbam_ss_kernel(
     (void)X; (void)Y; (void)xmin; (void)ymin; (void)xmax; (void)ymax;
     (void)Symmetry;
 
-    double dZ = Z[1] - Z[0];
+    float dZ = Z[1] - Z[0];
 
     bool is_zmax = (gz + 1 == ex2 && fabs(Z[gz] - zmax) < dZ);
     bool is_zmin = (gz == 0 && fabs(Z[gz] - zmin) < dZ);
     if (!is_zmax && !is_zmin) return;
 
-    double d2dz = 0.5 / dZ;
+    float d2dz = 0.5 / dZ;
 
     int kmin_0b = 0;
     int kmax_0b = ex2 - 1;
@@ -718,14 +718,14 @@ __global__ void fused_sommerfeld_routbam_ss_kernel(
     size_t ex_idx = (size_t)gx + (size_t)pex0 * ((size_t)gy + (size_t)pex1 * (size_t)gz);
 
     if (is_zmax) {
-        double z_val = Z[gz];
+        float z_val = Z[gz];
         size_t sz_step = (size_t)pex0 * (size_t)pex1;
 
         for (int v = 0; v < vars.num_vars; ++v) {
-            double velocity = vars.propspeed[v];
-            const double* f0_v = vars.f0[v];
-            double f_curr = f0_v[ex_idx];
-            double fz = 0.0;
+            float velocity = vars.propspeed[v];
+            const float* f0_v = vars.f0[v];
+            float f_curr = f0_v[ex_idx];
+            float fz = 0.0;
 
             if (velocity > 0.0) {
                 if (gz - 2 >= kmin_0b) {
@@ -759,9 +759,9 @@ __global__ void fused_sommerfeld_routbam_ss_kernel(
 void gpu_fused_sommerfeld_routbam_ss_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
     FusedSommerfeldVars vars, int Symmetry
 ) {
     if (vars.num_vars == 0) return;

@@ -55,11 +55,11 @@ using namespace std;
 
 //================================================================================================
 
-bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double TotalTimei,
-                                     double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
+bssnEScalar_class::bssnEScalar_class(float Couranti, float StartTimei, float TotalTimei,
+                                     float DumpTimei, float d2DumpTimei, float CheckTimei, float AnasTimei,
                                      int Symmetryi, int checkruni, char *checkfilenamei,
-                                     double numepssi, double numepsbi, double numepshi,
-                                     int a_levi, int maxli, int decni, double maxrexi, double drexi)
+                                     float numepssi, float numepsbi, float numepshi,
+                                     int a_levi, int maxli, int decni, float maxrexi, float drexi)
                                      : bssn_class(Couranti, StartTimei, TotalTimei,
                                                   DumpTimei, d2DumpTimei, CheckTimei, AnasTimei,
                                                   Symmetryi, checkruni, checkfilenamei, numepssi, numepsbi, numepshi,
@@ -407,7 +407,7 @@ bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double 
 
   // specific properspeed for 1+log slice
   {
-    const double vl = sqrt(2);
+    const float vl = sqrt(2);
     trKo->setpropspeed(vl);
     trK0->setpropspeed(vl);
     trK->setpropspeed(vl);
@@ -678,7 +678,7 @@ void bssnEScalar_class::Initialize()
   SH = 0;
 #endif
 
-  double h = GH->PatL[0]->data->blb->data->getdX(0);
+  float h = GH->PatL[0]->data->blb->data->getdX(0);
   for (int i = 1; i < dim; i++)
     h = Mymin(h, GH->PatL[0]->data->blb->data->getdX(i));
   dT = Courant * h;
@@ -708,7 +708,7 @@ void bssnEScalar_class::Initialize()
 void bssnEScalar_class::Step_GPU(int lev, int YN) {
 	setpbh(BH_num, Porg0, Mass, BH_num_input);
 
-	double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+	float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
 // new code 2013-2-15, zjcao
 #if (MAPBH == 1)
@@ -760,10 +760,10 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 #endif
 
 	bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-	double ndeps = numepss;
+	float ndeps = numepss;
 	if (lev < GH->movls)
 		ndeps = numepsb;
-	double TRK4 = PhysTime;
+	float TRK4 = PhysTime;
 	int iter_count = 0; // count RK4 substeps
 	int pre = 0, cor = 1;
 
@@ -849,7 +849,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
                     FusedRK4Vars rk4_vars; rk4_vars.num_vars = 0;
                     FusedSommerfeldVars somm_vars; somm_vars.num_vars = 0;
 #if (SommerType == 1)
-                    double *shib_f_out[MAX_FUSED_VARS];
+                    float *shib_f_out[MAX_FUSED_VARS];
                     int shib_count = 0;
 #endif
 
@@ -1082,7 +1082,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 		{
 			prev_clock = curr_clock;
 			curr_clock = clock();
-			cout << "Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+			cout << "Shell stuff synchronization used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds!" << endl;
 		}
 	}
 #endif
@@ -1219,7 +1219,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
                         FusedSommerfeldVars somm_vars;
                         somm_vars.num_vars = 0;
 #if (SommerType == 1)
-                        double *shib_f0[MAX_FUSED_VARS];
+                        float *shib_f0[MAX_FUSED_VARS];
                         int shib_count = 0;
 #endif
 
@@ -1470,7 +1470,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 			{
 				prev_clock = curr_clock;
 				curr_clock = clock();
-				cout << "Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+				cout << "Shell stuff synchronization used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds!" << endl;
 			}
 		}
 #endif
@@ -1574,7 +1574,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 		{
 			prev_clock = curr_clock;
 			curr_clock = clock();
-			cout << "CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+			cout << "CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds!" << endl;
 		}
 	}
 #endif

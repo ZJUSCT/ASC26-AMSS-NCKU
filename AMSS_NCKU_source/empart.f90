@@ -12,45 +12,45 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ext(1:3), Symmetry,Lev
-  real*8, intent(in ):: X(1:ext(1)),Y(1:ext(2)),Z(1:ext(3))
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Jx,Jy,Jz,qchar
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,dxy,dxz,dyy,dyz,dzz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: Lap, betax, betay, betaz, trK
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out) :: Ex_rhs, Ey_rhs, Ez_rhs 
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out) :: Bx_rhs, By_rhs, Bz_rhs, Kpsi_rhs, Kphi_rhs
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out) :: rho,Sx,Sy,Sz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out) :: Sxx,Sxy,Sxz,Syy,Syz,Szz
-  real*8,intent(in) :: eps
+  real, intent(in ):: X(1:ext(1)),Y(1:ext(2)),Z(1:ext(3))
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Jx,Jy,Jz,qchar
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,dxy,dxz,dyy,dyz,dzz
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: Lap, betax, betay, betaz, trK
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
+  real, dimension(ext(1),ext(2),ext(3)),intent(out) :: Ex_rhs, Ey_rhs, Ez_rhs 
+  real, dimension(ext(1),ext(2),ext(3)),intent(out) :: Bx_rhs, By_rhs, Bz_rhs, Kpsi_rhs, Kphi_rhs
+  real, dimension(ext(1),ext(2),ext(3)),intent(out) :: rho,Sx,Sy,Sz
+  real, dimension(ext(1),ext(2),ext(3)),intent(out) :: Sxx,Sxy,Sxz,Syy,Syz,Szz
+  real,intent(in) :: eps
 !  gont = 0: success; gont = 1: something wrong
   integer::gont
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz,gxy,gxz,gyz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: chix,chiy,chiz,chi3o2
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxxx,gxyx,gxzx,gyyx,gyzx,gzzx
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxxy,gxyy,gxzy,gyyy,gyzy,gzzy
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxxz,gxyz,gxzz,gyyz,gyzz,gzzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Lapx,Lapy,Lapz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: betaxx,betaxy,betaxz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: betayx,betayy,betayz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: betazx,betazy,betazz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: alpn1,chin1
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Exx,Exy,Exz,Eyx,Eyy,Eyz,Ezx,Ezy,Ezz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Bxx,Bxy,Bxz,Byx,Byy,Byz,Bzx,Bzy,Bzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Kpsix,Kpsiy,Kpsiz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Kphix,Kphiy,Kphiz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: lEx,lEy,lEz,lBx,lBy,lBz
+  real, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz,gxy,gxz,gyz
+  real, dimension(ext(1),ext(2),ext(3)) :: chix,chiy,chiz,chi3o2
+  real, dimension(ext(1),ext(2),ext(3)) :: gxxx,gxyx,gxzx,gyyx,gyzx,gzzx
+  real, dimension(ext(1),ext(2),ext(3)) :: gxxy,gxyy,gxzy,gyyy,gyzy,gzzy
+  real, dimension(ext(1),ext(2),ext(3)) :: gxxz,gxyz,gxzz,gyyz,gyzz,gzzz
+  real, dimension(ext(1),ext(2),ext(3)) :: Lapx,Lapy,Lapz
+  real, dimension(ext(1),ext(2),ext(3)) :: betaxx,betaxy,betaxz
+  real, dimension(ext(1),ext(2),ext(3)) :: betayx,betayy,betayz
+  real, dimension(ext(1),ext(2),ext(3)) :: betazx,betazy,betazz
+  real, dimension(ext(1),ext(2),ext(3)) :: alpn1,chin1
+  real, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ext(1),ext(2),ext(3)) :: Exx,Exy,Exz,Eyx,Eyy,Eyz,Ezx,Ezy,Ezz
+  real, dimension(ext(1),ext(2),ext(3)) :: Bxx,Bxy,Bxz,Byx,Byy,Byz,Bzx,Bzy,Bzz
+  real, dimension(ext(1),ext(2),ext(3)) :: Kpsix,Kpsiy,Kpsiz
+  real, dimension(ext(1),ext(2),ext(3)) :: Kphix,Kphiy,Kphiz
+  real, dimension(ext(1),ext(2),ext(3)) :: lEx,lEy,lEz,lBx,lBy,lBz
 
-  real*8,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
-  real*8            :: dX, dY, dZ, PI
-  real*8, parameter :: ONE = 1.D0, TWO = 2.D0, FOUR = 4.D0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8, parameter :: F3o2=1.5d0,EIT=8.d0
-  real*8,parameter  :: kappa = 1.d0
+  real,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
+  real            :: dX, dY, dZ, PI
+  real, parameter :: ONE = 1.e0, TWO = 2.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real, parameter :: F3o2=1.5e0,EIT=8.e0
+  real,parameter  :: kappa = 1.e0
 !!! sanity check
   dX = sum(Ex)+sum(Ey)+sum(Ez)+sum(Bx)+sum(By)+sum(Bz)+sum(Kpsi)+sum(Kphi)
   if(dX.ne.dX) then
@@ -66,7 +66,7 @@
      return
   endif
 
-  PI = dacos(-ONE)
+  PI = acos(-ONE)
 
   dX = X(2) - X(1)
   dY = Y(2) - Y(1)
@@ -74,7 +74,7 @@
 
   alpn1 = Lap + ONE
   chin1 = chi + ONE
-  chi3o2  = dsqrt(chin1)**3
+  chi3o2  = sqrt(chin1)**3
   gxx = dxx + ONE
   gyy = dyy + ONE
   gzz = dzz + ONE
@@ -279,54 +279,54 @@
 !~~~~~~> Input parameters:
 
   integer,intent(in ):: ext(1:3), Symmetry,Lev,sst
-  double precision,intent(in),dimension(ext(1))::crho
-  double precision,intent(in),dimension(ext(2))::sigma
-  double precision,intent(in),dimension(ext(3))::R
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::x,y,z
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::drhodx, drhody, drhodz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadx,dsigmady,dsigmadz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dRdx,dRdy,dRdz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-  double precision,intent(in),dimension(ext(1),ext(2),ext(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Jx,Jy,Jz,qchar
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,dxy,dxz,dyy,dyz,dzz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: Lap, betax, betay, betaz, trK
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(in ) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out) :: Ex_rhs, Ey_rhs, Ez_rhs 
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out) :: Bx_rhs, By_rhs, Bz_rhs, Kpsi_rhs, Kphi_rhs
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out) :: rho,Sx,Sy,Sz
-  real*8, dimension(ext(1),ext(2),ext(3)),intent(out) :: Sxx,Sxy,Sxz,Syy,Syz,Szz
-  real*8,intent(in) :: eps
+  real,intent(in),dimension(ext(1))::crho
+  real,intent(in),dimension(ext(2))::sigma
+  real,intent(in),dimension(ext(3))::R
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::x,y,z
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::drhodx, drhody, drhodz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadx,dsigmady,dsigmadz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dRdx,dRdy,dRdz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+  real,intent(in),dimension(ext(1),ext(2),ext(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: chi,Jx,Jy,Jz,qchar
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: dxx,dxy,dxz,dyy,dyz,dzz
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: Lap, betax, betay, betaz, trK
+  real, dimension(ext(1),ext(2),ext(3)),intent(in ) :: Ex,Ey,Ez,Bx,By,Bz,Kpsi,Kphi
+  real, dimension(ext(1),ext(2),ext(3)),intent(out) :: Ex_rhs, Ey_rhs, Ez_rhs 
+  real, dimension(ext(1),ext(2),ext(3)),intent(out) :: Bx_rhs, By_rhs, Bz_rhs, Kpsi_rhs, Kphi_rhs
+  real, dimension(ext(1),ext(2),ext(3)),intent(out) :: rho,Sx,Sy,Sz
+  real, dimension(ext(1),ext(2),ext(3)),intent(out) :: Sxx,Sxy,Sxz,Syy,Syz,Szz
+  real,intent(in) :: eps
 !  gont = 0: success; gont = 1: something wrong
   integer::gont
 
 !~~~~~~> Other variables:
 
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz,gxy,gxz,gyz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: chix,chiy,chiz,chi3o2
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxxx,gxyx,gxzx,gyyx,gyzx,gzzx
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxxy,gxyy,gxzy,gyyy,gyzy,gzzy
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gxxz,gxyz,gxzz,gyyz,gyzz,gzzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Lapx,Lapy,Lapz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: betaxx,betaxy,betaxz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: betayx,betayy,betayz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: betazx,betazy,betazz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: alpn1,chin1
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Exx,Exy,Exz,Eyx,Eyy,Eyz,Ezx,Ezy,Ezz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Bxx,Bxy,Bxz,Byx,Byy,Byz,Bzx,Bzy,Bzz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Kpsix,Kpsiy,Kpsiz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: Kphix,Kphiy,Kphiz
-  real*8, dimension(ext(1),ext(2),ext(3)) :: lEx,lEy,lEz,lBx,lBy,lBz
+  real, dimension(ext(1),ext(2),ext(3)) :: gxx,gyy,gzz,gxy,gxz,gyz
+  real, dimension(ext(1),ext(2),ext(3)) :: chix,chiy,chiz,chi3o2
+  real, dimension(ext(1),ext(2),ext(3)) :: gxxx,gxyx,gxzx,gyyx,gyzx,gzzx
+  real, dimension(ext(1),ext(2),ext(3)) :: gxxy,gxyy,gxzy,gyyy,gyzy,gzzy
+  real, dimension(ext(1),ext(2),ext(3)) :: gxxz,gxyz,gxzz,gyyz,gyzz,gzzz
+  real, dimension(ext(1),ext(2),ext(3)) :: Lapx,Lapy,Lapz
+  real, dimension(ext(1),ext(2),ext(3)) :: betaxx,betaxy,betaxz
+  real, dimension(ext(1),ext(2),ext(3)) :: betayx,betayy,betayz
+  real, dimension(ext(1),ext(2),ext(3)) :: betazx,betazy,betazz
+  real, dimension(ext(1),ext(2),ext(3)) :: alpn1,chin1
+  real, dimension(ext(1),ext(2),ext(3)) :: gupxx,gupxy,gupxz
+  real, dimension(ext(1),ext(2),ext(3)) :: gupyy,gupyz,gupzz
+  real, dimension(ext(1),ext(2),ext(3)) :: Exx,Exy,Exz,Eyx,Eyy,Eyz,Ezx,Ezy,Ezz
+  real, dimension(ext(1),ext(2),ext(3)) :: Bxx,Bxy,Bxz,Byx,Byy,Byz,Bzx,Bzy,Bzz
+  real, dimension(ext(1),ext(2),ext(3)) :: Kpsix,Kpsiy,Kpsiz
+  real, dimension(ext(1),ext(2),ext(3)) :: Kphix,Kphiy,Kphiz
+  real, dimension(ext(1),ext(2),ext(3)) :: lEx,lEy,lEz,lBx,lBy,lBz
 
-  real*8,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
-  real*8            :: dX, dY, dZ, PI
-  real*8, parameter :: ONE = 1.D0, TWO = 2.D0, FOUR = 4.D0
-  real*8, parameter :: SYM = 1.D0, ANTI= - 1.D0
-  real*8, parameter :: F3o2=1.5d0,EIT=8.d0
-  real*8,parameter  :: kappa = 1.d0
+  real,dimension(3) ::SSS,AAS,ASA,SAA,ASS,SAS,SSA
+  real            :: dX, dY, dZ, PI
+  real, parameter :: ONE = 1.e0, TWO = 2.e0, FOUR = 4.e0
+  real, parameter :: SYM = 1.e0, ANTI= - 1.e0
+  real, parameter :: F3o2=1.5e0,EIT=8.e0
+  real,parameter  :: kappa = 1.e0
 
 !!! sanity check
   dX = sum(Ex)+sum(Ey)+sum(Ez)+sum(Bx)+sum(By)+sum(Bz)+sum(Kpsi)+sum(Kphi)
@@ -343,7 +343,7 @@
      return
   endif
 
-  PI = dacos(-ONE)
+  PI = acos(-ONE)
 
   dX = crho(2) - crho(1)
   dY = sigma(2) - sigma(1)
@@ -351,7 +351,7 @@
 
   alpn1 = Lap + ONE
   chin1 = chi + ONE
-  chi3o2  = dsqrt(chin1)**3
+  chi3o2  = sqrt(chin1)**3
   gxx = dxx + ONE
   gyy = dyy + ONE
   gzz = dzz + ONE

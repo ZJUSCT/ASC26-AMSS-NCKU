@@ -44,9 +44,9 @@ namespace AHFinderDirect
 	extern struct state state;
 	using jtutil::error_exit;
 
-	void recentering(patch_system &ps, double max_x, double max_y, double max_z,
-					 double min_x, double min_y, double min_z,
-					 double centroid_x, double centroid_y, double centroid_z)
+	void recentering(patch_system &ps, float max_x, float max_y, float max_z,
+					 float min_x, float min_y, float min_z,
+					 float centroid_x, float centroid_y, float centroid_z)
 	{
 		fp ox = ps.origin_x();
 		fp oy = ps.origin_y();
@@ -105,23 +105,23 @@ namespace AHFinderDirect
 			// ***** interpolation points *****
 			//
 			const int N_interp_points = (ps_ptr == NULL) ? 0 : ps_ptr->N_grid_points();
-			double *interp_coords[3] = {
-				CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_x)),
-				CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_y)),
-				CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_z)),
+			float *interp_coords[3] = {
+				CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_x)),
+				CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_y)),
+				CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_z)),
 			};
 
-			double *const output_arrays[] = {
-				CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_xx)), // Lapse-1
-				CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_xy)), // Sfx
-				CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_xz)), // Sfy
-				CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_yy)), // Sfz
+			float *const output_arrays[] = {
+				CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_xx)), // Lapse-1
+				CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_xy)), // Sfx
+				CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_xz)), // Sfy
+				CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_yy)), // Sfz
 			};
 
 			const int N_output_arrays_dim = sizeof(output_arrays) / sizeof(output_arrays[0]);
 			const int N_output_arrays_use = N_output_arrays_dim;
 
-			double *Data, *oX, *oY, *oZ;
+			float *Data, *oX, *oY, *oZ;
 
 			int s;
 			int Npts = 0;
@@ -135,20 +135,20 @@ namespace AHFinderDirect
 
 				if (Npts != 0)
 				{
-					Data = new double[Npts * N_output_arrays_use];
+					Data = new float[Npts * N_output_arrays_use];
 
-					oX = new double[Npts];
-					oY = new double[Npts];
-					oZ = new double[Npts];
+					oX = new float[Npts];
+					oY = new float[Npts];
+					oZ = new float[Npts];
 					if (state.my_proc == ncpu)
 					{
-						memcpy(oX, interp_coords[0], Npts * sizeof(double));
-						memcpy(oY, interp_coords[1], Npts * sizeof(double));
-						memcpy(oZ, interp_coords[2], Npts * sizeof(double));
+						memcpy(oX, interp_coords[0], Npts * sizeof(float));
+						memcpy(oY, interp_coords[1], Npts * sizeof(float));
+						memcpy(oZ, interp_coords[2], Npts * sizeof(float));
 					}
-					MPI_Bcast(oX, Npts, MPI_DOUBLE, ncpu, MPI_COMM_WORLD);
-					MPI_Bcast(oY, Npts, MPI_DOUBLE, ncpu, MPI_COMM_WORLD);
-					MPI_Bcast(oZ, Npts, MPI_DOUBLE, ncpu, MPI_COMM_WORLD);
+					MPI_Bcast(oX, Npts, MPI_FLOAT, ncpu, MPI_COMM_WORLD);
+					MPI_Bcast(oY, Npts, MPI_FLOAT, ncpu, MPI_COMM_WORLD);
+					MPI_Bcast(oZ, Npts, MPI_FLOAT, ncpu, MPI_COMM_WORLD);
 
 					// each cpu calls interpolator
 					s = globalInterpGFLlash(
@@ -164,7 +164,7 @@ namespace AHFinderDirect
 							for (int ngf = 0; ngf < N_output_arrays_use; ngf++)
 							{
 								memcpy(output_arrays[ngf], Data + ngf * N_interp_points,
-									   sizeof(double) * N_interp_points);
+									   sizeof(float) * N_interp_points);
 							}
 						}
 					}
@@ -184,7 +184,7 @@ namespace AHFinderDirect
 	//******************************************************************************
 	void Newton(int N_procs, int N_active_procs, int my_proc,
 				horizon_sequence &hs, struct AH_data *const AH_data_array[],
-				struct iteration_status_buffers &isb, int *dumpid, double *dT)
+				struct iteration_status_buffers &isb, int *dumpid, float *dT)
 	{
 		const bool my_active_flag = hs.has_genuine_horizons();
 		const int N_horizons = hs.N_horizons();
@@ -201,7 +201,7 @@ namespace AHFinderDirect
 				cout << "being finding horizon #" << hn << endl;
 			patch_system *const ps_ptr = horizon_is_genuine ? AH_data_ptr->ps_ptr : NULL;
 			Jacobian *const Jac_ptr = horizon_is_genuine ? AH_data_ptr->Jac_ptr : NULL;
-			const double add_to_expansion = horizon_is_genuine ? -AH_data_ptr->surface_expansion : 0.0;
+			const float add_to_expansion = horizon_is_genuine ? -AH_data_ptr->surface_expansion : 0.0;
 			const int max_iterations = horizon_is_genuine
 										   ? (AH_data_ptr->initial_find_flag ? 80 : 20)
 										   : INT_MAX;
@@ -417,13 +417,13 @@ namespace AHFinderDirect
 					isb.Theta_infinity_norm_buffer = new fp[N_active_procs];
 					isb.found_horizon_buffer = new bool[N_active_procs];
 
-					isb.send_buffer_ptr = new jtutil::array2d<double>(0, N_active_procs - 1,
+					isb.send_buffer_ptr = new jtutil::array2d<float>(0, N_active_procs - 1,
 																	  0, N_buffer_vars - 1);
-					isb.receive_buffer_ptr = new jtutil::array2d<double>(0, N_active_procs - 1,
+					isb.receive_buffer_ptr = new jtutil::array2d<float>(0, N_active_procs - 1,
 																		 0, N_buffer_vars - 1);
 				}
-			jtutil::array2d<double> &send_buffer = *isb.send_buffer_ptr;
-			jtutil::array2d<double> &receive_buffer = *isb.receive_buffer_ptr;
+			jtutil::array2d<float> &send_buffer = *isb.send_buffer_ptr;
+			jtutil::array2d<float> &receive_buffer = *isb.receive_buffer_ptr;
 
 			//
 			// pack this processor's values into the reduction buffer
@@ -445,7 +445,7 @@ namespace AHFinderDirect
 			const int reduction_status = MPI_Allreduce(static_cast<void *>(send_buffer.data_array()),
 													   static_cast<void *>(receive_buffer.data_array()),
 													   send_buffer.N_array(),
-													   MPI_DOUBLE_PRECISION, MPI_SUM, MPI_COMM_WORLD);
+													   MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
 			// if (reduction_status < 0)
 			if (reduction_status != MPI_SUCCESS)

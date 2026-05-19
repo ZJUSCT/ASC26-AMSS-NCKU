@@ -23,76 +23,76 @@ subroutine get_christoffel(Rmin,g00,g01,g02,g03, &
 
   implicit none
 
-  real*8,intent(in)::Rmin
-  real*8,intent(in)::g00,g01,g02,g03,g22,g23,g33
-  real*8,intent(in)::dgt22,dgt23,dgt33
-  real*8,intent(in)::dg22,dg23,dg33
-  real*8,intent(in)::dgx02,dgx03,dgx22,dgx23,dgx33
-  real*8,intent(in)::dgy02,dgy03,dgy22,dgy23,dgy33
-  real*8,intent(in) :: omega,dtomega,dxomega,dyomega
-  real*8,intent(out) :: Gamuxx,Gamuxy,Gamuyy
-  real*8,intent(out) :: Gamrxx,Gamrxy,Gamryy
-  real*8,intent(out) :: Gamxxx,Gamxxy,Gamxyy
-  real*8,intent(out) :: Gamyxx,Gamyxy,Gamyyy
+  real,intent(in)::Rmin
+  real,intent(in)::g00,g01,g02,g03,g22,g23,g33
+  real,intent(in)::dgt22,dgt23,dgt33
+  real,intent(in)::dg22,dg23,dg33
+  real,intent(in)::dgx02,dgx03,dgx22,dgx23,dgx33
+  real,intent(in)::dgy02,dgy03,dgy22,dgy23,dgy33
+  real,intent(in) :: omega,dtomega,dxomega,dyomega
+  real,intent(out) :: Gamuxx,Gamuxy,Gamuyy
+  real,intent(out) :: Gamrxx,Gamrxy,Gamryy
+  real,intent(out) :: Gamxxx,Gamxxy,Gamxyy
+  real,intent(out) :: Gamyxx,Gamyxy,Gamyyy
 
-  real*8 :: t1;
-  real*8 :: t10;
-  real*8 :: t11;
-  real*8 :: t117;
-  real*8 :: t12;
-  real*8 :: t121;
-  real*8 :: t138;
-  real*8 :: t142;
-  real*8 :: t147;
-  real*8 :: t18;
-  real*8 :: t184;
-  real*8 :: t190;
-  real*8 :: t194;
-  real*8 :: t198;
-  real*8 :: t2;
-  real*8 :: t204;
-  real*8 :: t206;
-  real*8 :: t208;
-  real*8 :: t214;
-  real*8 :: t216;
-  real*8 :: t220;
-  real*8 :: t222;
-  real*8 :: t227;
-  real*8 :: t230;
-  real*8 :: t233;
-  real*8 :: t239;
-  real*8 :: t24;
-  real*8 :: t241;
-  real*8 :: t242;
-  real*8 :: t244;
-  real*8 :: t249;
-  real*8 :: t25;
-  real*8 :: t252;
-  real*8 :: t28;
-  real*8 :: t29;
-  real*8 :: t32;
-  real*8 :: t37;
-  real*8 :: t47;
-  real*8 :: t53;
-  real*8 :: t54;
-  real*8 :: t58;
-  real*8 :: t64;
-  real*8 :: t65;
-  real*8 :: t66;
-  real*8 :: t68;
-  real*8 :: t71;
-  real*8 :: t72;
-  real*8 :: t73;
-  real*8 :: t75;
-  real*8 :: t76;
-  real*8 :: t77;
-  real*8 :: t80;
-  real*8 :: t82;
-  real*8 :: t84;
-  real*8 :: t85;
-  real*8 :: t88;
-  real*8 :: t9;
-  real*8 :: t91;
+  real :: t1;
+  real :: t10;
+  real :: t11;
+  real :: t117;
+  real :: t12;
+  real :: t121;
+  real :: t138;
+  real :: t142;
+  real :: t147;
+  real :: t18;
+  real :: t184;
+  real :: t190;
+  real :: t194;
+  real :: t198;
+  real :: t2;
+  real :: t204;
+  real :: t206;
+  real :: t208;
+  real :: t214;
+  real :: t216;
+  real :: t220;
+  real :: t222;
+  real :: t227;
+  real :: t230;
+  real :: t233;
+  real :: t239;
+  real :: t24;
+  real :: t241;
+  real :: t242;
+  real :: t244;
+  real :: t249;
+  real :: t25;
+  real :: t252;
+  real :: t28;
+  real :: t29;
+  real :: t32;
+  real :: t37;
+  real :: t47;
+  real :: t53;
+  real :: t54;
+  real :: t58;
+  real :: t64;
+  real :: t65;
+  real :: t66;
+  real :: t68;
+  real :: t71;
+  real :: t72;
+  real :: t73;
+  real :: t75;
+  real :: t76;
+  real :: t77;
+  real :: t80;
+  real :: t82;
+  real :: t84;
+  real :: t85;
+  real :: t88;
+  real :: t9;
+  real :: t91;
 
     t1 = 1/g01;
     t2 = Rmin*t1;
@@ -186,36 +186,36 @@ subroutine get_News(crho,sigma,&
   implicit none
 
   integer,intent(in) :: sst
-  real*8,intent(in)::crho,sigma
-  real*8,intent(in) :: dxxomega,dxyomega,dyyomega
-  real*8,intent(in) :: omega,dtomega,dxomega,dyomega
-  real*8,intent(in) :: Gamuxx,Gamuxy,Gamuyy
-  real*8,intent(in) :: Gamrxx,Gamrxy,Gamryy
-  real*8,intent(in) :: Gamxxx,Gamxxy,Gamxyy
-  real*8,intent(in) :: Gamyxx,Gamyxy,Gamyyy
+  real,intent(in)::crho,sigma
+  real,intent(in) :: dxxomega,dxyomega,dyyomega
+  real,intent(in) :: omega,dtomega,dxomega,dyomega
+  real,intent(in) :: Gamuxx,Gamuxy,Gamuyy
+  real,intent(in) :: Gamrxx,Gamrxy,Gamryy
+  real,intent(in) :: Gamxxx,Gamxxy,Gamxyy
+  real,intent(in) :: Gamyxx,Gamyxy,Gamyyy
 
-  real*8,intent(out) :: RNew,INew
+  real,intent(out) :: RNew,INew
 
 
-  real*8 :: cs,cr,ss,sr,tc,ts
-  real*8 :: WWxx,WWxy,WWyy
-  real*8 :: Rmmxx,Rmmxy,Rmmyy
-  real*8 :: Immxx,Immxy,Immyy
+  real :: cs,cr,ss,sr,tc,ts
+  real :: WWxx,WWxy,WWyy
+  real :: Rmmxx,Rmmxy,Rmmyy
+  real :: Immxx,Immxy,Immyy
 
-  real*8 :: gr,tgrho,tgsigma,x,y,z,gt,gp
+  real :: gr,tgrho,tgsigma,x,y,z,gt,gp
 
-  double complex :: swtf,II
+  complex :: swtf,II
 write(*,*) Gamrxx,Gamrxy,Gamryy
   WWxx = (dxxomega-(Gamuxx*dtomega+Gamxxx*dxomega+Gamyxx*dyomega))/omega/2
   WWxy = (dxyomega-(Gamuxy*dtomega+Gamxxy*dxomega+Gamyxy*dyomega))/omega/2
   WWyy = (dyyomega-(Gamuyy*dtomega+Gamxyy*dxomega+Gamyyy*dyomega))/omega/2
 
-  cs = dcos(sigma)
-  cr = dcos(crho)
-  ss = dsin(sigma)
-  sr = dsin(crho)
-  tc = dsqrt((1-sr*ss)/2)
-  ts = dsqrt((1+sr*ss)/2)
+  cs = cos(sigma)
+  cr = cos(crho)
+  ss = sin(sigma)
+  sr = sin(crho)
+  tc = sqrt((1-sr*ss)/2)
+  ts = sqrt((1+sr*ss)/2)
   Rmmxx = 4*tc*tc*ts*ts*(ts*ts-tc*tc)/cs/cs
   Rmmxy = 4*tc*tc*ts*ts*(ts*ts+tc*tc)/cs/cr
   Rmmyy = 4*tc*tc*ts*ts*(ts*ts-tc*tc)/cr/cr
@@ -234,56 +234,56 @@ write(*,*) Gamrxx,Gamrxy,Gamryy
 !! change to tetrad theta phi
 !fake global coordinate is enough here  
 
-    II = dcmplx(0.d0,1.d0)
-    gr = 1.d0
-    tgrho = dtan(crho)
-    tgsigma = dtan(sigma)
+    II = cmplx(0.e0,1.e0)
+    gr = 1.e0
+    tgrho = tan(crho)
+    tgsigma = tan(sigma)
     select case (sst)
     case (0)
-      z = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (1)
-      z = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (2)
-      x = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (3)
-      x = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (4)
-      y = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case (5)
-      y = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case default
       write(*,*) "get_News: not recognized sst = ",sst
       return
     end select
-    gt = dacos(z/gr)
-    gp = datan2(y,x)
-    swtf = 2.d0*tc*ts*(ts+II*tc)/dcos(sigma)
-    if(sst==1 .or. sst==3 .or. sst==4) swtf = dconjg(swtf)
+    gt = acos(z/gr)
+    gp = atan2(y,x)
+    swtf = 2.e0*tc*ts*(ts+II*tc)/cos(sigma)
+    if(sst==1 .or. sst==3 .or. sst==4) swtf = conjg(swtf)
     select case (sst)
     case (0,1)
-      swtf = swtf/(dcos(gp)+II*dcos(gt)*dsin(gp))*(dcos(gt)**2+dsin(gt)**2*dcos(gp)**2)
+      swtf = swtf/(cos(gp)+II*cos(gt)*sin(gp))*(cos(gt)**2+sin(gt)**2*cos(gp)**2)
     case (2,3)
-      swtf = II*swtf*dsin(gt)
+      swtf = II*swtf*sin(gt)
     case (4,5)
-      swtf = -II*swtf*dsin(gt)
+      swtf = -II*swtf*sin(gt)
     end select
 
     swtf = (RNew+II*INew)/swtf**2
 
-    RNew = dreal(swtf)
-    INew = dimag(swtf)
+    RNew = real(swtf)
+    INew = aimag(swtf)
 
   return
 
@@ -297,26 +297,26 @@ subroutine get_null_news2(ex,crho,sigma,R,omega,dtomega, &
 implicit none
 
 integer,intent(in) :: ex(3),sst
-real*8,intent(in) :: Rmin
-real*8,intent(in),dimension(ex(1))::crho
-real*8,intent(in),dimension(ex(2))::sigma
-real*8,intent(in),dimension(ex(3))::R
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in ) :: omega,dtomega
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in ) :: g00,g01,g02,g03,g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtg22,dtg23,dtg33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out) :: RNews,INews
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,dimension(ex(1),ex(2),ex(3)),intent(in ) :: omega,dtomega
+real,dimension(ex(1),ex(2),ex(3)),intent(in ) :: g00,g01,g02,g03,g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(in ) :: dtg22,dtg23,dtg33
+real,dimension(ex(1),ex(2),ex(3)),intent(out) :: RNews,INews
 
-real*8 :: Gamuxx,Gamuxy,Gamuyy
-real*8 :: Gamrxx,Gamrxy,Gamryy
-real*8 :: Gamxxx,Gamxxy,Gamxyy
-real*8 :: Gamyxx,Gamyxy,Gamyyy
-real*8 :: dg22,dg23,dg33
-real*8 :: dgx22,dgx23,dgx33
-real*8 :: dgx02,dgx03
-real*8 :: dgy22,dgy23,dgy33
-real*8 :: dgy02,dgy03
-real*8 :: dxomega,dyomega
-real*8 :: dxxomega,dxyomega,dyyomega
+real :: Gamuxx,Gamuxy,Gamuyy
+real :: Gamrxx,Gamrxy,Gamryy
+real :: Gamxxx,Gamxxy,Gamxyy
+real :: Gamyxx,Gamyxy,Gamyyy
+real :: dg22,dg23,dg33
+real :: dgx22,dgx23,dgx33
+real :: dgx02,dgx03
+real :: dgy22,dgy23,dgy33
+real :: dgy02,dgy03
+real :: dxomega,dyomega
+real :: dxxomega,dxyomega,dyyomega
 
 integer :: i,j,k
 
@@ -379,23 +379,23 @@ subroutine get_omega_and_dtomega_pre(ex,crho,sigma,X,g22,g23,g33, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3)
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::X
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::omega,dtomega
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::X
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::omega,dtomega
 
 
-double precision,dimension(ex(3))::R
-real*8,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
+real,dimension(ex(3))::R
+real,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
 
-real*8 :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
-real*8 :: fr,fs,frr,fss,frs,covf
+real :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
+real :: fr,fs,frr,fss,frs,covf
 
 integer :: i,j,k
 
-real*8 :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
+real :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
 
 call get_RT_parameters(m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam)
 
@@ -408,10 +408,10 @@ gup33 = g22/det
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
-     sr = dsin(crho(i))
-     ss = dsin(sigma(j))
-     cr = dcos(crho(i))
-     cs = dcos(sigma(j))
+     sr = sin(crho(i))
+     ss = sin(sigma(j))
+     cr = cos(crho(i))
+     cs = cos(sigma(j))
      sr2 = sr*sr
      ss2 = ss*ss
      cr2 = cr*cr
@@ -430,7 +430,7 @@ gup33 = g22/det
    enddo
    enddo
 
-   omega = dsqrt(det)
+   omega = sqrt(det)
    k = ex(3)
   do i=1,ex(1)
   do j=1,ex(2)
@@ -443,7 +443,7 @@ gup33 = g22/det
 
      call std_covdiff(crho(i),sigma(j),fs,fr,fss,frr,frs,covf)
 
-     KK(i,j,k) = dsqrt(det(i,j,k))*(1-0.25*covf/R(k)**2)
+     KK(i,j,k) = sqrt(det(i,j,k))*(1-0.25*covf/R(k)**2)
    enddo
    enddo
 
@@ -458,23 +458,23 @@ subroutine get_dtomega(ex,crho,sigma,X,g22,g23,g33, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3)
-real*8,intent(in) :: Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::X
-real*8,dimension(ex(1),ex(2),ex(3)),intent(in)::omega,g22,g23,g33
-real*8,dimension(ex(1),ex(2),ex(3)),intent(inout)::dtomega
+real,intent(in) :: Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::X
+real,dimension(ex(1),ex(2),ex(3)),intent(in)::omega,g22,g23,g33
+real,dimension(ex(1),ex(2),ex(3)),intent(inout)::dtomega
 
 
-double precision,dimension(ex(3))::R
-real*8,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
+real,dimension(ex(3))::R
+real,dimension(ex(1),ex(2),ex(3))::det,gup22,gup23,gup33,KK
 
-real*8 :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
-real*8 :: fr,fs,frr,fss,frs,covf
+real :: sr,ss,cr,cs,sr2,ss2,cr2,cs2,tg22,tg23,tg33
+real :: fr,fs,frr,fss,frs,covf
 
 integer :: i,j,k
 
-real*8 :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
+real :: m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam
 
 call get_RT_parameters(m0,Pp0,Pm0,ap,am,bp,bm,cp,cm,gam)
 
@@ -507,77 +507,77 @@ subroutine get_omega_and_dtomega_LN(time,ex,crho,sigma,XX, &
 implicit none
 ! argument variables
 integer, intent(in ):: ex(1:3),sst
-real*8,intent(in) :: time,Rmin
-double precision,intent(in),dimension(ex(1))::crho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::XX
-real*8,dimension(ex(1),ex(2),ex(3)),intent(out)::omega,dtomega
+real,intent(in) :: time,Rmin
+real,intent(in),dimension(ex(1))::crho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::XX
+real,dimension(ex(1),ex(2),ex(3)),intent(out)::omega,dtomega
 
 integer :: i,j,k
-real*8 :: gr,gt,gp,tgrho,tgsigma,tc,ts,x,y,z
+real :: gr,gt,gp,tgrho,tgsigma,tc,ts,x,y,z
 
-double complex :: II,Jr,Jrt
-double complex :: Zslm,z020
+complex :: II,Jr,Jrt
+complex :: Zslm,z020
 
-double complex :: beta0,C1,C2,mx,my,mlx,mly
+complex :: beta0,C1,C2,mx,my,mlx,mly
 integer :: nu,m
 
 call initial_null_paramter(beta0,C1,C2,nu,m)
 
-II = dcmplx(0.d0,1.d0)
+II = cmplx(0.e0,1.e0)
 
   do i=1,ex(1)
   do j=1,ex(2)
   do k=1,ex(3)
 ! here fake global coordinate is enough  
-    gr = 1.d0
-    tgrho = dtan(crho(i))
-    tgsigma = dtan(sigma(j))
-    tc = dsqrt((1.d0-dsin(crho(i))*dsin(sigma(j)))/2.d0)
-    ts = dsqrt((1.d0+dsin(crho(i))*dsin(sigma(j)))/2.d0)
+    gr = 1.e0
+    tgrho = tan(crho(i))
+    tgsigma = tan(sigma(j))
+    tc = sqrt((1.e0-sin(crho(i))*sin(sigma(j)))/2.e0)
+    ts = sqrt((1.e0+sin(crho(i))*sin(sigma(j)))/2.e0)
     select case (sst)
     case (0)
-      z = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (1)
-      z = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      z = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = z*tgrho
       y = z*tgsigma
     case (2)
-      x = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (3)
-      x = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      x = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       y = x*tgrho
       z = x*tgsigma
     case (4)
-      y = gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case (5)
-      y = -gr/dsqrt(1+tgrho*tgrho+tgsigma*tgsigma)
+      y = -gr/sqrt(1+tgrho*tgrho+tgsigma*tgsigma)
       x = y*tgrho
       z = y*tgsigma
     case default
       write(*,*) "get_null_boundary3: not recognized sst = ",sst
       return
     end select
-    gt = dacos(z/gr)
-    gp = datan2(y,x)
+    gt = acos(z/gr)
+    gp = atan2(y,x)
 
     z020 = Zslm(0,2,m,gt,gp)
 
-    Jr = (2.4d1*beta0+3.d0*II*nu*C1-II*nu**3*C2)/3.6d1
+    Jr = (2.4d1*beta0+3.e0*II*nu*C1-II*nu**3*C2)/3.6d1
     Jr = Jr*exp(II*nu*time)
     Jrt = II*nu*Jr*exp(II*nu*time)
 
-    Jr = dsqrt(dble((2-1)))*dreal(Jr)*z020
-    Jrt = dsqrt(dble((2-1)))*dreal(Jrt)*z020
+    Jr = sqrt(real((2-1)))*real(Jr)*z020
+    Jrt = sqrt(real((2-1)))*real(Jrt)*z020
 
-    omega(i,j,k) = 1-dreal(Jr)
-    dtomega(i,j,k) = -dreal(Jrt)
+    omega(i,j,k) = 1-real(Jr)
+    dtomega(i,j,k) = -real(Jrt)
 
   enddo
   enddo

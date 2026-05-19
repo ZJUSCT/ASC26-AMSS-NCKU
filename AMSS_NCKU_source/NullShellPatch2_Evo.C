@@ -24,7 +24,7 @@ using namespace std;
 
 #if 0
 // for RT
-void NullShellPatch2::Setup_Initial_Data(bool checkrun,double PhysTime)
+void NullShellPatch2::Setup_Initial_Data(bool checkrun,float PhysTime)
 { 
   if(checkrun)
   {
@@ -81,7 +81,7 @@ void NullShellPatch2::Setup_Initial_Data(bool checkrun,double PhysTime)
   }
 }
 #else
-void NullShellPatch2::Setup_Initial_Data(bool checkrun, double PhysTime)
+void NullShellPatch2::Setup_Initial_Data(bool checkrun, float PhysTime)
 {
   if (checkrun)
   {
@@ -110,13 +110,13 @@ void NullShellPatch2::Setup_Initial_Data(bool checkrun, double PhysTime)
   }
 }
 #endif
-void NullShellPatch2::Step(double dT, double PhysTime, monitor *ErrorMonitor)
+void NullShellPatch2::Step(float dT, float PhysTime, monitor *ErrorMonitor)
 {
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
-  double TT = PhysTime;
-  double neps = -0.05;
+  float TT = PhysTime;
+  float neps = -0.05;
   MyList<ss_patch> *sPp;
 
   // Predictor
@@ -216,7 +216,7 @@ void NullShellPatch2::Step(double dT, double PhysTime, monitor *ErrorMonitor)
 }
 // really ODEs, so we do not need Synch in this routine at all
 #if 0
-void NullShellPatch2::HyperSlice(double dT,double PhysTime,monitor *ErrorMonitor,int RK_count)
+void NullShellPatch2::HyperSlice(float dT,float PhysTime,monitor *ErrorMonitor,int RK_count)
 { 	
     int ERROR=0;
     Null_Boundary(PhysTime);
@@ -504,7 +504,7 @@ void NullShellPatch2::HyperSlice(double dT,double PhysTime,monitor *ErrorMonitor
 #endif
 }
 #else
-void NullShellPatch2::HyperSlice(double dT, double PhysTime, monitor *ErrorMonitor, int RK_count)
+void NullShellPatch2::HyperSlice(float dT, float PhysTime, monitor *ErrorMonitor, int RK_count)
 {
   int ERROR = 0;
   Null_Boundary(PhysTime);
@@ -729,7 +729,7 @@ void NullShellPatch2::HyperSlice(double dT, double PhysTime, monitor *ErrorMonit
 }
 #endif
 #if 0
-void NullShellPatch2::Null_Boundary(double PhysTime)
+void NullShellPatch2::Null_Boundary(float PhysTime)
 {
     MyList<ss_patch> *sPp;
 
@@ -792,7 +792,7 @@ void NullShellPatch2::Null_Boundary(double PhysTime)
 //    Synch(ThetaList,Symmetry,Thetawt,3,-1); 
 }
 #else
-void NullShellPatch2::Null_Boundary(double PhysTime)
+void NullShellPatch2::Null_Boundary(float PhysTime)
 {
   MyList<ss_patch> *sPp;
 
@@ -834,7 +834,7 @@ void NullShellPatch2::Null_Boundary(double PhysTime)
 }
 // 0: real L2 norm; 1: root mean squar
 #define L2m 0
-double NullShellPatch2::Error_Check(double PhysTime)
+float NullShellPatch2::Error_Check(float PhysTime)
 {
   MyList<ss_patch> *sPp;
 
@@ -862,7 +862,7 @@ double NullShellPatch2::Error_Check(double PhysTime)
     sPp = sPp->next;
   }
 
-  double tvf, dtvf = 0;
+  float tvf, dtvf = 0;
   int tN, dtN = 0;
   int BDW = ghost_width, OBDW = overghost;
   sPp = PatL;
@@ -900,11 +900,11 @@ double NullShellPatch2::Error_Check(double PhysTime)
   //    Dump_Data(ThetaList,0,PhysTime,1);
   //    if(myrank==0) MPI_Abort(MPI_COMM_WORLD,1);
 
-  MPI_Allreduce(&dtvf, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&dtvf, &tvf, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 #if (L2m == 0)
   tvf = sqrt(tvf);
 #elif (L2m == 1)
-  MPI_Allreduce(&dtN, &tN, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&dtN, &tN, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
   tvf = sqrt(tvf / tN);
 #endif
 
@@ -913,7 +913,7 @@ double NullShellPatch2::Error_Check(double PhysTime)
 #undef L2m
 #endif
 
-void NullShellPatch2::Compute_News(double PhysTime)
+void NullShellPatch2::Compute_News(float PhysTime)
 {
   MyList<ss_patch> *sPp;
 

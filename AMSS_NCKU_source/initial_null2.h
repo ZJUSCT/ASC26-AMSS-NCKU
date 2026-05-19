@@ -35,64 +35,64 @@
 
 extern "C"
 {
-	void f_get_initial_null2(int *, double *, double *, double *,
-							 double *, double *, double *,
-							 int &, double &);
+	void f_get_initial_null2(int *, float *, float *, float *,
+							 float *, float *, float *,
+							 int &, float &);
 }
 
 extern "C"
 {
-	void f_get_gauge_g00(int *, double *, double *, double *,
-						 double *, double *, double *,
-						 double *, double *, double *,
-						 double *, double &, int &);
+	void f_get_gauge_g00(int *, float *, float *, float *,
+						 float *, float *, float *,
+						 float *, float *, float *,
+						 float *, float &, int &);
 }
 
 extern "C"
 {
-	void f_get_gauge_g00_K(int *, double *, double *, double *,
-						   double *, double *, double *,
-						   double *, double *, double *,
-						   double *, double &);
+	void f_get_gauge_g00_K(int *, float *, float *, float *,
+						   float *, float *, float *,
+						   float *, float *, float *,
+						   float *, float &);
 }
 
 extern "C"
 {
-	void f_get_gauge_g00_real(int *, double *, double *, double *,
-							  double *, double *, double *,
-							  double *, double *, double *,
-							  double *, double &);
+	void f_get_gauge_g00_real(int *, float *, float *, float *,
+							  float *, float *, float *,
+							  float *, float *, float *,
+							  float *, float &);
 }
 
 extern "C"
 {
-	void f_get_null_boundary2(int *, double *, double *, double *,
-							  double *, double *, double *,
-							  double *, double *, double *, double *, double *,
-							  double *, double *, double *,
-							  double &);
+	void f_get_null_boundary2(int *, float *, float *, float *,
+							  float *, float *, float *,
+							  float *, float *, float *, float *, float *,
+							  float *, float *, float *,
+							  float &);
 }
 
 extern "C"
 {
-	void f_get_g00_with_t(double &, int *, double *, double *, double *,
-						  double *, double &, int &);
+	void f_get_g00_with_t(float &, int *, float *, float *, float *,
+						  float *, float &, int &);
 }
 
 extern "C"
 {
-	void f_get_null_boundary3(double &, int *, double *, double *, double *,
-							  double *, double *, double *,
-							  double *, double *, double *, double *, double *,
-							  double *, double *, double *,
-							  double &, int &);
+	void f_get_null_boundary3(float &, int *, float *, float *, float *,
+							  float *, float *, float *,
+							  float *, float *, float *, float *, float *,
+							  float *, float *, float *,
+							  float &, int &);
 }
 
 extern "C"
 {
-	void f_get_initial_null3(int *, double *, double *, double *,
-							 double *, double *, double *,
-							 int &, double &);
+	void f_get_initial_null3(int *, float *, float *, float *,
+							 float *, float *, float *,
+							 int &, float &);
 }
 
 #endif /* INITIAL_NULL2_H */

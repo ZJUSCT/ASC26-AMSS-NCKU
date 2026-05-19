@@ -11,14 +11,14 @@ namespace {
 
 template<bool Shell>
 __device__ __forceinline__ void first_derivs(
-    const int ex[3], const int pex[3], const double* f,
-    double& fx, double& fy, double& fz,
-    const double* X, const double* Y, const double* Z,
-    const double* crho, const double* sigma, const double* Rcoord,
-    const double* drhodx, const double* drhody, const double* drhodz,
-    const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
-    const double* dRdx, const double* dRdy, const double* dRdz,
-    double sym1, double sym2, double sym3, int symmetry,
+    const int ex[3], const int pex[3], const float* f,
+    float& fx, float& fy, float& fz,
+    const float* X, const float* Y, const float* Z,
+    const float* crho, const float* sigma, const float* Rcoord,
+    const float* drhodx, const float* drhody, const float* drhodz,
+    const float* dsigmadx, const float* dsigmady, const float* dsigmadz,
+    const float* dRdx, const float* dRdy, const float* dRdz,
+    float sym1, float sym2, float sym3, int symmetry,
     int sst, int i, int j, int k)
 {
     if constexpr (Shell) {
@@ -37,29 +37,29 @@ template<bool Shell>
 __global__ void constraint_bssn_kernel(
     const int ex0, const int ex1, const int ex2,
     const int pex0, const int pex1, const int pex2,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ crho, const double* __restrict__ sigma, const double* __restrict__ Rcoord,
-    const double* __restrict__ drhodx, const double* __restrict__ drhody, const double* __restrict__ drhodz,
-    const double* __restrict__ dsigmadx, const double* __restrict__ dsigmady, const double* __restrict__ dsigmadz,
-    const double* __restrict__ dRdx, const double* __restrict__ dRdy, const double* __restrict__ dRdz,
-    const double* __restrict__ chi, const double* __restrict__ trK,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    const double* __restrict__ Axx, const double* __restrict__ Axy, const double* __restrict__ Axz,
-    const double* __restrict__ Ayy, const double* __restrict__ Ayz, const double* __restrict__ Azz,
-    const double* __restrict__ Gmx, const double* __restrict__ Gmy, const double* __restrict__ Gmz,
-    const double* __restrict__ rho, const double* __restrict__ Sx, const double* __restrict__ Sy, const double* __restrict__ Sz,
-    const double* __restrict__ Gamxxx_in, const double* __restrict__ Gamxxy_in, const double* __restrict__ Gamxxz_in,
-    const double* __restrict__ Gamxyy_in, const double* __restrict__ Gamxyz_in, const double* __restrict__ Gamxzz_in,
-    const double* __restrict__ Gamyxx_in, const double* __restrict__ Gamyxy_in, const double* __restrict__ Gamyxz_in,
-    const double* __restrict__ Gamyyy_in, const double* __restrict__ Gamyyz_in, const double* __restrict__ Gamyzz_in,
-    const double* __restrict__ Gamzxx_in, const double* __restrict__ Gamzxy_in, const double* __restrict__ Gamzxz_in,
-    const double* __restrict__ Gamzyy_in, const double* __restrict__ Gamzyz_in, const double* __restrict__ Gamzzz_in,
-    const double* __restrict__ Rxx_in, const double* __restrict__ Rxy_in, const double* __restrict__ Rxz_in,
-    const double* __restrict__ Ryy_in, const double* __restrict__ Ryz_in, const double* __restrict__ Rzz_in,
-    double* __restrict__ ham_Res,
-    double* __restrict__ movx_Res, double* __restrict__ movy_Res, double* __restrict__ movz_Res,
-    double* __restrict__ Gmx_Res, double* __restrict__ Gmy_Res, double* __restrict__ Gmz_Res,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ crho, const float* __restrict__ sigma, const float* __restrict__ Rcoord,
+    const float* __restrict__ drhodx, const float* __restrict__ drhody, const float* __restrict__ drhodz,
+    const float* __restrict__ dsigmadx, const float* __restrict__ dsigmady, const float* __restrict__ dsigmadz,
+    const float* __restrict__ dRdx, const float* __restrict__ dRdy, const float* __restrict__ dRdz,
+    const float* __restrict__ chi, const float* __restrict__ trK,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    const float* __restrict__ Axx, const float* __restrict__ Axy, const float* __restrict__ Axz,
+    const float* __restrict__ Ayy, const float* __restrict__ Ayz, const float* __restrict__ Azz,
+    const float* __restrict__ Gmx, const float* __restrict__ Gmy, const float* __restrict__ Gmz,
+    const float* __restrict__ rho, const float* __restrict__ Sx, const float* __restrict__ Sy, const float* __restrict__ Sz,
+    const float* __restrict__ Gamxxx_in, const float* __restrict__ Gamxxy_in, const float* __restrict__ Gamxxz_in,
+    const float* __restrict__ Gamxyy_in, const float* __restrict__ Gamxyz_in, const float* __restrict__ Gamxzz_in,
+    const float* __restrict__ Gamyxx_in, const float* __restrict__ Gamyxy_in, const float* __restrict__ Gamyxz_in,
+    const float* __restrict__ Gamyyy_in, const float* __restrict__ Gamyyz_in, const float* __restrict__ Gamyzz_in,
+    const float* __restrict__ Gamzxx_in, const float* __restrict__ Gamzxy_in, const float* __restrict__ Gamzxz_in,
+    const float* __restrict__ Gamzyy_in, const float* __restrict__ Gamzyz_in, const float* __restrict__ Gamzzz_in,
+    const float* __restrict__ Rxx_in, const float* __restrict__ Rxy_in, const float* __restrict__ Rxz_in,
+    const float* __restrict__ Ryy_in, const float* __restrict__ Ryz_in, const float* __restrict__ Rzz_in,
+    float* __restrict__ ham_Res,
+    float* __restrict__ movx_Res, float* __restrict__ movy_Res, float* __restrict__ movz_Res,
+    float* __restrict__ Gmx_Res, float* __restrict__ Gmy_Res, float* __restrict__ Gmz_Res,
     const int symmetry, const int sst)
 {
     const int tid = blockIdx.x * blockDim.x + threadIdx.x;
@@ -73,12 +73,12 @@ __global__ void constraint_bssn_kernel(
     const int pex[3] = {pex0, pex1, pex2};
     const size_t id = idx3(i, j, k, pex);
 
-    double gxxx, gxxy, gxxz;
-    double gxyx, gxyy, gxyz;
-    double gxzx, gxzy, gxzz;
-    double gyyx, gyyy, gyyz;
-    double gyzx, gyzy, gyzz;
-    double gzzx, gzzy, gzzz;
+    float gxxx, gxxy, gxxz;
+    float gxyx, gxyy, gxyz;
+    float gxzx, gxzy, gxzz;
+    float gyyx, gyyy, gyyz;
+    float gyzx, gyzy, gyzz;
+    float gzzx, gzzy, gzzz;
 
     first_derivs<Shell>(ex, pex, dxx, gxxx, gxxy, gxxz, X, Y, Z, crho, sigma, Rcoord,
                         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz,
@@ -99,13 +99,13 @@ __global__ void constraint_bssn_kernel(
                         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz,
                         dRdx, dRdy, dRdz, SYM, SYM, SYM, symmetry, sst, i, j, k);
 
-    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
-    const double l_gxx = dxx[id] + ONE;
-    const double l_gxy = gxy[id];
-    const double l_gxz = gxz[id];
-    const double l_gyy = dyy[id] + ONE;
-    const double l_gyz = gyz[id];
-    const double l_gzz = dzz[id] + ONE;
+    float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    const float l_gxx = dxx[id] + ONE;
+    const float l_gxy = gxy[id];
+    const float l_gxz = gxz[id];
+    const float l_gyy = dyy[id] + ONE;
+    const float l_gyz = gyz[id];
+    const float l_gzz = dzz[id] + ONE;
     invert_metric(l_gxx, l_gxy, l_gxz, l_gyy, l_gyz, l_gzz,
                   gupxx, gupxy, gupxz, gupyy, gupyz, gupzz);
 
@@ -117,23 +117,23 @@ __global__ void constraint_bssn_kernel(
         Gmx[id], Gmy[id], Gmz[id], Gmx_Res[id], Gmy_Res[id], Gmz_Res[id]);
 
 #if (ABV == 1)
-    double adm_gxx, adm_gxy, adm_gxz, adm_gyy, adm_gyz, adm_gzz;
-    double Kxx, Kxy, Kxz, Kyy, Kyz, Kzz;
+    float adm_gxx, adm_gxy, adm_gxz, adm_gyy, adm_gyz, adm_gzz;
+    float Kxx, Kxy, Kxz, Kyy, Kyz, Kzz;
     d_bssn2adm(chi[id] + ONE, trK[id], l_gxx, l_gxy, l_gxz, l_gyy, l_gyz, l_gzz,
                Axx[id], Axy[id], Axz[id], Ayy[id], Ayz[id], Azz[id],
                adm_gxx, adm_gxy, adm_gxz, adm_gyy, adm_gyz, adm_gzz,
                Kxx, Kxy, Kxz, Kyy, Kyz, Kzz);
-    const double cdxx = adm_gxx - ONE;
-    const double cdyy = adm_gyy - ONE;
-    const double cdzz = adm_gzz - ONE;
-    double Rxx = Rxx_in[id], Rxy = Rxy_in[id], Rxz = Rxz_in[id];
-    double Ryy = Ryy_in[id], Ryz = Ryz_in[id], Rzz = Rzz_in[id];
-    double Gamxxx = Gamxxx_in[id], Gamxxy = Gamxxy_in[id], Gamxxz = Gamxxz_in[id];
-    double Gamxyy = Gamxyy_in[id], Gamxyz = Gamxyz_in[id], Gamxzz = Gamxzz_in[id];
-    double Gamyxx = Gamyxx_in[id], Gamyxy = Gamyxy_in[id], Gamyxz = Gamyxz_in[id];
-    double Gamyyy = Gamyyy_in[id], Gamyyz = Gamyyz_in[id], Gamyzz = Gamyzz_in[id];
-    double Gamzxx = Gamzxx_in[id], Gamzxy = Gamzxy_in[id], Gamzxz = Gamzxz_in[id];
-    double Gamzyy = Gamzyy_in[id], Gamzyz = Gamzyz_in[id], Gamzzz = Gamzzz_in[id];
+    const float cdxx = adm_gxx - ONE;
+    const float cdyy = adm_gyy - ONE;
+    const float cdzz = adm_gzz - ONE;
+    float Rxx = Rxx_in[id], Rxy = Rxy_in[id], Rxz = Rxz_in[id];
+    float Ryy = Ryy_in[id], Ryz = Ryz_in[id], Rzz = Rzz_in[id];
+    float Gamxxx = Gamxxx_in[id], Gamxxy = Gamxxy_in[id], Gamxxz = Gamxxz_in[id];
+    float Gamxyy = Gamxyy_in[id], Gamxyz = Gamxyz_in[id], Gamxzz = Gamxzz_in[id];
+    float Gamyxx = Gamyxx_in[id], Gamyxy = Gamyxy_in[id], Gamyxz = Gamyxz_in[id];
+    float Gamyyy = Gamyyy_in[id], Gamyyz = Gamyyz_in[id], Gamyzz = Gamyzz_in[id];
+    float Gamzxx = Gamzxx_in[id], Gamzxy = Gamzxy_in[id], Gamzxz = Gamzxz_in[id];
+    float Gamzyy = Gamzyy_in[id], Gamzyz = Gamzyz_in[id], Gamzzz = Gamzzz_in[id];
     if constexpr (!Shell) {
         d_adm_ricci_gamma_point<ghost_width>(
             ex, pex, i, j, k, id, X, Y, Z,
@@ -145,20 +145,20 @@ __global__ void constraint_bssn_kernel(
     }
     invert_metric(cdxx + ONE, adm_gxy, adm_gxz, cdyy + ONE, adm_gyz, cdzz + ONE,
                   gupxx, gupxy, gupxz, gupyy, gupyz, gupzz);
-    const double trK_adm = gupxx*Kxx + gupyy*Kyy + gupzz*Kzz
+    const float trK_adm = gupxx*Kxx + gupyy*Kyy + gupzz*Kzz
                          + TWO*(gupxy*Kxy + gupxz*Kxz + gupyz*Kyz);
     ham_Res[id] = gupxx*Rxx + gupyy*Ryy + gupzz*Rzz + TWO*(gupxy*Rxy + gupxz*Rxz + gupyz*Ryz)
                 + trK_adm*trK_adm
                 - contract_symmetric_square(gupxx, gupxy, gupxz, gupyy, gupyz, gupzz, Kxx, Kxy, Kxz, Kyy, Kyz, Kzz)
                 - F16 * CUDART_PI * rho[id];
-    double Txxx, Txyx, Txzx, Tyyx, Tyzx, Tzzx, Txxy, Txyy, Txzy, Tyyy, Tyzy, Tzzy, Txxz, Txyz, Txzz, Tyyz, Tyzz, Tzzz;
+    float Txxx, Txyx, Txzx, Tyyx, Tyzx, Tzzx, Txxy, Txyy, Txzy, Tyyy, Tyzy, Tzzy, Txxz, Txyz, Txzz, Tyyz, Tyzz, Tzzz;
     first_derivs<Shell>(ex, pex, Axx, Txxx, Txxy, Txxz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, SYM, SYM, SYM, symmetry, sst, i, j, k);
     first_derivs<Shell>(ex, pex, Axy, Txyx, Txyy, Txyz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, ANTI, ANTI, SYM, symmetry, sst, i, j, k);
     first_derivs<Shell>(ex, pex, Axz, Txzx, Txzy, Txzz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, ANTI, SYM, ANTI, symmetry, sst, i, j, k);
     first_derivs<Shell>(ex, pex, Ayy, Tyyx, Tyyy, Tyyz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, SYM, SYM, SYM, symmetry, sst, i, j, k);
     first_derivs<Shell>(ex, pex, Ayz, Tyzx, Tyzy, Tyzz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, SYM, ANTI, ANTI, symmetry, sst, i, j, k);
     first_derivs<Shell>(ex, pex, Azz, Tzzx, Tzzy, Tzzz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, SYM, SYM, SYM, symmetry, sst, i, j, k);
-    double Kx, Ky, Kz;
+    float Kx, Ky, Kz;
     first_derivs<Shell>(ex, pex, trK, Kx, Ky, Kz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, SYM, SYM, SYM, symmetry, sst, i, j, k);
     covariant_momentum(gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
                        Kxx, Kxy, Kxz, Kyy, Kyz, Kzz,
@@ -171,7 +171,7 @@ __global__ void constraint_bssn_kernel(
     movy_Res[id] -= Ky + F8 * CUDART_PI * Sy[id];
     movz_Res[id] -= Kz + F8 * CUDART_PI * Sz[id];
 #else
-    const double chin1 = chi[id] + ONE;
+    const float chin1 = chi[id] + ONE;
     ham_Res[id] = chin1 * (gupxx*Rxx_in[id] + gupyy*Ryy_in[id] + gupzz*Rzz_in[id]
                 + TWO*(gupxy*Rxy_in[id] + gupxz*Rxz_in[id] + gupyz*Ryz_in[id]))
                 + F2O3 * trK[id] * trK[id]
@@ -179,12 +179,12 @@ __global__ void constraint_bssn_kernel(
                                             Axx[id], Axy[id], Axz[id], Ayy[id], Ayz[id], Azz[id])
                 - F16 * CUDART_PI * rho[id];
 
-    double chix, chiy, chiz;
+    float chix, chiy, chiz;
     first_derivs<Shell>(ex, pex, chi, chix, chiy, chiz, X, Y, Z, crho, sigma, Rcoord,
                         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz,
                         dRdx, dRdy, dRdz, SYM, SYM, SYM, symmetry, sst, i, j, k);
 
-    double Axxx, Axyx, Axzx, Ayyx, Ayzx, Azzx, Axxy, Axyy, Axzy, Ayyy, Ayzy, Azzy, Axxz, Axyz, Axzz, Ayyz, Ayzz, Azzz;
+    float Axxx, Axyx, Axzx, Ayyx, Ayzx, Azzx, Axxy, Axyy, Axzy, Ayyy, Ayzy, Azzy, Axxz, Axyz, Axzz, Ayyz, Ayzz, Azzz;
     first_derivs<Shell>(ex, pex, Axx, Axxx, Axxy, Axxz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, SYM, SYM, SYM, symmetry, sst, i, j, k);
     first_derivs<Shell>(ex, pex, Axy, Axyx, Axyy, Axyz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, ANTI, ANTI, SYM, symmetry, sst, i, j, k);
     first_derivs<Shell>(ex, pex, Axz, Axzx, Axzy, Axzz, X, Y, Z, crho, sigma, Rcoord, drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, ANTI, SYM, ANTI, symmetry, sst, i, j, k);
@@ -200,7 +200,7 @@ __global__ void constraint_bssn_kernel(
                        Gamzxx_in[id], Gamzxy_in[id], Gamzxz_in[id], Gamzyy_in[id], Gamzyz_in[id], Gamzzz_in[id],
                        chix, chiy, chiz, ONE / chin1,
                        movx_Res[id], movy_Res[id], movz_Res[id]);
-    double Kx, Ky, Kz;
+    float Kx, Ky, Kz;
     first_derivs<Shell>(ex, pex, trK, Kx, Ky, Kz, X, Y, Z, crho, sigma, Rcoord,
                         drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz,
                         dRdx, dRdy, dRdz, SYM, SYM, SYM, symmetry, sst, i, j, k);
@@ -213,25 +213,25 @@ __global__ void constraint_bssn_kernel(
 #if (ABV != 1)
 void launch_common(
     cudaStream_t stream, bool shell, int ex[3], int pex[3],
-    double* X, double* Y, double* Z,
-    double* crho, double* sigma, double* Rcoord,
-    double* drhodx, double* drhody, double* drhodz,
-    double* dsigmadx, double* dsigmady, double* dsigmadz,
-    double* dRdx, double* dRdy, double* dRdz,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gmx, double* Gmy, double* Gmz,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz,
-    double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz,
-    double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz,
-    double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
+    float* X, float* Y, float* Z,
+    float* crho, float* sigma, float* Rcoord,
+    float* drhodx, float* drhody, float* drhodz,
+    float* dsigmadx, float* dsigmady, float* dsigmadz,
+    float* dRdx, float* dRdy, float* dRdz,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gmx, float* Gmy, float* Gmz,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz,
+    float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz,
+    float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz,
+    float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
     int symmetry, int sst)
 {
     const int n = ex[0] * ex[1] * ex[2];
@@ -275,25 +275,25 @@ enum AdmComp {
 };
 
 struct BssnInput {
-    const double* chi;
-    const double* trK;
-    const double* dxx;
-    const double* gxy;
-    const double* gxz;
-    const double* dyy;
-    const double* gyz;
-    const double* dzz;
-    const double* Axx;
-    const double* Axy;
-    const double* Axz;
-    const double* Ayy;
-    const double* Ayz;
-    const double* Azz;
+    const float* chi;
+    const float* trK;
+    const float* dxx;
+    const float* gxy;
+    const float* gxz;
+    const float* dyy;
+    const float* gyz;
+    const float* dzz;
+    const float* Axx;
+    const float* Axy;
+    const float* Axz;
+    const float* Ayy;
+    const float* Ayz;
+    const float* Azz;
 };
 
 __device__ __forceinline__ void reflect_lower(
     int ex0, int ex1, int ex2, int& i, int& j, int& k,
-    double& factor, double sx, double sy, double sz)
+    float& factor, float sx, float sy, float sz)
 {
     if (i < 0) { i = -i - 1; factor *= sx; }
     if (j < 0) { j = -j - 1; factor *= sy; }
@@ -303,7 +303,7 @@ __device__ __forceinline__ void reflect_lower(
     k = (k < 0) ? 0 : ((k >= ex2) ? ex2 - 1 : k);
 }
 
-__device__ __forceinline__ double comp_sym(int comp, int axis)
+__device__ __forceinline__ float comp_sym(int comp, int axis)
 {
     if (comp == ADM_GXY || comp == ADM_KXY) return (axis == 0 || axis == 1) ? ANTI : SYM;
     if (comp == ADM_GXZ || comp == ADM_KXZ) return (axis == 0 || axis == 2) ? ANTI : SYM;
@@ -311,27 +311,27 @@ __device__ __forceinline__ double comp_sym(int comp, int axis)
     return SYM;
 }
 
-__device__ __forceinline__ double adm_component_at(
+__device__ __forceinline__ float adm_component_at(
     const int ex[3], const int pex[3], const BssnInput& in,
     int i, int j, int k, int comp)
 {
-    double factor = ONE;
+    float factor = ONE;
     reflect_lower(ex[0], ex[1], ex[2], i, j, k, factor,
                   comp_sym(comp, 0), comp_sym(comp, 1), comp_sym(comp, 2));
 
     const size_t id = idx3(i, j, k, pex);
-    const double gxx = in.dxx[id] + ONE;
-    const double gyy = in.dyy[id] + ONE;
-    const double gzz = in.dzz[id] + ONE;
-    double adm_gxx, adm_gxy, adm_gxz, adm_gyy, adm_gyz, adm_gzz;
-    double Kxx, Kxy, Kxz, Kyy, Kyz, Kzz;
+    const float gxx = in.dxx[id] + ONE;
+    const float gyy = in.dyy[id] + ONE;
+    const float gzz = in.dzz[id] + ONE;
+    float adm_gxx, adm_gxy, adm_gxz, adm_gyy, adm_gyz, adm_gzz;
+    float Kxx, Kxy, Kxz, Kyy, Kyz, Kzz;
     d_bssn2adm(in.chi[id] + ONE, in.trK[id],
                gxx, in.gxy[id], in.gxz[id], gyy, in.gyz[id], gzz,
                in.Axx[id], in.Axy[id], in.Axz[id], in.Ayy[id], in.Ayz[id], in.Azz[id],
                adm_gxx, adm_gxy, adm_gxz, adm_gyy, adm_gyz, adm_gzz,
                Kxx, Kxy, Kxz, Kyy, Kyz, Kzz);
 
-    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
     if (comp == ADM_TRK) {
         invert_metric(adm_gxx, adm_gxy, adm_gxz, adm_gyy, adm_gyz, adm_gzz,
                       gupxx, gupxy, gupxz, gupyy, gupyz, gupzz);
@@ -339,7 +339,7 @@ __device__ __forceinline__ double adm_component_at(
                          TWO*(gupxy*Kxy + gupxz*Kxz + gupyz*Kyz));
     }
 
-    double v = 0.0;
+    float v = 0.0;
     switch (comp) {
         case ADM_DXX: v = adm_gxx - ONE; break;
         case ADM_GXY: v = adm_gxy; break;
@@ -359,9 +359,9 @@ __device__ __forceinline__ double adm_component_at(
 }
 
 template<int Axis>
-__device__ __forceinline__ double deriv1_comp(
+__device__ __forceinline__ float deriv1_comp(
     const int ex[3], const int pex[3], const BssnInput& in,
-    int i, int j, int k, double h, int comp)
+    int i, int j, int k, float h, int comp)
 {
     const int n = ex[Axis];
     const int q = (Axis == 0) ? i : ((Axis == 1) ? j : k);
@@ -414,9 +414,9 @@ __device__ __forceinline__ double deriv1_comp(
 }
 
 template<int Axis>
-__device__ __forceinline__ double deriv2_comp(
+__device__ __forceinline__ float deriv2_comp(
     const int ex[3], const int pex[3], const BssnInput& in,
-    int i, int j, int k, double h, int comp)
+    int i, int j, int k, float h, int comp)
 {
     const int n = ex[Axis];
     const int q = (Axis == 0) ? i : ((Axis == 1) ? j : k);
@@ -470,9 +470,9 @@ __device__ __forceinline__ double deriv2_comp(
 }
 
 template<int AxisA, int AxisB>
-__device__ __forceinline__ double cross2_comp(
+__device__ __forceinline__ float cross2_comp(
     const int ex[3], const int pex[3], const BssnInput& in,
-    int i, int j, int k, double ha, double hb, int comp)
+    int i, int j, int k, float ha, float hb, int comp)
 {
     const auto val = [&](int qa, int qb) {
         int ii = i, jj = j, kk = k;
@@ -491,9 +491,9 @@ __device__ __forceinline__ double cross2_comp(
     if (na <= 2 || nb <= 2) return 0.0;
     if constexpr (ghost_width >= 5) {
         if (qa >= 4 && qa + 4 < na && qb >= 4 && qb + 4 < nb) {
-            double sum = 0.0;
+            float sum = 0.0;
             const int off[8] = {-4, -3, -2, -1, 1, 2, 3, 4};
-            const double c[8] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
+            const float c[8] = {3.0, -32.0, 168.0, -672.0, 672.0, -168.0, 32.0, -3.0};
             #pragma unroll
             for (int b = 0; b < 8; ++b) {
                 #pragma unroll
@@ -506,9 +506,9 @@ __device__ __forceinline__ double cross2_comp(
     }
     if constexpr (ghost_width >= 4) {
         if (qa >= 3 && qa + 3 < na && qb >= 3 && qb + 3 < nb) {
-            double sum = 0.0;
+            float sum = 0.0;
             const int off[6] = {-3, -2, -1, 1, 2, 3};
-            const double c[6] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
+            const float c[6] = {-1.0, 9.0, -45.0, 45.0, -9.0, 1.0};
             #pragma unroll
             for (int b = 0; b < 6; ++b) {
                 #pragma unroll
@@ -523,9 +523,9 @@ __device__ __forceinline__ double cross2_comp(
         if (i >= 2 && i + 2 < ex[0] &&
             j >= 2 && j + 2 < ex[1] &&
             k >= 2 && k + 2 < ex[2]) {
-            double sum = 0.0;
+            float sum = 0.0;
             const int off[4] = {-2, -1, 1, 2};
-            const double c[4] = {1.0, -8.0, 8.0, -1.0};
+            const float c[4] = {1.0, -8.0, 8.0, -1.0};
             #pragma unroll
             for (int b = 0; b < 4; ++b) {
                 #pragma unroll
@@ -546,12 +546,12 @@ __device__ __forceinline__ double cross2_comp(
 
 __device__ __forceinline__ void adm_metric_derivs_cart(
     const int ex[3], const int pex[3], const BssnInput& in,
-    const double* X, const double* Y, const double* Z,
+    const float* X, const float* Y, const float* Z,
     int i, int j, int k, int comp,
-    double& fx, double& fy, double& fz,
-    double& fxx, double& fxy, double& fxz, double& fyy, double& fyz, double& fzz)
+    float& fx, float& fy, float& fz,
+    float& fxx, float& fxy, float& fxz, float& fyy, float& fyz, float& fzz)
 {
-    const double hx = X[1] - X[0], hy = Y[1] - Y[0], hz = Z[1] - Z[0];
+    const float hx = X[1] - X[0], hy = Y[1] - Y[0], hz = Z[1] - Z[0];
     fx = deriv1_comp<0>(ex, pex, in, i, j, k, hx, comp);
     fy = deriv1_comp<1>(ex, pex, in, i, j, k, hy, comp);
     fz = deriv1_comp<2>(ex, pex, in, i, j, k, hz, comp);
@@ -565,35 +565,35 @@ __device__ __forceinline__ void adm_metric_derivs_cart(
 
 __device__ __forceinline__ void adm_metric_derivs_shell(
     const int ex[3], const int pex[3], const BssnInput& in,
-    const double* crho, const double* sigma, const double* R,
-    const double* drhodx, const double* drhody, const double* drhodz,
-    const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
-    const double* dRdx, const double* dRdy, const double* dRdz,
-    const double* drhodxx, const double* drhodxy, const double* drhodxz,
-    const double* drhodyy, const double* drhodyz, const double* drhodzz,
-    const double* dsigmadxx, const double* dsigmadxy, const double* dsigmadxz,
-    const double* dsigmadyy, const double* dsigmadyz, const double* dsigmadzz,
-    const double* dRdxx, const double* dRdxy, const double* dRdxz,
-    const double* dRdyy, const double* dRdyz, const double* dRdzz,
+    const float* crho, const float* sigma, const float* R,
+    const float* drhodx, const float* drhody, const float* drhodz,
+    const float* dsigmadx, const float* dsigmady, const float* dsigmadz,
+    const float* dRdx, const float* dRdy, const float* dRdz,
+    const float* drhodxx, const float* drhodxy, const float* drhodxz,
+    const float* drhodyy, const float* drhodyz, const float* drhodzz,
+    const float* dsigmadxx, const float* dsigmadxy, const float* dsigmadxz,
+    const float* dsigmadyy, const float* dsigmadyz, const float* dsigmadzz,
+    const float* dRdxx, const float* dRdxy, const float* dRdxz,
+    const float* dRdyy, const float* dRdyz, const float* dRdzz,
     int i, int j, int k, int comp,
-    double& fx, double& fy, double& fz,
-    double& fxx, double& fxy, double& fxz, double& fyy, double& fyz, double& fzz)
+    float& fx, float& fy, float& fz,
+    float& fxx, float& fxy, float& fxz, float& fyy, float& fyz, float& fzz)
 {
-    const double hr = crho[1] - crho[0], hs = sigma[1] - sigma[0], hR = R[1] - R[0];
-    const double fr = deriv1_comp<0>(ex, pex, in, i, j, k, hr, comp);
-    const double fs = deriv1_comp<1>(ex, pex, in, i, j, k, hs, comp);
-    const double fR = deriv1_comp<2>(ex, pex, in, i, j, k, hR, comp);
-    const double frr = deriv2_comp<0>(ex, pex, in, i, j, k, hr, comp);
-    const double fss = deriv2_comp<1>(ex, pex, in, i, j, k, hs, comp);
-    const double fRR = deriv2_comp<2>(ex, pex, in, i, j, k, hR, comp);
-    const double frs = cross2_comp<0, 1>(ex, pex, in, i, j, k, hr, hs, comp);
-    const double frR = cross2_comp<0, 2>(ex, pex, in, i, j, k, hr, hR, comp);
-    const double fsR = cross2_comp<1, 2>(ex, pex, in, i, j, k, hs, hR, comp);
+    const float hr = crho[1] - crho[0], hs = sigma[1] - sigma[0], hR = R[1] - R[0];
+    const float fr = deriv1_comp<0>(ex, pex, in, i, j, k, hr, comp);
+    const float fs = deriv1_comp<1>(ex, pex, in, i, j, k, hs, comp);
+    const float fR = deriv1_comp<2>(ex, pex, in, i, j, k, hR, comp);
+    const float frr = deriv2_comp<0>(ex, pex, in, i, j, k, hr, comp);
+    const float fss = deriv2_comp<1>(ex, pex, in, i, j, k, hs, comp);
+    const float fRR = deriv2_comp<2>(ex, pex, in, i, j, k, hR, comp);
+    const float frs = cross2_comp<0, 1>(ex, pex, in, i, j, k, hr, hs, comp);
+    const float frR = cross2_comp<0, 2>(ex, pex, in, i, j, k, hr, hR, comp);
+    const float fsR = cross2_comp<1, 2>(ex, pex, in, i, j, k, hs, hR, comp);
     const size_t id = idx3(i, j, k, pex);
 
-    const double rx = drhodx[id], ry = drhody[id], rz = drhodz[id];
-    const double sx = dsigmadx[id], sy = dsigmady[id], sz = dsigmadz[id];
-    const double Rx = dRdx[id], Ry = dRdy[id], Rz = dRdz[id];
+    const float rx = drhodx[id], ry = drhody[id], rz = drhodz[id];
+    const float sx = dsigmadx[id], sy = dsigmady[id], sz = dsigmadz[id];
+    const float Rx = dRdx[id], Ry = dRdy[id], Rz = dRdz[id];
 
     fx = fr*rx + fs*sx + fR*Rx;
     fy = fr*ry + fs*sy + fR*Ry;
@@ -615,17 +615,17 @@ __device__ __forceinline__ void adm_metric_derivs_shell(
 
 __device__ __forceinline__ void adm_metric_first_derivs_shell(
     const int ex[3], const int pex[3], const BssnInput& in,
-    const double* crho, const double* sigma, const double* R,
-    const double* drhodx, const double* drhody, const double* drhodz,
-    const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
-    const double* dRdx, const double* dRdy, const double* dRdz,
+    const float* crho, const float* sigma, const float* R,
+    const float* drhodx, const float* drhody, const float* drhodz,
+    const float* dsigmadx, const float* dsigmady, const float* dsigmadz,
+    const float* dRdx, const float* dRdy, const float* dRdz,
     int i, int j, int k, int comp,
-    double& fx, double& fy, double& fz)
+    float& fx, float& fy, float& fz)
 {
-    const double hr = crho[1] - crho[0], hs = sigma[1] - sigma[0], hR = R[1] - R[0];
-    const double fr = deriv1_comp<0>(ex, pex, in, i, j, k, hr, comp);
-    const double fs = deriv1_comp<1>(ex, pex, in, i, j, k, hs, comp);
-    const double fR = deriv1_comp<2>(ex, pex, in, i, j, k, hR, comp);
+    const float hr = crho[1] - crho[0], hs = sigma[1] - sigma[0], hR = R[1] - R[0];
+    const float fr = deriv1_comp<0>(ex, pex, in, i, j, k, hr, comp);
+    const float fs = deriv1_comp<1>(ex, pex, in, i, j, k, hs, comp);
+    const float fR = deriv1_comp<2>(ex, pex, in, i, j, k, hR, comp);
     const size_t id = idx3(i, j, k, pex);
 
     fx = fr*drhodx[id] + fs*dsigmadx[id] + fR*dRdx[id];
@@ -636,36 +636,36 @@ __device__ __forceinline__ void adm_metric_first_derivs_shell(
 template<bool Shell>
 __device__ __forceinline__ void adm_constraint_point(
     const int ex[3], const int pex[3], const BssnInput& in,
-    const double* X, const double* Y, const double* Z,
-    const double* crho, const double* sigma, const double* R,
-    const double* drhodx, const double* drhody, const double* drhodz,
-    const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
-    const double* dRdx, const double* dRdy, const double* dRdz,
-    const double* drhodxx, const double* drhodxy, const double* drhodxz,
-    const double* drhodyy, const double* drhodyz, const double* drhodzz,
-    const double* dsigmadxx, const double* dsigmadxy, const double* dsigmadxz,
-    const double* dsigmadyy, const double* dsigmadyz, const double* dsigmadzz,
-    const double* dRdxx, const double* dRdxy, const double* dRdxz,
-    const double* dRdyy, const double* dRdyz, const double* dRdzz,
-    const double* rho, const double* Sx, const double* Sy, const double* Sz,
+    const float* X, const float* Y, const float* Z,
+    const float* crho, const float* sigma, const float* R,
+    const float* drhodx, const float* drhody, const float* drhodz,
+    const float* dsigmadx, const float* dsigmady, const float* dsigmadz,
+    const float* dRdx, const float* dRdy, const float* dRdz,
+    const float* drhodxx, const float* drhodxy, const float* drhodxz,
+    const float* drhodyy, const float* drhodyz, const float* drhodzz,
+    const float* dsigmadxx, const float* dsigmadxy, const float* dsigmadxz,
+    const float* dsigmadyy, const float* dsigmadyz, const float* dsigmadzz,
+    const float* dRdxx, const float* dRdxy, const float* dRdxz,
+    const float* dRdyy, const float* dRdyz, const float* dRdzz,
+    const float* rho, const float* Sx, const float* Sy, const float* Sz,
     int i, int j, int k,
-    double& ham, double& mx, double& my, double& mz)
+    float& ham, float& mx, float& my, float& mz)
 {
     const size_t id = idx3(i, j, k, pex);
-    const double dxx = adm_component_at(ex, pex, in, i, j, k, ADM_DXX);
-    const double gxy = adm_component_at(ex, pex, in, i, j, k, ADM_GXY);
-    const double gxz = adm_component_at(ex, pex, in, i, j, k, ADM_GXZ);
-    const double dyy = adm_component_at(ex, pex, in, i, j, k, ADM_DYY);
-    const double gyz = adm_component_at(ex, pex, in, i, j, k, ADM_GYZ);
-    const double dzz = adm_component_at(ex, pex, in, i, j, k, ADM_DZZ);
-    const double Kxx = adm_component_at(ex, pex, in, i, j, k, ADM_KXX);
-    const double Kxy = adm_component_at(ex, pex, in, i, j, k, ADM_KXY);
-    const double Kxz = adm_component_at(ex, pex, in, i, j, k, ADM_KXZ);
-    const double Kyy = adm_component_at(ex, pex, in, i, j, k, ADM_KYY);
-    const double Kyz = adm_component_at(ex, pex, in, i, j, k, ADM_KYZ);
-    const double Kzz = adm_component_at(ex, pex, in, i, j, k, ADM_KZZ);
+    const float dxx = adm_component_at(ex, pex, in, i, j, k, ADM_DXX);
+    const float gxy = adm_component_at(ex, pex, in, i, j, k, ADM_GXY);
+    const float gxz = adm_component_at(ex, pex, in, i, j, k, ADM_GXZ);
+    const float dyy = adm_component_at(ex, pex, in, i, j, k, ADM_DYY);
+    const float gyz = adm_component_at(ex, pex, in, i, j, k, ADM_GYZ);
+    const float dzz = adm_component_at(ex, pex, in, i, j, k, ADM_DZZ);
+    const float Kxx = adm_component_at(ex, pex, in, i, j, k, ADM_KXX);
+    const float Kxy = adm_component_at(ex, pex, in, i, j, k, ADM_KXY);
+    const float Kxz = adm_component_at(ex, pex, in, i, j, k, ADM_KXZ);
+    const float Kyy = adm_component_at(ex, pex, in, i, j, k, ADM_KYY);
+    const float Kyz = adm_component_at(ex, pex, in, i, j, k, ADM_KYZ);
+    const float Kzz = adm_component_at(ex, pex, in, i, j, k, ADM_KZZ);
 
-    double md[6][9];
+    float md[6][9];
     for (int c = 0; c < 6; ++c) {
         if constexpr (Shell) {
             adm_metric_derivs_shell(ex, pex, in, crho, sigma, R,
@@ -680,13 +680,13 @@ __device__ __forceinline__ void adm_constraint_point(
         }
     }
 
-    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
     invert_metric(dxx + ONE, gxy, gxz, dyy + ONE, gyz, dzz + ONE,
                   gupxx, gupxy, gupxz, gupyy, gupyz, gupzz);
 
-    double aGxxx, aGxxy, aGxxz, aGxyy, aGxyz, aGxzz;
-    double aGyxx, aGyxy, aGyxz, aGyyy, aGyyz, aGyzz;
-    double aGzxx, aGzxy, aGzxz, aGzyy, aGzyz, aGzzz;
+    float aGxxx, aGxxy, aGxxz, aGxyy, aGxyz, aGxzz;
+    float aGyxx, aGyxy, aGyxz, aGyyy, aGyyz, aGyzz;
+    float aGzxx, aGzxy, aGzxz, aGzyy, aGzyz, aGzzz;
     d_kind1_connection(
         md[0][0], md[1][0], md[2][0], md[3][0], md[4][0], md[5][0],
         md[0][1], md[1][1], md[2][1], md[3][1], md[4][1], md[5][1],
@@ -695,9 +695,9 @@ __device__ __forceinline__ void adm_constraint_point(
         aGyxx, aGyxy, aGyxz, aGyyy, aGyyz, aGyzz,
         aGzxx, aGzxy, aGzxz, aGzyy, aGzyz, aGzzz);
 
-    double Gxxx, Gxxy, Gxxz, Gxyy, Gxyz, Gxzz;
-    double Gyxx, Gyxy, Gyxz, Gyyy, Gyyz, Gyzz;
-    double Gzxx, Gzxy, Gzxz, Gzyy, Gzyz, Gzzz;
+    float Gxxx, Gxxy, Gxxz, Gxyy, Gxyz, Gxzz;
+    float Gyxx, Gyxy, Gyxz, Gyyy, Gyyz, Gyzz;
+    float Gzxx, Gzxy, Gzxz, Gzyy, Gzyz, Gzzz;
     d_kind2_connection(gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
         aGxxx, aGxxy, aGxxz, aGxyy, aGxyz, aGxzz,
         aGyxx, aGyxy, aGyxz, aGyyy, aGyyz, aGyzz,
@@ -706,7 +706,7 @@ __device__ __forceinline__ void adm_constraint_point(
         Gyxx, Gyxy, Gyxz, Gyyy, Gyyz, Gyzz,
         Gzxx, Gzxy, Gzxz, Gzyy, Gzyz, Gzzz);
 
-    double Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz;
+    float Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz;
     d_adm_riemann(
         md[0][3], md[0][4], md[0][5], md[0][6], md[0][7], md[0][8],
         md[1][3], md[1][4], md[1][5], md[1][6], md[1][7], md[1][8],
@@ -722,17 +722,17 @@ __device__ __forceinline__ void adm_constraint_point(
         aGzxx, aGzxy, aGzxz, aGzyy, aGzyz, aGzzz,
         Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz);
 
-    double Rxx, Rxy, Rxz, Ryy, Ryz, Rzz;
+    float Rxx, Rxy, Rxz, Ryy, Ryz, Rzz;
     d_adm_ricci(gupxx, gupxy, gupxz, gupyy, gupyz, gupzz,
                 Rxyxy, Rxyxz, Rxyyz, Rxzxz, Rxzyz, Ryzyz,
                 Rxx, Rxy, Rxz, Ryy, Ryz, Rzz);
 
-    const double trK = gupxx*Kxx + gupyy*Kyy + gupzz*Kzz + TWO*(gupxy*Kxy + gupxz*Kxz + gupyz*Kyz);
+    const float trK = gupxx*Kxx + gupyy*Kyy + gupzz*Kzz + TWO*(gupxy*Kxy + gupxz*Kxz + gupyz*Kyz);
     ham = gupxx*Rxx + gupyy*Ryy + gupzz*Rzz + TWO*(gupxy*Rxy + gupxz*Rxz + gupyz*Ryz)
         + trK*trK - contract_symmetric_square(gupxx, gupxy, gupxz, gupyy, gupyz, gupzz, Kxx, Kxy, Kxz, Kyy, Kyz, Kzz)
         - F16*CUDART_PI*rho[id];
 
-    double kdx[6][3];
+    float kdx[6][3];
     for (int c = 0; c < 6; ++c) {
         const int kc = ADM_KXX + c;
         if constexpr (Shell) {
@@ -745,7 +745,7 @@ __device__ __forceinline__ void adm_constraint_point(
             kdx[c][2] = deriv1_comp<2>(ex, pex, in, i, j, k, Z[1] - Z[0], kc);
         }
     }
-    double trKx, trKy, trKz;
+    float trKx, trKy, trKz;
     if constexpr (Shell) {
         adm_metric_first_derivs_shell(ex, pex, in, crho, sigma, R,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz,
@@ -773,22 +773,22 @@ __device__ __forceinline__ void adm_constraint_point(
 template<bool Shell>
 __global__ void constraint_bssn_abv1_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1, int pex2,
-    const double* X, const double* Y, const double* Z,
-    const double* crho, const double* sigma, const double* R,
-    const double* drhodx, const double* drhody, const double* drhodz,
-    const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
-    const double* dRdx, const double* dRdy, const double* dRdz,
-    const double* drhodxx, const double* drhodxy, const double* drhodxz,
-    const double* drhodyy, const double* drhodyz, const double* drhodzz,
-    const double* dsigmadxx, const double* dsigmadxy, const double* dsigmadxz,
-    const double* dsigmadyy, const double* dsigmadyz, const double* dsigmadzz,
-    const double* dRdxx, const double* dRdxy, const double* dRdxz,
-    const double* dRdyy, const double* dRdyz, const double* dRdzz,
+    const float* X, const float* Y, const float* Z,
+    const float* crho, const float* sigma, const float* R,
+    const float* drhodx, const float* drhody, const float* drhodz,
+    const float* dsigmadx, const float* dsigmady, const float* dsigmadz,
+    const float* dRdx, const float* dRdy, const float* dRdz,
+    const float* drhodxx, const float* drhodxy, const float* drhodxz,
+    const float* drhodyy, const float* drhodyz, const float* drhodzz,
+    const float* dsigmadxx, const float* dsigmadxy, const float* dsigmadxz,
+    const float* dsigmadyy, const float* dsigmadyz, const float* dsigmadzz,
+    const float* dRdxx, const float* dRdxy, const float* dRdxz,
+    const float* dRdyy, const float* dRdyz, const float* dRdzz,
     BssnInput in,
-    const double* Gmx, const double* Gmy, const double* Gmz,
-    const double* rho, const double* Sx, const double* Sy, const double* Sz,
-    double* ham, double* mx, double* my, double* mz,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
+    const float* Gmx, const float* Gmy, const float* Gmz,
+    const float* rho, const float* Sx, const float* Sy, const float* Sz,
+    float* ham, float* mx, float* my, float* mz,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
     int symmetry, int sst)
 {
     const int n = ex0 * ex1 * ex2;
@@ -800,8 +800,8 @@ __global__ void constraint_bssn_abv1_kernel(
     const int pex[3] = {pex0, pex1, pex2};
     const size_t id = idx3(i, j, k, pex);
 
-    double gxxx, gxxy, gxxz, gxyx, gxyy, gxyz, gxzx, gxzy, gxzz;
-    double gyyx, gyyy, gyyz, gyzx, gyzy, gyzz, gzzx, gzzy, gzzz;
+    float gxxx, gxxy, gxxz, gxyx, gxyy, gxyz, gxzx, gxzy, gxzz;
+    float gyyx, gyyy, gyyz, gyzx, gyzy, gyzz, gzzx, gzzy, gzzz;
     if constexpr (Shell) {
         first_derivs_shell<ghost_width>(ex, pex, in.dxx, gxxx, gxxy, gxxz, crho, sigma, R,
             drhodx, drhody, drhodz, dsigmadx, dsigmady, dsigmadz, dRdx, dRdy, dRdz, SYM, SYM, SYM, symmetry, sst, i, j, k);
@@ -824,7 +824,7 @@ __global__ void constraint_bssn_abv1_kernel(
         first_derivs_cart<ghost_width>(ex, pex, in.dzz, gzzx, gzzy, gzzz, X, Y, Z, SYM, SYM, SYM, symmetry, i, j, k);
     }
 
-    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
     invert_metric(in.dxx[id] + ONE, in.gxy[id], in.gxz[id], in.dyy[id] + ONE, in.gyz[id], in.dzz[id] + ONE,
                   gupxx, gupxy, gupxz, gupyy, gupyz, gupzz);
     gamma_constraint_residual(
@@ -848,30 +848,30 @@ __global__ void constraint_bssn_abv1_kernel(
 __global__ void bssn_abv1_adm_arrays_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
     BssnInput in,
-    double* adm_dxx, double* adm_gxy, double* adm_gxz,
-    double* adm_dyy, double* adm_gyz, double* adm_dzz,
-    double* Kxx, double* Kxy, double* Kxz,
-    double* Kyy, double* Kyz, double* Kzz);
+    float* adm_dxx, float* adm_gxy, float* adm_gxz,
+    float* adm_dyy, float* adm_gyz, float* adm_dzz,
+    float* Kxx, float* Kxy, float* Kxz,
+    float* Kyy, float* Kyz, float* Kzz);
 
 __global__ void bssn_abv1_hamiltonian_from_adm_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1, int pex2,
-    const double* X, const double* Y, const double* Z,
-    const double* adm_dxx, const double* adm_gxy, const double* adm_gxz,
-    const double* adm_dyy, const double* adm_gyz, const double* adm_dzz,
-    const double* Kxx, const double* Kxy, const double* Kxz,
-    const double* Kyy, const double* Kyz, const double* Kzz,
-    const double* rho, double* ham, int symmetry);
+    const float* X, const float* Y, const float* Z,
+    const float* adm_dxx, const float* adm_gxy, const float* adm_gxz,
+    const float* adm_dyy, const float* adm_gyz, const float* adm_dzz,
+    const float* Kxx, const float* Kxy, const float* Kxz,
+    const float* Kyy, const float* Kyz, const float* Kzz,
+    const float* rho, float* ham, int symmetry);
 
 extern "C" void gpu_constraint_bssn_abv1_launch(
     cudaStream_t stream, int ex[3], int pex[3],
-    double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gmx, double* Gmy, double* Gmz,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* ham, double* mx, double* my, double* mz,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
+    float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gmx, float* Gmy, float* Gmz,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* ham, float* mx, float* my, float* mz,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
     int symmetry)
 {
     const int n = ex[0] * ex[1] * ex[2];
@@ -891,19 +891,19 @@ extern "C" void gpu_constraint_bssn_abv1_launch(
         ham, mx, my, mz, Gmx_Res, Gmy_Res, Gmz_Res, symmetry, 0);
 
     constexpr int workspace_fields = 12;
-    double* workspace = gpu_manager.allocate_device_memory<double>(workspace_fields * num_elements, stream);
-    double* adm_dxx = workspace + 0 * num_elements;
-    double* adm_gxy = workspace + 1 * num_elements;
-    double* adm_gxz = workspace + 2 * num_elements;
-    double* adm_dyy = workspace + 3 * num_elements;
-    double* adm_gyz = workspace + 4 * num_elements;
-    double* adm_dzz = workspace + 5 * num_elements;
-    double* Kxx_tmp = workspace + 6 * num_elements;
-    double* Kxy_tmp = workspace + 7 * num_elements;
-    double* Kxz_tmp = workspace + 8 * num_elements;
-    double* Kyy_tmp = workspace + 9 * num_elements;
-    double* Kyz_tmp = workspace + 10 * num_elements;
-    double* Kzz_tmp = workspace + 11 * num_elements;
+    float* workspace = gpu_manager.allocate_device_memory<float>(workspace_fields * num_elements, stream);
+    float* adm_dxx = workspace + 0 * num_elements;
+    float* adm_gxy = workspace + 1 * num_elements;
+    float* adm_gxz = workspace + 2 * num_elements;
+    float* adm_dyy = workspace + 3 * num_elements;
+    float* adm_gyz = workspace + 4 * num_elements;
+    float* adm_dzz = workspace + 5 * num_elements;
+    float* Kxx_tmp = workspace + 6 * num_elements;
+    float* Kxy_tmp = workspace + 7 * num_elements;
+    float* Kxz_tmp = workspace + 8 * num_elements;
+    float* Kyy_tmp = workspace + 9 * num_elements;
+    float* Kyz_tmp = workspace + 10 * num_elements;
+    float* Kzz_tmp = workspace + 11 * num_elements;
     bssn_abv1_adm_arrays_kernel<<<grid, block, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], in,
         adm_dxx, adm_gxy, adm_gxz, adm_dyy, adm_gyz, adm_dzz,
@@ -917,23 +917,23 @@ extern "C" void gpu_constraint_bssn_abv1_launch(
 
 extern "C" void gpu_constraint_bssn_abv1_ss_launch(
     cudaStream_t stream, int ex[3], int pex[3],
-    double* crho, double* sigma, double* R,
-    double* drhodx, double* drhody, double* drhodz,
-    double* dsigmadx, double* dsigmady, double* dsigmadz,
-    double* dRdx, double* dRdy, double* dRdz,
-    double* drhodxx, double* drhodxy, double* drhodxz,
-    double* drhodyy, double* drhodyz, double* drhodzz,
-    double* dsigmadxx, double* dsigmadxy, double* dsigmadxz,
-    double* dsigmadyy, double* dsigmadyz, double* dsigmadzz,
-    double* dRdxx, double* dRdxy, double* dRdxz,
-    double* dRdyy, double* dRdyz, double* dRdzz,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gmx, double* Gmy, double* Gmz,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* ham, double* mx, double* my, double* mz,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
+    float* crho, float* sigma, float* R,
+    float* drhodx, float* drhody, float* drhodz,
+    float* dsigmadx, float* dsigmady, float* dsigmadz,
+    float* dRdx, float* dRdy, float* dRdz,
+    float* drhodxx, float* drhodxy, float* drhodxz,
+    float* drhodyy, float* drhodyz, float* drhodzz,
+    float* dsigmadxx, float* dsigmadxy, float* dsigmadxz,
+    float* dsigmadyy, float* dsigmadyz, float* dsigmadzz,
+    float* dRdxx, float* dRdxy, float* dRdxz,
+    float* dRdyy, float* dRdyz, float* dRdzz,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gmx, float* Gmy, float* Gmz,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* ham, float* mx, float* my, float* mz,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
     int symmetry, int sst)
 {
     const int n = ex[0] * ex[1] * ex[2];
@@ -954,10 +954,10 @@ extern "C" void gpu_constraint_bssn_abv1_ss_launch(
 __global__ void bssn_abv1_adm_arrays_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
     BssnInput in,
-    double* adm_dxx, double* adm_gxy, double* adm_gxz,
-    double* adm_dyy, double* adm_gyz, double* adm_dzz,
-    double* Kxx, double* Kxy, double* Kxz,
-    double* Kyy, double* Kyz, double* Kzz)
+    float* adm_dxx, float* adm_gxy, float* adm_gxz,
+    float* adm_dyy, float* adm_gyz, float* adm_dzz,
+    float* Kxx, float* Kxy, float* Kxz,
+    float* Kyy, float* Kyz, float* Kzz)
 {
     const int n = ex0 * ex1 * ex2;
     const int tid = blockIdx.x * blockDim.x + threadIdx.x;
@@ -967,8 +967,8 @@ __global__ void bssn_abv1_adm_arrays_kernel(
     const int pex[3] = {pex0, pex1, 0};
     const size_t id = idx3(i, j, k, pex);
 
-    double agxx, agxy, agxz, agyy, agyz, agzz;
-    double kxx, kxy, kxz, kyy, kyz, kzz;
+    float agxx, agxy, agxz, agyy, agyz, agzz;
+    float kxx, kxy, kxz, kyy, kyz, kzz;
     d_bssn2adm(in.chi[id] + ONE, in.trK[id],
                in.dxx[id] + ONE, in.gxy[id], in.gxz[id],
                in.dyy[id] + ONE, in.gyz[id], in.dzz[id] + ONE,
@@ -992,12 +992,12 @@ __global__ void bssn_abv1_adm_arrays_kernel(
 
 __global__ void bssn_abv1_hamiltonian_from_adm_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1, int pex2,
-    const double* X, const double* Y, const double* Z,
-    const double* adm_dxx, const double* adm_gxy, const double* adm_gxz,
-    const double* adm_dyy, const double* adm_gyz, const double* adm_dzz,
-    const double* Kxx, const double* Kxy, const double* Kxz,
-    const double* Kyy, const double* Kyz, const double* Kzz,
-    const double* rho, double* ham, int symmetry)
+    const float* X, const float* Y, const float* Z,
+    const float* adm_dxx, const float* adm_gxy, const float* adm_gxz,
+    const float* adm_dyy, const float* adm_gyz, const float* adm_dzz,
+    const float* Kxx, const float* Kxy, const float* Kxz,
+    const float* Kyy, const float* Kyz, const float* Kzz,
+    const float* rho, float* ham, int symmetry)
 {
     const int n = ex0 * ex1 * ex2;
     const int tid = blockIdx.x * blockDim.x + threadIdx.x;
@@ -1008,10 +1008,10 @@ __global__ void bssn_abv1_hamiltonian_from_adm_kernel(
     const int pex[3] = {pex0, pex1, pex2};
     const size_t id = idx3(i, j, k, pex);
 
-    double Gxxx, Gxxy, Gxxz, Gxyy, Gxyz, Gxzz;
-    double Gyxx, Gyxy, Gyxz, Gyyy, Gyyz, Gyzz;
-    double Gzxx, Gzxy, Gzxz, Gzyy, Gzyz, Gzzz;
-    double Rxx, Rxy, Rxz, Ryy, Ryz, Rzz;
+    float Gxxx, Gxxy, Gxxz, Gxyy, Gxyz, Gxzz;
+    float Gyxx, Gyxy, Gyxz, Gyyy, Gyyz, Gyzz;
+    float Gzxx, Gzxy, Gzxz, Gzyy, Gzyz, Gzzz;
+    float Rxx, Rxy, Rxz, Ryy, Ryz, Rzz;
     d_adm_ricci_gamma_point<ghost_width>(
         ex, pex, i, j, k, id, X, Y, Z,
         adm_dxx, adm_gxy, adm_gxz, adm_dyy, adm_gyz, adm_dzz,
@@ -1020,11 +1020,11 @@ __global__ void bssn_abv1_hamiltonian_from_adm_kernel(
         Gzxx, Gzxy, Gzxz, Gzyy, Gzyz, Gzzz,
         Rxx, Rxy, Rxz, Ryy, Ryz, Rzz, symmetry);
 
-    double gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
+    float gupxx, gupxy, gupxz, gupyy, gupyz, gupzz;
     invert_metric(adm_dxx[id] + ONE, adm_gxy[id], adm_gxz[id],
                   adm_dyy[id] + ONE, adm_gyz[id], adm_dzz[id] + ONE,
                   gupxx, gupxy, gupxz, gupyy, gupyz, gupzz);
-    const double trK = gupxx*Kxx[id] + gupyy*Kyy[id] + gupzz*Kzz[id]
+    const float trK = gupxx*Kxx[id] + gupyy*Kyy[id] + gupzz*Kzz[id]
                      + TWO*(gupxy*Kxy[id] + gupxz*Kxz[id] + gupyz*Kyz[id]);
     ham[id] = gupxx*Rxx + gupyy*Ryy + gupzz*Rzz + TWO*(gupxy*Rxy + gupxz*Rxz + gupyz*Ryz)
             + trK*trK
@@ -1033,22 +1033,22 @@ __global__ void bssn_abv1_hamiltonian_from_adm_kernel(
             - F16*CUDART_PI*rho[id];
 }
 void gpu_constraint_bssn_launch(
-    cudaStream_t stream, int ex[3], int pex[3], double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gmx, double* Gmy, double* Gmz,
-    double* Lap, double* Sfx, double* Sfy, double* Sfz,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz,
-    double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz,
-    double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz,
-    double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
+    cudaStream_t stream, int ex[3], int pex[3], float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gmx, float* Gmy, float* Gmz,
+    float* Lap, float* Sfx, float* Sfy, float* Sfz,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz,
+    float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz,
+    float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz,
+    float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
     int symmetry)
 {
     (void)Lap; (void)Sfx; (void)Sfy; (void)Sfz;
@@ -1080,32 +1080,32 @@ void gpu_constraint_bssn_launch(
 
 void gpu_constraint_bssn_ss_launch(
     cudaStream_t stream, int ex[3], int pex[3],
-    double* crho, double* sigma, double* Rcoord,
-    double* X, double* Y, double* Z,
-    double* drhodx, double* drhody, double* drhodz,
-    double* dsigmadx, double* dsigmady, double* dsigmadz,
-    double* dRdx, double* dRdy, double* dRdz,
-    double* drhodxx, double* drhodxy, double* drhodxz,
-    double* drhodyy, double* drhodyz, double* drhodzz,
-    double* dsigmadxx, double* dsigmadxy, double* dsigmadxz,
-    double* dsigmadyy, double* dsigmadyz, double* dsigmadzz,
-    double* dRdxx, double* dRdxy, double* dRdxz,
-    double* dRdyy, double* dRdyz, double* dRdzz,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gmx, double* Gmy, double* Gmz,
-    double* Lap, double* Sfx, double* Sfy, double* Sfz,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz,
-    double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz,
-    double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz,
-    double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
+    float* crho, float* sigma, float* Rcoord,
+    float* X, float* Y, float* Z,
+    float* drhodx, float* drhody, float* drhodz,
+    float* dsigmadx, float* dsigmady, float* dsigmadz,
+    float* dRdx, float* dRdy, float* dRdz,
+    float* drhodxx, float* drhodxy, float* drhodxz,
+    float* drhodyy, float* drhodyz, float* drhodzz,
+    float* dsigmadxx, float* dsigmadxy, float* dsigmadxz,
+    float* dsigmadyy, float* dsigmadyz, float* dsigmadzz,
+    float* dRdxx, float* dRdxy, float* dRdxz,
+    float* dRdyy, float* dRdyz, float* dRdzz,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gmx, float* Gmy, float* Gmz,
+    float* Lap, float* Sfx, float* Sfy, float* Sfz,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz,
+    float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz,
+    float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz,
+    float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
     int symmetry, int lev, int sst)
 {
 #if (ABV == 1)

@@ -24,25 +24,25 @@
 !~~~~~~> input arguments
   integer,intent(in) :: wei
 !                                       coarse    fine       coarse
-  real*8,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
+  real,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
   integer,dimension(3),  intent(in) :: extc,exto
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
+  real, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
 ! both bounds ghost_width
-  real*8, dimension(exto(1)+2*ghost_width,exto(2)+2*ghost_width,exto(3)+2*ghost_width),intent(out):: funo
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(exto(1)+2*ghost_width,exto(2)+2*ghost_width,exto(3)+2*ghost_width),intent(out):: funo
+  real, dimension(1:3), intent(in) :: SoA
   integer,intent(in)::Symmetry
 
 !~~~~~~> local variables
 
-  real*8,dimension(1-ghost_width:extc(1),1-ghost_width:extc(2),1-ghost_width:extc(3)) :: fh
-  real*8, dimension(1:3) :: base
+  real,dimension(1-ghost_width:extc(1),1-ghost_width:extc(2),1-ghost_width:extc(3)) :: fh
+  real, dimension(1:3) :: base
   integer,dimension(3) :: lbc,ubc,lbf,ubf,lbp,ubp,lbpc,ubpc,cxI
   integer :: i,j,k
 
   integer::imini,imaxi,jmini,jmaxi,kmini,kmaxi
   integer::imino,imaxo,jmino,jmaxo,kmino,kmaxo
 
-  real*8,dimension(3) :: CD,FD
+  real,dimension(3) :: CD,FD
 
   if(wei.ne.3)then
      write(*,*)"prolongrestrict.f90::prolongcopy3: this routine only surport 3 dimension"
@@ -59,7 +59,7 @@
      if(llbc(i) <= llbf(i))then
         base(i) = llbc(i)
      else
-        j=idint((llbc(i)-llbf(i))/FD(i)+0.4)
+        j=int((llbc(i)-llbf(i))/FD(i)+0.4)
         if(j/2*2 == j)then
            base(i) = llbf(i)
         else
@@ -68,19 +68,19 @@
      endif
   enddo
 
-!!! function idint:
+!!! function int:
 !If A is of type REAL and |A| < 1, INT(A) equals 0. If |A| \geq 1, 
 !then INT(A) equals the largest integer that does not exceed the range of A 
 !and whose sign is the same as the sign of A.
 
-    lbf = idint((llbf-base)/FD+0.4)+1
-    ubf = idint((uubf-base)/FD+0.4)+1
-    lbc = idint((llbc-base)/CD+0.4)+1
-    ubc = idint((uubc-base)/CD+0.4)+1
-    lbp = idint((llbp-base)/FD+0.4)+1
-    lbpc = idint((llbp-base)/CD+0.4)+1
-    ubp = idint((uubp-base)/FD+0.4)+1
-    ubpc = idint((uubp-base)/CD+0.4)+1
+    lbf = int((llbf-base)/FD+0.4)+1
+    ubf = int((uubf-base)/FD+0.4)+1
+    lbc = int((llbc-base)/CD+0.4)+1
+    ubc = int((uubc-base)/CD+0.4)+1
+    lbp = int((llbp-base)/FD+0.4)+1
+    lbpc = int((llbp-base)/CD+0.4)+1
+    ubp = int((uubp-base)/FD+0.4)+1
+    ubpc = int((uubp-base)/CD+0.4)+1
 !sanity check
 !|*--- ---*--- ---*--- ---*--- ---*--- ---*--- ---*--- ---*| 
 !|x===============x===============x===============x========|
@@ -124,14 +124,14 @@
 ! while   some point needs 2*ghost_width-1
 ! so we use 0 to fill empty points
   if(imini < 1.or.jmini < 1.or.kmini < 1)then
-    if(imini<1.and.dabs(llbp(1))>CD(1)) write(*,*)"prolongcopy3 warning: ",llbp(1)
-    if(jmini<1.and.dabs(llbp(2))>CD(2)) write(*,*)"prolongcopy3 warning: ",llbp(2)
-    if(kmini<1.and.dabs(llbp(3))>CD(3)) write(*,*)"prolongcopy3 warning: ",llbp(3)
+    if(imini<1.and.abs(llbp(1))>CD(1)) write(*,*)"prolongcopy3 warning: ",llbp(1)
+    if(jmini<1.and.abs(llbp(2))>CD(2)) write(*,*)"prolongcopy3 warning: ",llbp(2)
+    if(kmini<1.and.abs(llbp(3))>CD(3)) write(*,*)"prolongcopy3 warning: ",llbp(3)
     call symmetry_bd(ghost_width,extc,func,fh,SoA)
     if(imaxi<=extc(1).and.jmaxi<=extc(2).and.kmaxi<=extc(3))then
       funo = fh(imini:imaxi,jmini:jmaxi,kmini:kmaxi)
     else
-      funo = 0.d0
+      funo = 0.e0
       cxI = 0
       if(imaxi>extc(1))then
         cxI(1) = 1
@@ -153,7 +153,7 @@
     if(imaxi<=extc(1).and.jmaxi<=extc(2).and.kmaxi<=extc(3))then
       funo = func(imini:imaxi,jmini:jmaxi,kmini:kmaxi)
     else
-      funo = 0.d0
+      funo = 0.e0
       cxI = 0
       if(imaxi>extc(1))then
         cxI(1) = 1
@@ -191,43 +191,43 @@
 !~~~~~~> input arguments
   integer,intent(in) :: wei
 !                                       coarse      fine     coarse   fine (real inner points)
-  real*8,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp,illb,iuub
+  real,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp,illb,iuub
   integer,dimension(3),  intent(in) :: exti,extf
-  real*8, dimension(extf(1),extf(2),extf(3)),intent(inout)   :: funf
+  real, dimension(extf(1),extf(2),extf(3)),intent(inout)   :: funf
 ! lower bound ghost_width; upper bound ghost_width-1  
-  real*8, dimension(exti(1)+2*ghost_width,exti(2)+2*ghost_width,exti(3)+2*ghost_width),intent(in):: funi
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(exti(1)+2*ghost_width,exti(2)+2*ghost_width,exti(3)+2*ghost_width),intent(in):: funi
+  real, dimension(1:3), intent(in) :: SoA
   integer,intent(in)::Symmetry
 
 !~~~~~~> local variables
 
-  real*8,dimension(1-ghost_width:extf(1),1-ghost_width:extf(2),1-ghost_width:extf(3)) :: fh
-  real*8, dimension(1:3) :: base
+  real,dimension(1-ghost_width:extf(1),1-ghost_width:extf(2),1-ghost_width:extf(3)) :: fh
+  real, dimension(1:3) :: base
   integer,dimension(3) :: lbc,ubc,lbf,ubf,lbp,ubp,lbpc,ubpc,ilb,iub
   integer :: i,j,k,n,ii,jj,kk
 
   integer::imino,imaxo,jmino,jmaxo,kmino,kmaxo
 
-  real*8,dimension(3) :: CD,FD
+  real,dimension(3) :: CD,FD
   integer,dimension(3) :: cxI,cxB,cxT,fg
 
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
 
-  real*8,dimension(2*ghost_width,2*ghost_width,2*ghost_width) :: ya
-  real*8,dimension(2*ghost_width) :: X,Y,Z
-  real*8, dimension(2*ghost_width,2*ghost_width) :: tmp2
-  real*8, dimension(2*ghost_width) :: tmp1
-  real*8 :: ddy
+  real,dimension(2*ghost_width,2*ghost_width,2*ghost_width) :: ya
+  real,dimension(2*ghost_width) :: X,Y,Z
+  real, dimension(2*ghost_width,2*ghost_width) :: tmp2
+  real, dimension(2*ghost_width) :: tmp1
+  real :: ddy
 
 #if (ghost_width == 2)
-  real*8, parameter :: C1=-1.d0/16,C2=9.d0/16
+  real, parameter :: C1=-1.e0/16,C2=9.e0/16
 #elif (ghost_width == 3)
-  real*8, parameter :: C1=3.d0/2.56d2,C2=-2.5d1/2.56d2,C3=7.5d1/1.28d2
+  real, parameter :: C1=3.e0/2.56d2,C2=-2.5d1/2.56d2,C3=7.5d1/1.28d2
 #elif (ghost_width == 4)
-  real*8, parameter :: C1=-5.d0/2.048d3,C2=4.9d1/2.048d3,C3=-2.45d2/2.048d3,C4=1.225d3/2.048d3
+  real, parameter :: C1=-5.e0/2.048d3,C2=4.9d1/2.048d3,C3=-2.45d2/2.048d3,C4=1.225d3/2.048d3
 #elif (ghost_width == 5)
-  real*8, parameter :: C1=3.5d1/6.5536d4,C2=-4.05d2/6.5536d4,C3=5.67d2/1.6384d4
-  real*8, parameter :: C4=-2.205d3/1.6384d4,C5=1.9845d4/3.2768d4
+  real, parameter :: C1=3.5d1/6.5536d4,C2=-4.05d2/6.5536d4,C3=5.67d2/1.6384d4
+  real, parameter :: C4=-2.205d3/1.6384d4,C5=1.9845d4/3.2768d4
 #endif  
 
   if(wei.ne.3)then
@@ -238,14 +238,14 @@
 
 ! it's possible a iolated point for target but not for source
   FD = (uubf-llbf)/(extf-1)
-  CD = FD*2.d0
+  CD = FD*2.e0
 
 !take care the mismatch of the two segments of grid
   do i=1,3
      if(llbc(i) <= llbf(i))then
         base(i) = llbc(i)
      else
-        j=idint((llbc(i)-llbf(i))/FD(i)+0.4)
+        j=int((llbc(i)-llbf(i))/FD(i)+0.4)
         if(j/2*2 == j)then
            base(i) = llbf(i)
         else
@@ -254,21 +254,21 @@
      endif
   enddo
 
-!!! function idint:
+!!! function int:
 !If A is of type REAL and |A| < 1, INT(A) equals 0. If |A| \geq 1, 
 !then INT(A) equals the largest integer that does not exceed the range of A 
 !and whose sign is the same as the sign of A.
 
-    lbf = idint((llbf-base)/FD+0.4)+1
-    ubf = idint((uubf-base)/FD+0.4)+1
-    lbc = idint((llbc-base)/CD+0.4)+1
-    ubc = idint((uubc-base)/CD+0.4)+1
-    lbp = idint((llbp-base)/FD+0.4)+1
-    lbpc = idint((llbp-base)/CD+0.4)+1
-    ubp = idint((uubp-base)/FD+0.4)+1
-    ubpc = idint((uubp-base)/CD+0.4)+1
-    ilb = idint((illb-base)/FD+0.4)+1
-    iub = idint((iuub-base)/FD+0.4)+1
+    lbf = int((llbf-base)/FD+0.4)+1
+    ubf = int((uubf-base)/FD+0.4)+1
+    lbc = int((llbc-base)/CD+0.4)+1
+    ubc = int((uubc-base)/CD+0.4)+1
+    lbp = int((llbp-base)/FD+0.4)+1
+    lbpc = int((llbp-base)/CD+0.4)+1
+    ubp = int((uubp-base)/FD+0.4)+1
+    ubpc = int((uubp-base)/CD+0.4)+1
+    ilb = int((illb-base)/FD+0.4)+1
+    iub = int((iuub-base)/FD+0.4)+1
 !sanity check
   imino=lbp(1)-lbf(1) + 1
   imaxo=ubp(1)-lbf(1) + 1
@@ -314,9 +314,9 @@
           return
   endif
 
-  if(Symmetry > NO_SYMM .and. dabs(illb(3)) < FD(3)) ilb(3) = 1-ghost_width
-  if(Symmetry > EQ_SYMM .and. dabs(illb(1)) < FD(1)) ilb(1) = 1-ghost_width
-  if(Symmetry > EQ_SYMM .and. dabs(illb(2)) < FD(2)) ilb(2) = 1-ghost_width
+  if(Symmetry > NO_SYMM .and. abs(illb(3)) < FD(3)) ilb(3) = 1-ghost_width
+  if(Symmetry > EQ_SYMM .and. abs(illb(1)) < FD(1)) ilb(1) = 1-ghost_width
+  if(Symmetry > EQ_SYMM .and. abs(illb(2)) < FD(2)) ilb(2) = 1-ghost_width
 
   if(any(ilb<1))then
     call symmetry_bd(ghost_width,extf,funf,fh,SoA)
@@ -365,37 +365,37 @@
 
        if(ii/2*2==ii)then
          do n=1,ghost_width
-           X(ghost_width-n+1) = -1.d0-(n-1)*2
-           X(ghost_width+n  ) =  1.d0+(n-1)*2
+           X(ghost_width-n+1) = -1.e0-(n-1)*2
+           X(ghost_width+n  ) =  1.e0+(n-1)*2
          enddo
        else
          do n=1,ghost_width
-           X(ghost_width-n+1) = -(n-1)*2.d0
-           X(ghost_width+n  ) =   n   *2.d0
+           X(ghost_width-n+1) = -(n-1)*2.e0
+           X(ghost_width+n  ) =   n   *2.e0
          enddo
        endif
 
        if(jj/2*2==jj)then
          do n=1,ghost_width
-           Y(ghost_width-n+1) = -1.d0-(n-1)*2
-           Y(ghost_width+n  ) =  1.d0+(n-1)*2
+           Y(ghost_width-n+1) = -1.e0-(n-1)*2
+           Y(ghost_width+n  ) =  1.e0+(n-1)*2
          enddo
        else
          do n=1,ghost_width
-           Y(ghost_width-n+1) = -(n-1)*2.d0
-           Y(ghost_width+n  ) =   n   *2.d0
+           Y(ghost_width-n+1) = -(n-1)*2.e0
+           Y(ghost_width+n  ) =   n   *2.e0
          enddo
        endif
 
        if(kk/2*2==kk)then
          do n=1,ghost_width
-           Z(ghost_width-n+1) = -1.d0-(n-1)*2
-           Z(ghost_width+n  ) =  1.d0+(n-1)*2
+           Z(ghost_width-n+1) = -1.e0-(n-1)*2
+           Z(ghost_width+n  ) =  1.e0+(n-1)*2
          enddo
        else
          do n=1,ghost_width
-           Z(ghost_width-n+1) = -(n-1)*2.d0
-           Z(ghost_width+n  ) =   n   *2.d0
+           Z(ghost_width-n+1) = -(n-1)*2.e0
+           Z(ghost_width+n  ) =   n   *2.e0
          enddo
        endif
 
@@ -472,7 +472,7 @@
 
          tmp1(cxB(1)+ghost_width-i+1:cxT(1)+ghost_width-i+1) = fh(cxB(1):cxT(1),j,k)
 
-         call polint(X,tmp1,0.d0,funf(i,j,k),ddy,2*ghost_width)
+         call polint(X,tmp1,0.e0,funf(i,j,k),ddy,2*ghost_width)
 
 ! for y direction
        elseif (fg(2) .eq. 0)then
@@ -531,7 +531,7 @@
 
          tmp1(cxB(2)+ghost_width-j+1:cxT(2)+ghost_width-j+1) = fh(i,cxB(2):cxT(2),k)
 
-         call polint(Y,tmp1,0.d0,funf(i,j,k),ddy,2*ghost_width)
+         call polint(Y,tmp1,0.e0,funf(i,j,k),ddy,2*ghost_width)
 
 ! for z direction
        else
@@ -590,7 +590,7 @@
 
          tmp1(cxB(3)+ghost_width-k+1:cxT(3)+ghost_width-k+1) = fh(i,j,cxB(3):cxT(3))
 
-         call polint(Z,tmp1,0.d0,funf(i,j,k),ddy,2*ghost_width)
+         call polint(Z,tmp1,0.e0,funf(i,j,k),ddy,2*ghost_width)
 
        endif
       
@@ -703,27 +703,27 @@
 !~~~~~~> input arguments
   integer,intent(in) :: wei
 !                                       coarse    fine       coarse
-  real*8,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbr,uubr
+  real,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbr,uubr
   integer,dimension(3),  intent(in) :: extc,extf
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(inout):: func
-  real*8, dimension(extf(1),extf(2),extf(3)),intent(in):: funf
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(inout):: func
+  real, dimension(extf(1),extf(2),extf(3)),intent(in):: funf
+  real, dimension(1:3), intent(in) :: SoA
   integer,intent(in)::Symmetry
 
 !~~~~~~> local variables
 
-  real*8, dimension(1:3) :: base
+  real, dimension(1:3) :: base
   integer,dimension(3) :: lbc,ubc,lbf,ubf,lbr,ubr,lbrf,ubrf
   integer,dimension(3) :: cxB,cxT,cxI
   integer :: i,j,k
-  real*8,  dimension(4,4,4) :: ya
-  real*8, dimension(4,4) :: tmp2
-  real*8, dimension(4) :: tmp1
-  real*8, parameter :: C1=-1.d0/1.6d1,C2=9.d0/1.6d1
+  real,  dimension(4,4,4) :: ya
+  real, dimension(4,4) :: tmp2
+  real, dimension(4) :: tmp1
+  real, parameter :: C1=-1.e0/1.6d1,C2=9.e0/1.6d1
 
   integer::imini,imaxi,jmini,jmaxi,kmini,kmaxi
   integer::imino,imaxo,jmino,jmaxo,kmino,kmaxo
-  real*8,dimension(3) :: CD,FD
+  real,dimension(3) :: CD,FD
 
   if(wei.ne.3)then
      write(*,*)"prolongrestrict.f90::restrict3: this routine only surport 3 dimension"
@@ -739,7 +739,7 @@
      if(llbc(i) <= llbf(i))then
         base(i) = llbc(i)
      else
-        j=idint((llbc(i)-llbf(i))/FD(i)+0.4)
+        j=int((llbc(i)-llbf(i))/FD(i)+0.4)
         if(j/2*2 == j)then
            base(i) = llbf(i)
         else
@@ -747,19 +747,19 @@
         endif
      endif
   enddo
-!!! function idint:
+!!! function int:
 !If A is of type REAL and |A| < 1, INT(A) equals 0. If |A| \geq 1, 
 !then INT(A) equals the largest integer that does not exceed the range of A 
 !and whose sign is the same as the sign of A.
 
-    lbf = idint((llbf-base)/FD+0.4)+1
-    ubf = idint((uubf-base)/FD+0.4)+1
-    lbc = idint((llbc-base)/CD+0.4)+1
-    ubc = idint((uubc-base)/CD+0.4)+1
-    lbr = idint((llbr-base)/CD+0.4)+1
-    lbrf = idint((llbr-base)/FD+0.4)+1
-    ubr = idint((uubr-base)/CD+0.4)+1
-    ubrf = idint((uubr-base)/FD+0.4)+1
+    lbf = int((llbf-base)/FD+0.4)+1
+    ubf = int((uubf-base)/FD+0.4)+1
+    lbc = int((llbc-base)/CD+0.4)+1
+    ubc = int((uubc-base)/CD+0.4)+1
+    lbr = int((llbr-base)/CD+0.4)+1
+    lbrf = int((llbr-base)/FD+0.4)+1
+    ubr = int((uubr-base)/CD+0.4)+1
+    ubrf = int((uubr-base)/FD+0.4)+1
 
 !sanity check
   imino=lbr(1)-lbc(1) + 1
@@ -851,31 +851,31 @@
 !~~~~~~> input arguments
   integer,intent(in) :: wei
 !                                       coarse    fine       coarse
-  real*8,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
+  real,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
   integer,dimension(3),  intent(in) :: extc,extf
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
-  real*8, dimension(extf(1),extf(2),extf(3)),intent(inout):: funf
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
+  real, dimension(extf(1),extf(2),extf(3)),intent(inout):: funf
+  real, dimension(1:3), intent(in) :: SoA
   integer,intent(in)::Symmetry
 
 !~~~~~~> local variables
 
-  real*8, dimension(1:3) :: base
+  real, dimension(1:3) :: base
   integer,dimension(3) :: lbc,ubc,lbf,ubf,lbp,ubp,lbpc,ubpc
   integer,dimension(3) :: cxB,cxT,cxI
   integer :: i,j,k,ii,jj,kk
-  real*8,  dimension(4,4,4) :: ya
-  real*8, dimension(4,4) :: tmp2
-  real*8, dimension(4) :: tmp1
+  real,  dimension(4,4,4) :: ya
+  real, dimension(4,4) :: tmp2
+  real, dimension(4) :: tmp1
 
-  real*8, parameter :: C1=-1.d0/16,C2=9.d0/16
-  real*8, parameter :: C4=C1,C3=C2
+  real, parameter :: C1=-1.e0/16,C2=9.e0/16
+  real, parameter :: C4=C1,C3=C2
 
   integer::imini,imaxi,jmini,jmaxi,kmini,kmaxi
   integer::imino,imaxo,jmino,jmaxo,kmino,kmaxo
   logical::decide3d
 
-  real*8,dimension(3) :: CD,FD
+  real,dimension(3) :: CD,FD
 
   if(wei.ne.3)then
      write(*,*)"prolongrestrict.f90::prolong3: this routine only surport 3 dimension"
@@ -892,7 +892,7 @@
      if(llbc(i) <= llbf(i))then
         base(i) = llbc(i)
      else
-        j=idint((llbc(i)-llbf(i))/FD(i)+0.4)
+        j=int((llbc(i)-llbf(i))/FD(i)+0.4)
         if(j/2*2 == j)then
            base(i) = llbf(i)
         else
@@ -901,19 +901,19 @@
      endif
   enddo
 
-!!! function idint:
+!!! function int:
 !If A is of type REAL and |A| < 1, INT(A) equals 0. If |A| \geq 1, 
 !then INT(A) equals the largest integer that does not exceed the range of A 
 !and whose sign is the same as the sign of A.
 
-    lbf = idint((llbf-base)/FD+0.4)+1
-    ubf = idint((uubf-base)/FD+0.4)+1
-    lbc = idint((llbc-base)/CD+0.4)+1
-    ubc = idint((uubc-base)/CD+0.4)+1
-    lbp = idint((llbp-base)/FD+0.4)+1
-    lbpc = idint((llbp-base)/CD+0.4)+1
-    ubp = idint((uubp-base)/FD+0.4)+1
-    ubpc = idint((uubp-base)/CD+0.4)+1
+    lbf = int((llbf-base)/FD+0.4)+1
+    ubf = int((uubf-base)/FD+0.4)+1
+    lbc = int((llbc-base)/CD+0.4)+1
+    ubc = int((uubc-base)/CD+0.4)+1
+    lbp = int((llbp-base)/FD+0.4)+1
+    lbpc = int((llbp-base)/CD+0.4)+1
+    ubp = int((uubp-base)/FD+0.4)+1
+    ubpc = int((uubp-base)/CD+0.4)+1
 !sanity check
   imino=lbp(1)-lbf(1) + 1
   imaxo=ubp(1)-lbf(1) + 1
@@ -1146,29 +1146,29 @@
 !~~~~~~> input arguments
   integer,intent(in) :: wei
 !                                       coarse    fine       coarse
-  real*8,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
+  real,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
   integer,dimension(3),  intent(in) :: extc,extf
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
-  real*8, dimension(extf(1),extf(2),extf(3)),intent(inout):: funf
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
+  real, dimension(extf(1),extf(2),extf(3)),intent(inout):: funf
+  real, dimension(1:3), intent(in) :: SoA
   integer,intent(in)::Symmetry
 
 !~~~~~~> local variables
 
-  real*8, dimension(1:3) :: base
+  real, dimension(1:3) :: base
   integer,dimension(3) :: lbc,ubc,lbf,ubf,lbp,ubp,lbpc,ubpc
   integer,dimension(3) :: cxB,cxT,cxI
   integer :: i,j,k,ii,jj,kk
-  real*8, dimension(6,6) :: tmp2
-  real*8, dimension(6) :: tmp1
+  real, dimension(6,6) :: tmp2
+  real, dimension(6) :: tmp1
 
-  real*8, parameter :: C1=3.d0/2.56d2,C2=-2.5d1/2.56d2,C3=7.5d1/1.28d2
+  real, parameter :: C1=3.e0/2.56d2,C2=-2.5d1/2.56d2,C3=7.5d1/1.28d2
 
   integer::imini,imaxi,jmini,jmaxi,kmini,kmaxi
   integer::imino,imaxo,jmino,jmaxo,kmino,kmaxo
-  real*8, dimension(-1:extc(1),-1:extc(2),-1:extc(3))   :: funcc
+  real, dimension(-1:extc(1),-1:extc(2),-1:extc(3))   :: funcc
 
-  real*8,dimension(3) :: CD,FD
+  real,dimension(3) :: CD,FD
 
   if(wei.ne.3)then
      write(*,*)"prolongrestrict.f90::prolong3: this routine only surport 3 dimension"
@@ -1185,7 +1185,7 @@
      if(llbc(i) <= llbf(i))then
         base(i) = llbc(i)
      else
-        j=idint((llbc(i)-llbf(i))/FD(i)+0.4)
+        j=int((llbc(i)-llbf(i))/FD(i)+0.4)
         if(j/2*2 == j)then
            base(i) = llbf(i)
         else
@@ -1194,19 +1194,19 @@
      endif
   enddo
 
-!!! function idint:
+!!! function int:
 !If A is of type REAL and |A| < 1, INT(A) equals 0. If |A| \geq 1, 
 !then INT(A) equals the largest integer that does not exceed the range of A 
 !and whose sign is the same as the sign of A.
 
-    lbf = idint((llbf-base)/FD+0.4)+1
-    ubf = idint((uubf-base)/FD+0.4)+1
-    lbc = idint((llbc-base)/CD+0.4)+1
-    ubc = idint((uubc-base)/CD+0.4)+1
-    lbp = idint((llbp-base)/FD+0.4)+1
-    lbpc = idint((llbp-base)/CD+0.4)+1
-    ubp = idint((uubp-base)/FD+0.4)+1
-    ubpc = idint((uubp-base)/CD+0.4)+1
+    lbf = int((llbf-base)/FD+0.4)+1
+    ubf = int((uubf-base)/FD+0.4)+1
+    lbc = int((llbc-base)/CD+0.4)+1
+    ubc = int((uubc-base)/CD+0.4)+1
+    lbp = int((llbp-base)/FD+0.4)+1
+    lbpc = int((llbp-base)/CD+0.4)+1
+    ubp = int((uubp-base)/FD+0.4)+1
+    ubpc = int((uubp-base)/CD+0.4)+1
 !sanity check
   imino=lbp(1)-lbf(1) + 1
   imaxo=ubp(1)-lbf(1) + 1
@@ -1352,30 +1352,30 @@
 !~~~~~~> input arguments
   integer,intent(in) :: wei
 !                                       coarse    fine       coarse
-  real*8,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
+  real,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
   integer,dimension(3),  intent(in) :: extc,extf
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
-  real*8, dimension(extf(1),extf(2),extf(3)),intent(inout):: funf
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
+  real, dimension(extf(1),extf(2),extf(3)),intent(inout):: funf
+  real, dimension(1:3), intent(in) :: SoA
   integer,intent(in)::Symmetry
 
 !~~~~~~> local variables
 
-  real*8, dimension(1:3) :: base
+  real, dimension(1:3) :: base
   integer,dimension(3) :: lbc,ubc,lbf,ubf,lbp,ubp,lbpc,ubpc
   integer,dimension(3) :: cxB,cxT,cxI
   integer :: i,j,k,ii,jj,kk
-  real*8,  dimension(8,8,8) :: ya
-  real*8, dimension(8,8) :: tmp2
-  real*8, dimension(8) :: tmp1
+  real,  dimension(8,8,8) :: ya
+  real, dimension(8,8) :: tmp2
+  real, dimension(8) :: tmp1
 
-  real*8, parameter :: C1=-5.d0/2.048d3,C2=4.9d1/2.048d3,C3=-2.45d2/2.048d3,C4=1.225d3/2.048d3
+  real, parameter :: C1=-5.e0/2.048d3,C2=4.9d1/2.048d3,C3=-2.45d2/2.048d3,C4=1.225d3/2.048d3
 
   integer::imini,imaxi,jmini,jmaxi,kmini,kmaxi
   integer::imino,imaxo,jmino,jmaxo,kmino,kmaxo
   logical::decide3d
 
-  real*8,dimension(3) :: CD,FD
+  real,dimension(3) :: CD,FD
 
   if(wei.ne.3)then
      write(*,*)"prolongrestrict.f90::prolong3: this routine only surport 3 dimension"
@@ -1392,7 +1392,7 @@
      if(llbc(i) <= llbf(i))then
         base(i) = llbc(i)
      else
-        j=idint((llbc(i)-llbf(i))/FD(i)+0.4)
+        j=int((llbc(i)-llbf(i))/FD(i)+0.4)
         if(j/2*2 == j)then
            base(i) = llbf(i)
         else
@@ -1401,19 +1401,19 @@
      endif
   enddo
 
-!!! function idint:
+!!! function int:
 !If A is of type REAL and |A| < 1, INT(A) equals 0. If |A| \geq 1, 
 !then INT(A) equals the largest integer that does not exceed the range of A 
 !and whose sign is the same as the sign of A.
 
-    lbf = idint((llbf-base)/FD+0.4)+1
-    ubf = idint((uubf-base)/FD+0.4)+1
-    lbc = idint((llbc-base)/CD+0.4)+1
-    ubc = idint((uubc-base)/CD+0.4)+1
-    lbp = idint((llbp-base)/FD+0.4)+1
-    lbpc = idint((llbp-base)/CD+0.4)+1
-    ubp = idint((uubp-base)/FD+0.4)+1
-    ubpc = idint((uubp-base)/CD+0.4)+1
+    lbf = int((llbf-base)/FD+0.4)+1
+    ubf = int((uubf-base)/FD+0.4)+1
+    lbc = int((llbc-base)/CD+0.4)+1
+    ubc = int((uubc-base)/CD+0.4)+1
+    lbp = int((llbp-base)/FD+0.4)+1
+    lbpc = int((llbp-base)/CD+0.4)+1
+    ubp = int((uubp-base)/FD+0.4)+1
+    ubpc = int((uubp-base)/CD+0.4)+1
 !sanity check
   imino=lbp(1)-lbf(1) + 1
   imaxo=ubp(1)-lbf(1) + 1
@@ -1644,31 +1644,31 @@
 !~~~~~~> input arguments
   integer,intent(in) :: wei
 !                                       coarse    fine       coarse
-  real*8,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
+  real,dimension(3),   intent(in) :: llbc,uubc,llbf,uubf,llbp,uubp
   integer,dimension(3),  intent(in) :: extc,extf
-  real*8, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
-  real*8, dimension(extf(1),extf(2),extf(3)),intent(inout):: funf
-  real*8, dimension(1:3), intent(in) :: SoA
+  real, dimension(extc(1),extc(2),extc(3)),intent(in)   :: func
+  real, dimension(extf(1),extf(2),extf(3)),intent(inout):: funf
+  real, dimension(1:3), intent(in) :: SoA
   integer,intent(in)::Symmetry
 
 !~~~~~~> local variables
 
-  real*8, dimension(1:3) :: base
+  real, dimension(1:3) :: base
   integer,dimension(3) :: lbc,ubc,lbf,ubf,lbp,ubp,lbpc,ubpc
   integer,dimension(3) :: cxB,cxT,cxI
   integer :: i,j,k,ii,jj,kk
-  real*8,  dimension(10,10,10) :: ya
-  real*8, dimension(10,10) :: tmp2
-  real*8, dimension(10) :: tmp1
+  real,  dimension(10,10,10) :: ya
+  real, dimension(10,10) :: tmp2
+  real, dimension(10) :: tmp1
 
-  real*8, parameter :: C1=3.5d1/6.5536d4,C2=-4.05d2/6.5536d4,C3=5.67d2/1.6384d4
-  real*8, parameter :: C4=-2.205d3/1.6384d4,C5=1.9845d4/3.2768d4
+  real, parameter :: C1=3.5d1/6.5536d4,C2=-4.05d2/6.5536d4,C3=5.67d2/1.6384d4
+  real, parameter :: C4=-2.205d3/1.6384d4,C5=1.9845d4/3.2768d4
 
   integer::imini,imaxi,jmini,jmaxi,kmini,kmaxi
   integer::imino,imaxo,jmino,jmaxo,kmino,kmaxo
   logical::decide3d
 
-  real*8,dimension(3) :: CD,FD
+  real,dimension(3) :: CD,FD
 
   if(wei.ne.3)then
      write(*,*)"prolongrestrict.f90::prolong3: this routine only surport 3 dimension"
@@ -1685,7 +1685,7 @@
      if(llbc(i) <= llbf(i))then
         base(i) = llbc(i)
      else
-        j=idint((llbc(i)-llbf(i))/FD(i)+0.4)
+        j=int((llbc(i)-llbf(i))/FD(i)+0.4)
         if(j/2*2 == j)then
            base(i) = llbf(i)
         else
@@ -1694,19 +1694,19 @@
      endif
   enddo
 
-!!! function idint:
+!!! function int:
 !If A is of type REAL and |A| < 1, INT(A) equals 0. If |A| \geq 1, 
 !then INT(A) equals the largest integer that does not exceed the range of A 
 !and whose sign is the same as the sign of A.
 
-    lbf = idint((llbf-base)/FD+0.4)+1
-    ubf = idint((uubf-base)/FD+0.4)+1
-    lbc = idint((llbc-base)/CD+0.4)+1
-    ubc = idint((uubc-base)/CD+0.4)+1
-    lbp = idint((llbp-base)/FD+0.4)+1
-    lbpc = idint((llbp-base)/CD+0.4)+1
-    ubp = idint((uubp-base)/FD+0.4)+1
-    ubpc = idint((uubp-base)/CD+0.4)+1
+    lbf = int((llbf-base)/FD+0.4)+1
+    ubf = int((uubf-base)/FD+0.4)+1
+    lbc = int((llbc-base)/CD+0.4)+1
+    ubc = int((uubc-base)/CD+0.4)+1
+    lbp = int((llbp-base)/FD+0.4)+1
+    lbpc = int((llbp-base)/CD+0.4)+1
+    ubp = int((uubp-base)/FD+0.4)+1
+    ubpc = int((uubp-base)/CD+0.4)+1
 !sanity check
   imino=lbp(1)-lbf(1) + 1
   imaxo=ubp(1)-lbf(1) + 1

@@ -17,8 +17,8 @@
 using namespace std;
 using Clock = std::chrono::steady_clock;
 using TimePoint = std::chrono::time_point<Clock>;
-static double elapsed_sec(TimePoint t0, TimePoint t1) {
-  return std::chrono::duration<double>(t1 - t0).count();
+static float elapsed_sec(TimePoint t0, TimePoint t1) {
+  return std::chrono::duration<float>(t1 - t0).count();
 }
 #else
 #include <iostream.h>
@@ -100,12 +100,12 @@ int main(int argc, char *argv[])
 
   cout << "  [OpenMP] Using " << omp_get_max_threads() << " thread(s)" << endl;
 
-  double mp, mm, b, Mp, Mm, admtol, Newtontol;
+  float mp, mm, b, Mp, Mm, admtol, Newtontol;
   int nA, nB, nphi, Newtonmaxit;
-  double P_plusx, P_plusy, P_plusz;
-  double P_minusx, P_minusy, P_minusz;
-  double S_plusx, S_plusy, S_plusz;
-  double S_minusx, S_minusy, S_minusz;
+  float P_plusx, P_plusy, P_plusz;
+  float P_minusx, P_minusy, P_minusz;
+  float S_plusx, S_plusy, S_plusz;
+  float S_minusx, S_minusy, S_minusz;
   // read parameter from file
   TimePoint t_parse_start = Clock::now();
   {

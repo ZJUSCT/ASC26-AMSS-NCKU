@@ -16,7 +16,7 @@
 __global__ void lowerboundset_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1,
-    double* chi0, double TINNY
+    float* chi0, float TINNY
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
@@ -29,7 +29,7 @@ __global__ void lowerboundset_kernel(
 void gpu_lowerboundset_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double* d_chi0, double TINNY
+    float* d_chi0, float TINNY
 ) {
     int total = ex[0] * ex[1] * ex[2];
     dim3 block(256);
@@ -41,7 +41,7 @@ void gpu_lowerboundset_launch(
 }
 
 __global__ void gpu_pack_kernel(
-    const double* __restrict__ src_3d, double* __restrict__ dst_1d,
+    const float* __restrict__ src_3d, float* __restrict__ dst_1d,
     int src_pnx, int src_pny,
     int dst_nx, int dst_ny, int dst_nz,
     int off_x, int off_y, int off_z
@@ -62,7 +62,7 @@ __global__ void gpu_pack_kernel(
 }
 
 __global__ void gpu_unpack_kernel(
-    const double* __restrict__ src_1d, double* __restrict__ dst_3d,
+    const float* __restrict__ src_1d, float* __restrict__ dst_3d,
     int dst_pnx, int dst_pny,
     int src_nx, int src_ny, int src_nz,
     int off_x, int off_y, int off_z
@@ -83,7 +83,7 @@ __global__ void gpu_unpack_kernel(
 }
 
 void gpu_pack_launch(
-    cudaStream_t stream, const double* d_src_3d, double* d_dst_1d,
+    cudaStream_t stream, const float* d_src_3d, float* d_dst_1d,
     int src_pnx, int src_pny, int dst_nx, int dst_ny, int dst_nz,
     int off_x, int off_y, int off_z
 ) {
@@ -97,7 +97,7 @@ void gpu_pack_launch(
 }
 
 void gpu_unpack_launch(
-    cudaStream_t stream, const double* d_src_1d, double* d_dst_3d,
+    cudaStream_t stream, const float* d_src_1d, float* d_dst_3d,
     int dst_pnx, int dst_pny, int src_nx, int src_ny, int src_nz,
     int off_x, int off_y, int off_z
 ) {
@@ -110,7 +110,7 @@ void gpu_unpack_launch(
     );
 }
 
-__global__ void set_value_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, double* data, double value) {
+__global__ void set_value_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, float* data, float value) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
     int i, j, k;
@@ -118,7 +118,7 @@ __global__ void set_value_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, 
     data[(k * pex1 + j) * pex0 + i] = value;
 }
 
-__global__ void add_value_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, double* data, double value) {
+__global__ void add_value_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, float* data, float value) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
     int i, j, k;
@@ -126,7 +126,7 @@ __global__ void add_value_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, 
     data[(k * pex1 + j) * pex0 + i] += value;
 }
 
-__global__ void array_copy_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, double* dst, const double* src) {
+__global__ void array_copy_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, float* dst, const float* src) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
     int i, j, k;
@@ -135,7 +135,7 @@ __global__ void array_copy_kernel(int ex0, int ex1, int ex2, int pex0, int pex1,
     dst[idx] = src[idx];
 }
 
-__global__ void array_add_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, double* dst, const double* src) {
+__global__ void array_add_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, float* dst, const float* src) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
     int i, j, k;
@@ -144,7 +144,7 @@ __global__ void array_add_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, 
     dst[idx] += src[idx];
 }
 
-__global__ void array_subtract_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, double* dst, const double* src) {
+__global__ void array_subtract_kernel(int ex0, int ex1, int ex2, int pex0, int pex1, float* dst, const float* src) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
     int i, j, k;
@@ -153,35 +153,35 @@ __global__ void array_subtract_kernel(int ex0, int ex1, int ex2, int pex0, int p
     dst[idx] -= src[idx];
 }
 
-void gpu_set_value_launch(cudaStream_t stream, const int ex[3], const int pex[3], double* d_data, double value) {
+void gpu_set_value_launch(cudaStream_t stream, const int ex[3], const int pex[3], float* d_data, float value) {
     int total = ex[0] * ex[1] * ex[2];
     if (total <= 0) return;
     dim3 block(256), grid((total + 255) / 256);
     set_value_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_data, value);
 }
 
-void gpu_add_value_launch(cudaStream_t stream, const int ex[3], const int pex[3], double* d_data, double value) {
+void gpu_add_value_launch(cudaStream_t stream, const int ex[3], const int pex[3], float* d_data, float value) {
     int total = ex[0] * ex[1] * ex[2];
     if (total <= 0) return;
     dim3 block(256), grid((total + 255) / 256);
     add_value_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_data, value);
 }
 
-void gpu_array_copy_launch(cudaStream_t stream, const int ex[3], const int pex[3], double* d_dst, const double* d_src) {
+void gpu_array_copy_launch(cudaStream_t stream, const int ex[3], const int pex[3], float* d_dst, const float* d_src) {
     int total = ex[0] * ex[1] * ex[2];
     if (total <= 0) return;
     dim3 block(256), grid((total + 255) / 256);
     array_copy_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_dst, d_src);
 }
 
-void gpu_array_add_launch(cudaStream_t stream, const int ex[3], const int pex[3], double* d_dst, const double* d_src) {
+void gpu_array_add_launch(cudaStream_t stream, const int ex[3], const int pex[3], float* d_dst, const float* d_src) {
     int total = ex[0] * ex[1] * ex[2];
     if (total <= 0) return;
     dim3 block(256), grid((total + 255) / 256);
     array_add_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_dst, d_src);
 }
 
-void gpu_array_subtract_launch(cudaStream_t stream, const int ex[3], const int pex[3], double* d_dst, const double* d_src) {
+void gpu_array_subtract_launch(cudaStream_t stream, const int ex[3], const int pex[3], float* d_dst, const float* d_src) {
     int total = ex[0] * ex[1] * ex[2];
     if (total <= 0) return;
     dim3 block(256), grid((total + 255) / 256);
@@ -190,15 +190,15 @@ void gpu_array_subtract_launch(cudaStream_t stream, const int ex[3], const int p
 
 __global__ void scan_nan_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* X, const double* Y, const double* Z,
-    const double* f, int* count, double* first_xyzf
+    const float* X, const float* Y, const float* Z,
+    const float* f, int* count, float* first_xyzf
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
     int i, j, k;
     linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = (k * pex1 + j) * pex0 + i;
-    double v = f[idx];
+    float v = f[idx];
     if (isnan(v)) {
         int old = atomicAdd(count, 1);
         if (old == 0) {
@@ -212,12 +212,12 @@ __global__ void scan_nan_kernel(
 
 void gpu_scan_nan_launch(
     cudaStream_t stream, const int ex[3], const int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_f, int* d_count, double* d_first_xyzf
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_f, int* d_count, float* d_first_xyzf
 ) {
     int total = ex[0] * ex[1] * ex[2];
     cudaMemsetAsync(d_count, 0, sizeof(int), stream);
-    cudaMemsetAsync(d_first_xyzf, 0, 4 * sizeof(double), stream);
+    cudaMemsetAsync(d_first_xyzf, 0, 4 * sizeof(float), stream);
     if (total <= 0) return;
     dim3 block(256), grid((total + 255) / 256);
     scan_nan_kernel<<<grid, block, 0, stream>>>(
@@ -226,21 +226,21 @@ void gpu_scan_nan_launch(
 }
 
 __global__ void pointcopy_cell_kernel(
-    double* __restrict__ data_out,
+    float* __restrict__ data_out,
     int ext0, int ext1, int ext2,
     int pext0, int pext1,
-    double llb0, double llb1, double llb2,
-    double uub0, double uub1, double uub2,
-    double xx, double yy, double zz, double dv
+    float llb0, float llb1, float llb2,
+    float uub0, float uub1, float uub2,
+    float xx, float yy, float zz, float dv
 ) {
 #ifdef Vertex
-    double h0 = (uub0 - llb0) / (double)(ext0 - 1);
-    double h1 = (uub1 - llb1) / (double)(ext1 - 1);
-    double h2 = (uub2 - llb2) / (double)(ext2 - 1);
+    float h0 = (uub0 - llb0) / (float)(ext0 - 1);
+    float h1 = (uub1 - llb1) / (float)(ext1 - 1);
+    float h2 = (uub2 - llb2) / (float)(ext2 - 1);
 #else
-    double h0 = (uub0 - llb0) / (double)ext0;
-    double h1 = (uub1 - llb1) / (double)ext1;
-    double h2 = (uub2 - llb2) / (double)ext2;
+    float h0 = (uub0 - llb0) / (float)ext0;
+    float h1 = (uub1 - llb1) / (float)ext1;
+    float h2 = (uub2 - llb2) / (float)ext2;
 #endif
     int i = (int)((xx - llb0) / h0 + 0.4);
     int j = (int)((yy - llb1) / h1 + 0.4);
@@ -252,9 +252,9 @@ __global__ void pointcopy_cell_kernel(
 void gpu_pointcopy_cell_launch(
     cudaStream_t stream,
     const int ext_out[3], const int pext_out[3],
-    double* d_data_out,
-    const double llbout[3], const double uubout[3],
-    double xx, double yy, double zz, double dv
+    float* d_data_out,
+    const float llbout[3], const float uubout[3],
+    float xx, float yy, float zz, float dv
 ) {
     pointcopy_cell_kernel<<<1, 1, 0, stream>>>(
         d_data_out,
@@ -267,33 +267,33 @@ void gpu_pointcopy_cell_launch(
 }
 
 __global__ void copy_cell_kernel(
-    double* __restrict__ data_out,
-    const double* __restrict__ data_in,
+    float* __restrict__ data_out,
+    const float* __restrict__ data_in,
     int out0, int out1, int out2,
     int pout0, int pout1,
     int in0, int in1, int in2,
     int pin0, int pin1,
-    double llbo0, double llbo1, double llbo2,
-    double uubo0, double uubo1, double uubo2,
-    double llbi0, double llbi1, double llbi2,
-    double uubi0, double uubi1, double uubi2,
-    double lcopy0, double lcopy1, double lcopy2,
-    double ucopy0, double ucopy1, double ucopy2
+    float llbo0, float llbo1, float llbo2,
+    float uubo0, float uubo1, float uubo2,
+    float llbi0, float llbi1, float llbi2,
+    float uubi0, float uubi1, float uubi2,
+    float lcopy0, float lcopy1, float lcopy2,
+    float ucopy0, float ucopy1, float ucopy2
 ) {
 #ifdef Vertex
-    double ho0 = (uubo0 - llbo0) / (double)(out0 - 1);
-    double ho1 = (uubo1 - llbo1) / (double)(out1 - 1);
-    double ho2 = (uubo2 - llbo2) / (double)(out2 - 1);
-    double hi0 = (uubi0 - llbi0) / (double)(in0 - 1);
-    double hi1 = (uubi1 - llbi1) / (double)(in1 - 1);
-    double hi2 = (uubi2 - llbi2) / (double)(in2 - 1);
+    float ho0 = (uubo0 - llbo0) / (float)(out0 - 1);
+    float ho1 = (uubo1 - llbo1) / (float)(out1 - 1);
+    float ho2 = (uubo2 - llbo2) / (float)(out2 - 1);
+    float hi0 = (uubi0 - llbi0) / (float)(in0 - 1);
+    float hi1 = (uubi1 - llbi1) / (float)(in1 - 1);
+    float hi2 = (uubi2 - llbi2) / (float)(in2 - 1);
 #else
-    double ho0 = (uubo0 - llbo0) / (double)out0;
-    double ho1 = (uubo1 - llbo1) / (double)out1;
-    double ho2 = (uubo2 - llbo2) / (double)out2;
-    double hi0 = (uubi0 - llbi0) / (double)in0;
-    double hi1 = (uubi1 - llbi1) / (double)in1;
-    double hi2 = (uubi2 - llbi2) / (double)in2;
+    float ho0 = (uubo0 - llbo0) / (float)out0;
+    float ho1 = (uubo1 - llbo1) / (float)out1;
+    float ho2 = (uubo2 - llbo2) / (float)out2;
+    float hi0 = (uubi0 - llbi0) / (float)in0;
+    float hi1 = (uubi1 - llbi1) / (float)in1;
+    float hi2 = (uubi2 - llbi2) / (float)in2;
 #endif
 
     int illo0 = (int)((lcopy0 - llbo0) / ho0 + 0.4);
@@ -327,20 +327,20 @@ __global__ void copy_cell_kernel(
 
 void gpu_copy_cell_launch(
     cudaStream_t stream,
-    const int ext_out[3], const int pext_out[3], double* d_data_out,
-    const double llbout[3], const double uubout[3],
-    const int ext_in[3], const int pext_in[3], const double* d_data_in,
-    const double llbin[3], const double uubin[3],
-    const double lcopy[3], const double ucopy[3]
+    const int ext_out[3], const int pext_out[3], float* d_data_out,
+    const float llbout[3], const float uubout[3],
+    const int ext_in[3], const int pext_in[3], const float* d_data_in,
+    const float llbin[3], const float uubin[3],
+    const float lcopy[3], const float ucopy[3]
 ) {
 #ifdef Vertex
-    int n0 = (int)((ucopy[0] - lcopy[0]) / ((uubout[0] - llbout[0]) / (double)(ext_out[0] - 1)) + 1.4);
-    int n1 = (int)((ucopy[1] - lcopy[1]) / ((uubout[1] - llbout[1]) / (double)(ext_out[1] - 1)) + 1.4);
-    int n2 = (int)((ucopy[2] - lcopy[2]) / ((uubout[2] - llbout[2]) / (double)(ext_out[2] - 1)) + 1.4);
+    int n0 = (int)((ucopy[0] - lcopy[0]) / ((uubout[0] - llbout[0]) / (float)(ext_out[0] - 1)) + 1.4);
+    int n1 = (int)((ucopy[1] - lcopy[1]) / ((uubout[1] - llbout[1]) / (float)(ext_out[1] - 1)) + 1.4);
+    int n2 = (int)((ucopy[2] - lcopy[2]) / ((uubout[2] - llbout[2]) / (float)(ext_out[2] - 1)) + 1.4);
 #else
-    int n0 = (int)((ucopy[0] - lcopy[0]) / ((uubout[0] - llbout[0]) / (double)ext_out[0]) + 1.4);
-    int n1 = (int)((ucopy[1] - lcopy[1]) / ((uubout[1] - llbout[1]) / (double)ext_out[1]) + 1.4);
-    int n2 = (int)((ucopy[2] - lcopy[2]) / ((uubout[2] - llbout[2]) / (double)ext_out[2]) + 1.4);
+    int n0 = (int)((ucopy[0] - lcopy[0]) / ((uubout[0] - llbout[0]) / (float)ext_out[0]) + 1.4);
+    int n1 = (int)((ucopy[1] - lcopy[1]) / ((uubout[1] - llbout[1]) / (float)ext_out[1]) + 1.4);
+    int n2 = (int)((ucopy[2] - lcopy[2]) / ((uubout[2] - llbout[2]) / (float)ext_out[2]) + 1.4);
 #endif
     
     int total = n0 * n1 * n2;
@@ -363,7 +363,7 @@ void gpu_copy_cell_launch(
 
 __global__ void average_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* f1, const double* f2, double* fout
+    const float* f1, const float* f2, float* fout
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
@@ -375,7 +375,7 @@ __global__ void average_kernel(
 
 __global__ void average3_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* f1, const double* f2, double* fout
+    const float* f1, const float* f2, float* fout
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
@@ -387,7 +387,7 @@ __global__ void average3_kernel(
 
 __global__ void average2_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* f1, const double* f2, const double* f3, double* fout
+    const float* f1, const float* f2, const float* f3, float* fout
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
@@ -399,7 +399,7 @@ __global__ void average2_kernel(
 
 __global__ void average2p_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* f1, const double* f2, const double* f3, double* fout
+    const float* f1, const float* f2, const float* f3, float* fout
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
@@ -411,7 +411,7 @@ __global__ void average2p_kernel(
 
 __global__ void average2m_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* f1, const double* f2, const double* f3, double* fout
+    const float* f1, const float* f2, const float* f3, float* fout
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1 * ex2) return;
@@ -421,35 +421,35 @@ __global__ void average2m_kernel(
     fout[idx] = (5.0 / 32.0) * f1[idx] + (15.0 / 16.0) * f2[idx] - (3.0 / 32.0) * f3[idx];
 }
 
-void gpu_average_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, double* d_fout) {
+void gpu_average_launch(cudaStream_t stream, const int ex[3], const int pex[3], const float* d_f1, const float* d_f2, float* d_fout) {
     int total = ex[0] * ex[1] * ex[2];
     dim3 block(256);
     dim3 grid((total + 255) / 256);
     average_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_f1, d_f2, d_fout);
 }
 
-void gpu_average3_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, double* d_fout) {
+void gpu_average3_launch(cudaStream_t stream, const int ex[3], const int pex[3], const float* d_f1, const float* d_f2, float* d_fout) {
     int total = ex[0] * ex[1] * ex[2];
     dim3 block(256);
     dim3 grid((total + 255) / 256);
     average3_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_f1, d_f2, d_fout);
 }
 
-void gpu_average2_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout) {
+void gpu_average2_launch(cudaStream_t stream, const int ex[3], const int pex[3], const float* d_f1, const float* d_f2, const float* d_f3, float* d_fout) {
     int total = ex[0] * ex[1] * ex[2];
     dim3 block(256);
     dim3 grid((total + 255) / 256);
     average2_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_f1, d_f2, d_f3, d_fout);
 }
 
-void gpu_average2p_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout) {
+void gpu_average2p_launch(cudaStream_t stream, const int ex[3], const int pex[3], const float* d_f1, const float* d_f2, const float* d_f3, float* d_fout) {
     int total = ex[0] * ex[1] * ex[2];
     dim3 block(256);
     dim3 grid((total + 255) / 256);
     average2p_kernel<<<grid, block, 0, stream>>>(ex[0], ex[1], ex[2], pex[0], pex[1], d_f1, d_f2, d_f3, d_fout);
 }
 
-void gpu_average2m_launch(cudaStream_t stream, const int ex[3], const int pex[3], const double* d_f1, const double* d_f2, const double* d_f3, double* d_fout) {
+void gpu_average2m_launch(cudaStream_t stream, const int ex[3], const int pex[3], const float* d_f1, const float* d_f2, const float* d_f3, float* d_fout) {
     int total = ex[0] * ex[1] * ex[2];
     dim3 block(256);
     dim3 grid((total + 255) / 256);
@@ -458,9 +458,9 @@ void gpu_average2m_launch(cudaStream_t stream, const int ex[3], const int pex[3]
 
 __global__ void interp_2_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1, int pex2,
-    const double* __restrict__ f, double* __restrict__ f_int,
-    int il, int jl, int kl, double Dx, double Dy, double Dz,
-    int ordn, double SoA0, double SoA1, double SoA2
+    const float* __restrict__ f, float* __restrict__ f_int,
+    int il, int jl, int kl, float Dx, float Dy, float Dz,
+    int ordn, float SoA0, float SoA1, float SoA2
 ) {
     if (threadIdx.x || blockIdx.x) return;
     if (ordn <= 0 || ordn > MAX_ORDN) {
@@ -470,13 +470,13 @@ __global__ void interp_2_kernel(
     }
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
-    const double SoA[3] = {SoA0, SoA1, SoA2};
-    double wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
+    const float SoA[3] = {SoA0, SoA1, SoA2};
+    float wx[MAX_ORDN], wy[MAX_ORDN], wz[MAX_ORDN];
     compute_lagrange_weights(Dx, ordn, wx);
     compute_lagrange_weights(Dy, ordn, wy);
     compute_lagrange_weights(Dz, ordn, wz);
 
-    double val = 0.0;
+    float val = 0.0;
     for (int k = 0; k < ordn; ++k) {
         for (int j = 0; j < ordn; ++j) {
             for (int i = 0; i < ordn; ++i) {
@@ -491,10 +491,10 @@ __global__ void interp_2_kernel(
 void gpu_interp_2_launch(
     cudaStream_t stream,
     const int ex[3], const int pex[3],
-    const double* d_f, double* d_f_int,
+    const float* d_f, float* d_f_int,
     int il, int jl, int kl,
-    double Dx, double Dy, double Dz,
-    int ordn, const double SoA[3]
+    float Dx, float Dy, float Dz,
+    int ordn, const float SoA[3]
 ) {
     interp_2_kernel<<<1, 1, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
@@ -502,18 +502,18 @@ void gpu_interp_2_launch(
     );
 }
 
-__global__ void polint_kernel(const double* xa, const double* ya, double x, double* y, double* dy, int ordn) {
+__global__ void polint_kernel(const float* xa, const float* ya, float x, float* y, float* dy, int ordn) {
     if (threadIdx.x || blockIdx.x) return;
     *y = polint_device(xa, ya, x, dy, ordn);
 }
 
-void gpu_polint_launch(cudaStream_t stream, const double* d_xa, const double* d_ya, double x, double* d_y, double* d_dy, int ordn) {
+void gpu_polint_launch(cudaStream_t stream, const float* d_xa, const float* d_ya, float x, float* d_y, float* d_dy, int ordn) {
     polint_kernel<<<1, 1, 0, stream>>>(d_xa, d_ya, x, d_y, d_dy, ordn);
 }
 
 __global__ void polin2_kernel(
-    const double* x1a, const double* x2a, const double* ya,
-    double x1, double x2, double* y, double* dy, int ordn
+    const float* x1a, const float* x2a, const float* ya,
+    float x1, float x2, float* y, float* dy, int ordn
 ) {
     if (threadIdx.x || blockIdx.x) return;
     *y = polin2_device(x1a, x2a, ya, x1, x2, dy, ordn);
@@ -521,15 +521,15 @@ __global__ void polin2_kernel(
 
 void gpu_polin2_launch(
     cudaStream_t stream,
-    const double* d_x1a, const double* d_x2a, const double* d_ya,
-    double x1, double x2, double* d_y, double* d_dy, int ordn
+    const float* d_x1a, const float* d_x2a, const float* d_ya,
+    float x1, float x2, float* d_y, float* d_dy, int ordn
 ) {
     polin2_kernel<<<1, 1, 0, stream>>>(d_x1a, d_x2a, d_ya, x1, x2, d_y, d_dy, ordn);
 }
 
 __global__ void polin3_kernel(
-    const double* x1a, const double* x2a, const double* x3a, const double* ya,
-    double x1, double x2, double x3, double* y, double* dy, int ordn
+    const float* x1a, const float* x2a, const float* x3a, const float* ya,
+    float x1, float x2, float x3, float* y, float* dy, int ordn
 ) {
     if (threadIdx.x || blockIdx.x) return;
     *y = polin3_device(x1a, x2a, x3a, ya, x1, x2, x3, dy, ordn);
@@ -537,32 +537,32 @@ __global__ void polin3_kernel(
 
 void gpu_polin3_launch(
     cudaStream_t stream,
-    const double* d_x1a, const double* d_x2a, const double* d_x3a, const double* d_ya,
-    double x1, double x2, double x3, double* d_y, double* d_dy, int ordn
+    const float* d_x1a, const float* d_x2a, const float* d_x3a, const float* d_ya,
+    float x1, float x2, float x3, float* d_y, float* d_dy, int ordn
 ) {
     polin3_kernel<<<1, 1, 0, stream>>>(d_x1a, d_x2a, d_x3a, d_ya, x1, x2, x3, d_y, d_dy, ordn);
 }
 
 __global__ void d2dump_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* __restrict__ data_in, double* __restrict__ data_out,
-    double llb2, double uub2, int gord, double SoA2
+    const float* __restrict__ data_in, float* __restrict__ data_out,
+    float llb2, float uub2, int gord, float SoA2
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0 * ex1) return;
     int i = tid % ex0;
     int j = tid / ex0;
 #ifdef Vertex
-    double dZ = (uub2 - llb2) / (double)(ex2 - 1);
+    float dZ = (uub2 - llb2) / (float)(ex2 - 1);
 #else
-    double dZ = (uub2 - llb2) / (double)ex2;
+    float dZ = (uub2 - llb2) / (float)ex2;
 #endif
     int k = (int)((0.0 - llb2) / dZ + 0.4);
     if (k < 0) return;
 
     auto at = [&](int kk) {
         int rk = kk;
-        double factor = 1.0;
+        float factor = 1.0;
 #ifdef Vertex
         if (kk < 0) {
             rk = -kk;
@@ -582,11 +582,11 @@ __global__ void d2dump_kernel(
             factor = SoA2;
         }
 #endif
-        if (rk < 0 || rk >= ex2) return 0.0;
+        if (rk < 0 || rk >= ex2) return 0.0f;
         return factor * data_in[(rk * pex1 + j) * pex0 + i];
     };
 
-    double out = 0.0;
+    float out = 0.0;
 #ifdef Vertex
     // Vertex 模式下，网格点直接落在边界上，无需权重插值
     out = at(k);
@@ -618,9 +618,9 @@ __global__ void d2dump_kernel(
 
 void gpu_d2dump_launch(
     cudaStream_t stream, const int ex[3], const int pex[3],
-    const double* d_data_in, double* d_data_out,
-    const double llb[3], const double uub[3],
-    int gord, const double SoA[3]
+    const float* d_data_in, float* d_data_out,
+    const float llb[3], const float uub[3],
+    int gord, const float SoA[3]
 ) {
     int total = ex[0] * ex[1];
     if (total <= 0) return;
@@ -633,36 +633,36 @@ void gpu_d2dump_launch(
 
 __global__ void global_interp_kernel(
     int NN, int DIM,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
-    double* d_field,
-    double llb_0, double llb_1, double llb_2,
-    double uub_0, double uub_1, double uub_2,
-    double DH_0, double DH_1, double DH_2,
-    int ordn, double SoA_0, double SoA_1, double SoA_2, int Symmetry,
+    float* d_X_0, float* d_X_1, float* d_X_2,
+    float* d_field,
+    float llb_0, float llb_1, float llb_2,
+    float uub_0, float uub_1, float uub_2,
+    float DH_0, float DH_1, float DH_2,
+    int ordn, float SoA_0, float SoA_1, float SoA_2, int Symmetry,
     int var_idx, int num_var,
-    double* d_shellf, int* d_weight
+    float* d_shellf, int* d_weight
 ) {
     int j = blockIdx.x * blockDim.x + threadIdx.x;
     if (j >= NN) return;
 
-    double px = d_XX_0[j], py = d_XX_1[j], pz = d_XX_2[j];
+    float px = d_XX_0[j], py = d_XX_1[j], pz = d_XX_2[j];
 
-    double tol_0 = DH_0 / 2.0;
-    double tol_1 = DH_1 / 2.0;
-    double tol_2 = DH_2 / 2.0;
+    float tol_0 = DH_0 / 2.0;
+    float tol_1 = DH_1 / 2.0;
+    float tol_2 = DH_2 / 2.0;
 
     if (px - llb_0 < -tol_0 || px - uub_0 > tol_0) return;
     if (DIM > 1 && (py - llb_1 < -tol_1 || py - uub_1 > tol_1)) return;
     if (DIM > 2 && (pz - llb_2 < -tol_2 || pz - uub_2 > tol_2)) return;
 
-    double SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
+    float SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
     const int ex[3]  = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
-    double val = 0.0;
+    float val = 0.0;
     global_interp_device(
         ex, pex, d_X_0, d_X_1, d_X_2,
         d_field, &val,
@@ -677,17 +677,17 @@ __global__ void global_interp_kernel(
 void gpu_global_interp_launch(
     cudaStream_t stream,
     int NN, int DIM,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int shape_0, int shape_1, int shape_2,
     int pshape_0, int pshape_1, int pshape_2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
-    double* d_field,
-    double llb_0, double llb_1, double llb_2,
-    double uub_0, double uub_1, double uub_2,
-    double DH_0, double DH_1, double DH_2,
-    int ordn, double SoA_0, double SoA_1, double SoA_2,
+    float* d_X_0, float* d_X_1, float* d_X_2,
+    float* d_field,
+    float llb_0, float llb_1, float llb_2,
+    float uub_0, float uub_1, float uub_2,
+    float DH_0, float DH_1, float DH_2,
+    int ordn, float SoA_0, float SoA_1, float SoA_2,
     int Symmetry, int var_idx, int num_var,
-    double* d_shellf, int* d_weight
+    float* d_shellf, int* d_weight
 ) {
     int blockSize = 256;
     int gridSize = (NN + blockSize - 1) / blockSize;
@@ -712,30 +712,30 @@ void gpu_global_interp_launch(
 
 __global__ void batch_interp_ss_kernel(
     int NN, int DIM, int sst,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
-    double* d_field,
-    double llb_0, double llb_1, double llb_2,
-    double uub_0, double uub_1, double uub_2,
-    int ordn, double SoA_0, double SoA_1, double SoA_2, int Symmetry,
+    float* d_X_0, float* d_X_1, float* d_X_2,
+    float* d_field,
+    float llb_0, float llb_1, float llb_2,
+    float uub_0, float uub_1, float uub_2,
+    int ordn, float SoA_0, float SoA_1, float SoA_2, int Symmetry,
     int var_idx, int num_var,
-    double* d_shellf, int* d_weight
+    float* d_shellf, int* d_weight
 ) {
     int j = blockIdx.x * blockDim.x + threadIdx.x;
     if (j >= NN) return;
 
-    double px = d_XX_0[j], py = d_XX_1[j], pz = d_XX_2[j];
+    float px = d_XX_0[j], py = d_XX_1[j], pz = d_XX_2[j];
     if (px < llb_0 || px > uub_0) return;
     if (py < llb_1 || py > uub_1) return;
     if (pz < llb_2 || pz > uub_2) return;
 
-    double SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
+    float SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
     const int ex[3]  = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
-    double val = 0.0;
+    float val = 0.0;
     global_interp_ss_device(
         ex, pex, d_X_0, d_X_1, d_X_2,
         d_field, &val,
@@ -750,16 +750,16 @@ __global__ void batch_interp_ss_kernel(
 void gpu_batch_interp_ss_launch(
     cudaStream_t stream,
     int NN, int DIM, int sst,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int shape_0, int shape_1, int shape_2,
     int pshape_0, int pshape_1, int pshape_2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
-    double* d_field,
-    double llb_0, double llb_1, double llb_2,
-    double uub_0, double uub_1, double uub_2,
-    int ordn, double SoA_0, double SoA_1, double SoA_2,
+    float* d_X_0, float* d_X_1, float* d_X_2,
+    float* d_field,
+    float llb_0, float llb_1, float llb_2,
+    float uub_0, float uub_1, float uub_2,
+    int ordn, float SoA_0, float SoA_1, float SoA_2,
     int Symmetry, int var_idx, int num_var,
-    double* d_shellf, int* d_weight
+    float* d_shellf, int* d_weight
 ) {
     int blockSize = 256;
     int gridSize = (NN + blockSize - 1) / blockSize;
@@ -783,29 +783,29 @@ void gpu_batch_interp_ss_launch(
 
 __global__ void batch_interp_ss_2d_kernel(
     int NN, int sst, int indZ,
-    double* d_XX_0, double* d_XX_1,
+    float* d_XX_0, float* d_XX_1,
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    double* d_X_0, double* d_X_1,
-    double* d_field,
-    double llb_0, double llb_1,
-    double uub_0, double uub_1,
-    int ordn, double SoA_0, double SoA_1, double SoA_2, int Symmetry,
+    float* d_X_0, float* d_X_1,
+    float* d_field,
+    float llb_0, float llb_1,
+    float uub_0, float uub_1,
+    int ordn, float SoA_0, float SoA_1, float SoA_2, int Symmetry,
     int var_idx, int num_var,
-    double* d_shellf, int* d_weight
+    float* d_shellf, int* d_weight
 ) {
     int j = blockIdx.x * blockDim.x + threadIdx.x;
     if (j >= NN) return;
 
-    double px = d_XX_0[j], py = d_XX_1[j];
+    float px = d_XX_0[j], py = d_XX_1[j];
     if (px < llb_0 || px > uub_0) return;
     if (py < llb_1 || py > uub_1) return;
 
-    double SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
+    float SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
     const int ex[3]  = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
-    double val = 0.0;
+    float val = 0.0;
     global_interp_ss_2d_device(
         ex, pex, d_X_0, d_X_1,
         d_field, &val,
@@ -820,16 +820,16 @@ __global__ void batch_interp_ss_2d_kernel(
 void gpu_batch_interp_ss_2d_launch(
     cudaStream_t stream,
     int NN, int sst, int indZ,
-    double* d_XX_0, double* d_XX_1,
+    float* d_XX_0, float* d_XX_1,
     int shape_0, int shape_1, int shape_2,
     int pshape_0, int pshape_1, int pshape_2,
-    double* d_X_0, double* d_X_1,
-    double* d_field,
-    double llb_0, double llb_1,
-    double uub_0, double uub_1,
-    int ordn, double SoA_0, double SoA_1, double SoA_2,
+    float* d_X_0, float* d_X_1,
+    float* d_field,
+    float llb_0, float llb_1,
+    float uub_0, float uub_1,
+    int ordn, float SoA_0, float SoA_1, float SoA_2,
     int Symmetry, int var_idx, int num_var,
-    double* d_shellf, int* d_weight
+    float* d_shellf, int* d_weight
 ) {
     int blockSize = 256;
     int gridSize = (NN + blockSize - 1) / blockSize;
@@ -849,10 +849,10 @@ void gpu_batch_interp_ss_2d_launch(
 __global__ void global_interp_scalar_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* X, const double* Y, const double* Z,
-    const double* __restrict__ f, double* __restrict__ f_int,
-    double x1, double y1, double z1,
-    int ordn, double SoA0, double SoA1, double SoA2, int symmetry
+    const float* X, const float* Y, const float* Z,
+    const float* __restrict__ f, float* __restrict__ f_int,
+    float x1, float y1, float z1,
+    int ordn, float SoA0, float SoA1, float SoA2, int symmetry
 ) {
     if (threadIdx.x || blockIdx.x) return;
     if (ordn <= 0 || ordn > MAX_ORDN) {
@@ -862,17 +862,17 @@ __global__ void global_interp_scalar_kernel(
     }
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
-    const double SoA[3] = {SoA0, SoA1, SoA2};
+    const float SoA[3] = {SoA0, SoA1, SoA2};
     global_interp_device(ex, pex, X, Y, Z, f, f_int, x1, y1, z1, ordn, SoA, symmetry);
 }
 
 void gpu_global_interp_scalar_launch(
     cudaStream_t stream,
     const int ex[3], const int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_f, double* d_f_int,
-    double x1, double y1, double z1,
-    int ordn, const double SoA[3], int symmetry
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_f, float* d_f_int,
+    float x1, float y1, float z1,
+    int ordn, const float SoA[3], int symmetry
 ) {
     global_interp_scalar_kernel<<<1, 1, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
@@ -884,15 +884,15 @@ void gpu_global_interp_scalar_launch(
 __global__ void global_interp_ss_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* X, const double* Y, const double* Z,
-    const double* __restrict__ f, double* __restrict__ f_int,
-    double x1, double y1, double z1,
-    int ordn, double SoA0, double SoA1, double SoA2, int sst
+    const float* X, const float* Y, const float* Z,
+    const float* __restrict__ f, float* __restrict__ f_int,
+    float x1, float y1, float z1,
+    int ordn, float SoA0, float SoA1, float SoA2, int sst
 ) {
     if (threadIdx.x || blockIdx.x) return;
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
-    const double SoA[3] = {SoA0, SoA1, SoA2};
+    const float SoA[3] = {SoA0, SoA1, SoA2};
     // 直接调用已完美修复的双模 Device 函数
     global_interp_ss_device(ex, pex, X, Y, Z, f, f_int, x1, y1, z1, ordn, SoA, 0, sst);
 }
@@ -900,10 +900,10 @@ __global__ void global_interp_ss_kernel(
 void gpu_global_interp_ss_launch(
     cudaStream_t stream,
     const int ex[3], const int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_f, double* d_f_int,
-    double x1, double y1, double z1,
-    int ordn, const double SoA[3], int sst
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_f, float* d_f_int,
+    float x1, float y1, float z1,
+    int ordn, const float SoA[3], int sst
 ) {
     global_interp_ss_kernel<<<1, 1, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
@@ -915,15 +915,15 @@ void gpu_global_interp_ss_launch(
 __global__ void global_interp_ss_2d_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* X, const double* Y,
-    const double* __restrict__ f, double* __restrict__ f_int,
-    double x1, double y1, int indZ,
-    int ordn, double SoA0, double SoA1, double SoA2, int sst
+    const float* X, const float* Y,
+    const float* __restrict__ f, float* __restrict__ f_int,
+    float x1, float y1, int indZ,
+    int ordn, float SoA0, float SoA1, float SoA2, int sst
 ) {
     if (threadIdx.x || blockIdx.x) return;
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
-    const double SoA[3] = {SoA0, SoA1, SoA2};
+    const float SoA[3] = {SoA0, SoA1, SoA2};
     // 直接调用已完美修复的双模 Device 函数
     global_interp_ss_2d_device(ex, pex, X, Y, f, f_int, x1, y1, ordn, SoA, 0, sst, indZ);
 }
@@ -931,10 +931,10 @@ __global__ void global_interp_ss_2d_kernel(
 void gpu_global_interp_ss_2d_launch(
     cudaStream_t stream,
     const int ex[3], const int pex[3],
-    const double* d_X, const double* d_Y,
-    const double* d_f, double* d_f_int,
-    double x1, double y1, int indZ,
-    int ordn, const double SoA[3], int sst
+    const float* d_X, const float* d_Y,
+    const float* d_f, float* d_f_int,
+    float x1, float y1, int indZ,
+    int ordn, const float SoA[3], int sst
 ) {
     global_interp_ss_2d_kernel<<<1, 1, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
@@ -944,23 +944,23 @@ void gpu_global_interp_ss_2d_launch(
 }
 
 __global__ void l2normhelper_kernel(
-    const double* __restrict__ f,
+    const float* __restrict__ f,
     int imin, int imax,
     int jmin, int jmax,
     int kmin, int kmax,
     int pnx, int pny,
-    double dv,
-    double* __restrict__ d_out
+    float dv,
+    float* __restrict__ d_out
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x + imin;
     int j = blockIdx.y * blockDim.y + threadIdx.y + jmin;
     int k = blockIdx.z * blockDim.z + threadIdx.z + kmin;
 
-    double my_val = 0.0;
+    float my_val = 0.0;
 
     if (i <= imax && j <= jmax && k <= kmax) {
         long long idx = (long long)i + (long long)j * pnx + (long long)k * pnx * pny;
-        double val = f[idx];
+        float val = f[idx];
         my_val = val * val * dv;
     }
 
@@ -976,15 +976,15 @@ __global__ void l2normhelper_kernel(
 void gpu_l2normhelper_launch(
     cudaStream_t stream,
     const int* ex, const int* pex,
-    const double* X, const double* Y, const double* Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    const double* d_f, double* d_sum, int gw
+    const float* X, const float* Y, const float* Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    const float* d_f, float* d_sum, int gw
 ) {
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    double dZ = Z[1] - Z[0];
-    double dv = dX * dY * dZ;
+    float dX = X[1] - X[0];
+    float dY = Y[1] - Y[0];
+    float dZ = Z[1] - Z[0];
+    float dv = dX * dY * dZ;
 
     int imin = gw;
     int jmin = gw;
@@ -1025,16 +1025,16 @@ void gpu_l2normhelper_launch(
 void gpu_l2normhelper_sh_launch(
     cudaStream_t stream,
     const int* ex, const int* pex,
-    const double* X, const double* Y, const double* Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    const double* d_f, double* d_sum, int gw, int ogw, int Symmetry
+    const float* X, const float* Y, const float* Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    const float* d_f, float* d_sum, int gw, int ogw, int Symmetry
 ) {
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    double dZ = Z[1] - Z[0];
-    double dv = dX * dY * dZ;
-    double PIo4 = acos(-1.0) / 4.0;
+    float dX = X[1] - X[0];
+    float dY = Y[1] - Y[0];
+    float dZ = Z[1] - Z[0];
+    float dv = dX * dY * dZ;
+    float PIo4 = acos(-1.0) / 4.0;
 
     int imin = gw;
     int jmin = gw;
@@ -1075,20 +1075,20 @@ void gpu_l2normhelper_sh_launch(
 }
 
 __global__ void l2normhelper_rms_kernel(
-    const double* __restrict__ f,
+    const float* __restrict__ f,
     int imin, int imax, int jmin, int jmax, int kmin, int kmax,
     int pnx, int pny,
-    double* __restrict__ d_out, int* __restrict__ d_count
+    float* __restrict__ d_out, int* __restrict__ d_count
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x + imin;
     int j = blockIdx.y * blockDim.y + threadIdx.y + jmin;
     int k = blockIdx.z * blockDim.z + threadIdx.z + kmin;
 
-    double my_val = 0.0;
+    float my_val = 0.0;
     int my_count = 0;
     if (i <= imax && j <= jmax && k <= kmax) {
         long long idx = (long long)i + (long long)j * pnx + (long long)k * pnx * pny;
-        double val = f[idx];
+        float val = f[idx];
         my_val = val * val;
         my_count = 1;
     }
@@ -1104,15 +1104,15 @@ __global__ void l2normhelper_rms_kernel(
 void gpu_l2normhelper_sh_rms_launch(
     cudaStream_t stream,
     const int* ex, const int* pex,
-    const double* X, const double* Y, const double* Z,
-    double xmin, double ymin, double zmin,
-    double xmax, double ymax, double zmax,
-    const double* d_f, double* d_sum, int gw, int ogw, int Symmetry, int* d_count
+    const float* X, const float* Y, const float* Z,
+    float xmin, float ymin, float zmin,
+    float xmax, float ymax, float zmax,
+    const float* d_f, float* d_sum, int gw, int ogw, int Symmetry, int* d_count
 ) {
-    double dX = X[1] - X[0];
-    double dY = Y[1] - Y[0];
-    double dZ = Z[1] - Z[0];
-    double PIo4 = acos(-1.0) / 4.0;
+    float dX = X[1] - X[0];
+    float dY = Y[1] - Y[0];
+    float dZ = Z[1] - Z[0];
+    float PIo4 = acos(-1.0) / 4.0;
 
     int imin = gw, jmin = gw, kmin = gw;
     int imax = ex[0] - gw - 1, jmax = ex[1] - gw - 1, kmax = ex[2] - gw - 1;
@@ -1144,12 +1144,12 @@ void gpu_l2normhelper_sh_rms_launch(
     );
 }
 
-__device__ __forceinline__ unsigned long long atomicMaxDoublePositive(double* address, double val) {
+__device__ __forceinline__ unsigned long long atomicMaxDoublePositive(float* address, float val) {
     unsigned long long* ull = reinterpret_cast<unsigned long long*>(address);
     return atomicMax(ull, __double_as_longlong(val));
 }
 
-__global__ void find_maximum_init_kernel(double* max_val, int* max_idx) {
+__global__ void find_maximum_init_kernel(float* max_val, int* max_idx) {
     *max_val = 0.0;
     max_idx[0] = -1;
     max_idx[1] = -1;
@@ -1158,10 +1158,10 @@ __global__ void find_maximum_init_kernel(double* max_val, int* max_idx) {
 
 __global__ void find_maximum_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* fun,
+    const float* fun,
     int llb0, int llb1, int llb2,
     int uub0, int uub1, int uub2,
-    double* max_val
+    float* max_val
 ) {
     int imin = llb0;
     int jmin = llb1;
@@ -1181,17 +1181,17 @@ __global__ void find_maximum_kernel(
     int j = jmin + jj;
     int k = kmin + kk;
     int idx = (k * pex1 + j) * pex0 + i;
-    double v = fabs(fun[idx]);
+    float v = fabs(fun[idx]);
     if (!isfinite(v)) return;
     atomicMaxDoublePositive(max_val, v);
 }
 
 __global__ void find_maximum_idx_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1,
-    const double* fun,
+    const float* fun,
     int llb0, int llb1, int llb2,
     int uub0, int uub1, int uub2,
-    const double* max_val, int* max_idx
+    const float* max_val, int* max_idx
 ) {
     int imin = llb0;
     int jmin = llb1;
@@ -1211,7 +1211,7 @@ __global__ void find_maximum_idx_kernel(
     int j = jmin + jj;
     int k = kmin + kk;
     int idx = (k * pex1 + j) * pex0 + i;
-    double v = fabs(fun[idx]);
+    float v = fabs(fun[idx]);
     if (!isfinite(v) || v != *max_val) return;
     if (atomicCAS(&max_idx[0], -1, i) == -1) {
         max_idx[1] = j;
@@ -1220,8 +1220,8 @@ __global__ void find_maximum_idx_kernel(
 }
 
 __global__ void find_maximum_pos_kernel(
-    const double* X, const double* Y, const double* Z,
-    const int* max_idx, double* pos
+    const float* X, const float* Y, const float* Z,
+    const int* max_idx, float* pos
 ) {
     if (max_idx[0] < 0) {
         pos[0] = NAN;
@@ -1237,9 +1237,9 @@ __global__ void find_maximum_pos_kernel(
 void gpu_find_maximum_launch(
     cudaStream_t stream,
     const int ex[3], const int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_fun,
-    double* d_val, double* d_pos,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_fun,
+    float* d_val, float* d_pos,
     const int llb[3], const int uub[3],
     int* d_tmp_idx
 ) {
@@ -1265,56 +1265,56 @@ void gpu_find_maximum_launch(
     find_maximum_pos_kernel<<<1, 1, 0, stream>>>(d_X, d_Y, d_Z, d_tmp_idx, d_pos);
 }
 
-__global__ void wigner_d_kernel(int l, int m, int s, double costheta, double* out) {
+__global__ void wigner_d_kernel(int l, int m, int s, float costheta, float* out) {
     if (threadIdx.x || blockIdx.x) return;
     *out = wigner_d_device(l, m, s, costheta);
 }
 
-void gpu_wigner_d_launch(cudaStream_t stream, int l, int m, int s, double costheta, double* d_out) {
+void gpu_wigner_d_launch(cudaStream_t stream, int l, int m, int s, float costheta, float* d_out) {
     wigner_d_kernel<<<1, 1, 0, stream>>>(l, m, s, costheta, d_out);
 }
 
-__global__ void ffact_kernel(int n, double* out) {
+__global__ void ffact_kernel(int n, float* out) {
     if (threadIdx.x || blockIdx.x) return;
     *out = ffact_device(n);
 }
 
-void gpu_ffact_launch(cudaStream_t stream, int n, double* d_out) {
+void gpu_ffact_launch(cudaStream_t stream, int n, float* d_out) {
     ffact_kernel<<<1, 1, 0, stream>>>(n, d_out);
 }
 
-__global__ void yslm_kernel(int s, int l, int m, double theta, double phi, double* real_out, double* imag_out) {
+__global__ void yslm_kernel(int s, int l, int m, float theta, float phi, float* real_out, float* imag_out) {
     if (threadIdx.x || blockIdx.x) return;
     yslm_device(s, l, m, theta, phi, real_out, imag_out);
 }
 
 void gpu_yslm_launch(
-    cudaStream_t stream, int s, int l, int m, double theta, double phi,
-    double* d_real_out, double* d_imag_out
+    cudaStream_t stream, int s, int l, int m, float theta, float phi,
+    float* d_real_out, float* d_imag_out
 ) {
     yslm_kernel<<<1, 1, 0, stream>>>(s, l, m, theta, phi, d_real_out, d_imag_out);
 }
 
 __global__ void global_interpind_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1, int pex2,
-    const double* __restrict__ f, double* __restrict__ f_int,
-    int ordn, double SoA0, double SoA1, double SoA2,
-    const int* __restrict__ inds, const double* __restrict__ coef, int sst
+    const float* __restrict__ f, float* __restrict__ f_int,
+    int ordn, float SoA0, float SoA1, float SoA2,
+    const int* __restrict__ inds, const float* __restrict__ coef, int sst
 ) {
     if (threadIdx.x || blockIdx.x) return;
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
     const int indv[3] = {inds[0], inds[1], inds[2]};
-    const double SoA[3] = {SoA0, SoA1, SoA2};
+    const float SoA[3] = {SoA0, SoA1, SoA2};
     *f_int = interp3_indexed_device(ex, pex, f, indv, coef, ordn, SoA, sst);
 }
 
 void gpu_global_interpind_launch(
     cudaStream_t stream,
     const int ex[3], const int pex[3],
-    const double* d_f, double* d_f_int,
-    int ordn, const double SoA[3],
-    const int* d_inds, const double* d_coef, int sst
+    const float* d_f, float* d_f_int,
+    int ordn, const float SoA[3],
+    const int* d_inds, const float* d_coef, int sst
 ) {
     global_interpind_kernel<<<1, 1, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
@@ -1324,24 +1324,24 @@ void gpu_global_interpind_launch(
 
 __global__ void global_interpind2d_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1, int pex2,
-    const double* __restrict__ f, double* __restrict__ f_int,
-    int ordn, double SoA0, double SoA1, double SoA2,
-    const int* __restrict__ inds, const double* __restrict__ coef, int sst
+    const float* __restrict__ f, float* __restrict__ f_int,
+    int ordn, float SoA0, float SoA1, float SoA2,
+    const int* __restrict__ inds, const float* __restrict__ coef, int sst
 ) {
     if (threadIdx.x || blockIdx.x) return;
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
     const int indv[3] = {inds[0], inds[1], inds[2]};
-    const double SoA[3] = {SoA0, SoA1, SoA2};
+    const float SoA[3] = {SoA0, SoA1, SoA2};
     *f_int = interp2_indexed_device(ex, pex, f, indv, coef, ordn, SoA, sst);
 }
 
 void gpu_global_interpind2d_launch(
     cudaStream_t stream,
     const int ex[3], const int pex[3],
-    const double* d_f, double* d_f_int,
-    int ordn, const double SoA[3],
-    const int* d_inds, const double* d_coef, int sst
+    const float* d_f, float* d_f_int,
+    int ordn, const float SoA[3],
+    const int* d_inds, const float* d_coef, int sst
 ) {
     global_interpind2d_kernel<<<1, 1, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
@@ -1351,24 +1351,24 @@ void gpu_global_interpind2d_launch(
 
 __global__ void global_interpind1d_kernel(
     int ex0, int ex1, int ex2, int pex0, int pex1, int pex2,
-    const double* __restrict__ f, double* __restrict__ f_int,
-    int ordn, double SoA0, double SoA1, double SoA2,
-    const int* __restrict__ inds, const double* __restrict__ coef, int sst, int dumyd
+    const float* __restrict__ f, float* __restrict__ f_int,
+    int ordn, float SoA0, float SoA1, float SoA2,
+    const int* __restrict__ inds, const float* __restrict__ coef, int sst, int dumyd
 ) {
     if (threadIdx.x || blockIdx.x) return;
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
     const int indv[3] = {inds[0], inds[1], inds[2]};
-    const double SoA[3] = {SoA0, SoA1, SoA2};
+    const float SoA[3] = {SoA0, SoA1, SoA2};
     *f_int = interp1_indexed_device(ex, pex, f, indv, coef, ordn, SoA, sst, dumyd);
 }
 
 void gpu_global_interpind1d_launch(
     cudaStream_t stream,
     const int ex[3], const int pex[3],
-    const double* d_f, double* d_f_int,
-    int ordn, const double SoA[3],
-    const int* d_inds, const double* d_coef, int sst, int dumyd
+    const float* d_f, float* d_f_int,
+    int ordn, const float SoA[3],
+    const int* d_inds, const float* d_coef, int sst, int dumyd
 ) {
     global_interpind1d_kernel<<<1, 1, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
@@ -1379,26 +1379,26 @@ void gpu_global_interpind1d_launch(
 __global__ void global_interp_amr_kernel(
     int active_count, int DIM,
     int* d_active_indices,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
-    double* d_field,
-    int ordn, double SoA_0, double SoA_1, double SoA_2, int Symmetry,
+    float* d_X_0, float* d_X_1, float* d_X_2,
+    float* d_field,
+    int ordn, float SoA_0, float SoA_1, float SoA_2, int Symmetry,
     int var_idx, int num_var,
-    double* d_shellf
+    float* d_shellf
 ) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx >= active_count) return;
 
     int j = d_active_indices[idx];
-    double px = d_XX_0[j], py = d_XX_1[j], pz = d_XX_2[j];
+    float px = d_XX_0[j], py = d_XX_1[j], pz = d_XX_2[j];
 
-    double SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
+    float SoA_arr[3] = {SoA_0, SoA_1, SoA_2};
     const int ex[3]  = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
-    double val = 0.0;
+    float val = 0.0;
     global_interp_device(
         ex, pex, d_X_0, d_X_1, d_X_2,
         d_field, &val,
@@ -1413,14 +1413,14 @@ void gpu_global_interp_amr_launch(
     cudaStream_t stream,
     int active_count, int DIM,
     int* d_active_indices,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int shape_0, int shape_1, int shape_2,
     int pshape_0, int pshape_1, int pshape_2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
-    double* d_field,
-    int ordn, double SoA_0, double SoA_1, double SoA_2,
+    float* d_X_0, float* d_X_1, float* d_X_2,
+    float* d_field,
+    int ordn, float SoA_0, float SoA_1, float SoA_2,
     int Symmetry, int var_idx, int num_var,
-    double* d_shellf
+    float* d_shellf
 ) {
     if (active_count == 0) return;
     int blockSize = 256;
@@ -1440,8 +1440,8 @@ void gpu_global_interp_amr_launch(
 __global__ void apply_symmetry_bd_kernel(
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
-    double* __restrict__ f,
-    double SYM0, double SYM1, double SYM2
+    float* __restrict__ f,
+    float SYM0, float SYM1, float SYM2
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= pextc0 * pextc1 * pextc2) return;
@@ -1476,7 +1476,7 @@ __global__ void apply_symmetry_bd_kernel(
 #endif
     int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
 
-    double factor = (i_neg ? SYM0 : 1.0)
+    float factor = (i_neg ? SYM0 : 1.0)
                   * (j_neg ? SYM1 : 1.0)
                   * (k_neg ? SYM2 : 1.0);
     f[out_idx] = f[src_idx] * factor;
@@ -1485,15 +1485,15 @@ __global__ void apply_symmetry_bd_kernel(
 __global__ void apply_symmetry_bd_fused_kernel(
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
-    double* __restrict__ chi, double* __restrict__ trK,
-    double* __restrict__ dxx, double* __restrict__ gxy, double* __restrict__ gxz,
-    double* __restrict__ dyy, double* __restrict__ gyz, double* __restrict__ dzz,
-    double* __restrict__ Axx, double* __restrict__ Axy, double* __restrict__ Axz,
-    double* __restrict__ Ayy, double* __restrict__ Ayz, double* __restrict__ Azz,
-    double* __restrict__ Gamx, double* __restrict__ Gamy, double* __restrict__ Gamz,
-    double* __restrict__ Lap,
-    double* __restrict__ betax, double* __restrict__ betay, double* __restrict__ betaz,
-    double* __restrict__ dtSfx, double* __restrict__ dtSfy, double* __restrict__ dtSfz
+    float* __restrict__ chi, float* __restrict__ trK,
+    float* __restrict__ dxx, float* __restrict__ gxy, float* __restrict__ gxz,
+    float* __restrict__ dyy, float* __restrict__ gyz, float* __restrict__ dzz,
+    float* __restrict__ Axx, float* __restrict__ Axy, float* __restrict__ Axz,
+    float* __restrict__ Ayy, float* __restrict__ Ayz, float* __restrict__ Azz,
+    float* __restrict__ Gamx, float* __restrict__ Gamy, float* __restrict__ Gamz,
+    float* __restrict__ Lap,
+    float* __restrict__ betax, float* __restrict__ betay, float* __restrict__ betaz,
+    float* __restrict__ dtSfx, float* __restrict__ dtSfy, float* __restrict__ dtSfz
 ) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= pextc0 * pextc1 * pextc2) return;
@@ -1530,18 +1530,18 @@ __global__ void apply_symmetry_bd_fused_kernel(
     int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
 
     // 各轴 ANTI 因子：轴为负时取 -1，否则取 1（SYM 轴始终贡献 1，无需单独存储）
-    double fi = i_neg ? -1.0 : 1.0;
-    double fj = j_neg ? -1.0 : 1.0;
-    double fk = k_neg ? -1.0 : 1.0;
+    float fi = i_neg ? -1.0 : 1.0;
+    float fj = j_neg ? -1.0 : 1.0;
+    float fk = k_neg ? -1.0 : 1.0;
 
     // 预算 7 种 SoA 组合的因子
-    double f_sss = 1.0;      // SYM, SYM, SYM
-    double f_aas = fi * fj;  // ANTI,ANTI,SYM
-    double f_asa = fi * fk;  // ANTI,SYM, ANTI
-    double f_saa = fj * fk;  // SYM, ANTI,ANTI
-    double f_ass = fi;       // ANTI,SYM, SYM
-    double f_sas = fj;       // SYM, ANTI,SYM
-    double f_ssa = fk;       // SYM, SYM, ANTI
+    float f_sss = 1.0;      // SYM, SYM, SYM
+    float f_aas = fi * fj;  // ANTI,ANTI,SYM
+    float f_asa = fi * fk;  // ANTI,SYM, ANTI
+    float f_saa = fj * fk;  // SYM, ANTI,ANTI
+    float f_ass = fi;       // ANTI,SYM, SYM
+    float f_sas = fj;       // SYM, ANTI,SYM
+    float f_ssa = fk;       // SYM, SYM, ANTI
 
     chi[out_idx]   = chi[src_idx]   * f_sss;
     trK[out_idx]   = trK[src_idx]   * f_sss;
@@ -1579,8 +1579,8 @@ void gpu_apply_symmetry_bd(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
-    double* __restrict__ func,
-    double SoA0, double SoA1, double SoA2
+    float* __restrict__ func,
+    float SoA0, float SoA1, float SoA2
 ) {
     int total = pextc0 * pextc1 * pextc2;
     dim3 block(256);
@@ -1596,12 +1596,12 @@ void gpu_apply_symmetry_bd_fused_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz
 ) {
     int total = pextc0 * pextc1 * pextc2;
     dim3 block(256);
@@ -1620,7 +1620,7 @@ void gpu_apply_scalar_symmetry_launch(
     cudaStream_t stream,
     int extc0, int extc1, int extc2,
     int pextc0, int pextc1, int pextc2,
-    double* Sphi, double* Spi
+    float* Sphi, float* Spi
 ) {
     // Sphi and Spi are scalars with SoA = (1, 1, 1): even parity under all reflections.
     // Reuse the generic single-variable symmetry kernel with SYM=1.0 on all axes.
@@ -1639,7 +1639,7 @@ void gpu_apply_scalar_symmetry_launch(
 // ==========================================
 __global__ void gpu_fused_pack_kernel(
     FusedVars vars,
-    double* __restrict__ dst_1d,
+    float* __restrict__ dst_1d,
     int src_pnx, int src_pny,  // 必须传入物理维度的跨度
     int dst_nx, int dst_ny, int dst_nz,
     int off_x, int off_y, int off_z
@@ -1662,7 +1662,7 @@ __global__ void gpu_fused_pack_kernel(
 
 void gpu_fused_pack_launch(
     cudaStream_t stream,
-    FusedVars vars, double* d_dst_1d,
+    FusedVars vars, float* d_dst_1d,
     int src_pnx, int src_pny, // 修复 Launch 签名
     int dst_nx, int dst_ny, int dst_nz,
     int off_x, int off_y, int off_z
@@ -1682,7 +1682,7 @@ void gpu_fused_pack_launch(
 // Fused Unpack Kernel (Corrected Padding)
 // ==========================================
 __global__ void gpu_fused_unpack_kernel(
-    const double* __restrict__ src_1d,
+    const float* __restrict__ src_1d,
     FusedVars vars,
     int dst_pnx, int dst_pny, // 必须传入物理维度的跨度
     int src_nx, int src_ny, int src_nz,
@@ -1706,7 +1706,7 @@ __global__ void gpu_fused_unpack_kernel(
 
 void gpu_fused_unpack_launch(
     cudaStream_t stream,
-    const double* d_src_1d, FusedVars vars,
+    const float* d_src_1d, FusedVars vars,
     int dst_pnx, int dst_pny, // 修复 Launch 签名
     int src_nx, int src_ny, int src_nz,
     int off_x, int off_y, int off_z
@@ -1735,8 +1735,8 @@ __global__ void gpu_fused_time_interp_3_kernel(
     linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + pex0 * (j + pex1 * k);
     for (int v = 0; v < vars.num_vars; ++v) {
-        double f1 = vars.ptrs1[v][idx];
-        double f2 = vars.ptrs2[v][idx];
+        float f1 = vars.ptrs1[v][idx];
+        float f2 = vars.ptrs2[v][idx];
         if (tindex == 0) {
             vars.ptrs3[v][idx] = 0.5 * (f1 + f2);
         } else if (tindex == 1) {
@@ -1756,9 +1756,9 @@ __global__ void gpu_fused_time_interp_4_kernel(
     linear_to_ijk(tid, ex0, ex1, i, j, k);
     int idx = i + pex0 * (j + pex1 * k);
     for (int v = 0; v < vars.num_vars; ++v) {
-        double f1 = vars.ptrs1[v][idx];
-        double f2 = vars.ptrs2[v][idx];
-        double f3 = vars.ptrs3[v][idx];
+        float f1 = vars.ptrs1[v][idx];
+        float f2 = vars.ptrs2[v][idx];
+        float f3 = vars.ptrs3[v][idx];
         if (tindex == 0) {
             vars.ptrs4[v][idx] = (3.0 / 8.0) * f1 + (3.0 / 4.0) * f2 - (1.0 / 8.0) * f3;
         } else if (tindex == 1) {
@@ -1795,36 +1795,36 @@ void gpu_fused_time_interp_4_launch(cudaStream_t stream, const int ext[3], const
 
 __global__ void fused_global_interp_kernel(
     int NN, int DIM,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
+    float* d_X_0, float* d_X_1, float* d_X_2,
     FusedVars vars,
-    double llb_0, double llb_1, double llb_2,
-    double uub_0, double uub_1, double uub_2,
-    double DH_0, double DH_1, double DH_2,
+    float llb_0, float llb_1, float llb_2,
+    float uub_0, float uub_1, float uub_2,
+    float DH_0, float DH_1, float DH_2,
     int ordn, int Symmetry,
     int base_var_idx, int total_num_var,
-    double* d_shellf, int* d_weight
+    float* d_shellf, int* d_weight
 ) {
     int j = blockIdx.x * blockDim.x + threadIdx.x;
     if (j >= NN) return;
 
-    double px = d_XX_0[j];
-    double py = d_XX_1[j];
-    double pz = d_XX_2[j];
+    float px = d_XX_0[j];
+    float py = d_XX_1[j];
+    float pz = d_XX_2[j];
 
     if (px - llb_0 < -DH_0 / 2.0 || px - uub_0 > DH_0 / 2.0) return;
     if (DIM > 1 && (py - llb_1 < -DH_1 / 2.0 || py - uub_1 > DH_1 / 2.0)) return;
     if (DIM > 2 && (pz - llb_2 < -DH_2 / 2.0 || pz - uub_2 > DH_2 / 2.0)) return;
 
-    double* d_X_arr[3] = {d_X_0, d_X_1, d_X_2};
+    float* d_X_arr[3] = {d_X_0, d_X_1, d_X_2};
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
     for (int v = 0; v < vars.num_vars; ++v) {
-        double SoA_arr[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
-        double val = 0.0;
+        float SoA_arr[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
+        float val = 0.0;
 
         global_interp_device(
             ex, pex, d_X_arr[0], d_X_arr[1], d_X_arr[2],
@@ -1844,17 +1844,17 @@ __global__ void fused_global_interp_kernel(
 void gpu_fused_global_interp_launch(
     cudaStream_t stream,
     int NN, int DIM,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int shape_0, int shape_1, int shape_2,
     int pshape_0, int pshape_1, int pshape_2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
+    float* d_X_0, float* d_X_1, float* d_X_2,
     FusedVars vars,
-    double llb_0, double llb_1, double llb_2,
-    double uub_0, double uub_1, double uub_2,
-    double DH_0, double DH_1, double DH_2,
+    float llb_0, float llb_1, float llb_2,
+    float uub_0, float uub_1, float uub_2,
+    float DH_0, float DH_1, float DH_2,
     int ordn, int Symmetry,
     int base_var_idx, int total_num_var,
-    double* d_shellf, int* d_weight
+    float* d_shellf, int* d_weight
 ) {
     if (vars.num_vars == 0) return;
     int blockSize = 256;
@@ -1877,31 +1877,31 @@ void gpu_fused_global_interp_launch(
 __global__ void fused_global_interp_amr_kernel(
     int active_count, int DIM,
     int* d_active_indices,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
+    float* d_X_0, float* d_X_1, float* d_X_2,
     FusedVars vars,
     int ordn, int Symmetry,
     int base_var_idx, int total_num_var,
-    double* d_shellf
+    float* d_shellf
 ) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx >= active_count) return;
 
     int j = d_active_indices[idx];
 
-    double px = d_XX_0[j];
-    double py = d_XX_1[j];
-    double pz = d_XX_2[j];
+    float px = d_XX_0[j];
+    float py = d_XX_1[j];
+    float pz = d_XX_2[j];
 
-    double* d_X_arr[3] = {d_X_0, d_X_1, d_X_2};
+    float* d_X_arr[3] = {d_X_0, d_X_1, d_X_2};
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
     for (int v = 0; v < vars.num_vars; ++v) {
-        double SoA_arr[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
-        double val = 0.0;
+        float SoA_arr[3] = {vars.SoA0[v], vars.SoA1[v], vars.SoA2[v]};
+        float val = 0.0;
 
         global_interp_device(
             ex, pex, d_X_arr[0], d_X_arr[1], d_X_arr[2],
@@ -1918,14 +1918,14 @@ void gpu_fused_global_interp_amr_launch(
     cudaStream_t stream,
     int active_count, int DIM,
     int* d_active_indices,
-    double* d_XX_0, double* d_XX_1, double* d_XX_2,
+    float* d_XX_0, float* d_XX_1, float* d_XX_2,
     int shape_0, int shape_1, int shape_2,
     int pshape_0, int pshape_1, int pshape_2,
-    double* d_X_0, double* d_X_1, double* d_X_2,
+    float* d_X_0, float* d_X_1, float* d_X_2,
     FusedVars vars,
     int ordn, int Symmetry,
     int base_var_idx, int total_num_var,
-    double* d_shellf
+    float* d_shellf
 ) {
     if (active_count == 0 || vars.num_vars == 0) return;
     int blockSize = 256;
@@ -1987,7 +1987,7 @@ __global__ void apply_symmetry_bd_fused_vars_kernel(
     int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
 
     for (int v = 0; v < vars.num_vars; ++v) {
-        double factor = (i_neg ? vars.SoA0[v] : 1.0)
+        float factor = (i_neg ? vars.SoA0[v] : 1.0)
                       * (j_neg ? vars.SoA1[v] : 1.0)
                       * (k_neg ? vars.SoA2[v] : 1.0);
         vars.ptrs[v][out_idx] = vars.ptrs[v][src_idx] * factor;

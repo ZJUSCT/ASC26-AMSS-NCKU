@@ -36,397 +36,397 @@
 #endif
 extern "C"
 {
-        int f_compute_rhs_bssn(int *, double &, double *, double *, double *,                                                      // ex,T,X,Y,Z
-                               double *, double *,                                                                                 // chi, trK
-                               double *, double *, double *, double *, double *, double *,                                         // gij
-                               double *, double *, double *, double *, double *, double *,                                         // Aij
-                               double *, double *, double *,                                                                       // Gam
-                               double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                               double *, double *,                                                                                 // chi, trK
-                               double *, double *, double *, double *, double *, double *,                                         // gij
-                               double *, double *, double *, double *, double *, double *,                                         // Aij
-                               double *, double *, double *,                                                                       // Gam
-                               double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                               double *, double *, double *, double *, double *, double *, double *, double *, double *, double *, // stress-energy
-                               double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                               double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                               double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                               double *, double *, double *, double *, double *, double *,                                         // Ricci
-                               double *, double *, double *, double *, double *, double *, double *,                               // constraint violation
-                               int &, int &, double &, int &);
+        int f_compute_rhs_bssn(int *, float &, float *, float *, float *,                                                      // ex,T,X,Y,Z
+                               float *, float *,                                                                                 // chi, trK
+                               float *, float *, float *, float *, float *, float *,                                         // gij
+                               float *, float *, float *, float *, float *, float *,                                         // Aij
+                               float *, float *, float *,                                                                       // Gam
+                               float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                               float *, float *,                                                                                 // chi, trK
+                               float *, float *, float *, float *, float *, float *,                                         // gij
+                               float *, float *, float *, float *, float *, float *,                                         // Aij
+                               float *, float *, float *,                                                                       // Gam
+                               float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                               float *, float *, float *, float *, float *, float *, float *, float *, float *, float *, // stress-energy
+                               float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                               float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                               float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                               float *, float *, float *, float *, float *, float *,                                         // Ricci
+                               float *, float *, float *, float *, float *, float *, float *,                               // constraint violation
+                               int &, int &, float &, int &);
 }
 
 extern "C"
 {
-        int f_compute_rhs_bssn_ss(int *, double &, double *, double *, double *,                                                      // ex,T,rho,sigma,R
-                                  double *, double *, double *,                                                                       // X,Y,Z
-                                  double *, double *, double *,                                                                       // drhodx,drhody,drhodz
-                                  double *, double *, double *,                                                                       // dsigmadx,dsigmady,dsigmadz
-                                  double *, double *, double *,                                                                       // dRdx,dRdy,dRdz
-                                  double *, double *, double *, double *, double *, double *,                                         // drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-                                  double *, double *, double *, double *, double *, double *,                                         // dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-                                  double *, double *, double *, double *, double *, double *,                                         // dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-                                  double *, double *,                                                                                 // chi, trK
-                                  double *, double *, double *, double *, double *, double *,                                         // gij
-                                  double *, double *, double *, double *, double *, double *,                                         // Aij
-                                  double *, double *, double *,                                                                       // Gam
-                                  double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                                  double *, double *,                                                                                 // chi, trK
-                                  double *, double *, double *, double *, double *, double *,                                         // gij
-                                  double *, double *, double *, double *, double *, double *,                                         // Aij
-                                  double *, double *, double *,                                                                       // Gam
-                                  double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                                  double *, double *, double *, double *, double *, double *, double *, double *, double *, double *, // stress-energy
-                                  double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                  double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                  double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                  double *, double *, double *, double *, double *, double *,                                         // Ricci
-                                  double *, double *, double *, double *, double *, double *, double *,                               // constraint violation
-                                  int &, int &, double &, int &, int &);
+        int f_compute_rhs_bssn_ss(int *, float &, float *, float *, float *,                                                      // ex,T,rho,sigma,R
+                                  float *, float *, float *,                                                                       // X,Y,Z
+                                  float *, float *, float *,                                                                       // drhodx,drhody,drhodz
+                                  float *, float *, float *,                                                                       // dsigmadx,dsigmady,dsigmadz
+                                  float *, float *, float *,                                                                       // dRdx,dRdy,dRdz
+                                  float *, float *, float *, float *, float *, float *,                                         // drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+                                  float *, float *, float *, float *, float *, float *,                                         // dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+                                  float *, float *, float *, float *, float *, float *,                                         // dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+                                  float *, float *,                                                                                 // chi, trK
+                                  float *, float *, float *, float *, float *, float *,                                         // gij
+                                  float *, float *, float *, float *, float *, float *,                                         // Aij
+                                  float *, float *, float *,                                                                       // Gam
+                                  float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                                  float *, float *,                                                                                 // chi, trK
+                                  float *, float *, float *, float *, float *, float *,                                         // gij
+                                  float *, float *, float *, float *, float *, float *,                                         // Aij
+                                  float *, float *, float *,                                                                       // Gam
+                                  float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                                  float *, float *, float *, float *, float *, float *, float *, float *, float *, float *, // stress-energy
+                                  float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                  float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                  float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                  float *, float *, float *, float *, float *, float *,                                         // Ricci
+                                  float *, float *, float *, float *, float *, float *, float *,                               // constraint violation
+                                  int &, int &, float &, int &, int &);
 }
 
 extern "C"
 {
-        int f_compute_rhs_bssn_escalar(int *, double &, double *, double *, double *,                                                      // ex,T,X,Y,Z
-                                       double *, double *,                                                                                 // chi, trK
-                                       double *, double *, double *, double *, double *, double *,                                         // gij
-                                       double *, double *, double *, double *, double *, double *,                                         // Aij
-                                       double *, double *, double *,                                                                       // Gam
-                                       double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                                       double *, double *,                                                                                 // Sphi, Spi
-                                       double *, double *,                                                                                 // chi, trK
-                                       double *, double *, double *, double *, double *, double *,                                         // gij
-                                       double *, double *, double *, double *, double *, double *,                                         // Aij
-                                       double *, double *, double *,                                                                       // Gam
-                                       double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                                       double *, double *,                                                                                 // Sphi, Spi
-                                       double *, double *, double *, double *, double *, double *, double *, double *, double *, double *, // stress-energy
-                                       double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                       double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                       double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                       double *, double *, double *, double *, double *, double *,                                         // Ricci
-                                       double *, double *, double *, double *, double *, double *, double *,                               // constraint violation
-                                       int &, int &, double &, int &);
+        int f_compute_rhs_bssn_escalar(int *, float &, float *, float *, float *,                                                      // ex,T,X,Y,Z
+                                       float *, float *,                                                                                 // chi, trK
+                                       float *, float *, float *, float *, float *, float *,                                         // gij
+                                       float *, float *, float *, float *, float *, float *,                                         // Aij
+                                       float *, float *, float *,                                                                       // Gam
+                                       float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                                       float *, float *,                                                                                 // Sphi, Spi
+                                       float *, float *,                                                                                 // chi, trK
+                                       float *, float *, float *, float *, float *, float *,                                         // gij
+                                       float *, float *, float *, float *, float *, float *,                                         // Aij
+                                       float *, float *, float *,                                                                       // Gam
+                                       float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                                       float *, float *,                                                                                 // Sphi, Spi
+                                       float *, float *, float *, float *, float *, float *, float *, float *, float *, float *, // stress-energy
+                                       float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                       float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                       float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                       float *, float *, float *, float *, float *, float *,                                         // Ricci
+                                       float *, float *, float *, float *, float *, float *, float *,                               // constraint violation
+                                       int &, int &, float &, int &);
 }
 
 extern "C"
 {
-        int f_compute_rhs_bssn_escalar_ss(int *, double &, double *, double *, double *,                                                      // ex,T,rho,sigma,R
-                                          double *, double *, double *,                                                                       // X,Y,Z
-                                          double *, double *, double *,                                                                       // drhodx,drhody,drhodz
-                                          double *, double *, double *,                                                                       // dsigmadx,dsigmady,dsigmadz
-                                          double *, double *, double *,                                                                       // dRdx,dRdy,dRdz
-                                          double *, double *, double *, double *, double *, double *,                                         // drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-                                          double *, double *, double *, double *, double *, double *,                                         // dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-                                          double *, double *, double *, double *, double *, double *,                                         // dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-                                          double *, double *,                                                                                 // chi, trK
-                                          double *, double *, double *, double *, double *, double *,                                         // gij
-                                          double *, double *, double *, double *, double *, double *,                                         // Aij
-                                          double *, double *, double *,                                                                       // Gam
-                                          double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                                          double *, double *,                                                                                 // Sphi,Spi
-                                          double *, double *,                                                                                 // chi, trK
-                                          double *, double *, double *, double *, double *, double *,                                         // gij
-                                          double *, double *, double *, double *, double *, double *,                                         // Aij
-                                          double *, double *, double *,                                                                       // Gam
-                                          double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                                          double *, double *,                                                                                 // Sphi,Spi
-                                          double *, double *, double *, double *, double *, double *, double *, double *, double *, double *, // stress-energy
-                                          double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                          double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                          double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                          double *, double *, double *, double *, double *, double *,                                         // Ricci
-                                          double *, double *, double *, double *, double *, double *, double *,                               // constraint violation
-                                          int &, int &, double &, int &, int &);
+        int f_compute_rhs_bssn_escalar_ss(int *, float &, float *, float *, float *,                                                      // ex,T,rho,sigma,R
+                                          float *, float *, float *,                                                                       // X,Y,Z
+                                          float *, float *, float *,                                                                       // drhodx,drhody,drhodz
+                                          float *, float *, float *,                                                                       // dsigmadx,dsigmady,dsigmadz
+                                          float *, float *, float *,                                                                       // dRdx,dRdy,dRdz
+                                          float *, float *, float *, float *, float *, float *,                                         // drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+                                          float *, float *, float *, float *, float *, float *,                                         // dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+                                          float *, float *, float *, float *, float *, float *,                                         // dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+                                          float *, float *,                                                                                 // chi, trK
+                                          float *, float *, float *, float *, float *, float *,                                         // gij
+                                          float *, float *, float *, float *, float *, float *,                                         // Aij
+                                          float *, float *, float *,                                                                       // Gam
+                                          float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                                          float *, float *,                                                                                 // Sphi,Spi
+                                          float *, float *,                                                                                 // chi, trK
+                                          float *, float *, float *, float *, float *, float *,                                         // gij
+                                          float *, float *, float *, float *, float *, float *,                                         // Aij
+                                          float *, float *, float *,                                                                       // Gam
+                                          float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                                          float *, float *,                                                                                 // Sphi,Spi
+                                          float *, float *, float *, float *, float *, float *, float *, float *, float *, float *, // stress-energy
+                                          float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                          float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                          float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                          float *, float *, float *, float *, float *, float *,                                         // Ricci
+                                          float *, float *, float *, float *, float *, float *, float *,                               // constraint violation
+                                          int &, int &, float &, int &, int &);
 }
 
 void gpu_compute_rhs_bssn_escalar_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* Sphi, double* Spi,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* Sphi_rhs, double* Spi_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co);
+    cudaStream_t &stream, int* ex, int* pex, float T, float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* Sphi, float* Spi,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* Sphi_rhs, float* Spi_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co);
 
 void gpu_compute_rhs_bssn_escalar_ss_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T,
-    double* crho, double* sigma, double* R,
-    double* X, double* Y, double* Z,
-    double* drhodx, double* drhody, double* drhodz,
-    double* dsigmadx, double* dsigmady, double* dsigmadz,
-    double* dRdx, double* dRdy, double* dRdz,
-    double* drhodxx, double* drhodxy, double* drhodxz,
-    double* drhodyy, double* drhodyz, double* drhodzz,
-    double* dsigmadxx, double* dsigmadxy, double* dsigmadxz,
-    double* dsigmadyy, double* dsigmadyz, double* dsigmadzz,
-    double* dRdxx, double* dRdxy, double* dRdxz,
-    double* dRdyy, double* dRdyz, double* dRdzz,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* Sphi, double* Spi,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* Sphi_rhs, double* Spi_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int sst, int co);
+    cudaStream_t &stream, int* ex, int* pex, float T,
+    float* crho, float* sigma, float* R,
+    float* X, float* Y, float* Z,
+    float* drhodx, float* drhody, float* drhodz,
+    float* dsigmadx, float* dsigmady, float* dsigmadz,
+    float* dRdx, float* dRdy, float* dRdz,
+    float* drhodxx, float* drhodxy, float* drhodxz,
+    float* drhodyy, float* drhodyz, float* drhodzz,
+    float* dsigmadxx, float* dsigmadxy, float* dsigmadxz,
+    float* dsigmadyy, float* dsigmadyz, float* dsigmadzz,
+    float* dRdxx, float* dRdxy, float* dRdxz,
+    float* dRdyy, float* dRdyz, float* dRdzz,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* Sphi, float* Spi,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* Sphi_rhs, float* Spi_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int sst, int co);
 
 extern "C"
 {
-        int f_compute_rhs_Z4c(int *, double &, double *, double *, double *,                        // ex,T,X,Y,Z
-                              double *, double *,                                                   // chi, trK
-                              double *, double *, double *, double *, double *, double *,           // gij
-                              double *, double *, double *, double *, double *, double *,           // Aij
-                              double *, double *, double *,                                         // Gam
-                              double *, double *, double *, double *, double *, double *, double *, // Gauge
-                              double *,                                                             // Z4
-                              double *, double *,                                                   // chi, trK
-                              double *, double *, double *, double *, double *, double *,           // gij
-                              double *, double *, double *, double *, double *, double *,           // Aij
-                              double *, double *, double *,                                         // Gam
-                              double *, double *, double *, double *, double *, double *, double *, // Gauge
-                              double *,                                                             // Z4
-                              double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *, double *,
-                              int &, int &, double &, int &);
+        int f_compute_rhs_Z4c(int *, float &, float *, float *, float *,                        // ex,T,X,Y,Z
+                              float *, float *,                                                   // chi, trK
+                              float *, float *, float *, float *, float *, float *,           // gij
+                              float *, float *, float *, float *, float *, float *,           // Aij
+                              float *, float *, float *,                                         // Gam
+                              float *, float *, float *, float *, float *, float *, float *, // Gauge
+                              float *,                                                             // Z4
+                              float *, float *,                                                   // chi, trK
+                              float *, float *, float *, float *, float *, float *,           // gij
+                              float *, float *, float *, float *, float *, float *,           // Aij
+                              float *, float *, float *,                                         // Gam
+                              float *, float *, float *, float *, float *, float *, float *, // Gauge
+                              float *,                                                             // Z4
+                              float *, float *, float *, float *, float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *, float *,
+                              int &, int &, float &, int &);
 }
 
 extern "C"
 {
-        int f_compute_rhs_Z4c_ss(int *, double &, double *, double *, double *,                                                      // ex,T,rho,sigma,R
-                                 double *, double *, double *,                                                                       // X,Y,Z
-                                 double *, double *, double *,                                                                       // drhodx,drhody,drhodz
-                                 double *, double *, double *,                                                                       // dsigmadx,dsigmady,dsigmadz
-                                 double *, double *, double *,                                                                       // dRdx,dRdy,dRdz
-                                 double *, double *, double *, double *, double *, double *,                                         // drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-                                 double *, double *, double *, double *, double *, double *,                                         // dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-                                 double *, double *, double *, double *, double *, double *,                                         // dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-                                 double *, double *,                                                                                 // chi, trK
-                                 double *, double *, double *, double *, double *, double *,                                         // gij
-                                 double *, double *, double *, double *, double *, double *,                                         // Aij
-                                 double *, double *, double *,                                                                       // Gam
-                                 double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                                 double *,                                                                                           // TZ
-                                 double *, double *,                                                                                 // chi, trK
-                                 double *, double *, double *, double *, double *, double *,                                         // gij
-                                 double *, double *, double *, double *, double *, double *,                                         // Aij
-                                 double *, double *, double *,                                                                       // Gam
-                                 double *, double *, double *, double *, double *, double *, double *,                               // Gauge
-                                 double *,                                                                                           // TZ
-                                 double *, double *, double *, double *, double *, double *, double *, double *, double *, double *, // stress-energy
-                                 double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                 double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                 double *, double *, double *, double *, double *, double *,                                         // Christoffel
-                                 double *, double *, double *, double *, double *, double *,                                         // Ricci
-                                 double *, double *, double *, double *, double *, double *, double *,                               // constraint violation
-                                 int &, int &, double &, int &, int &);
+        int f_compute_rhs_Z4c_ss(int *, float &, float *, float *, float *,                                                      // ex,T,rho,sigma,R
+                                 float *, float *, float *,                                                                       // X,Y,Z
+                                 float *, float *, float *,                                                                       // drhodx,drhody,drhodz
+                                 float *, float *, float *,                                                                       // dsigmadx,dsigmady,dsigmadz
+                                 float *, float *, float *,                                                                       // dRdx,dRdy,dRdz
+                                 float *, float *, float *, float *, float *, float *,                                         // drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+                                 float *, float *, float *, float *, float *, float *,                                         // dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+                                 float *, float *, float *, float *, float *, float *,                                         // dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+                                 float *, float *,                                                                                 // chi, trK
+                                 float *, float *, float *, float *, float *, float *,                                         // gij
+                                 float *, float *, float *, float *, float *, float *,                                         // Aij
+                                 float *, float *, float *,                                                                       // Gam
+                                 float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                                 float *,                                                                                           // TZ
+                                 float *, float *,                                                                                 // chi, trK
+                                 float *, float *, float *, float *, float *, float *,                                         // gij
+                                 float *, float *, float *, float *, float *, float *,                                         // Aij
+                                 float *, float *, float *,                                                                       // Gam
+                                 float *, float *, float *, float *, float *, float *, float *,                               // Gauge
+                                 float *,                                                                                           // TZ
+                                 float *, float *, float *, float *, float *, float *, float *, float *, float *, float *, // stress-energy
+                                 float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                 float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                 float *, float *, float *, float *, float *, float *,                                         // Christoffel
+                                 float *, float *, float *, float *, float *, float *,                                         // Ricci
+                                 float *, float *, float *, float *, float *, float *, float *,                               // constraint violation
+                                 int &, int &, float &, int &, int &);
 }
 
 extern "C"
 {
-        int f_compute_rhs_Z4cnot(int *, double &, double *, double *, double *,                        // ex,T,X,Y,Z
-                                 double *, double *,                                                   // chi, trK
-                                 double *, double *, double *, double *, double *, double *,           // gij
-                                 double *, double *, double *, double *, double *, double *,           // Aij
-                                 double *, double *, double *,                                         // Gam
-                                 double *, double *, double *, double *, double *, double *, double *, // Gauge
-                                 double *,                                                             // Z4
-                                 double *, double *,                                                   // chi, trK
-                                 double *, double *, double *, double *, double *, double *,           // gij
-                                 double *, double *, double *, double *, double *, double *,           // Aij
-                                 double *, double *, double *,                                         // Gam
-                                 double *, double *, double *, double *, double *, double *, double *, // Gauge
-                                 double *,                                                             // Z4
-                                 double *, double *, double *, double *, double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *, double *,
-                                 int &, int &, double &, int &, double &);
+        int f_compute_rhs_Z4cnot(int *, float &, float *, float *, float *,                        // ex,T,X,Y,Z
+                                 float *, float *,                                                   // chi, trK
+                                 float *, float *, float *, float *, float *, float *,           // gij
+                                 float *, float *, float *, float *, float *, float *,           // Aij
+                                 float *, float *, float *,                                         // Gam
+                                 float *, float *, float *, float *, float *, float *, float *, // Gauge
+                                 float *,                                                             // Z4
+                                 float *, float *,                                                   // chi, trK
+                                 float *, float *, float *, float *, float *, float *,           // gij
+                                 float *, float *, float *, float *, float *, float *,           // Aij
+                                 float *, float *, float *,                                         // Gam
+                                 float *, float *, float *, float *, float *, float *, float *, // Gauge
+                                 float *,                                                             // Z4
+                                 float *, float *, float *, float *, float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *, float *,
+                                 int &, int &, float &, int &, float &);
 }
 
 extern "C"
 {
-        void f_compute_constraint_fr(int *, double *, double *, double *,                        // ex,X,Y,Z
-                                     double *, double *, double *, double *,                     // chi, trK,rho,Sphi
-                                     double *, double *, double *, double *, double *, double *, // gij
-                                     double *, double *, double *, double *, double *, double *, // Aij
-                                     double *, double *, double *, double *, double *, double *, // Rij
-                                     double *, double *, double *, double *, double *, double *, // Sij
-                                     double *);
+        void f_compute_constraint_fr(int *, float *, float *, float *,                        // ex,X,Y,Z
+                                     float *, float *, float *, float *,                     // chi, trK,rho,Sphi
+                                     float *, float *, float *, float *, float *, float *, // gij
+                                     float *, float *, float *, float *, float *, float *, // Aij
+                                     float *, float *, float *, float *, float *, float *, // Rij
+                                     float *, float *, float *, float *, float *, float *, // Sij
+                                     float *);
 } // FR_cons
 
 void gpu_compute_rhs_bssn_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co
+    cudaStream_t &stream, int* ex, int* pex, float T, float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co
 );
 
 void gpu_compute_rhs_bssn_ss_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T,
-    double* crho, double* sigma, double* R,
-    double* X, double* Y, double* Z,
-    double* drhodx, double* drhody, double* drhodz,
-    double* dsigmadx, double* dsigmady, double* dsigmadz,
-    double* dRdx, double* dRdy, double* dRdz,
-    double* drhodxx, double* drhodxy, double* drhodxz,
-    double* drhodyy, double* drhodyz, double* drhodzz,
-    double* dsigmadxx, double* dsigmadxy, double* dsigmadxz,
-    double* dsigmadyy, double* dsigmadyz, double* dsigmadzz,
-    double* dRdxx, double* dRdxy, double* dRdxz,
-    double* dRdyy, double* dRdyz, double* dRdzz,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co, int sst
+    cudaStream_t &stream, int* ex, int* pex, float T,
+    float* crho, float* sigma, float* R,
+    float* X, float* Y, float* Z,
+    float* drhodx, float* drhody, float* drhodz,
+    float* dsigmadx, float* dsigmady, float* dsigmadz,
+    float* dRdx, float* dRdy, float* dRdz,
+    float* drhodxx, float* drhodxy, float* drhodxz,
+    float* drhodyy, float* drhodyz, float* drhodzz,
+    float* dsigmadxx, float* dsigmadxy, float* dsigmadxz,
+    float* dsigmadyy, float* dsigmadyz, float* dsigmadzz,
+    float* dRdxx, float* dRdxy, float* dRdxz,
+    float* dRdyy, float* dRdyz, float* dRdzz,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co, int sst
 );
 
 void gpu_ricci_only_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co
+    cudaStream_t &stream, int* ex, int* pex, float T, float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co
 );
 
 void gpu_rhs_rest_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co
+    cudaStream_t &stream, int* ex, int* pex, float T, float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co
 );
 
 void gpu_compute_constraints_only_launch(
-    cudaStream_t &stream, int* ex, int* pex, double T, double* X, double* Y, double* Z,
-    double* chi, double* trK,
-    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
-    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
-    double* Gamx, double* Gamy, double* Gamz, double* Lap,
-    double* betax, double* betay, double* betaz,
-    double* dtSfx, double* dtSfy, double* dtSfz,
-    double* chi_rhs, double* trK_rhs,
-    double* gxx_rhs, double* gxy_rhs, double* gxz_rhs, double* gyy_rhs, double* gyz_rhs, double* gzz_rhs,
-    double* Axx_rhs, double* Axy_rhs, double* Axz_rhs, double* Ayy_rhs, double* Ayz_rhs, double* Azz_rhs,
-    double* Gamx_rhs, double* Gamy_rhs, double* Gamz_rhs, double* Lap_rhs,
-    double* betax_rhs, double* betay_rhs, double* betaz_rhs,
-    double* dtSfx_rhs, double* dtSfy_rhs, double* dtSfz_rhs,
-    double* rho, double* Sx, double* Sy, double* Sz,
-    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz, double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz, double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz, double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
-    double* ham_Res, double* movx_Res, double* movy_Res, double* movz_Res,
-    double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
-    int symmetry, int lev, double eps, int co
+    cudaStream_t &stream, int* ex, int* pex, float T, float* X, float* Y, float* Z,
+    float* chi, float* trK,
+    float* dxx, float* gxy, float* gxz, float* dyy, float* gyz, float* dzz,
+    float* Axx, float* Axy, float* Axz, float* Ayy, float* Ayz, float* Azz,
+    float* Gamx, float* Gamy, float* Gamz, float* Lap,
+    float* betax, float* betay, float* betaz,
+    float* dtSfx, float* dtSfy, float* dtSfz,
+    float* chi_rhs, float* trK_rhs,
+    float* gxx_rhs, float* gxy_rhs, float* gxz_rhs, float* gyy_rhs, float* gyz_rhs, float* gzz_rhs,
+    float* Axx_rhs, float* Axy_rhs, float* Axz_rhs, float* Ayy_rhs, float* Ayz_rhs, float* Azz_rhs,
+    float* Gamx_rhs, float* Gamy_rhs, float* Gamz_rhs, float* Lap_rhs,
+    float* betax_rhs, float* betay_rhs, float* betaz_rhs,
+    float* dtSfx_rhs, float* dtSfy_rhs, float* dtSfz_rhs,
+    float* rho, float* Sx, float* Sy, float* Sz,
+    float* Sxx, float* Sxy, float* Sxz, float* Syy, float* Syz, float* Szz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz, float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz, float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz, float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz, float* Ryy, float* Ryz, float* Rzz,
+    float* ham_Res, float* movx_Res, float* movy_Res, float* movz_Res,
+    float* Gmx_Res, float* Gmy_Res, float* Gmz_Res,
+    int symmetry, int lev, float eps, int co
 );
 
 #endif /* BSSN_H */

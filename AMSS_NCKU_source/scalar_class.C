@@ -35,10 +35,10 @@ static bool scalar_rhs_has_nonfinite(Block *cg, int gfn)
   return false;
 }
 
-static int gpu_compute_scalar_rhs_block(Block *cg, double T,
+static int gpu_compute_scalar_rhs_block(Block *cg, float T,
                                         int sphi_gfn, int spi_gfn,
                                         int sphi_rhs_gfn, int spi_rhs_gfn,
-                                        int symmetry, int lev, double eps)
+                                        int symmetry, int lev, float eps)
 {
   cg->mark_cpu_modified(sphi_gfn);
   cg->mark_cpu_modified(spi_gfn);
@@ -62,10 +62,10 @@ static int gpu_compute_scalar_rhs_block(Block *cg, double T,
   return scalar_rhs_has_nonfinite(cg, sphi_rhs_gfn) || scalar_rhs_has_nonfinite(cg, spi_rhs_gfn);
 }
 
-static int gpu_compute_scalar_rhs_shell_block(Block *cg, double T, int fngfs,
+static int gpu_compute_scalar_rhs_shell_block(Block *cg, float T, int fngfs,
                                               int sphi_gfn, int spi_gfn,
                                               int sphi_rhs_gfn, int spi_rhs_gfn,
-                                              int symmetry, int lev, double eps, int sst)
+                                              int symmetry, int lev, float eps, int sst)
 {
   const int shell_inputs[] = {
       ShellPatch::drhodx, ShellPatch::drhody, ShellPatch::drhodz,
@@ -135,8 +135,8 @@ static int gpu_compute_scalar_rhs_shell_block(Block *cg, double T, int fngfs,
   return scalar_rhs_has_nonfinite(cg, sphi_rhs_gfn) || scalar_rhs_has_nonfinite(cg, spi_rhs_gfn);
 }
 
-scalar_class::scalar_class(double Couranti, double StartTimei, double TotalTimei, double DumpTimei, double CheckTimei, double AnasTimei,
-                           int Symmetryi, int checkruni, char *checkfilenamei, double numepssi, double numepsbi,
+scalar_class::scalar_class(float Couranti, float StartTimei, float TotalTimei, float DumpTimei, float CheckTimei, float AnasTimei,
+                           int Symmetryi, int checkruni, char *checkfilenamei, float numepssi, float numepsbi,
                            int a_levi) : Courant(Couranti), StartTime(StartTimei), TotalTime(TotalTimei), DumpTime(DumpTimei), CheckTime(CheckTimei), AnasTime(AnasTimei),
                                          Symmetry(Symmetryi), checkrun(checkruni), numepss(numepssi), numepsb(numepsbi),
                                          a_lev(a_levi)
@@ -276,7 +276,7 @@ scalar_class::scalar_class(double Couranti, double StartTimei, double TotalTimei
   SH = 0;
 #endif
 
-  double h = GH->PatL[0]->data->blb->data->getdX(0);
+  float h = GH->PatL[0]->data->blb->data->getdX(0);
   for (int i = 1; i < dim; i++)
     h = Mymin(h, GH->PatL[0]->data->blb->data->getdX(i));
   dT = Courant * h;
@@ -328,7 +328,7 @@ void scalar_class::Setup_Initial_Data()
         exit(0);
       }
     }
-    double R0, WD, A;
+    float R0, WD, A;
     // read parameter from file
     {
       const int LEN = 256;
@@ -432,10 +432,10 @@ void scalar_class::Setup_Initial_Data()
 void scalar_class::Evolve(int Steps)
 {
   clock_t prev_clock, curr_clock;
-  double LastDump = 0.0, LastCheck = 0.0;
+  float LastDump = 0.0, LastCheck = 0.0;
   LastAnas = 0;
 
-  double dT_mon = dT * pow(0.5, Mymax(0, trfls));
+  float dT_mon = dT * pow(0.5, Mymax(0, trfls));
 
   for (int ncount = 1; ncount < Steps + 1; ncount++)
   {
@@ -460,7 +460,7 @@ void scalar_class::Evolve(int Steps)
       prev_clock = curr_clock;
       curr_clock = clock();
       cout << " Timestep # " << ncount << ": integrating to time: " << PhysTime
-           << " Computer used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds! " << endl;
+           << " Computer used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds! " << endl;
     }
     if (PhysTime >= TotalTime)
       break;
@@ -493,12 +493,12 @@ void scalar_class::RecursiveStep(int lev)
 #if 1
 void scalar_class::Step(int lev, int YN)
 {
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double ndeps = numepss;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -657,7 +657,7 @@ void scalar_class::Step(int lev, int YN)
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds! " << endl;
+      cout << " Shell stuff synchronization used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds! " << endl;
     }
   }
 #endif
@@ -827,7 +827,7 @@ void scalar_class::Step(int lev, int YN)
       {
         prev_clock = curr_clock;
         curr_clock = clock();
-        cout << " Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds! " << endl;
+        cout << " Shell stuff synchronization used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds! " << endl;
       }
     }
 #endif
@@ -882,7 +882,7 @@ void scalar_class::Step(int lev, int YN)
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds! " << endl;
+      cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds! " << endl;
     }
   }
 #endif
@@ -933,12 +933,12 @@ void scalar_class::Step(int lev, int YN)
 // for check, using Euler method
 void scalar_class::Step(int lev, int YN)
 {
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double ndeps = numepss;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -1094,7 +1094,7 @@ void scalar_class::Step(int lev, int YN)
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds! " << endl;
+      cout << " Shell stuff synchronization used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds! " << endl;
     }
   }
 #endif
@@ -1111,7 +1111,7 @@ void scalar_class::Step(int lev, int YN)
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds! " << endl;
+      cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds! " << endl;
     }
   }
 #endif

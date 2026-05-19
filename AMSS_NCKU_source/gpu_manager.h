@@ -34,8 +34,8 @@ public:
     template<typename T> void sync_to_gpu(const T* h_ptr, T* d_ptr, size_t num_elements, cudaStream_t stream = 0);
     template<typename T> void sync_to_cpu(T* h_ptr, const T* d_ptr, size_t num_elements, cudaStream_t stream = 0);
 
-    void unpack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream = 0);
-    void pack_to_pad(const double* src, double* dst, int shape[3], int shape_pad[3], cudaStream_t stream = 0);
+    void unpack_to_pad(const float* src, float* dst, int shape[3], int shape_pad[3], cudaStream_t stream = 0);
+    void pack_to_pad(const float* src, float* dst, int shape[3], int shape_pad[3], cudaStream_t stream = 0);
 
     cudaStream_t get_stream();
     void synchronize_all();
@@ -46,15 +46,15 @@ public:
     void set_buffer_pool_cap(size_t bytes);
 };
 
-extern template double* GPUManager::allocate_device_memory<double>(size_t num_elements, cudaStream_t stream, bool pooled);
+extern template float* GPUManager::allocate_device_memory<float>(size_t num_elements, cudaStream_t stream, bool pooled);
 extern template int* GPUManager::allocate_device_memory<int>(size_t num_elements, cudaStream_t stream, bool pooled);
-extern template void GPUManager::free_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
+extern template void GPUManager::free_device_memory<float>(float* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
 extern template void GPUManager::free_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
-extern template void GPUManager::memset_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
+extern template void GPUManager::memset_device_memory<float>(float* d_ptr, size_t num_elements, cudaStream_t stream);
 extern template void GPUManager::memset_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
-extern template void GPUManager::sync_to_gpu<double>(const double* h_ptr, double* d_ptr, size_t num_elements, cudaStream_t stream);
+extern template void GPUManager::sync_to_gpu<float>(const float* h_ptr, float* d_ptr, size_t num_elements, cudaStream_t stream);
 extern template void GPUManager::sync_to_gpu<int>(const int* h_ptr, int* d_ptr, size_t num_elements, cudaStream_t stream);
-extern template void GPUManager::sync_to_cpu<double>(double* h_ptr, const double* d_ptr, size_t num_elements, cudaStream_t stream);
+extern template void GPUManager::sync_to_cpu<float>(float* h_ptr, const float* d_ptr, size_t num_elements, cudaStream_t stream);
 extern template void GPUManager::sync_to_cpu<int>(int* h_ptr, const int* d_ptr, size_t num_elements, cudaStream_t stream);
 
 #endif /* GPU_MANAGER_H */

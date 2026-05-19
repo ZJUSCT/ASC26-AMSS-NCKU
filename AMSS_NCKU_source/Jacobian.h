@@ -22,7 +22,7 @@ namespace AHFinderDirect
 			return ps_.patch_irho_isigma_of_gpn(II, irho, isigma);
 		}
 
-		double element(int II, int JJ) const;
+		float element(int II, int JJ) const;
 
 		// is the matrix element (II,JJ) stored explicitly?
 		bool is_explicitly_stored(int II, int JJ) const
@@ -56,7 +56,7 @@ namespace AHFinderDirect
 
 		void sort_each_row_into_column_order();
 
-		double solve_linear_system(int rhs_gfn, int x_gfn,
+		float solve_linear_system(int rhs_gfn, int x_gfn,
 								   bool print_msg_flag);
 
 	public:
@@ -78,10 +78,10 @@ namespace AHFinderDirect
 
 		int *JA_;
 
-		double *A_;
+		float *A_;
 
 		int *itemp_;
-		double *rtemp_;
+		float *rtemp_;
 	};
 
 	//******************************************************************************

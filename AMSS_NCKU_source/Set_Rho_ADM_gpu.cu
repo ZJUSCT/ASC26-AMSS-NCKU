@@ -32,10 +32,10 @@
 // ---------------------------------------------------------------------------
 template<int CC>
 __device__ __forceinline__
-double d_phi(double X, double Y, double Z,
-             double a2, double r0, double phi0, double sigma, double l2)
+float d_phi(float X, float Y, float Z,
+             float a2, float r0, float phi0, float sigma, float l2)
 {
-    const double r = sqrt(X * X + Y * Y + Z * Z);
+    const float r = sqrt(X * X + Y * Y + Z * Z);
 
     if constexpr (CC == 1) {
         // Configuration 1: phi0 * tanh((r-r0)/sigma)
@@ -43,8 +43,8 @@ double d_phi(double X, double Y, double Z,
     }
     else if constexpr (CC == 2) {
         // Configuration 2: scaled phi0 * exp(-(r-r0)^2 / sigma)
-        const double phi0_s = a2 * a2 * phi0 / (1.0 + a2 * a2);
-        const double dr = r - r0;
+        const float phi0_s = a2 * a2 * phi0 / (1.0 + a2 * a2);
+        const float dr = r - r0;
         return phi0_s * exp(-dr * dr / sigma);
     }
     else if constexpr (CC == 3) {
@@ -58,12 +58,12 @@ double d_phi(double X, double Y, double Z,
     }
     else if constexpr (CC == 4) {
         // Configuration 4: a2 = oo, two tanh walls
-        const double phi0_h = 0.5 * phi0;
+        const float phi0_h = 0.5 * phi0;
         return phi0_h * (tanh((r + r0) / sigma) - tanh((r - r0) / sigma));
     }
     else if constexpr (CC == 5) {
         // Configuration 5: phi0 * exp(-(r-r0)^2 / sigma)
-        const double dr = r - r0;
+        const float dr = r - r0;
         return phi0 * exp(-dr * dr / sigma);
     }
     return 0.0;
@@ -74,21 +74,21 @@ double d_phi(double X, double Y, double Z,
 // ---------------------------------------------------------------------------
 template<int CC>
 __device__ __forceinline__
-double d_dphi(double X, double Y, double Z,
-              double a2, double r0, double phi0, double sigma, double l2)
+float d_dphi(float X, float Y, float Z,
+              float a2, float r0, float phi0, float sigma, float l2)
 {
-    const double r = sqrt(X * X + Y * Y + Z * Z);
+    const float r = sqrt(X * X + Y * Y + Z * Z);
 
     if constexpr (CC == 1) {
         // d/dr: phi0 * tanh((r-r0)/sigma)
         // = phi0/sigma * (1 - tanh((r-r0)/sigma)^2)
-        const double t = tanh((r - r0) / sigma);
+        const float t = tanh((r - r0) / sigma);
         return phi0 / sigma * (1.0 - t * t);
     }
     else if constexpr (CC == 2) {
         // d/dr: phi0_scaled * exp(-(r-r0)^2/sigma)
-        const double phi0_s = a2 * a2 * phi0 / (1.0 + a2 * a2);
-        const double dr = r - r0;
+        const float phi0_s = a2 * a2 * phi0 / (1.0 + a2 * a2);
+        const float dr = r - r0;
         return -2.0 * phi0_s * dr / sigma * exp(-dr * dr / sigma);
     }
     else if constexpr (CC == 3) {
@@ -101,14 +101,14 @@ double d_dphi(double X, double Y, double Z,
     }
     else if constexpr (CC == 4) {
         // d/dr of two tanh walls
-        const double phi0_h = 0.5 * phi0;
-        const double tp = tanh((r + r0) / sigma);
-        const double tm = tanh((r - r0) / sigma);
+        const float phi0_h = 0.5 * phi0;
+        const float tp = tanh((r + r0) / sigma);
+        const float tm = tanh((r - r0) / sigma);
         return phi0_h * ((1.0 - tp * tp) / sigma - (1.0 - tm * tm) / sigma);
     }
     else if constexpr (CC == 5) {
         // d/dr: phi0 * exp(-(r-r0)^2/sigma)
-        const double dr = r - r0;
+        const float dr = r - r0;
         return -2.0 * phi0 * dr / sigma * exp(-dr * dr / sigma);
     }
     return 0.0;
@@ -119,22 +119,22 @@ double d_dphi(double X, double Y, double Z,
 // ---------------------------------------------------------------------------
 template<int CC>
 __device__ __forceinline__
-double d_potential(double X, double Y, double Z,
-                   double a2, double r0, double phi0, double sigma, double l2)
+float d_potential(float X, float Y, float Z,
+                   float a2, float r0, float phi0, float sigma, float l2)
 {
     if constexpr (CC == 1 || CC == 4 || CC == 5) {
         // Zero potential for these configurations
         return 0.0;
     }
     else if constexpr (CC == 2 || CC == 3) {
-        const double PI = acos(-1.0);
-        const double sqrt_PI_over_3 = sqrt(PI / 3.0);
+        const float PI = acos(-1.0);
+        const float sqrt_PI_over_3 = sqrt(PI / 3.0);
 
         // Get phi at this point (includes CC-specific scaling internally)
-        const double v = d_phi<CC>(X, Y, Z, a2, r0, phi0, sigma, l2);
+        const float v = d_phi<CC>(X, Y, Z, a2, r0, phi0, sigma, l2);
 
         // V = exp(-8 sqrt(PI/3) phi) * (1 - exp(4 sqrt(PI/3) phi))^2 / (32 PI a2)
-        const double e_term = exp(4.0 * sqrt_PI_over_3 * v);
+        const float e_term = exp(4.0 * sqrt_PI_over_3 * v);
         return exp(-8.0 * sqrt_PI_over_3 * v)
              * (1.0 - e_term) * (1.0 - e_term)
              / (32.0 * PI * a2);
@@ -156,10 +156,10 @@ double d_potential(double X, double Y, double Z,
 template<int CC>
 __global__ void frpotential_kernel(
     int ex0, int ex1, int ex2,
-    const double* __restrict__ Sphi,
-    double* __restrict__ V,
-    double* __restrict__ dVdSphi,
-    double a2, double r0, double phi0, double sigma, double l2,
+    const float* __restrict__ Sphi,
+    float* __restrict__ V,
+    float* __restrict__ dVdSphi,
+    float a2, float r0, float phi0, float sigma, float l2,
     int pex0, int pex1)
 {
     const int n = ex0 * ex1 * ex2;
@@ -176,12 +176,12 @@ __global__ void frpotential_kernel(
         dVdSphi[idx] = 0.0;
     }
     else if constexpr (CC == 2 || CC == 3) {
-        const double PI = acos(-1.0);
-        const double sqrt_PI_over_3 = sqrt(PI / 3.0);
+        const float PI = acos(-1.0);
+        const float sqrt_PI_over_3 = sqrt(PI / 3.0);
 
-        const double sphi = Sphi[idx];
-        const double e4 = exp(4.0 * sqrt_PI_over_3 * sphi);
-        const double e8_neg = exp(-8.0 * sqrt_PI_over_3 * sphi);
+        const float sphi = Sphi[idx];
+        const float e4 = exp(4.0 * sqrt_PI_over_3 * sphi);
+        const float e8_neg = exp(-8.0 * sqrt_PI_over_3 * sphi);
 
         // V = exp(-8 sqrt(PI/3) Sphi) * (1 - exp(4 sqrt(PI/3) Sphi))^2 / (32 PI a2)
         V[idx] = e8_neg * (1.0 - e4) * (1.0 - e4) / (32.0 * PI * a2);
@@ -200,9 +200,9 @@ __global__ void frpotential_kernel(
 template<int CC>
 __global__ void frfprim_kernel(
     int ex0, int ex1, int ex2,
-    const double* __restrict__ RR,
-    double* __restrict__ fprim,
-    double a2, double r0, double phi0, double sigma, double l2,
+    const float* __restrict__ RR,
+    float* __restrict__ fprim,
+    float a2, float r0, float phi0, float sigma, float l2,
     int pex0, int pex1)
 {
     const int n = ex0 * ex1 * ex2;
@@ -232,11 +232,11 @@ __global__ void frfprim_kernel(
 template<int CC>
 __global__ void set_rho_adm1_kernel(
     int ex0,
-    const double* __restrict__ X,
-    const double* __restrict__ Y,
-    const double* __restrict__ Z,
-    double* __restrict__ rho,
-    double a2, double r0, double phi0, double sigma, double l2)
+    const float* __restrict__ X,
+    const float* __restrict__ Y,
+    const float* __restrict__ Z,
+    float* __restrict__ rho,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     const int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0) return;
@@ -252,16 +252,16 @@ __global__ void set_rho_adm1_kernel(
 template<int CC>
 __global__ void set_rho_adm2_kernel(
     int ex0,
-    const double* __restrict__ X,
-    const double* __restrict__ Y,
-    const double* __restrict__ Z,
-    double* __restrict__ rho,
-    double a2, double r0, double phi0, double sigma, double l2)
+    const float* __restrict__ X,
+    const float* __restrict__ Y,
+    const float* __restrict__ Z,
+    float* __restrict__ rho,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     const int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0) return;
 
-    const double dph = d_dphi<CC>(X[tid], Y[tid], Z[tid],
+    const float dph = d_dphi<CC>(X[tid], Y[tid], Z[tid],
                                   a2, r0, phi0, sigma, l2);
     rho[tid] = dph * dph;
 }
@@ -275,15 +275,15 @@ __global__ void set_rho_adm2_kernel(
 // ---------------------------------------------------------------------------
 __global__ void set_rho_adm_kernel(
     int ex0,
-    double* __restrict__ rho,
-    const double* __restrict__ rho1,
-    const double* __restrict__ rho2)
+    float* __restrict__ rho,
+    const float* __restrict__ rho1,
+    const float* __restrict__ rho2)
 {
     const int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= ex0) return;
 
     // rho -> psi^4
-    double psi4 = rho[tid];
+    float psi4 = rho[tid];
     psi4 = psi4 * psi4;   // psi^2
     psi4 = psi4 * psi4;   // psi^4
 
@@ -299,8 +299,8 @@ template<int CC>
 void launch_frpotential(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    double* Sphi, double* V, double* dVdSphi,
-    double a2, double r0, double phi0, double sigma, double l2)
+    float* Sphi, float* V, float* dVdSphi,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     const int total = ex[0] * ex[1] * ex[2];
     if (total <= 0) return;
@@ -317,8 +317,8 @@ template<int CC>
 void launch_frfprim(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    double* RR, double* fprim,
-    double a2, double r0, double phi0, double sigma, double l2)
+    float* RR, float* fprim,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     const int total = ex[0] * ex[1] * ex[2];
     if (total <= 0) return;
@@ -335,9 +335,9 @@ template<int CC>
 void launch_set_rho_adm1(
     cudaStream_t stream,
     int ex0,
-    const double* X, const double* Y, const double* Z,
-    double* rho,
-    double a2, double r0, double phi0, double sigma, double l2)
+    const float* X, const float* Y, const float* Z,
+    float* rho,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     if (ex0 <= 0) return;
     const dim3 block(256);
@@ -351,9 +351,9 @@ template<int CC>
 void launch_set_rho_adm2(
     cudaStream_t stream,
     int ex0,
-    const double* X, const double* Y, const double* Z,
-    double* rho,
-    double a2, double r0, double phi0, double sigma, double l2)
+    const float* X, const float* Y, const float* Z,
+    float* rho,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     if (ex0 <= 0) return;
     const dim3 block(256);
@@ -366,8 +366,8 @@ void launch_set_rho_adm2(
 void launch_set_rho_adm(
     cudaStream_t stream,
     int ex0,
-    double* rho,
-    const double* rho1, const double* rho2)
+    float* rho,
+    const float* rho1, const float* rho2)
 {
     if (ex0 <= 0) return;
     const dim3 block(256);
@@ -384,42 +384,42 @@ void launch_set_rho_adm(
 #define INSTANTIATE_SET_RHO_ADM_FOR_CC(SCALAR_CC) \
 template __global__ void frpotential_kernel<SCALAR_CC>( \
     int, int, int, \
-    const double* __restrict__, double* __restrict__, double* __restrict__, \
-    double, double, double, double, double, \
+    const float* __restrict__, float* __restrict__, float* __restrict__, \
+    float, float, float, float, float, \
     int, int); \
 template __global__ void frfprim_kernel<SCALAR_CC>( \
     int, int, int, \
-    const double* __restrict__, double* __restrict__, \
-    double, double, double, double, double, \
+    const float* __restrict__, float* __restrict__, \
+    float, float, float, float, float, \
     int, int); \
 template __global__ void set_rho_adm1_kernel<SCALAR_CC>( \
     int, \
-    const double* __restrict__, const double* __restrict__, const double* __restrict__, \
-    double* __restrict__, \
-    double, double, double, double, double); \
+    const float* __restrict__, const float* __restrict__, const float* __restrict__, \
+    float* __restrict__, \
+    float, float, float, float, float); \
 template __global__ void set_rho_adm2_kernel<SCALAR_CC>( \
     int, \
-    const double* __restrict__, const double* __restrict__, const double* __restrict__, \
-    double* __restrict__, \
-    double, double, double, double, double); \
+    const float* __restrict__, const float* __restrict__, const float* __restrict__, \
+    float* __restrict__, \
+    float, float, float, float, float); \
 template void launch_frpotential<SCALAR_CC>( \
     cudaStream_t, int[3], int[3], \
-    double*, double*, double*, \
-    double, double, double, double, double); \
+    float*, float*, float*, \
+    float, float, float, float, float); \
 template void launch_frfprim<SCALAR_CC>( \
     cudaStream_t, int[3], int[3], \
-    double*, double*, \
-    double, double, double, double, double); \
+    float*, float*, \
+    float, float, float, float, float); \
 template void launch_set_rho_adm1<SCALAR_CC>( \
     cudaStream_t, int, \
-    const double*, const double*, const double*, \
-    double*, \
-    double, double, double, double, double); \
+    const float*, const float*, const float*, \
+    float*, \
+    float, float, float, float, float); \
 template void launch_set_rho_adm2<SCALAR_CC>( \
     cudaStream_t, int, \
-    const double*, const double*, const double*, \
-    double*, \
-    double, double, double, double, double)
+    const float*, const float*, const float*, \
+    float*, \
+    float, float, float, float, float)
 
 INSTANTIATE_SET_RHO_ADM_FOR_CC(1);
 INSTANTIATE_SET_RHO_ADM_FOR_CC(2);
@@ -442,8 +442,8 @@ INSTANTIATE_SET_RHO_ADM_FOR_CC(5);
 extern "C" void gpu_frpotential_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    double* Sphi, double* V, double* dVdSphi,
-    double a2, double r0, double phi0, double sigma, double l2)
+    float* Sphi, float* V, float* dVdSphi,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     // EScalar_CC is a preprocessor macro from macrodef.fh.
     // Use if constexpr-compatible dispatch. Since all instantiations exist,
@@ -460,8 +460,8 @@ extern "C" void gpu_frpotential_launch(
 extern "C" void gpu_frfprim_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    double* RR, double* fprim,
-    double a2, double r0, double phi0, double sigma, double l2)
+    float* RR, float* fprim,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     switch (EScalar_CC) {
         case 1: launch_frfprim<1>(stream, ex, pex, RR, fprim, a2, r0, phi0, sigma, l2); break;
@@ -475,9 +475,9 @@ extern "C" void gpu_frfprim_launch(
 extern "C" void gpu_set_rho_adm1_launch(
     cudaStream_t stream,
     int ex0,
-    const double* X, const double* Y, const double* Z,
-    double* rho,
-    double a2, double r0, double phi0, double sigma, double l2)
+    const float* X, const float* Y, const float* Z,
+    float* rho,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     switch (EScalar_CC) {
         case 1: launch_set_rho_adm1<1>(stream, ex0, X, Y, Z, rho, a2, r0, phi0, sigma, l2); break;
@@ -491,9 +491,9 @@ extern "C" void gpu_set_rho_adm1_launch(
 extern "C" void gpu_set_rho_adm2_launch(
     cudaStream_t stream,
     int ex0,
-    const double* X, const double* Y, const double* Z,
-    double* rho,
-    double a2, double r0, double phi0, double sigma, double l2)
+    const float* X, const float* Y, const float* Z,
+    float* rho,
+    float a2, float r0, float phi0, float sigma, float l2)
 {
     switch (EScalar_CC) {
         case 1: launch_set_rho_adm2<1>(stream, ex0, X, Y, Z, rho, a2, r0, phi0, sigma, l2); break;
@@ -507,8 +507,8 @@ extern "C" void gpu_set_rho_adm2_launch(
 extern "C" void gpu_set_rho_adm_launch(
     cudaStream_t stream,
     int ex0,
-    double* rho,
-    const double* rho1, const double* rho2)
+    float* rho,
+    const float* rho1, const float* rho2)
 {
     launch_set_rho_adm(stream, ex0, rho, rho1, rho2);
 }

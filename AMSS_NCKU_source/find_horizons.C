@@ -37,14 +37,14 @@
 
 namespace AHFinderDirect
 {
-	void recentering(patch_system &ps, double max_x, double max_y, double max_z,
-					 double min_x, double min_y, double min_z,
-					 double centroid_x, double centroid_y, double centroid_z);
+	void recentering(patch_system &ps, float max_x, float max_y, float max_z,
+					 float min_x, float min_y, float min_z,
+					 float centroid_x, float centroid_y, float centroid_z);
 	extern struct state state;
 
 	void AHFinderDirect_find_horizons(int HN, int *dumpid,
-									  double *xc, double *yc, double *zc, double *xr, double *yr, double *zr,
-									  bool *trigger, double *dT)
+									  float *xc, float *yc, float *zc, float *xr, float *yr, float *zr,
+									  bool *trigger, float *dT)
 	{
 		const int my_proc = state.my_proc;
 		horizon_sequence &hs = *state.my_hs;
@@ -90,7 +90,7 @@ namespace AHFinderDirect
 	}
 
 	void AHFinderDirect_enforcefind(int HN,
-									double *xc, double *yc, double *zc, double *xr, double *yr, double *zr)
+									float *xc, float *yc, float *zc, float *xr, float *yr, float *zr)
 	{
 		const int my_proc = state.my_proc;
 		horizon_sequence &hs = *state.my_hs;
@@ -101,10 +101,10 @@ namespace AHFinderDirect
 		}
 		bool *trigger;
 		int *dumpid;
-		double *dTT;
+		float *dTT;
 		trigger = new bool[HN];
 		dumpid = new int[HN];
-		dTT = new double[HN];
+		dTT = new float[HN];
 		for (int ihn = 0; ihn < HN; ihn++)
 		{
 			trigger[ihn] = true;

@@ -9,14 +9,14 @@
 #define d_pow3(x)    ((x)*(x)*(x))
 #define d_pow4(x)    ((x)*(x)*(x)*(x))
 #define d_Sqrt(x)    sqrt(x)
-#define d_Power(x,y) pow((double)(x),(double)(y))
+#define d_Power(x,y) pow((float)(x),(float)(y))
 
 // =========================================================================
 // Part 1: Extrapolation Helpers
 // =========================================================================
 
 // Lagrange polynomial extrapolation (cpbc.f90:3306-3340)
-__device__ __forceinline__ double d_extroplate_lag(int N, const double* f) {
+__device__ __forceinline__ float d_extroplate_lag(int N, const float* f) {
     switch (N) {
     case 3:  return 3.0*f[2] - 3.0*f[1] + f[0];
     case 5:  return 5.0*f[4] - 10.0*f[3] + 10.0*f[2] - 5.0*f[1] + f[0];
@@ -28,7 +28,7 @@ __device__ __forceinline__ double d_extroplate_lag(int N, const double* f) {
 }
 
 // Chebyshev-Gauss extrapolation (cpbc.f90:3466-3492)
-__device__ __forceinline__ double d_extroplate_cg(int N, const double* f) {
+__device__ __forceinline__ float d_extroplate_cg(int N, const float* f) {
     switch (N) {
     case 2:  return 2.0*f[1] - f[0];
     case 4:  return 4.0*f[3] - 6.0*f[2] + 4.0*f[1] - f[0];
@@ -43,248 +43,248 @@ __device__ __forceinline__ double d_extroplate_cg(int N, const double* f) {
 // Extended Lagrange extrapolation — modifies f array in-place for outer
 // CPBC_ghost_width points using inner points (cpbc.f90:3343-3458).
 // Fortran f(1..N) maps to C f[0..N-1], so f(NI+i) -> f[NI+i-1].
-__device__ __forceinline__ void d_extroplate_lag2(int N, double* f, int ghost_width) {
+__device__ __forceinline__ void d_extroplate_lag2(int N, float* f, int ghost_width) {
     int NI = N - ghost_width;
     for (int i = 1; i <= ghost_width; i++) {
         switch (NI) {
         // NI=3: 2nd order (cpbc.f90:3358-3359)
         case 3:
-            f[NI+i-1] = (double)(i*i)/2.0*f[0] + (double)i/2.0*f[0]
-                       - (double)(i*i)*f[1] - 2.0*i*f[1]
-                       + f[2]*(double)(i*i)/2.0 + 1.5*f[2]*(double)i + f[2];
+            f[NI+i-1] = (float)(i*i)/2.0*f[0] + (float)i/2.0*f[0]
+                       - (float)(i*i)*f[1] - 2.0*i*f[1]
+                       + f[2]*(float)(i*i)/2.0 + 1.5*f[2]*(float)i + f[2];
             break;
         // NI=5: 4th order (cpbc.f90:3361-3367)
         case 5:
-            f[NI+i-1] = (double)(i*i*i*i)/24.0*f[0] + (double)(i*i*i)/4.0*f[0]
-                       + 11.0/24.0*(double)(i*i)*f[0] + (double)i/4.0*f[0]
-                       - (double)(i*i*i*i)/6.0*f[1] - 7.0/6.0*(double)(i*i*i)*f[1]
-                       - 7.0/3.0*(double)(i*i)*f[1] - 4.0/3.0*(double)i*f[1]
-                       + f[2]*(double)(i*i*i*i)/4.0 + 2.0*f[2]*(double)(i*i*i)
-                       + 19.0/4.0*f[2]*(double)(i*i) + 3.0*f[2]*(double)i
-                       - (double)(i*i*i*i)/6.0*f[3] - 1.5*(double)(i*i*i)*f[3]
-                       - 13.0/3.0*(double)(i*i)*f[3] - 4.0*(double)i*f[3]
-                       + f[4]*(double)(i*i*i*i)/24.0 + 5.0/12.0*f[4]*(double)(i*i*i)
-                       + 35.0/24.0*f[4]*(double)(i*i) + 25.0/12.0*f[4]*(double)i + f[4];
+            f[NI+i-1] = (float)(i*i*i*i)/24.0*f[0] + (float)(i*i*i)/4.0*f[0]
+                       + 11.0/24.0*(float)(i*i)*f[0] + (float)i/4.0*f[0]
+                       - (float)(i*i*i*i)/6.0*f[1] - 7.0/6.0*(float)(i*i*i)*f[1]
+                       - 7.0/3.0*(float)(i*i)*f[1] - 4.0/3.0*(float)i*f[1]
+                       + f[2]*(float)(i*i*i*i)/4.0 + 2.0*f[2]*(float)(i*i*i)
+                       + 19.0/4.0*f[2]*(float)(i*i) + 3.0*f[2]*(float)i
+                       - (float)(i*i*i*i)/6.0*f[3] - 1.5*(float)(i*i*i)*f[3]
+                       - 13.0/3.0*(float)(i*i)*f[3] - 4.0*(float)i*f[3]
+                       + f[4]*(float)(i*i*i*i)/24.0 + 5.0/12.0*f[4]*(float)(i*i*i)
+                       + 35.0/24.0*f[4]*(float)(i*i) + 25.0/12.0*f[4]*(float)i + f[4];
             break;
         // NI=7: 4th order code (cpbc.f90:3369-3383)
         case 7:
         {
-            double s1;
-            s1 = 33.0/4.0*f[2]*(double)(i*i) + 15.0/2.0*f[4]*(double)i
-                + 117.0/8.0*f[4]*(double)(i*i) - 121.0/36.0*(double)(i*i*i*i)*f[3]
-                + (double)(i*i*i*i*i)*f[0]/48.0 - (double)(i*i*i*i*i*i)*f[1]/120.0
-                - 20.0/3.0*(double)i*f[3] + 35.0/144.0*f[6]*(double)(i*i*i*i)
-                + 137.0/48.0*f[4]*(double)(i*i*i*i) + 107.0/48.0*f[2]*(double)(i*i*i*i)
-                + 203.0/90.0*f[6]*(double)(i*i) - 31.0/3.0*(double)(i*i*i)*f[3]
-                - 27.0/10.0*(double)(i*i)*f[1] + f[4]*(double)(i*i*i*i*i*i)/48.0
-                + 15.0/4.0*f[2]*(double)i + 17.0/144.0*(double)(i*i*i*i)*f[0]
-                - (double)(i*i*i*i*i)*f[3]/2.0 - (double)(i*i*i*i*i)*f[5]/6.0
-                - 13.0/6.0*(double)(i*i*i)*f[1] + 137.0/360.0*(double)(i*i)*f[0]
-                + 49.0/48.0*f[6]*(double)(i*i*i);
-            f[NI+i-1] = s1 - 19.0/24.0*(double)(i*i*i*i)*f[1]
-                + 7.0/240.0*f[6]*(double)(i*i*i*i*i) + f[6]*(double)(i*i*i*i*i*i)/720.0
-                + 461.0/48.0*f[4]*(double)(i*i*i) - 6.0*(double)i*f[5]
-                - 87.0/10.0*(double)(i*i)*f[5] + (double)(i*i*i*i*i*i)*f[0]/720.0
-                - 127.0/9.0*(double)(i*i)*f[3] + 19.0/48.0*f[4]*(double)(i*i*i*i*i)
-                + 5.0/16.0*(double)(i*i*i)*f[0] - (double)(i*i*i*i*i*i)*f[5]/120.0
-                + 49.0/20.0*f[6]*(double)i - 29.0/6.0*(double)(i*i*i)*f[5]
-                - 31.0/24.0*(double)(i*i*i*i)*f[5] - 6.0/5.0*(double)i*f[1]
-                + (double)i*f[0]/6.0 - 2.0/15.0*(double)(i*i*i*i*i)*f[1]
-                - (double)(i*i*i*i*i*i)*f[3]/36.0 + 307.0/48.0*f[2]*(double)(i*i*i)
-                + 17.0/48.0*f[2]*(double)(i*i*i*i*i) + f[2]*(double)(i*i*i*i*i*i)/48.0
+            float s1;
+            s1 = 33.0/4.0*f[2]*(float)(i*i) + 15.0/2.0*f[4]*(float)i
+                + 117.0/8.0*f[4]*(float)(i*i) - 121.0/36.0*(float)(i*i*i*i)*f[3]
+                + (float)(i*i*i*i*i)*f[0]/48.0 - (float)(i*i*i*i*i*i)*f[1]/120.0
+                - 20.0/3.0*(float)i*f[3] + 35.0/144.0*f[6]*(float)(i*i*i*i)
+                + 137.0/48.0*f[4]*(float)(i*i*i*i) + 107.0/48.0*f[2]*(float)(i*i*i*i)
+                + 203.0/90.0*f[6]*(float)(i*i) - 31.0/3.0*(float)(i*i*i)*f[3]
+                - 27.0/10.0*(float)(i*i)*f[1] + f[4]*(float)(i*i*i*i*i*i)/48.0
+                + 15.0/4.0*f[2]*(float)i + 17.0/144.0*(float)(i*i*i*i)*f[0]
+                - (float)(i*i*i*i*i)*f[3]/2.0 - (float)(i*i*i*i*i)*f[5]/6.0
+                - 13.0/6.0*(float)(i*i*i)*f[1] + 137.0/360.0*(float)(i*i)*f[0]
+                + 49.0/48.0*f[6]*(float)(i*i*i);
+            f[NI+i-1] = s1 - 19.0/24.0*(float)(i*i*i*i)*f[1]
+                + 7.0/240.0*f[6]*(float)(i*i*i*i*i) + f[6]*(float)(i*i*i*i*i*i)/720.0
+                + 461.0/48.0*f[4]*(float)(i*i*i) - 6.0*(float)i*f[5]
+                - 87.0/10.0*(float)(i*i)*f[5] + (float)(i*i*i*i*i*i)*f[0]/720.0
+                - 127.0/9.0*(float)(i*i)*f[3] + 19.0/48.0*f[4]*(float)(i*i*i*i*i)
+                + 5.0/16.0*(float)(i*i*i)*f[0] - (float)(i*i*i*i*i*i)*f[5]/120.0
+                + 49.0/20.0*f[6]*(float)i - 29.0/6.0*(float)(i*i*i)*f[5]
+                - 31.0/24.0*(float)(i*i*i*i)*f[5] - 6.0/5.0*(float)i*f[1]
+                + (float)i*f[0]/6.0 - 2.0/15.0*(float)(i*i*i*i*i)*f[1]
+                - (float)(i*i*i*i*i*i)*f[3]/36.0 + 307.0/48.0*f[2]*(float)(i*i*i)
+                + 17.0/48.0*f[2]*(float)(i*i*i*i*i) + f[2]*(float)(i*i*i*i*i*i)/48.0
                 + f[6];
         }
             break;
         // NI=9: 6th order code (cpbc.f90:3385-3409)
         case 9:
         {
-            double s1;
-            s1 = -8.0*(double)i*f[7] - 527.0/180.0*(double)(i*i*i)*f[1]
-                + 2803.0/480.0*f[2]*(double)(i*i*i*i)
-                - (double)(i*i*i*i*i*i*i*i)*f[7]/5040.0
-                + 18353.0/720.0*f[6]*(double)(i*i*i)
-                - 391.0/720.0*(double)(i*i*i*i*i*i)*f[3]
-                + 1457.0/36.0*f[4]*(double)(i*i*i) + 9.0/80.0*f[8]*(double)(i*i*i*i*i)
-                + 23.0/2880.0*(double)(i*i*i*i*i*i)*f[0]
-                + 17.0/720.0*f[6]*(double)(i*i*i*i*i*i*i)
-                - 56.0/3.0*(double)i*f[5] + 761.0/280.0*f[8]*(double)i
-                - 67.0/45.0*(double)(i*i*i*i)*f[1] + 14.0*f[6]*(double)i
-                + f[2]*(double)(i*i*i*i*i*i*i)/48.0
-                - 268.0/15.0*(double)(i*i*i*i)*f[5]
-                - 2003.0/45.0*(double)(i*i)*f[5]
-                + 13.0/960.0*f[8]*(double)(i*i*i*i*i*i)
-                - 73.0/720.0*(double)(i*i*i*i*i*i)*f[7]
-                + f[6]*(double)(i*i*i*i*i*i*i*i)/1440.0
-                + 363.0/1120.0*(double)(i*i)*f[0]
-                - 797.0/20.0*(double)(i*i*i)*f[5]
-                - 11.0/240.0*(double)(i*i*i*i*i*i*i)*f[5]
-                - 329.0/90.0*(double)(i*i*i*i)*f[7]
-                + 179.0/36.0*f[4]*(double)(i*i*i*i*i)
-                + 967.0/5760.0*(double)(i*i*i*i)*f[0]
-                - 103.0/35.0*(double)(i*i)*f[1]
-                - 481.0/35.0*(double)(i*i)*f[7]
-                + 179.0/72.0*f[6]*(double)(i*i*i*i*i)
-                - 349.0/36.0*(double)(i*i*i)*f[7]
-                + 61.0/240.0*f[2]*(double)(i*i*i*i*i*i)
-                - 115.0/144.0*(double)(i*i*i*i*i)*f[7]
-                + f[4]*(double)(i*i*i*i*i*i*i*i)/576.0
-                - 56.0/5.0*(double)i*f[3]
-                + 187.0/16.0*f[2]*(double)(i*i*i)
-                - 149.0/240.0*(double)(i*i*i*i*i*i)*f[5];
+            float s1;
+            s1 = -8.0*(float)i*f[7] - 527.0/180.0*(float)(i*i*i)*f[1]
+                + 2803.0/480.0*f[2]*(float)(i*i*i*i)
+                - (float)(i*i*i*i*i*i*i*i)*f[7]/5040.0
+                + 18353.0/720.0*f[6]*(float)(i*i*i)
+                - 391.0/720.0*(float)(i*i*i*i*i*i)*f[3]
+                + 1457.0/36.0*f[4]*(float)(i*i*i) + 9.0/80.0*f[8]*(float)(i*i*i*i*i)
+                + 23.0/2880.0*(float)(i*i*i*i*i*i)*f[0]
+                + 17.0/720.0*f[6]*(float)(i*i*i*i*i*i*i)
+                - 56.0/3.0*(float)i*f[5] + 761.0/280.0*f[8]*(float)i
+                - 67.0/45.0*(float)(i*i*i*i)*f[1] + 14.0*f[6]*(float)i
+                + f[2]*(float)(i*i*i*i*i*i*i)/48.0
+                - 268.0/15.0*(float)(i*i*i*i)*f[5]
+                - 2003.0/45.0*(float)(i*i)*f[5]
+                + 13.0/960.0*f[8]*(float)(i*i*i*i*i*i)
+                - 73.0/720.0*(float)(i*i*i*i*i*i)*f[7]
+                + f[6]*(float)(i*i*i*i*i*i*i*i)/1440.0
+                + 363.0/1120.0*(float)(i*i)*f[0]
+                - 797.0/20.0*(float)(i*i*i)*f[5]
+                - 11.0/240.0*(float)(i*i*i*i*i*i*i)*f[5]
+                - 329.0/90.0*(float)(i*i*i*i)*f[7]
+                + 179.0/36.0*f[4]*(float)(i*i*i*i*i)
+                + 967.0/5760.0*(float)(i*i*i*i)*f[0]
+                - 103.0/35.0*(float)(i*i)*f[1]
+                - 481.0/35.0*(float)(i*i)*f[7]
+                + 179.0/72.0*f[6]*(float)(i*i*i*i*i)
+                - 349.0/36.0*(float)(i*i*i)*f[7]
+                + 61.0/240.0*f[2]*(float)(i*i*i*i*i*i)
+                - 115.0/144.0*(float)(i*i*i*i*i)*f[7]
+                + f[4]*(float)(i*i*i*i*i*i*i*i)/576.0
+                - 56.0/5.0*(float)i*f[3]
+                + 187.0/16.0*f[2]*(float)(i*i*i)
+                - 149.0/240.0*(float)(i*i*i*i*i*i)*f[5];
             f[NI+i-1] = s1
-                + (double)(i*i*i*i*i*i*i*i)*f[0]/40320.0
-                + 2143.0/180.0*f[2]*(double)(i*i)
-                + 469.0/1440.0*(double)(i*i*i)*f[0]
-                + f[4]*(double)(i*i*i*i*i*i*i)/18.0
-                + 621.0/20.0*f[6]*(double)(i*i) + f[8]
-                + 267.0/160.0*f[8]*(double)(i*i*i)
-                + 7.0/144.0*(double)(i*i*i*i*i)*f[0]
-                - (double)(i*i*i*i*i*i*i)*f[7]/144.0
-                + 1069.0/1920.0*f[8]*(double)(i*i*i*i)
-                - 141.0/5.0*(double)(i*i)*f[3]
-                - 29.0/5040.0*(double)(i*i*i*i*i*i*i)*f[1]
-                - (double)(i*i*i*i*i*i*i*i)*f[3]/720.0
-                + 691.0/16.0*f[4]*(double)(i*i)
-                + f[8]*(double)(i*i*i*i*i*i*i)/1120.0
-                - 2581.0/720.0*(double)(i*i*i*i*i)*f[3]
-                - (double)(i*i*i*i*i*i*i*i)*f[1]/5040.0
-                + 10993.0/576.0*f[4]*(double)(i*i*i*i)
-                + 14.0/3.0*f[2]*(double)i
-                - (double)(i*i*i*i*i*i*i*i)*f[5]/720.0
-                - 4891.0/180.0*(double)(i*i*i)*f[3]
-                + 13.0/8.0*f[2]*(double)(i*i*i*i*i)
-                + 239.0/720.0*f[6]*(double)(i*i*i*i*i*i)
-                + 15289.0/1440.0*f[6]*(double)(i*i*i*i)
-                + f[2]*(double)(i*i*i*i*i*i*i*i)/1440.0
-                - 49.0/720.0*(double)(i*i*i*i*i*i)*f[1]
-                + 35.0/2.0*f[4]*(double)i
-                - 71.0/16.0*(double)(i*i*i*i*i)*f[5]
-                + f[8]*(double)(i*i*i*i*i*i*i*i)/40320.0
-                + 29531.0/10080.0*f[8]*(double)(i*i)
-                + 209.0/288.0*f[4]*(double)(i*i*i*i*i*i)
-                - 1193.0/90.0*(double)(i*i*i*i)*f[3]
-                + (double)i*f[0]/8.0
-                - 61.0/144.0*(double)(i*i*i*i*i)*f[1]
-                + (double)(i*i*i*i*i*i*i)*f[0]/1440.0
-                - 31.0/720.0*(double)(i*i*i*i*i*i*i)*f[3]
-                - 8.0/7.0*(double)i*f[1];
+                + (float)(i*i*i*i*i*i*i*i)*f[0]/40320.0
+                + 2143.0/180.0*f[2]*(float)(i*i)
+                + 469.0/1440.0*(float)(i*i*i)*f[0]
+                + f[4]*(float)(i*i*i*i*i*i*i)/18.0
+                + 621.0/20.0*f[6]*(float)(i*i) + f[8]
+                + 267.0/160.0*f[8]*(float)(i*i*i)
+                + 7.0/144.0*(float)(i*i*i*i*i)*f[0]
+                - (float)(i*i*i*i*i*i*i)*f[7]/144.0
+                + 1069.0/1920.0*f[8]*(float)(i*i*i*i)
+                - 141.0/5.0*(float)(i*i)*f[3]
+                - 29.0/5040.0*(float)(i*i*i*i*i*i*i)*f[1]
+                - (float)(i*i*i*i*i*i*i*i)*f[3]/720.0
+                + 691.0/16.0*f[4]*(float)(i*i)
+                + f[8]*(float)(i*i*i*i*i*i*i)/1120.0
+                - 2581.0/720.0*(float)(i*i*i*i*i)*f[3]
+                - (float)(i*i*i*i*i*i*i*i)*f[1]/5040.0
+                + 10993.0/576.0*f[4]*(float)(i*i*i*i)
+                + 14.0/3.0*f[2]*(float)i
+                - (float)(i*i*i*i*i*i*i*i)*f[5]/720.0
+                - 4891.0/180.0*(float)(i*i*i)*f[3]
+                + 13.0/8.0*f[2]*(float)(i*i*i*i*i)
+                + 239.0/720.0*f[6]*(float)(i*i*i*i*i*i)
+                + 15289.0/1440.0*f[6]*(float)(i*i*i*i)
+                + f[2]*(float)(i*i*i*i*i*i*i*i)/1440.0
+                - 49.0/720.0*(float)(i*i*i*i*i*i)*f[1]
+                + 35.0/2.0*f[4]*(float)i
+                - 71.0/16.0*(float)(i*i*i*i*i)*f[5]
+                + f[8]*(float)(i*i*i*i*i*i*i*i)/40320.0
+                + 29531.0/10080.0*f[8]*(float)(i*i)
+                + 209.0/288.0*f[4]*(float)(i*i*i*i*i*i)
+                - 1193.0/90.0*(float)(i*i*i*i)*f[3]
+                + (float)i*f[0]/8.0
+                - 61.0/144.0*(float)(i*i*i*i*i)*f[1]
+                + (float)(i*i*i*i*i*i*i)*f[0]/1440.0
+                - 31.0/720.0*(float)(i*i*i*i*i*i*i)*f[3]
+                - 8.0/7.0*(float)i*f[1];
         }
             break;
         // NI=11: 8th order code (cpbc.f90:3411-3456)
         case 11:
         {
-            double s2, s1;
-            s2 = -433739.0/7560.0*(double)(i*i*i*i)*f[7]
-                + 7129.0/25200.0*(double)(i*i)*f[0]
-                - 6947.0/8640.0*(double)(i*i*i*i*i)*f[1]
-                + 3013.0/172800.0*(double)(i*i*i*i*i*i)*f[0]
-                - 107.0/1440.0*(double)(i*i*i*i*i*i*i*i)*f[5]
-                - 119.0/4320.0*(double)(i*i*i*i*i*i*i)*f[1]
-                + (double)i*f[0]/10.0
-                + f[6]*(double)(i*i*i*i*i*i*i*i*i*i)/17280.0
-                + (double)(i*i*i*i*i*i*i*i*i*i)*f[0]/3628800.0
-                + 59.0/5040.0*f[2]*(double)(i*i*i*i*i*i*i*i)
-                - 67.0/1440.0*(double)(i*i*i*i*i*i*i)*f[9]
-                + 105.0/2.0*f[6]*(double)i
-                + 84095.0/36288.0*f[10]*(double)(i*i*i)
-                - 62549.0/720.0*(double)(i*i*i*i)*f[5]
-                - 263.0/84.0*(double)(i*i)*f[1]
-                - 5419.0/1440.0*(double)(i*i*i*i*i*i)*f[7]
-                + 11.0/30240.0*f[10]*(double)(i*i*i*i*i*i*i*i)
-                + 757.0/5760.0*f[2]*(double)(i*i*i*i*i*i*i)
-                + 39867.0/2240.0*f[2]*(double)(i*i*i)
-                - (double)(i*i*i*i*i*i*i*i*i*i)*f[7]/30240.0
-                - 8.0/9.0*(double)(i*i*i*i*i*i*i)*f[5]
-                - 10.0*(double)i*f[9]
-                + 6961.0/72.0*f[4]*(double)(i*i)
-                - (double)(i*i*i*i*i*i*i*i*i*i)*f[9]/362880.0
-                + (double)(i*i*i*i*i*i*i*i*i)*f[0]/80640.0
-                + 728587.0/8640.0*f[6]*(double)(i*i*i*i)
-                - 41.0/1260.0*(double)(i*i*i*i*i*i*i*i)*f[3];
-            s1 = s2 - 6709.0/17280.0*(double)(i*i*i*i*i*i)*f[9]
-                + 47.0/80640.0*f[2]*(double)(i*i*i*i*i*i*i*i*i)
-                + 49.0/17280.0*f[4]*(double)(i*i*i*i*i*i*i*i*i)
-                - 1253.0/480.0*(double)(i*i*i*i*i*i)*f[3]
-                + 6751.0/48.0*f[6]*(double)(i*i)
-                + 10427.0/11520.0*f[2]*(double)(i*i*i*i*i*i)
-                - 10.0/9.0*(double)i*f[1]
-                - 23.0/181440.0*(double)(i*i*i*i*i*i*i*i*i)*f[1]
-                - (double)(i*i*i*i*i*i*i*i*i)*f[9]/6720.0
-                + 45449.0/11520.0*f[2]*(double)(i*i*i*i*i)
-                + 2281.0/2880.0*f[6]*(double)(i*i*i*i*i*i*i)
-                - 252.0/5.0*(double)i*f[5]
-                + f[8]*(double)(i*i*i*i*i*i*i*i*i*i)/80640.0
-                + 29.0/120960.0*(double)(i*i*i*i*i*i*i*i)*f[0]
-                - 6541.0/63.0*(double)(i*i)*f[7]
-                + 461789.0/4320.0*f[4]*(double)(i*i*i)
-                - 161353.0/45360.0*(double)(i*i*i)*f[1]
-                + 435893.0/40320.0*f[2]*(double)(i*i*i*i)
-                - 97.0/2520.0*(double)(i*i*i*i*i*i*i*i)*f[7]
-                + 1123.0/5760.0*f[8]*(double)(i*i*i*i*i*i*i)
-                - (double)(i*i*i*i*i*i*i*i*i*i)*f[3]/30240.0
-                - 1003.0/21.0*(double)(i*i)*f[3]
-                - 4861.0/252.0*(double)(i*i)*f[9]
-                - 40.0*(double)i*f[7]
-                - (double)(i*i*i*i*i*i*i*i*i)*f[5]/288.0
-                - (double)(i*i*i*i*i*i*i*i*i*i)*f[5]/14400.0
-                - 13.0/7560.0*(double)(i*i*i*i*i*i*i*i*i)*f[7]
-                + 1303.0/4032.0*(double)(i*i*i)*f[0];
-            s2 = s1 - 151.0/60480.0*(double)(i*i*i*i*i*i*i*i)*f[1]
-                + 19.0/256.0*(double)(i*i*i*i*i)*f[0]
-                + 71689.0/480.0*f[6]*(double)(i*i*i)
-                - 6877.0/50.0*(double)(i*i)*f[5]
-                + 34343.0/5760.0*f[6]*(double)(i*i*i*i*i*i)
-                - 211.0/60480.0*(double)(i*i*i*i*i*i*i*i)*f[9]
-                + 129067.0/5760.0*f[4]*(double)(i*i*i*i*i)
-                + 35.0*f[4]*(double)i
-                - 8321.0/720.0*(double)(i*i*i*i*i)*f[3]
-                + (double)(i*i*i*i*i*i*i)*f[0]/384.0
-                - 1197.0/8.0*(double)(i*i*i)*f[5]
-                + 3533.0/224.0*f[2]*(double)(i*i)
-                + 18047.0/11520.0*f[8]*(double)(i*i*i*i*i*i)
-                + 163313.0/5760.0*f[6]*(double)(i*i*i*i*i)
-                + f[4]*(double)(i*i*i*i*i*i*i*i*i*i)/17280.0
-                + f[10]*(double)(i*i*i*i*i*i*i*i*i*i)/3628800.0
-                + 11.0/725760.0*f[10]*(double)(i*i*i*i*i*i*i*i*i)
-                - 120.0/7.0*(double)i*f[3]
-                - (double)(i*i*i*i*i*i*i*i*i)*f[3]/630.0
-                + 177133.0/50400.0*f[10]*(double)(i*i)
-                - 93773.0/14400.0*(double)(i*i*i*i*i*i)*f[5]
-                + 121.0/24192.0*f[10]*(double)(i*i*i*i*i*i*i)
-                + 28603.0/5760.0*f[4]*(double)(i*i*i*i*i*i)
-                - 197741.0/90720.0*(double)(i*i*i*i)*f[1]
-                + f[2]*(double)(i*i*i*i*i*i*i*i*i*i)/80640.0
-                + 7381.0/2520.0*f[10]*(double)i
-                - 3229.0/17280.0*(double)(i*i*i*i*i*i)*f[1];
+            float s2, s1;
+            s2 = -433739.0/7560.0*(float)(i*i*i*i)*f[7]
+                + 7129.0/25200.0*(float)(i*i)*f[0]
+                - 6947.0/8640.0*(float)(i*i*i*i*i)*f[1]
+                + 3013.0/172800.0*(float)(i*i*i*i*i*i)*f[0]
+                - 107.0/1440.0*(float)(i*i*i*i*i*i*i*i)*f[5]
+                - 119.0/4320.0*(float)(i*i*i*i*i*i*i)*f[1]
+                + (float)i*f[0]/10.0
+                + f[6]*(float)(i*i*i*i*i*i*i*i*i*i)/17280.0
+                + (float)(i*i*i*i*i*i*i*i*i*i)*f[0]/3628800.0
+                + 59.0/5040.0*f[2]*(float)(i*i*i*i*i*i*i*i)
+                - 67.0/1440.0*(float)(i*i*i*i*i*i*i)*f[9]
+                + 105.0/2.0*f[6]*(float)i
+                + 84095.0/36288.0*f[10]*(float)(i*i*i)
+                - 62549.0/720.0*(float)(i*i*i*i)*f[5]
+                - 263.0/84.0*(float)(i*i)*f[1]
+                - 5419.0/1440.0*(float)(i*i*i*i*i*i)*f[7]
+                + 11.0/30240.0*f[10]*(float)(i*i*i*i*i*i*i*i)
+                + 757.0/5760.0*f[2]*(float)(i*i*i*i*i*i*i)
+                + 39867.0/2240.0*f[2]*(float)(i*i*i)
+                - (float)(i*i*i*i*i*i*i*i*i*i)*f[7]/30240.0
+                - 8.0/9.0*(float)(i*i*i*i*i*i*i)*f[5]
+                - 10.0*(float)i*f[9]
+                + 6961.0/72.0*f[4]*(float)(i*i)
+                - (float)(i*i*i*i*i*i*i*i*i*i)*f[9]/362880.0
+                + (float)(i*i*i*i*i*i*i*i*i)*f[0]/80640.0
+                + 728587.0/8640.0*f[6]*(float)(i*i*i*i)
+                - 41.0/1260.0*(float)(i*i*i*i*i*i*i*i)*f[3];
+            s1 = s2 - 6709.0/17280.0*(float)(i*i*i*i*i*i)*f[9]
+                + 47.0/80640.0*f[2]*(float)(i*i*i*i*i*i*i*i*i)
+                + 49.0/17280.0*f[4]*(float)(i*i*i*i*i*i*i*i*i)
+                - 1253.0/480.0*(float)(i*i*i*i*i*i)*f[3]
+                + 6751.0/48.0*f[6]*(float)(i*i)
+                + 10427.0/11520.0*f[2]*(float)(i*i*i*i*i*i)
+                - 10.0/9.0*(float)i*f[1]
+                - 23.0/181440.0*(float)(i*i*i*i*i*i*i*i*i)*f[1]
+                - (float)(i*i*i*i*i*i*i*i*i)*f[9]/6720.0
+                + 45449.0/11520.0*f[2]*(float)(i*i*i*i*i)
+                + 2281.0/2880.0*f[6]*(float)(i*i*i*i*i*i*i)
+                - 252.0/5.0*(float)i*f[5]
+                + f[8]*(float)(i*i*i*i*i*i*i*i*i*i)/80640.0
+                + 29.0/120960.0*(float)(i*i*i*i*i*i*i*i)*f[0]
+                - 6541.0/63.0*(float)(i*i)*f[7]
+                + 461789.0/4320.0*f[4]*(float)(i*i*i)
+                - 161353.0/45360.0*(float)(i*i*i)*f[1]
+                + 435893.0/40320.0*f[2]*(float)(i*i*i*i)
+                - 97.0/2520.0*(float)(i*i*i*i*i*i*i*i)*f[7]
+                + 1123.0/5760.0*f[8]*(float)(i*i*i*i*i*i*i)
+                - (float)(i*i*i*i*i*i*i*i*i*i)*f[3]/30240.0
+                - 1003.0/21.0*(float)(i*i)*f[3]
+                - 4861.0/252.0*(float)(i*i)*f[9]
+                - 40.0*(float)i*f[7]
+                - (float)(i*i*i*i*i*i*i*i*i)*f[5]/288.0
+                - (float)(i*i*i*i*i*i*i*i*i*i)*f[5]/14400.0
+                - 13.0/7560.0*(float)(i*i*i*i*i*i*i*i*i)*f[7]
+                + 1303.0/4032.0*(float)(i*i*i)*f[0];
+            s2 = s1 - 151.0/60480.0*(float)(i*i*i*i*i*i*i*i)*f[1]
+                + 19.0/256.0*(float)(i*i*i*i*i)*f[0]
+                + 71689.0/480.0*f[6]*(float)(i*i*i)
+                - 6877.0/50.0*(float)(i*i)*f[5]
+                + 34343.0/5760.0*f[6]*(float)(i*i*i*i*i*i)
+                - 211.0/60480.0*(float)(i*i*i*i*i*i*i*i)*f[9]
+                + 129067.0/5760.0*f[4]*(float)(i*i*i*i*i)
+                + 35.0*f[4]*(float)i
+                - 8321.0/720.0*(float)(i*i*i*i*i)*f[3]
+                + (float)(i*i*i*i*i*i*i)*f[0]/384.0
+                - 1197.0/8.0*(float)(i*i*i)*f[5]
+                + 3533.0/224.0*f[2]*(float)(i*i)
+                + 18047.0/11520.0*f[8]*(float)(i*i*i*i*i*i)
+                + 163313.0/5760.0*f[6]*(float)(i*i*i*i*i)
+                + f[4]*(float)(i*i*i*i*i*i*i*i*i*i)/17280.0
+                + f[10]*(float)(i*i*i*i*i*i*i*i*i*i)/3628800.0
+                + 11.0/725760.0*f[10]*(float)(i*i*i*i*i*i*i*i*i)
+                - 120.0/7.0*(float)i*f[3]
+                - (float)(i*i*i*i*i*i*i*i*i)*f[3]/630.0
+                + 177133.0/50400.0*f[10]*(float)(i*i)
+                - 93773.0/14400.0*(float)(i*i*i*i*i*i)*f[5]
+                + 121.0/24192.0*f[10]*(float)(i*i*i*i*i*i*i)
+                + 28603.0/5760.0*f[4]*(float)(i*i*i*i*i*i)
+                - 197741.0/90720.0*(float)(i*i*i*i)*f[1]
+                + f[2]*(float)(i*i*i*i*i*i*i*i*i*i)/80640.0
+                + 7381.0/2520.0*f[10]*(float)i
+                - 3229.0/17280.0*(float)(i*i*i*i*i*i)*f[1];
             f[NI+i-1] = s2
-                + 17.0/5760.0*f[6]*(double)(i*i*i*i*i*i*i*i*i)
-                - 22439.0/420.0*(double)(i*i*i)*f[3]
-                - 1877.0/5040.0*(double)(i*i*i*i*i*i*i)*f[3]
-                - (double)(i*i*i*i*i*i*i*i*i*i)*f[1]/362880.0
-                - 43319.0/1440.0*(double)(i*i*i*i*i)*f[5]
-                + 31.0/480.0*f[6]*(double)(i*i*i*i*i*i*i*i)
-                + 1999.0/2880.0*f[4]*(double)(i*i*i*i*i*i*i)
-                + 45.0/8.0*f[2]*(double)i
-                + 19.0/320.0*f[4]*(double)(i*i*i*i*i*i*i*i)
-                - 349.0/720.0*(double)(i*i*i*i*i*i*i)*f[7]
-                + 273431.0/4320.0*f[4]*(double)(i*i*i*i)
-                - 242639.0/7560.0*(double)(i*i*i*i)*f[3]
-                + 4523.0/22680.0*(double)(i*i*i*i)*f[0]
-                + 607.0/40320.0*f[8]*(double)(i*i*i*i*i*i*i*i)
-                + 92771.0/11520.0*f[8]*(double)(i*i*i*i*i)
-                + 264767.0/10080.0*f[8]*(double)(i*i*i*i)
-                + 115923.0/2240.0*f[8]*(double)(i*i*i)
-                + 6121.0/112.0*f[8]*(double)(i*i)
-                + 45.0/2.0*f[8]*(double)i
-                + 53.0/80640.0*f[8]*(double)(i*i*i*i*i*i*i*i*i)
-                - 6041.0/2880.0*(double)(i*i*i*i*i)*f[9]
-                - 663941.0/90720.0*(double)(i*i*i*i)*f[9]
-                - 79913.0/5040.0*(double)(i*i*i)*f[9]
-                + 7513.0/172800.0*f[10]*(double)(i*i*i*i*i*i)
-                + 8591.0/34560.0*f[10]*(double)(i*i*i*i*i)
-                + 341693.0/362880.0*f[10]*(double)(i*i*i*i)
-                - 13349.0/720.0*(double)(i*i*i*i*i)*f[7]
-                - 400579.0/3780.0*(double)(i*i*i)*f[7]
+                + 17.0/5760.0*f[6]*(float)(i*i*i*i*i*i*i*i*i)
+                - 22439.0/420.0*(float)(i*i*i)*f[3]
+                - 1877.0/5040.0*(float)(i*i*i*i*i*i*i)*f[3]
+                - (float)(i*i*i*i*i*i*i*i*i*i)*f[1]/362880.0
+                - 43319.0/1440.0*(float)(i*i*i*i*i)*f[5]
+                + 31.0/480.0*f[6]*(float)(i*i*i*i*i*i*i*i)
+                + 1999.0/2880.0*f[4]*(float)(i*i*i*i*i*i*i)
+                + 45.0/8.0*f[2]*(float)i
+                + 19.0/320.0*f[4]*(float)(i*i*i*i*i*i*i*i)
+                - 349.0/720.0*(float)(i*i*i*i*i*i*i)*f[7]
+                + 273431.0/4320.0*f[4]*(float)(i*i*i*i)
+                - 242639.0/7560.0*(float)(i*i*i*i)*f[3]
+                + 4523.0/22680.0*(float)(i*i*i*i)*f[0]
+                + 607.0/40320.0*f[8]*(float)(i*i*i*i*i*i*i*i)
+                + 92771.0/11520.0*f[8]*(float)(i*i*i*i*i)
+                + 264767.0/10080.0*f[8]*(float)(i*i*i*i)
+                + 115923.0/2240.0*f[8]*(float)(i*i*i)
+                + 6121.0/112.0*f[8]*(float)(i*i)
+                + 45.0/2.0*f[8]*(float)i
+                + 53.0/80640.0*f[8]*(float)(i*i*i*i*i*i*i*i*i)
+                - 6041.0/2880.0*(float)(i*i*i*i*i)*f[9]
+                - 663941.0/90720.0*(float)(i*i*i*i)*f[9]
+                - 79913.0/5040.0*(float)(i*i*i)*f[9]
+                + 7513.0/172800.0*f[10]*(float)(i*i*i*i*i*i)
+                + 8591.0/34560.0*f[10]*(float)(i*i*i*i*i)
+                + 341693.0/362880.0*f[10]*(float)(i*i*i*i)
+                - 13349.0/720.0*(float)(i*i*i*i*i)*f[7]
+                - 400579.0/3780.0*(float)(i*i*i)*f[7]
                 + f[10];
         }
             break;
@@ -300,366 +300,366 @@ __device__ __forceinline__ void d_extroplate_lag2(int N, double* f, int ghost_wi
 // =========================================================================
 
 __device__ __forceinline__ void d_cpbc_point(
-    double r, double xp, double yp, double zp,
-    double Theta, double chi, double Khat,
-    double g11, double g12, double g13, double g22, double g23, double g33,
-    double A11, double A12, double A13, double A22, double A23, double A33,
-    double G1, double G2, double G3,
-    double alpha, double beta1, double beta2, double beta3,
-    double da1, double da2, double da3,
-    double dda11, double dda12, double dda13, double dda22, double dda23, double dda33,
-    double db11, double db21, double db31,
-    double db12, double db22, double db32,
-    double db13, double db23, double db33,
-    double ddb111, double ddb121, double ddb131, double ddb221, double ddb231, double ddb331,
-    double ddb112, double ddb122, double ddb132, double ddb222, double ddb232, double ddb332,
-    double ddb113, double ddb123, double ddb133, double ddb223, double ddb233, double ddb333,
-    double dchi1, double dchi2, double dchi3,
-    double ddchi11, double ddchi12, double ddchi13, double ddchi22, double ddchi23, double ddchi33,
-    double dg111, double dg112, double dg113, double dg122, double dg123, double dg133,
-    double dg211, double dg212, double dg213, double dg222, double dg223, double dg233,
-    double dg311, double dg312, double dg313, double dg322, double dg323, double dg333,
-    double ddg1111, double ddg1211, double ddg1311, double ddg2211, double ddg2311, double ddg3311,
-    double ddg1112, double ddg1212, double ddg1312, double ddg2212, double ddg2312, double ddg3312,
-    double ddg1113, double ddg1213, double ddg1313, double ddg2213, double ddg2313, double ddg3313,
-    double ddg1122, double ddg1222, double ddg1322, double ddg2222, double ddg2322, double ddg3322,
-    double ddg1123, double ddg1223, double ddg1323, double ddg2223, double ddg2323, double ddg3323,
-    double ddg1133, double ddg1233, double ddg1333, double ddg2233, double ddg2333, double ddg3333,
-    double dKhat1, double dKhat2, double dKhat3,
-    double dA111, double dA112, double dA113, double dA122, double dA123, double dA133,
-    double dA211, double dA212, double dA213, double dA222, double dA223, double dA233,
-    double dA311, double dA312, double dA313, double dA322, double dA323, double dA333,
-    double dG11, double dG21, double dG31,
-    double dG12, double dG22, double dG32,
-    double dG13, double dG23, double dG33,
-    double dTheta1, double dTheta2, double dTheta3,
-    double &rKhat, double &rTheta,
-    double &rA11, double &rA12, double &rA13, double &rA22, double &rA23, double &rA33,
-    double &rG1, double &rG2, double &rG3,
-    double kappa1, double kappa2, double shiftdriver)
+    float r, float xp, float yp, float zp,
+    float Theta, float chi, float Khat,
+    float g11, float g12, float g13, float g22, float g23, float g33,
+    float A11, float A12, float A13, float A22, float A23, float A33,
+    float G1, float G2, float G3,
+    float alpha, float beta1, float beta2, float beta3,
+    float da1, float da2, float da3,
+    float dda11, float dda12, float dda13, float dda22, float dda23, float dda33,
+    float db11, float db21, float db31,
+    float db12, float db22, float db32,
+    float db13, float db23, float db33,
+    float ddb111, float ddb121, float ddb131, float ddb221, float ddb231, float ddb331,
+    float ddb112, float ddb122, float ddb132, float ddb222, float ddb232, float ddb332,
+    float ddb113, float ddb123, float ddb133, float ddb223, float ddb233, float ddb333,
+    float dchi1, float dchi2, float dchi3,
+    float ddchi11, float ddchi12, float ddchi13, float ddchi22, float ddchi23, float ddchi33,
+    float dg111, float dg112, float dg113, float dg122, float dg123, float dg133,
+    float dg211, float dg212, float dg213, float dg222, float dg223, float dg233,
+    float dg311, float dg312, float dg313, float dg322, float dg323, float dg333,
+    float ddg1111, float ddg1211, float ddg1311, float ddg2211, float ddg2311, float ddg3311,
+    float ddg1112, float ddg1212, float ddg1312, float ddg2212, float ddg2312, float ddg3312,
+    float ddg1113, float ddg1213, float ddg1313, float ddg2213, float ddg2313, float ddg3313,
+    float ddg1122, float ddg1222, float ddg1322, float ddg2222, float ddg2322, float ddg3322,
+    float ddg1123, float ddg1223, float ddg1323, float ddg2223, float ddg2323, float ddg3323,
+    float ddg1133, float ddg1233, float ddg1333, float ddg2233, float ddg2333, float ddg3333,
+    float dKhat1, float dKhat2, float dKhat3,
+    float dA111, float dA112, float dA113, float dA122, float dA123, float dA133,
+    float dA211, float dA212, float dA213, float dA222, float dA223, float dA233,
+    float dA311, float dA312, float dA313, float dA322, float dA323, float dA333,
+    float dG11, float dG21, float dG31,
+    float dG12, float dG22, float dG32,
+    float dG13, float dG23, float dG33,
+    float dTheta1, float dTheta2, float dTheta3,
+    float &rKhat, float &rTheta,
+    float &rA11, float &rA12, float &rA13, float &rA22, float &rA23, float &rA33,
+    float &rG1, float &rG2, float &rG3,
+    float kappa1, float kappa2, float shiftdriver)
 {
 
 
-double AA11;
-double AA12;
-double AA13;
-double AA21;
-double AA22;
-double AA23;
-double AA31;
-double AA32;
-double AA33;
-double ADMginv11;
-double ADMginv12;
-double ADMginv13;
-double ADMginv22;
-double ADMginv23;
-double ADMginv33;
-double Ainv11;
-double Ainv12;
-double Ainv13;
-double Ainv22;
-double Ainv23;
-double Ainv33;
-double betaA1;
-double betaA2;
-double betaA3;
-double betas;
-double cdA111;
-double cdA112;
-double cdA113;
-double cdA122;
-double cdA123;
-double cdA133;
-double cdA211;
-double cdA212;
-double cdA213;
-double cdA222;
-double cdA223;
-double cdA233;
-double cdA311;
-double cdA312;
-double cdA313;
-double cdA322;
-double cdA323;
-double cdA333;
-double cdda11;
-double cdda12;
-double cdda13;
-double cdda22;
-double cdda23;
-double cdda33;
-double cddf11;
-double cddf12;
-double cddf13;
-double cddf22;
-double cddf23;
-double cddf33;
-const double chipsipower = -4;
-double Dalpha;
-double DbetaA1;
-double DbetaA2;
-double DbetaA3;
-double Dbetas;
-double ddf11;
-double ddf12;
-double ddf13;
-double ddf22;
-double ddf23;
-double ddf33;
-double detginv;
-double df1;
-double df2;
-double df3;
-double DGamA1;
-double DGamA2;
-double DGamA3;
-double DGams;
-double dGfromgdu11;
-double dGfromgdu12;
-double dGfromgdu13;
-double dGfromgdu21;
-double dGfromgdu22;
-double dGfromgdu23;
-double dGfromgdu31;
-double dGfromgdu32;
-double dGfromgdu33;
-double dginv111;
-double dginv112;
-double dginv113;
-double dginv122;
-double dginv123;
-double dginv133;
-double dginv211;
-double dginv212;
-double dginv213;
-double dginv222;
-double dginv223;
-double dginv233;
-double dginv311;
-double dginv312;
-double dginv313;
-double dginv322;
-double dginv323;
-double dginv333;
-double divbeta;
-double DK;
-double dK1;
-double dK2;
-double dK3;
-double DKhat;
-double DTheta;
-double f;
-double ff;
-double gADM11;
-double gADM12;
-double gADM13;
-double gADM21;
-double gADM22;
-double gADM23;
-double gADM31;
-double gADM32;
-double gADM33;
-double GamA1;
-double GamA2;
-double GamA3;
-double gamma111;
-double gamma112;
-double gamma113;
-double gamma122;
-double gamma123;
-double gamma133;
-double gamma211;
-double gamma212;
-double gamma213;
-double gamma222;
-double gamma223;
-double gamma233;
-double gamma311;
-double gamma312;
-double gamma313;
-double gamma322;
-double gamma323;
-double gamma333;
-double gammado111;
-double gammado112;
-double gammado113;
-double gammado122;
-double gammado123;
-double gammado133;
-double gammado211;
-double gammado212;
-double gammado213;
-double gammado222;
-double gammado223;
-double gammado233;
-double gammado311;
-double gammado312;
-double gammado313;
-double gammado322;
-double gammado323;
-double gammado333;
-double Gams;
-double Gfromg1;
-double Gfromg2;
-double Gfromg3;
-double ginv11;
-double ginv12;
-double ginv13;
-double ginv22;
-double ginv23;
-double ginv33;
+float AA11;
+float AA12;
+float AA13;
+float AA21;
+float AA22;
+float AA23;
+float AA31;
+float AA32;
+float AA33;
+float ADMginv11;
+float ADMginv12;
+float ADMginv13;
+float ADMginv22;
+float ADMginv23;
+float ADMginv33;
+float Ainv11;
+float Ainv12;
+float Ainv13;
+float Ainv22;
+float Ainv23;
+float Ainv33;
+float betaA1;
+float betaA2;
+float betaA3;
+float betas;
+float cdA111;
+float cdA112;
+float cdA113;
+float cdA122;
+float cdA123;
+float cdA133;
+float cdA211;
+float cdA212;
+float cdA213;
+float cdA222;
+float cdA223;
+float cdA233;
+float cdA311;
+float cdA312;
+float cdA313;
+float cdA322;
+float cdA323;
+float cdA333;
+float cdda11;
+float cdda12;
+float cdda13;
+float cdda22;
+float cdda23;
+float cdda33;
+float cddf11;
+float cddf12;
+float cddf13;
+float cddf22;
+float cddf23;
+float cddf33;
+const float chipsipower = -4;
+float Dalpha;
+float DbetaA1;
+float DbetaA2;
+float DbetaA3;
+float Dbetas;
+float ddf11;
+float ddf12;
+float ddf13;
+float ddf22;
+float ddf23;
+float ddf33;
+float detginv;
+float df1;
+float df2;
+float df3;
+float DGamA1;
+float DGamA2;
+float DGamA3;
+float DGams;
+float dGfromgdu11;
+float dGfromgdu12;
+float dGfromgdu13;
+float dGfromgdu21;
+float dGfromgdu22;
+float dGfromgdu23;
+float dGfromgdu31;
+float dGfromgdu32;
+float dGfromgdu33;
+float dginv111;
+float dginv112;
+float dginv113;
+float dginv122;
+float dginv123;
+float dginv133;
+float dginv211;
+float dginv212;
+float dginv213;
+float dginv222;
+float dginv223;
+float dginv233;
+float dginv311;
+float dginv312;
+float dginv313;
+float dginv322;
+float dginv323;
+float dginv333;
+float divbeta;
+float DK;
+float dK1;
+float dK2;
+float dK3;
+float DKhat;
+float DTheta;
+float f;
+float ff;
+float gADM11;
+float gADM12;
+float gADM13;
+float gADM21;
+float gADM22;
+float gADM23;
+float gADM31;
+float gADM32;
+float gADM33;
+float GamA1;
+float GamA2;
+float GamA3;
+float gamma111;
+float gamma112;
+float gamma113;
+float gamma122;
+float gamma123;
+float gamma133;
+float gamma211;
+float gamma212;
+float gamma213;
+float gamma222;
+float gamma223;
+float gamma233;
+float gamma311;
+float gamma312;
+float gamma313;
+float gamma322;
+float gamma323;
+float gamma333;
+float gammado111;
+float gammado112;
+float gammado113;
+float gammado122;
+float gammado123;
+float gammado133;
+float gammado211;
+float gammado212;
+float gammado213;
+float gammado222;
+float gammado223;
+float gammado233;
+float gammado311;
+float gammado312;
+float gammado313;
+float gammado322;
+float gammado323;
+float gammado333;
+float Gams;
+float Gfromg1;
+float Gfromg2;
+float Gfromg3;
+float ginv11;
+float ginv12;
+float ginv13;
+float ginv22;
+float ginv23;
+float ginv33;
 const bool givehPsi0 = false;
-const double hPsi0para = 0;
-const double hPsi0parb = 0;
-const double hPsi0parc = 0;
-double ImhPsi0;
-double K;
-double lieA11;
-double lieA12;
-double lieA13;
-double lieA22;
-double lieA23;
-double lieA33;
-double lieg11;
-double lieg12;
-double lieg13;
-double lieg22;
-double lieg23;
-double lieg33;
-double lienK;
-double lienKhat;
-double lienTheta;
-double modshatARG;
-double muL;
-double muStilde;
-double oochipsipower;
-double oomodshat;
-double psim4;
-double qdd11;
-double qdd12;
-double qdd13;
-double qdd22;
-double qdd23;
-double qdd33;
-double qPhysuudd1111;
-double qPhysuudd1112;
-double qPhysuudd1113;
-double qPhysuudd1122;
-double qPhysuudd1123;
-double qPhysuudd1133;
-double qPhysuudd1211;
-double qPhysuudd1212;
-double qPhysuudd1213;
-double qPhysuudd1222;
-double qPhysuudd1223;
-double qPhysuudd1233;
-double qPhysuudd1311;
-double qPhysuudd1312;
-double qPhysuudd1313;
-double qPhysuudd1322;
-double qPhysuudd1323;
-double qPhysuudd1333;
-double qPhysuudd2211;
-double qPhysuudd2212;
-double qPhysuudd2213;
-double qPhysuudd2222;
-double qPhysuudd2223;
-double qPhysuudd2233;
-double qPhysuudd2311;
-double qPhysuudd2312;
-double qPhysuudd2313;
-double qPhysuudd2322;
-double qPhysuudd2323;
-double qPhysuudd2333;
-double qPhysuudd3311;
-double qPhysuudd3312;
-double qPhysuudd3313;
-double qPhysuudd3322;
-double qPhysuudd3323;
-double qPhysuudd3333;
-double qud11;
-double qud12;
-double qud13;
-double qud21;
-double qud22;
-double qud23;
-double qud31;
-double qud32;
-double qud33;
-double quu11;
-double quu12;
-double quu13;
-double quu22;
-double quu23;
-double quu33;
-double R11;
-double R12;
-double R13;
-double R22;
-double R23;
-double R33;
-double rACABTF11;
-double rACABTF12;
-double rACABTF13;
-double rACABTF22;
-double rACABTF23;
-double rACABTF33;
-double rACqq;
-double rACsA1;
-double rACsA2;
-double rACsA3;
-double rACss;
-double RehPsi0;
-double Rf11;
-double Rf12;
-double Rf13;
-double Rf22;
-double Rf23;
-double Rf33;
-double rGamA1;
-double rGamA2;
-double rGamA3;
-double rGams;
-double Rhat;
-double Rphi11;
-double Rphi12;
-double Rphi13;
-double Rphi22;
-double Rphi23;
-double Rphi33;
-double sdotv;
-double sdotw;
-double sdown1;
-double sdown2;
-double sdown3;
-double shat1;
-double shat2;
-double shat3;
-double sup1;
-double sup2;
-double sup3;
-const double time = 0;
-double totdivbeta;
-double trcdda;
-double trcddf;
-double vbetaA;
-double vbetas;
-double vd1;
-double vd2;
-double vd3;
-double vdotv;
-double vdotw;
-double vu1;
-double vu2;
-double vu3;
-double wd1;
-double wd2;
-double wd3;
-double wdotw;
-double wu1;
-double wu2;
-double wu3;
+const float hPsi0para = 0;
+const float hPsi0parb = 0;
+const float hPsi0parc = 0;
+float ImhPsi0;
+float K;
+float lieA11;
+float lieA12;
+float lieA13;
+float lieA22;
+float lieA23;
+float lieA33;
+float lieg11;
+float lieg12;
+float lieg13;
+float lieg22;
+float lieg23;
+float lieg33;
+float lienK;
+float lienKhat;
+float lienTheta;
+float modshatARG;
+float muL;
+float muStilde;
+float oochipsipower;
+float oomodshat;
+float psim4;
+float qdd11;
+float qdd12;
+float qdd13;
+float qdd22;
+float qdd23;
+float qdd33;
+float qPhysuudd1111;
+float qPhysuudd1112;
+float qPhysuudd1113;
+float qPhysuudd1122;
+float qPhysuudd1123;
+float qPhysuudd1133;
+float qPhysuudd1211;
+float qPhysuudd1212;
+float qPhysuudd1213;
+float qPhysuudd1222;
+float qPhysuudd1223;
+float qPhysuudd1233;
+float qPhysuudd1311;
+float qPhysuudd1312;
+float qPhysuudd1313;
+float qPhysuudd1322;
+float qPhysuudd1323;
+float qPhysuudd1333;
+float qPhysuudd2211;
+float qPhysuudd2212;
+float qPhysuudd2213;
+float qPhysuudd2222;
+float qPhysuudd2223;
+float qPhysuudd2233;
+float qPhysuudd2311;
+float qPhysuudd2312;
+float qPhysuudd2313;
+float qPhysuudd2322;
+float qPhysuudd2323;
+float qPhysuudd2333;
+float qPhysuudd3311;
+float qPhysuudd3312;
+float qPhysuudd3313;
+float qPhysuudd3322;
+float qPhysuudd3323;
+float qPhysuudd3333;
+float qud11;
+float qud12;
+float qud13;
+float qud21;
+float qud22;
+float qud23;
+float qud31;
+float qud32;
+float qud33;
+float quu11;
+float quu12;
+float quu13;
+float quu22;
+float quu23;
+float quu33;
+float R11;
+float R12;
+float R13;
+float R22;
+float R23;
+float R33;
+float rACABTF11;
+float rACABTF12;
+float rACABTF13;
+float rACABTF22;
+float rACABTF23;
+float rACABTF33;
+float rACqq;
+float rACsA1;
+float rACsA2;
+float rACsA3;
+float rACss;
+float RehPsi0;
+float Rf11;
+float Rf12;
+float Rf13;
+float Rf22;
+float Rf23;
+float Rf33;
+float rGamA1;
+float rGamA2;
+float rGamA3;
+float rGams;
+float Rhat;
+float Rphi11;
+float Rphi12;
+float Rphi13;
+float Rphi22;
+float Rphi23;
+float Rphi33;
+float sdotv;
+float sdotw;
+float sdown1;
+float sdown2;
+float sdown3;
+float shat1;
+float shat2;
+float shat3;
+float sup1;
+float sup2;
+float sup3;
+const float time = 0;
+float totdivbeta;
+float trcdda;
+float trcddf;
+float vbetaA;
+float vbetas;
+float vd1;
+float vd2;
+float vd3;
+float vdotv;
+float vdotw;
+float vu1;
+float vu2;
+float vu3;
+float wd1;
+float wd2;
+float wd3;
+float wdotw;
+float wu1;
+float wu2;
+float wu3;
 
 shat1=xp/r;shat2=yp/r;shat3=zp/r;
 
@@ -3876,21 +3876,21 @@ wu1
 =
 ((-(ADMginv13*sup2) + ADMginv12*sup3)*vu1 + 
     (ADMginv13*sup1 - ADMginv11*sup3)*vu2 + 
-    (-(ADMginv12*sup1) + ADMginv11*sup2)*vu3)/pow((double)(chi),(double)(1.5))
+    (-(ADMginv12*sup1) + ADMginv11*sup2)*vu3)/pow((float)(chi),(float)(1.5))
 ;
 
 wu2
 =
 ((-(ADMginv23*sup2) + ADMginv22*sup3)*vu1 + 
     (ADMginv23*sup1 - ADMginv12*sup3)*vu2 + 
-    (-(ADMginv22*sup1) + ADMginv12*sup2)*vu3)/pow((double)(chi),(double)(1.5))
+    (-(ADMginv22*sup1) + ADMginv12*sup2)*vu3)/pow((float)(chi),(float)(1.5))
 ;
 
 wu3
 =
 ((-(ADMginv33*sup2) + ADMginv23*sup3)*vu1 + 
     (ADMginv33*sup1 - ADMginv13*sup3)*vu2 + 
-    (-(ADMginv23*sup1) + ADMginv13*sup2)*vu3)/pow((double)(chi),(double)(1.5))
+    (-(ADMginv23*sup1) + ADMginv13*sup2)*vu3)/pow((float)(chi),(float)(1.5))
 ;
 
 sdotv
@@ -4020,7 +4020,7 @@ gADM31*wu1 + gADM32*wu2 + gADM33*wu3
 
 RehPsi0
 =
-pow((double)(2.7182818284590452354),(double)(((hPsi0parb))*(hPsi0parb))*
+pow((float)(2.7182818284590452354),(float)(((hPsi0parb))*(hPsi0parb))*
     (2.*hPsi0parc*time - ((hPsi0parc)*(hPsi0parc)) - ((time)*(time))))*hPsi0para
 ;
 

@@ -50,7 +50,7 @@ namespace AHFinderDirect
 	{
 	}
 
-	void BH_diagnostics::copy_to_buffer(double buffer[N_buffer])
+	void BH_diagnostics::copy_to_buffer(float buffer[N_buffer])
 		const
 	{
 		buffer[posn__centroid_x] = centroid_x;
@@ -84,7 +84,7 @@ namespace AHFinderDirect
 		buffer[posn__areal_radius] = areal_radius;
 	}
 
-	void BH_diagnostics::copy_from_buffer(const double buffer[N_buffer])
+	void BH_diagnostics::copy_from_buffer(const float buffer[N_buffer])
 	{
 		centroid_x = buffer[posn__centroid_x];
 		centroid_y = buffer[posn__centroid_y];
@@ -295,13 +295,13 @@ namespace AHFinderDirect
 						const fp X_ud_23 = p.partial_sigma_wrt_z(xx, yy, zz);
 #if 0 // for P^i and S^i
 	  // F,i = x^i/r-X_ud_1i(dh/drho)-X_ud_2i(dh/dsigma)
-		  double nx,ny,nz;
+		  float nx,ny,nz;
 		  nx = xx/r-X_ud_11*p.partial_rho(gfns::gfn__h, irho,isigma)-X_ud_21*p.partial_sigma(gfns::gfn__h, irho,isigma);
 		  ny = yy/r-X_ud_12*p.partial_rho(gfns::gfn__h, irho,isigma)-X_ud_22*p.partial_sigma(gfns::gfn__h, irho,isigma);
 		  nz = zz/r-X_ud_13*p.partial_rho(gfns::gfn__h, irho,isigma)-X_ud_23*p.partial_sigma(gfns::gfn__h, irho,isigma);
-		  double eps; // volume element
+		  float eps; // volume element
 		  fp g_uu_11, g_uu_12, g_uu_13, g_uu_22, g_uu_23, g_uu_33;
-		  double pxx,pxy,pxz,pyy,pyz,pzz;
+		  float pxx,pxy,pxz,pyy,pyz,pzz;
   		    {
 		    fp t1, t2, t4, t5, t7, t8, t11, t12, t14, t15;
 		    fp t18, t21;
@@ -355,8 +355,8 @@ namespace AHFinderDirect
 		  pxx = pxx-g_uu_11*trk; // tracefree
 		  pyy = pyy-g_uu_22*trk;
 		  pzz = pzz-g_uu_33*trk;
-		  double tx,ty,tz;
-		  double sxx,sxy,sxz,syx,syy,syz,szx,szy,szz;
+		  float tx,ty,tz;
+		  float sxx,sxy,sxz,syx,syy,syz,szx,szy,szz;
 		  tx = nx*pxx + ny*pxy + nz*pxz;
 		  ty = nx*pxy + ny*pyy + nz*pyz;
 		  tz = nx*pxz + ny*pyz + nz*pzz;
@@ -381,7 +381,7 @@ namespace AHFinderDirect
 #endif
 #if 1 // for P_i and S_i
 	  // F,i = x^i/r-X_ud_1i(dh/drho)-X_ud_2i(dh/dsigma)
-						double nx, ny, nz;
+						float nx, ny, nz;
 						nx = xx / r - X_ud_11 * p.partial_rho(gfns::gfn__h, irho, isigma) - X_ud_21 * p.partial_sigma(gfns::gfn__h, irho, isigma);
 						ny = yy / r - X_ud_12 * p.partial_rho(gfns::gfn__h, irho, isigma) - X_ud_22 * p.partial_sigma(gfns::gfn__h, irho, isigma);
 						nz = zz / r - X_ud_13 * p.partial_rho(gfns::gfn__h, irho, isigma) - X_ud_23 * p.partial_sigma(gfns::gfn__h, irho, isigma);
@@ -418,8 +418,8 @@ namespace AHFinderDirect
 							nz = t4 / t5;
 						}
 
-						double pxx, pxy, pxz, pyy, pyz, pzz;
-						double sxx, sxy, sxz, syx, syy, syz, szx, szy, szz;
+						float pxx, pxy, pxz, pyy, pyz, pzz;
+						float sxx, sxy, sxz, syx, syy, syz, szx, szy, szz;
 						// these tensor components are same for local Cardisean and global Cardisean
 						pxx = k_xx - g_xx * trk; // lower index
 						pxy = k_xy;
@@ -482,7 +482,7 @@ namespace AHFinderDirect
 		Sz = surface_integral(ps,
 							  gfns::gfn__global_zz, true, false, false,
 							  patch::integration_method__automatic_choice);
-		const double F1o8pi = 1.0 / 8 / PI;
+		const float F1o8pi = 1.0 / 8 / PI;
 		Px = Px * F1o8pi;
 		Py = Py * F1o8pi;
 		Pz = Pz * F1o8pi;
@@ -514,7 +514,7 @@ namespace AHFinderDirect
 	}
 	// with triad theta and phi
 	// since Thornburg uses vertex center, we will meet nan at pole points
-	void BH_diagnostics::compute_signature(patch_system &ps, const double dT)
+	void BH_diagnostics::compute_signature(patch_system &ps, const float dT)
 	{
 		for (int pn = 0; pn < ps.N_patches(); ++pn)
 		{
@@ -552,12 +552,12 @@ namespace AHFinderDirect
 
 					const fp dfdt = (r - p.gridfn(gfns::gfn__oldh, irho, isigma)) / dT;
 
-					double Br = Sfx * xx / r + Sfy * yy / r + Sfz * zz / r;
-					double Brho = Sfx * X_ud_11 + Sfy * X_ud_12 + Sfz * X_ud_13;
-					double Bsigma = Sfx * X_ud_21 + Sfy * X_ud_22 + Sfz * X_ud_23;
+					float Br = Sfx * xx / r + Sfy * yy / r + Sfz * zz / r;
+					float Brho = Sfx * X_ud_11 + Sfy * X_ud_12 + Sfz * X_ud_13;
+					float Bsigma = Sfx * X_ud_21 + Sfy * X_ud_22 + Sfz * X_ud_23;
 
-					double g_uu_11, g_uu_12, g_uu_13, g_uu_22, g_uu_23, g_uu_33;
-					double g11, g12, g13, g22, g23, g33;
+					float g_uu_11, g_uu_12, g_uu_13, g_uu_22, g_uu_23, g_uu_33;
+					float g11, g12, g13, g22, g23, g33;
 					{
 						// g^uu
 						fp t1, t2, t4, t5, t7, t8, t11, t12, t14, t15;
@@ -612,9 +612,9 @@ namespace AHFinderDirect
 						g33 = (t8 - t12) * t21;
 					}
 
-					double q11 = g22, q12 = g23, q13 = Br + dfdt * g12;
-					double q22 = g33, q23 = Bsigma + dfdt * g13;
-					double q33 = (-Lap * Lap + g11 * Br * Br + g22 * Brho * Brho + g33 * Bsigma * Bsigma +
+					float q11 = g22, q12 = g23, q13 = Br + dfdt * g12;
+					float q22 = g33, q23 = Bsigma + dfdt * g13;
+					float q33 = (-Lap * Lap + g11 * Br * Br + g22 * Brho * Brho + g33 * Bsigma * Bsigma +
 								  2 * (g12 * Br * Brho + g13 * Br * Bsigma + g23 * Brho * Bsigma)) +
 								 2 * dfdt * Br + dfdt * dfdt * g11;
 					q12 = q12 / sintheta;
@@ -676,47 +676,47 @@ namespace AHFinderDirect
 
 		return fileptr;
 	}
-	void BH_diagnostics::output(FILE *fileptr, double time)
+	void BH_diagnostics::output(FILE *fileptr, float time)
 		const
 	{
 		assert(fileptr != NULL);
 		/*
 		fprintf(fileptr,
 			"%f\t%f\t%f\t%f\t%#.10g\t%#.10g\t%#.10g\t",
-			double(time),
-			double(centroid_x), double(centroid_y), double(centroid_z),
-			double(min_radius), double(max_radius), double(mean_radius));
+			float(time),
+			float(centroid_x), float(centroid_y), float(centroid_z),
+			float(min_radius), float(max_radius), float(mean_radius));
 
 		fprintf(fileptr,
 			"%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t",
-			double(quadrupole_xx), double(quadrupole_xy), double(quadrupole_xz),
-						   double(quadrupole_yy), double(quadrupole_yz),
-									  double(quadrupole_zz));
+			float(quadrupole_xx), float(quadrupole_xy), float(quadrupole_xz),
+						   float(quadrupole_yy), float(quadrupole_yz),
+									  float(quadrupole_zz));
 
 		fprintf(fileptr,
 			"%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t",
-			double(min_x), double(max_x),
-			double(min_y), double(max_y),
-			double(min_z), double(max_z));
+			float(min_x), float(max_x),
+			float(min_y), float(max_y),
+			float(min_z), float(max_z));
 
 		fprintf(fileptr,
 			"%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t",
-			double(circumference_xy),
-			double(circumference_xz),
-			double(circumference_yz),
-			double(circumference_xz / circumference_xy),
-			double(circumference_yz / circumference_xy));
+			float(circumference_xy),
+			float(circumference_xz),
+			float(circumference_yz),
+			float(circumference_xz / circumference_xy),
+			float(circumference_yz / circumference_xy));
 
 		fprintf(fileptr,
 			"%#.10g\t%#.10g\t%#.10g\n",
-			double(area), double(irreducible_mass), double(areal_radius));
+			float(area), float(irreducible_mass), float(areal_radius));
 		*/
 
 		fprintf(fileptr,
 				"%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\t%#.10g\n",
-				double(time), double(irreducible_mass),
-				double(centroid_x), double(centroid_y), double(centroid_z),
-				double(Px), double(Py), double(Pz), double(Sx), double(Sy), double(Sz));
+				float(time), float(irreducible_mass),
+				float(centroid_x), float(centroid_y), float(centroid_z),
+				float(Px), float(Py), float(Pz), float(Sx), float(Sy), float(Sz));
 
 		fflush(fileptr);
 	}

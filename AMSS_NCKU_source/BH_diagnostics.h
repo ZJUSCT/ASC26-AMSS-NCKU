@@ -33,7 +33,7 @@ namespace AHFinderDirect
 		// and quantities derived from it
 		fp area, irreducible_mass, areal_radius;
 
-		double Px, Py, Pz, Sx, Sy, Sz;
+		float Px, Py, Pz, Sx, Sy, Sz;
 
 	public:
 		// position of diagnostics in buffer and number of diagnostics
@@ -71,24 +71,24 @@ namespace AHFinderDirect
 		};
 
 		// copy diagnostics to/from buffer
-		void copy_to_buffer(double buffer[N_buffer]) const;
-		void copy_from_buffer(const double buffer[N_buffer]);
+		void copy_to_buffer(float buffer[N_buffer]) const;
+		void copy_from_buffer(const float buffer[N_buffer]);
 
 	public:
 		void compute(patch_system &ps);
 
-		void compute_signature(patch_system &ps, const double dT);
+		void compute_signature(patch_system &ps, const float dT);
 
 		FILE *setup_output_file(int N_horizons, int hn)
 			const;
 
-		void output(FILE *fileptr, double time)
+		void output(FILE *fileptr, float time)
 			const;
 
 		BH_diagnostics();
 
 	private:
-		static double surface_integral(const patch_system &ps,
+		static float surface_integral(const patch_system &ps,
 									   int src_gfn, bool src_gfn_is_even_across_xy_plane,
 									   bool src_gfn_is_even_across_xz_plane,
 									   bool src_gfn_is_even_across_yz_plane,

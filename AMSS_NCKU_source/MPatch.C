@@ -13,7 +13,7 @@ using namespace std;
 #include "Parallel.h"
 #include "fmisc.h"
 
-Patch::Patch(int DIM, int *shapei, double *bboxi, int levi, bool buflog, int Symmetry) : lev(levi)
+Patch::Patch(int DIM, int *shapei, float *bboxi, int levi, bool buflog, int Symmetry) : lev(levi)
 {
 
 	int hbuffer_width = buffer_width;
@@ -33,7 +33,7 @@ Patch::Patch(int DIM, int *shapei, double *bboxi, int levi, bool buflog, int Sym
 		lli[i] = uui[i] = 0;
 		if (buflog)
 		{
-			double DH;
+			float DH;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -59,7 +59,7 @@ Patch::Patch(int DIM, int *shapei, double *bboxi, int levi, bool buflog, int Sym
 			cout << "Symmetry in Patch construction only support 3 yet but dim = " << DIM << endl;
 			MPI_Abort(MPI_COMM_WORLD, 1);
 		}
-		double tmpb, DH;
+		float tmpb, DH;
 		if (Symmetry > 0)
 		{
 #ifdef Vertex
@@ -337,8 +337,8 @@ void Patch::checkPatch(bool buflog, const int out_rank)
 }
 
 void Patch::Interp_Points(MyList<var> *VarList,
-                          int NN, double **XX,
-                          double *Shellf, int Symmetry)
+                          int NN, float **XX,
+                          float *Shellf, int Symmetry)
 {
     // NOTE: we do not Synchnize variables here, make sure of that before calling this routine
     int myrank;
@@ -354,24 +354,24 @@ void Patch::Interp_Points(MyList<var> *VarList,
         varl = varl->next;
     }
 
-    double *shellf;
-    shellf = new double[NN * num_var];
-    memset(shellf, 0, sizeof(double) * NN * num_var);
+    float *shellf;
+    shellf = new float[NN * num_var];
+    memset(shellf, 0, sizeof(float) * NN * num_var);
 
     // we use weight to monitor code, later some day we can move it for optimization
     int *weight;
     weight = new int[NN];
     memset(weight, 0, sizeof(int) * NN);
 
-    double *DH, *llb, *uub;
-    DH = new double[dim];
+    float *DH, *llb, *uub;
+    DH = new float[dim];
 
     for (int i = 0; i < dim; i++)
     {
         DH[i] = getdX(i);
     }
-    llb = new double[dim];
-    uub = new double[dim];
+    llb = new float[dim];
+    uub = new float[dim];
 
     // --------------------------------------------------------------------------
     // 保留 CPU 端的安全检查（只执行一次，开销极低）
@@ -404,13 +404,13 @@ void Patch::Interp_Points(MyList<var> *VarList,
     // ================== GPU 批量传输部分 开始 ==================
 
     // 1. 分配 GPU 内存并将所有插值点坐标一次性拷贝至 GPU
-    double *d_XX[3] = {nullptr, nullptr, nullptr};
+    float *d_XX[3] = {nullptr, nullptr, nullptr};
     for (int i = 0; i < dim; i++) {
-        d_XX[i] = GPUManager::getInstance().allocate_device_memory<double>(NN);
+        d_XX[i] = GPUManager::getInstance().allocate_device_memory<float>(NN);
         GPUManager::getInstance().sync_to_gpu(XX[i], d_XX[i], NN);
     }
 
-    double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
+    float *d_shellf = GPUManager::getInstance().allocate_device_memory<float>(NN * num_var);
     int *d_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
     GPUManager::getInstance().memset_device_memory(d_shellf, NN * num_var);
     GPUManager::getInstance().memset_device_memory(d_weight, NN);
@@ -452,8 +452,8 @@ void Patch::Interp_Points(MyList<var> *VarList,
             int pshape_1 = (dim > 1) ? BP->shape_pad[1] : 1;
             int pshape_2 = (dim > 2) ? BP->shape_pad[2] : 1;
 
-            double llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
-            double uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
+            float llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
+            float uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
 
             varl = VarList;
             int k = 0;
@@ -469,6 +469,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
                     BP->d_fgfs[varl->data->sgfn],
                     llb_0, llb_1, llb_2,
                     uub_0, uub_1, uub_2,
+                    DH[0], DH[1], DH[2],
                     ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
                     Symmetry, k, num_var, d_shellf, d_weight
                 );
@@ -493,7 +494,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
     GPUManager::getInstance().free_device_memory(d_weight, NN);
     // ================== GPU 批量传输部分 结束 ==================
 
-    MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     int *Weight;
     Weight = new int[NN];
     MPI_Allreduce(weight, Weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
@@ -587,8 +588,8 @@ cout << "(";
 }
 
 // void Patch::Interp_Points(MyList<var> *VarList,
-// 													int NN, double **XX,
-// 													double *Shellf, int Symmetry)
+// 													int NN, float **XX,
+// 													float *Shellf, int Symmetry)
 // {
 // 	// NOTE: we do not Synchnize variables here, make sure of that before calling this routine
 // 	int myrank;
@@ -604,29 +605,29 @@ cout << "(";
 // 		varl = varl->next;
 // 	}
 
-// 	double *shellf;
-// 	shellf = new double[NN * num_var];
-// 	memset(shellf, 0, sizeof(double) * NN * num_var);
+// 	float *shellf;
+// 	shellf = new float[NN * num_var];
+// 	memset(shellf, 0, sizeof(float) * NN * num_var);
 
 // 	// we use weight to monitor code, later some day we can move it for optimization
 // 	int *weight;
 // 	weight = new int[NN];
 // 	memset(weight, 0, sizeof(int) * NN);
 
-// 	double *DH, *llb, *uub;
-// 	DH = new double[dim];
+// 	float *DH, *llb, *uub;
+// 	DH = new float[dim];
 
 // 	for (int i = 0; i < dim; i++)
 // 	{
 // 		DH[i] = getdX(i);
 // 	}
-// 	llb = new double[dim];
-// 	uub = new double[dim];
+// 	llb = new float[dim];
+// 	uub = new float[dim];
 
 // 	GpuBatchInterp gpu_manager;
 // 	for (int j = 0; j < NN; j++) // run along points
 //     {
-//         double pox[dim];
+//         float pox[dim];
 //         for (int i = 0; i < dim; i++)
 //         {
 //             pox[i] = XX[i][j];
@@ -713,7 +714,7 @@ cout << "(";
 //     // 这一步会执行：拷贝任务 -> Kernel 计算 -> 拷贝结果 -> 填入 Shellf
 //     gpu_manager.execute(shellf);
 
-// 	MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+// 	MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 // 	int *Weight;
 // 	Weight = new int[NN];
 // 	MPI_Allreduce(weight, Weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
@@ -796,8 +797,8 @@ cout << "(";
 // 	delete[] uub;
 // }
 void Patch::Interp_Points(MyList<var> *VarList,
-													int NN, double **XX,
-													double *Shellf, int Symmetry, MPI_Comm Comm_here)
+													int NN, float **XX,
+													float *Shellf, int Symmetry, MPI_Comm Comm_here)
 {
 	// NOTE: we do not Synchnize variables here, make sure of that before calling this routine
 	int myrank, lmyrank;
@@ -814,28 +815,28 @@ void Patch::Interp_Points(MyList<var> *VarList,
 		varl = varl->next;
 	}
 
-	double *shellf;
-	shellf = new double[NN * num_var];
-	memset(shellf, 0, sizeof(double) * NN * num_var);
+	float *shellf;
+	shellf = new float[NN * num_var];
+	memset(shellf, 0, sizeof(float) * NN * num_var);
 
 	// we use weight to monitor code, later some day we can move it for optimization
 	int *weight;
 	weight = new int[NN];
 	memset(weight, 0, sizeof(int) * NN);
 
-	double *DH, *llb, *uub;
-	DH = new double[dim];
+	float *DH, *llb, *uub;
+	DH = new float[dim];
 
 	for (int i = 0; i < dim; i++)
 	{
 		DH[i] = getdX(i);
 	}
-	llb = new double[dim];
-	uub = new double[dim];
+	llb = new float[dim];
+	uub = new float[dim];
 
 	for (int j = 0; j < NN; j++) // run along points
 	{
-		double pox[dim];
+		float pox[dim];
 		for (int i = 0; i < dim; i++)
 		{
 			pox[i] = XX[i][j];
@@ -916,7 +917,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
 		}
 	}
 
-	MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, Comm_here);
+	MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, Comm_here);
 	int *Weight;
 	Weight = new int[NN];
 	MPI_Allreduce(weight, Weight, NN, MPI_INT, MPI_SUM, Comm_here);
@@ -1024,14 +1025,14 @@ void Patch::checkBlock()
 		}
 	}
 }
-double Patch::getdX(int dir)
+float Patch::getdX(int dir)
 {
 	if (dir < 0 || dir >= dim)
 	{
 		cout << "Patch::getdX: error input dir = " << dir << ", this Patch has direction (0," << dim - 1 << ")" << endl;
 		MPI_Abort(MPI_COMM_WORLD, 1);
 	}
-	double h;
+	float h;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -1051,8 +1052,8 @@ double Patch::getdX(int dir)
 #endif
 	return h;
 }
-bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
-														 double *Shellf, int Symmetry)
+bool Patch::Interp_ONE_Point(MyList<var> *VarList, float *XX,
+														 float *Shellf, int Symmetry)
 {
 	// NOTE: we do not Synchnize variables here, make sure of that before calling this routine
 	int myrank;
@@ -1068,21 +1069,21 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 		varl = varl->next;
 	}
 
-	double *shellf;
-	shellf = new double[num_var];
-	memset(shellf, 0, sizeof(double) * num_var);
+	float *shellf;
+	shellf = new float[num_var];
+	memset(shellf, 0, sizeof(float) * num_var);
 
-	double *DH, *llb, *uub;
-	DH = new double[dim];
+	float *DH, *llb, *uub;
+	DH = new float[dim];
 
 	for (int i = 0; i < dim; i++)
 	{
 		DH[i] = getdX(i);
 	}
-	llb = new double[dim];
-	uub = new double[dim];
+	llb = new float[dim];
+	uub = new float[dim];
 
-	double pox[dim];
+	float pox[dim];
 	for (int i = 0; i < dim; i++)
 	{
 		pox[i] = XX[i];
@@ -1228,7 +1229,7 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 		MPI_Abort(MPI_COMM_WORLD, 1);
 	}
 
-	MPI_Allreduce(shellf, Shellf, num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+	MPI_Allreduce(shellf, Shellf, num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
 	delete[] shellf;
 	delete[] DH;
@@ -1237,8 +1238,8 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 
 	return true;
 }
-bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
-														 double *Shellf, int Symmetry, MPI_Comm Comm_here)
+bool Patch::Interp_ONE_Point(MyList<var> *VarList, float *XX,
+														 float *Shellf, int Symmetry, MPI_Comm Comm_here)
 {
 	// NOTE: we do not Synchnize variables here, make sure of that before calling this routine
 	int myrank;
@@ -1254,21 +1255,21 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 		varl = varl->next;
 	}
 
-	double *shellf;
-	shellf = new double[num_var];
-	memset(shellf, 0, sizeof(double) * num_var);
+	float *shellf;
+	shellf = new float[num_var];
+	memset(shellf, 0, sizeof(float) * num_var);
 
-	double *DH, *llb, *uub;
-	DH = new double[dim];
+	float *DH, *llb, *uub;
+	DH = new float[dim];
 
 	for (int i = 0; i < dim; i++)
 	{
 		DH[i] = getdX(i);
 	}
-	llb = new double[dim];
-	uub = new double[dim];
+	llb = new float[dim];
+	uub = new float[dim];
 
-	double pox[dim];
+	float pox[dim];
 	for (int i = 0; i < dim; i++)
 	{
 		pox[i] = XX[i];
@@ -1418,7 +1419,7 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 		MPI_Abort(MPI_COMM_WORLD, 1);
 	}
 
-	MPI_Allreduce(shellf, Shellf, num_var, MPI_DOUBLE, MPI_SUM, Comm_here);
+	MPI_Allreduce(shellf, Shellf, num_var, MPI_FLOAT, MPI_SUM, Comm_here);
 
 	delete[] shellf;
 	delete[] DH;
@@ -1428,8 +1429,8 @@ bool Patch::Interp_ONE_Point(MyList<var> *VarList, double *XX,
 	return true;
 }
 // find maximum of abstract value, XX store position for maximum, Shellf store maximum themselvs
-void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
-												 double *Shellf)
+void Patch::Find_Maximum(MyList<var> *VarList, float *XX,
+												 float *Shellf)
 {
 	int myrank;
 	MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -1443,15 +1444,15 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 		varl = varl->next;
 	}
 
-	double *shellf, *xx;
-	shellf = new double[num_var];
-	xx = new double[dim * num_var];
-	memset(shellf, 0, sizeof(double) * num_var);
-	memset(xx, 0, sizeof(double) * dim * num_var);
+	float *shellf, *xx;
+	shellf = new float[num_var];
+	xx = new float[dim * num_var];
+	memset(shellf, 0, sizeof(float) * num_var);
+	memset(xx, 0, sizeof(float) * dim * num_var);
 
-	double *DH;
+	float *DH;
 	int *llb, *uub;
-	DH = new double[dim];
+	DH = new float[dim];
 
 	for (int i = 0; i < dim; i++)
 	{
@@ -1477,7 +1478,7 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 
 			varl = VarList;
 			int k = 0;
-			double tmp, tmpx[dim];
+			float tmp, tmpx[dim];
 			while (varl) // run along variables
 			{
 				f_find_maximum(BP->shape, BP->X[0], BP->X[1], BP->X[2], BP->fgfs[varl->data->sgfn], tmp, tmpx, llb, uub);
@@ -1499,7 +1500,7 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 
 	struct mloc
 	{
-		double val;
+		float val;
 		int rank;
 	};
 
@@ -1512,7 +1513,7 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 		IN[i].rank = myrank;
 	}
 
-	MPI_Allreduce(IN, OUT, num_var, MPI_DOUBLE_INT, MPI_MAXLOC, MPI_COMM_WORLD);
+	MPI_Allreduce(IN, OUT, num_var, MPI_FLOAT_INT, MPI_MAXLOC, MPI_COMM_WORLD);
 
 	for (int i = 0; i < num_var; i++)
 	{
@@ -1522,7 +1523,7 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 				xx[3 * i + k] = 0;
 	}
 
-	MPI_Allreduce(xx, XX, dim * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+	MPI_Allreduce(xx, XX, dim * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
 	delete[] IN;
 	delete[] OUT;
@@ -1532,8 +1533,8 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 	delete[] llb;
 	delete[] uub;
 }
-void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
-												 double *Shellf, MPI_Comm Comm_here)
+void Patch::Find_Maximum(MyList<var> *VarList, float *XX,
+												 float *Shellf, MPI_Comm Comm_here)
 {
 	int myrank;
 	MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
@@ -1547,15 +1548,15 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 		varl = varl->next;
 	}
 
-	double *shellf, *xx;
-	shellf = new double[num_var];
-	xx = new double[dim * num_var];
-	memset(shellf, 0, sizeof(double) * num_var);
-	memset(xx, 0, sizeof(double) * dim * num_var);
+	float *shellf, *xx;
+	shellf = new float[num_var];
+	xx = new float[dim * num_var];
+	memset(shellf, 0, sizeof(float) * num_var);
+	memset(xx, 0, sizeof(float) * dim * num_var);
 
-	double *DH;
+	float *DH;
 	int *llb, *uub;
-	DH = new double[dim];
+	DH = new float[dim];
 
 	for (int i = 0; i < dim; i++)
 	{
@@ -1581,7 +1582,7 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 
 			varl = VarList;
 			int k = 0;
-			double tmp, tmpx[dim];
+			float tmp, tmpx[dim];
 			while (varl) // run along variables
 			{
 				f_find_maximum(BP->shape, BP->X[0], BP->X[1], BP->X[2], BP->fgfs[varl->data->sgfn], tmp, tmpx, llb, uub);
@@ -1603,7 +1604,7 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 
 	struct mloc
 	{
-		double val;
+		float val;
 		int rank;
 	};
 
@@ -1616,7 +1617,7 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 		IN[i].rank = myrank;
 	}
 
-	MPI_Allreduce(IN, OUT, num_var, MPI_DOUBLE_INT, MPI_MAXLOC, Comm_here);
+	MPI_Allreduce(IN, OUT, num_var, MPI_FLOAT_INT, MPI_MAXLOC, Comm_here);
 
 	for (int i = 0; i < num_var; i++)
 	{
@@ -1626,7 +1627,7 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 				xx[3 * i + k] = 0;
 	}
 
-	MPI_Allreduce(xx, XX, dim * num_var, MPI_DOUBLE, MPI_SUM, Comm_here);
+	MPI_Allreduce(xx, XX, dim * num_var, MPI_FLOAT, MPI_SUM, Comm_here);
 
 	delete[] IN;
 	delete[] OUT;
@@ -1638,10 +1639,10 @@ void Patch::Find_Maximum(MyList<var> *VarList, double *XX,
 }
 // if the given point locates in the present Patch return true
 // otherwise return false
-bool Patch::Find_Point(double *XX)
+bool Patch::Find_Point(float *XX)
 {
-	double *DH;
-	DH = new double[dim];
+	float *DH;
+	DH = new float[dim];
 
 	for (int i = 0; i < dim; i++)
 	{

@@ -23,10 +23,10 @@ using namespace std;
 // transmit black hole's position from bssn class
 
 int BHN;
-double Mass[3];
-double PBH[9];
+float Mass[3];
+float PBH[9];
 
-void setpbh(int iBHN, double **iPBH, double *iMass, int rBHN)
+void setpbh(int iBHN, float **iPBH, float *iMass, int rBHN)
 {
   BHN = Mymax(iBHN, rBHN);
   for (int i = 0; i < iBHN; i++)
@@ -61,7 +61,7 @@ extern "C"
       void
       getpbh_
 #endif
-      (int &oBHN, double *oPBH, double *oMass)
+      (int &oBHN, float *oPBH, float *oMass)
   {
     oBHN = BHN;
     for (int i = 0; i < BHN; i++)

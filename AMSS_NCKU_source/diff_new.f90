@@ -23,22 +23,22 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx,fy,fz
-  real*8,                                intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8,                                intent(in ):: SYM1,SYM2,SYM3
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx,fy,fz
+  real,                                intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real,                                intent(in ):: SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
 
-  real*8 :: dX,dY,dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d2dx,d2dy,d2dz
+  real :: d2dx,d2dy,d2dz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -51,9 +51,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -113,21 +113,21 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx
-  real*8,                                intent(in ):: X(ex(1)),SYM1
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx
+  real,                                intent(in ):: X(ex(1)),SYM1
 
 !~~~~~~ other variables
 
-  real*8 :: dX
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d2dx
+  real :: d2dx
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dX = X(2)-X(1)
   
@@ -138,7 +138,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
 
   SoA(1) = SYM1
 ! no use  
@@ -181,21 +181,21 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fy
-  real*8,                                intent(in ):: Y(ex(2)),SYM2
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fy
+  real,                                intent(in ):: Y(ex(2)),SYM2
 
 !~~~~~~ other variables
 
-  real*8 :: dY
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dY
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d2dy
+  real :: d2dy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dY = Y(2)-Y(1)
   
@@ -206,7 +206,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM2
   SoA(2) = SYM2
@@ -245,21 +245,21 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fz
-  real*8,                                intent(in ):: Z(ex(3)),SYM3
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fz
+  real,                                intent(in ):: Z(ex(3)),SYM3
 
 !~~~~~~ other variables
   
-  real*8 :: dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d2dz
+  real :: d2dz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dZ = Z(2)-Z(1)
   
@@ -270,7 +270,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
 
   SoA(1) = SYM3
   SoA(2) = SYM3
@@ -318,22 +318,22 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry,onoff
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdx,Sdydy,Sdzdz
-  real*8  :: Sdxdy,Sdxdz,Sdydz
+  real  :: Sdxdx,Sdydy,Sdzdz
+  real  :: Sdxdy,Sdxdz,Sdydz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -346,9 +346,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -428,21 +428,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdx
+  real  :: Sdxdx
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -455,9 +455,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -490,21 +490,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fyy
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fyy
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdydy
+  real  :: Sdydy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -517,9 +517,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -553,21 +553,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fzz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fzz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdzdz
+  real  :: Sdzdz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -580,9 +580,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -616,21 +616,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxy
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxy
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdy
+  real  :: Sdxdy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -643,9 +643,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -678,21 +678,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdz
+  real  :: Sdxdz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -705,9 +705,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -739,21 +739,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fyz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fyz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdydz
+  real  :: Sdydz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -766,9 +766,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -813,22 +813,22 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry,onoff
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(0:ex(1),0:ex(2),0:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdx,Sdydy,Sdzdz
-  real*8  :: Sdxdy,Sdxdz,Sdydz
+  real  :: Sdxdx,Sdydy,Sdzdz
+  real  :: Sdxdy,Sdxdz,Sdydz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -841,9 +841,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = 0
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = 0
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = 0
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = 0
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = 0
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -947,22 +947,22 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx,fy,fz
-  real*8,                                intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8,                                intent(in ):: SYM1,SYM2,SYM3
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx,fy,fz
+  real,                                intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real,                                intent(in ):: SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
 
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
+  real :: d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -975,9 +975,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -1050,9 +1050,9 @@
       fx(i,j,k)=d12dx*(fh(i-2,j,k)-EIT*fh(i-1,j,k)+EIT*fh(i+1,j,k)-fh(i+2,j,k))
 
     elseif(i+3 <= imax .and. i-1 >= imin)then
-      fx(i,j,k)=d12dx*(-3.d0*fh(i-1,j,k)-1.d1*fh(i,j,k)+1.8d1*fh(i+1,j,k)-6.d0*fh(i+2,j,k)+fh(i+3,j,k))
+      fx(i,j,k)=d12dx*(-3.e0*fh(i-1,j,k)-1.d1*fh(i,j,k)+1.8d1*fh(i+1,j,k)-6.e0*fh(i+2,j,k)+fh(i+3,j,k))
     elseif(i+1 <= imax .and. i-3 >= imin)then
-      fx(i,j,k)=d12dx*( 3.d0*fh(i+1,j,k)+1.d1*fh(i,j,k)-1.8d1*fh(i-1,j,k)+6.d0*fh(i-2,j,k)-fh(i-3,j,k))
+      fx(i,j,k)=d12dx*( 3.e0*fh(i+1,j,k)+1.d1*fh(i,j,k)-1.8d1*fh(i-1,j,k)+6.e0*fh(i-2,j,k)-fh(i-3,j,k))
 ! set imax and imin 0
     endif
 ! y direction   
@@ -1061,9 +1061,9 @@
       fy(i,j,k)=d12dy*(fh(i,j-2,k)-EIT*fh(i,j-1,k)+EIT*fh(i,j+1,k)-fh(i,j+2,k))
 
     elseif(j+3 <= jmax .and. j-1 >= jmin)then
-      fy(i,j,k)=d12dy*(-3.d0*fh(i,j-1,k)-1.d1*fh(i,j,k)+1.8d1*fh(i,j+1,k)-6.d0*fh(i,j+2,k)+fh(i,j+3,k))
+      fy(i,j,k)=d12dy*(-3.e0*fh(i,j-1,k)-1.d1*fh(i,j,k)+1.8d1*fh(i,j+1,k)-6.e0*fh(i,j+2,k)+fh(i,j+3,k))
     elseif(j+1 <= jmax .and. j-3 >= jmin)then
-      fy(i,j,k)=d12dy*( 3.d0*fh(i,j+1,k)+1.d1*fh(i,j,k)-1.8d1*fh(i,j-1,k)+6.d0*fh(i,j-2,k)-fh(i,j-3,k))
+      fy(i,j,k)=d12dy*( 3.e0*fh(i,j+1,k)+1.d1*fh(i,j,k)-1.8d1*fh(i,j-1,k)+6.e0*fh(i,j-2,k)-fh(i,j-3,k))
 
 ! set jmax and jmin 0
     endif
@@ -1073,9 +1073,9 @@
       fz(i,j,k)=d12dz*(fh(i,j,k-2)-EIT*fh(i,j,k-1)+EIT*fh(i,j,k+1)-fh(i,j,k+2))
 
     elseif(k+3 <= kmax .and. k-1 >= kmin)then
-      fz(i,j,k)=d12dz*(-3.d0*fh(i,j,k-1)-1.d1*fh(i,j,k)+1.8d1*fh(i,j,k+1)-6.d0*fh(i,j,k+2)+fh(i,j,k+3))
+      fz(i,j,k)=d12dz*(-3.e0*fh(i,j,k-1)-1.d1*fh(i,j,k)+1.8d1*fh(i,j,k+1)-6.e0*fh(i,j,k+2)+fh(i,j,k+3))
     elseif(k+1 <= kmax .and. k-3 >= kmin)then
-      fz(i,j,k)=d12dz*( 3.d0*fh(i,j,k+1)+1.d1*fh(i,j,k)-1.8d1*fh(i,j,k-1)+6.d0*fh(i,j,k-2)-fh(i,j,k-3))
+      fz(i,j,k)=d12dz*( 3.e0*fh(i,j,k+1)+1.d1*fh(i,j,k)-1.8d1*fh(i,j,k-1)+6.e0*fh(i,j,k-2)-fh(i,j,k-3))
 
 ! set kmax and kmin 0
     endif
@@ -1111,21 +1111,21 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx
-  real*8,                                intent(in ):: X(ex(1)),SYM1
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx
+  real,                                intent(in ):: X(ex(1)),SYM1
 
 !~~~~~~ other variables
 
-  real*8 :: dX
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d12dx,d2dx
+  real :: d12dx,d2dx
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dX = X(2)-X(1)
   
@@ -1136,7 +1136,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
 
   SoA(1) = SYM1
 ! no use  
@@ -1188,21 +1188,21 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fy
-  real*8,                                intent(in ):: Y(ex(2)),SYM2
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fy
+  real,                                intent(in ):: Y(ex(2)),SYM2
 
 !~~~~~~ other variables
 
-  real*8 :: dY
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dY
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d12dy,d2dy
+  real :: d12dy,d2dy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dY = Y(2)-Y(1)
   
@@ -1213,7 +1213,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   SoA(1) = SYM2
   SoA(2) = SYM2
@@ -1258,21 +1258,21 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fz
-  real*8,                                intent(in ):: Z(ex(3)),SYM3
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fz
+  real,                                intent(in ):: Z(ex(3)),SYM3
 
 !~~~~~~ other variables
   
-  real*8 :: dZ
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dZ
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d12dz,d2dz
+  real :: d12dz,d2dz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dZ = Z(2)-Z(1)
   
@@ -1283,7 +1283,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
 
   SoA(1) = SYM3
   SoA(2) = SYM3
@@ -1340,22 +1340,22 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry,onoff
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdx,Sdydy,Sdzdz,Fdxdx,Fdydy,Fdzdz
-  real*8  :: Sdxdy,Sdxdz,Sdydz,Fdxdy,Fdxdz,Fdydz
+  real  :: Sdxdx,Sdydy,Sdzdz,Fdxdx,Fdydy,Fdzdz
+  real  :: Sdxdy,Sdxdz,Sdydz,Fdxdy,Fdxdz,Fdydz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -1368,9 +1368,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -1533,21 +1533,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdx,Fdxdx
+  real  :: Sdxdx,Fdxdx
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -1560,9 +1560,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -1600,21 +1600,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fyy
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fyy
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdydy,Fdydy
+  real  :: Sdydy,Fdydy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -1627,9 +1627,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -1669,21 +1669,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fzz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fzz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdzdz,Fdzdz
+  real  :: Sdzdz,Fdzdz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -1696,9 +1696,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -1738,21 +1738,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxy
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxy
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdy,Fdxdy
+  real  :: Sdxdy,Fdxdy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -1765,9 +1765,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -1808,21 +1808,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdz,Fdxdz
+  real  :: Sdxdz,Fdxdz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -1835,9 +1835,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -1876,21 +1876,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fyz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fyz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-1:ex(1),-1:ex(2),-1:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdydz,Fdydz
+  real  :: Sdydz,Fdydz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -1903,9 +1903,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -1
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -1
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -1
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -1
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -1957,22 +1957,22 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx,fy,fz
-  real*8,                                intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8,                                intent(in ):: SYM1,SYM2,SYM3
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx,fy,fz
+  real,                                intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real,                                intent(in ):: SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
 
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d60dx,d60dy,d60dz,d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
+  real :: d60dx,d60dy,d60dz,d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -1985,9 +1985,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -2085,21 +2085,21 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx
-  real*8,                                intent(in ):: X(ex(1)),SYM1
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx
+  real,                                intent(in ):: X(ex(1)),SYM1
 
 !~~~~~~ other variables
 
-  real*8 :: dX
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d60dx,d12dx,d2dx
+  real :: d60dx,d12dx,d2dx
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dX = X(2)-X(1)
   
@@ -2110,7 +2110,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
 
   SoA(1) = SYM1
 ! no use  
@@ -2171,21 +2171,21 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fy
-  real*8,                                intent(in ):: Y(ex(2)),SYM2
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fy
+  real,                                intent(in ):: Y(ex(2)),SYM2
 
 !~~~~~~ other variables
 
-  real*8 :: dY
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dY
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d60dy,d12dy,d2dy
+  real :: d60dy,d12dy,d2dy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dY = Y(2)-Y(1)
   
@@ -2196,7 +2196,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   SoA(1) = SYM2
   SoA(2) = SYM2
@@ -2247,21 +2247,21 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fz
-  real*8,                                intent(in ):: Z(ex(3)),SYM3
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fz
+  real,                                intent(in ):: Z(ex(3)),SYM3
 
 !~~~~~~ other variables
   
-  real*8 :: dZ
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dZ
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d60dz,d12dz,d2dz
+  real :: d60dz,d12dz,d2dz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1
-  real*8,  parameter :: TWO=2.d0,EIT=8.d0
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1
+  real,  parameter :: TWO=2.e0,EIT=8.e0
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1
 
   dZ = Z(2)-Z(1)
   
@@ -2272,7 +2272,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
 
   SoA(1) = SYM3
   SoA(2) = SYM3
@@ -2337,22 +2337,22 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry,onoff
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdx,Sdydy,Sdzdz,Fdxdx,Fdydy,Fdzdz,Xdxdx,Xdydy,Xdzdz
-  real*8  :: Sdxdy,Sdxdz,Sdydz,Fdxdy,Fdxdz,Fdydz,Xdxdy,Xdxdz,Xdydz
+  real  :: Sdxdx,Sdydy,Sdzdz,Fdxdx,Fdydy,Fdzdz,Xdxdx,Xdydy,Xdzdz
+  real  :: Sdxdy,Sdxdz,Sdydz,Fdxdy,Fdxdz,Fdydz,Xdxdy,Xdxdz,Xdydz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -2365,9 +2365,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -2548,21 +2548,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdx,Fdxdx,Xdxdx
+  real  :: Sdxdx,Fdxdx,Xdxdx
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -2575,9 +2575,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -2620,21 +2620,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fyy
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fyy
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdydy,Fdydy,Xdydy
+  real  :: Sdydy,Fdydy,Xdydy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -2647,9 +2647,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -2695,21 +2695,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fzz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fzz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdzdz,Fdzdz,Xdzdz
+  real  :: Sdzdz,Fdzdz,Xdzdz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -2722,9 +2722,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -2770,21 +2770,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxy
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxy
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdy,Fdxdy,Xdxdy
+  real  :: Sdxdy,Fdxdy,Xdxdy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -2797,9 +2797,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -2850,21 +2850,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdz,Fdxdz,Xdxdz
+  real  :: Sdxdz,Fdxdz,Xdxdz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -2877,9 +2877,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -2928,21 +2928,21 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fyz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fyz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdydz,Fdydz,Xdydz
+  real  :: Sdydz,Fdydz,Xdydz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -2955,9 +2955,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -2
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -2
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -2
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -2
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -2
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -3020,24 +3020,24 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx,fy,fz
-  real*8,                                intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
-  real*8,                                intent(in ):: SYM1,SYM2,SYM3
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx,fy,fz
+  real,                                intent(in) :: X(ex(1)),Y(ex(2)),Z(ex(3))
+  real,                                intent(in ):: SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
 
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d840dx,d840dy,d840dz
-  real*8 :: d60dx,d60dy,d60dz,d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
+  real :: d840dx,d840dy,d840dz
+  real :: d60dx,d60dy,d60dz,d12dx,d12dy,d12dz,d2dx,d2dy,d2dz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1, F32 = 3.2d1
-  real*8,  parameter :: TWO=2.d0,THR=3.d0, EIT=8.d0, F168=1.68d2
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1,F672=6.72d2
-  real*8,  parameter :: F840=8.4d2
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1, F32 = 3.2d1
+  real,  parameter :: TWO=2.e0,THR=3.e0, EIT=8.e0, F168=1.68d2
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1,F672=6.72d2
+  real,  parameter :: F840=8.4d2
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -3050,9 +3050,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -3171,22 +3171,22 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx
-  real*8,                                intent(in ):: X(ex(1)),SYM1
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fx
+  real,                                intent(in ):: X(ex(1)),SYM1
 
 !~~~~~~ other variables
 
-  real*8 :: dX
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d840dx,d60dx,d12dx,d2dx
+  real :: d840dx,d60dx,d12dx,d2dx
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1, F32 = 3.2d1
-  real*8,  parameter :: TWO=2.d0,THR=3.d0, EIT=8.d0, F168=1.68d2
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1,F672=6.72d2
-  real*8,  parameter :: F840=8.4d2
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1, F32 = 3.2d1
+  real,  parameter :: TWO=2.e0,THR=3.e0, EIT=8.e0, F168=1.68d2
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1,F672=6.72d2
+  real,  parameter :: F840=8.4d2
 
   dX = X(2)-X(1)
   
@@ -3197,7 +3197,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
 
   SoA(1) = SYM1
 ! no use  
@@ -3267,22 +3267,22 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fy
-  real*8,                                intent(in ):: Y(ex(2)),SYM2
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fy
+  real,                                intent(in ):: Y(ex(2)),SYM2
 
 !~~~~~~ other variables
 
-  real*8 :: dY
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dY
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d840dy,d60dy,d12dy,d2dy
+  real :: d840dy,d60dy,d12dy,d2dy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1, F32 = 3.2d1
-  real*8,  parameter :: TWO=2.d0,THR=3.d0, EIT=8.d0, F168=1.68d2
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1,F672=6.72d2
-  real*8,  parameter :: F840=8.4d2
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1, F32 = 3.2d1
+  real,  parameter :: TWO=2.e0,THR=3.e0, EIT=8.e0, F168=1.68d2
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1,F672=6.72d2
+  real,  parameter :: F840=8.4d2
 
   dY = Y(2)-Y(1)
   
@@ -3293,7 +3293,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   SoA(1) = SYM2
   SoA(2) = SYM2
@@ -3351,22 +3351,22 @@
   implicit none
 
   integer,                               intent(in ):: ex(1:3),symmetry,onoff
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out):: fz
-  real*8,                                intent(in ):: Z(ex(3)),SYM3
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in ):: f
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out):: fz
+  real,                                intent(in ):: Z(ex(3)),SYM3
 
 !~~~~~~ other variables
   
-  real*8 :: dZ
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dZ
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8 :: d840dz,d60dz,d12dz,d2dz
+  real :: d840dz,d60dz,d12dz,d2dz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8,  parameter :: ZEO=0.d0,ONE=1.d0, F60=6.d1, F32 = 3.2d1
-  real*8,  parameter :: TWO=2.d0,THR=3.d0, EIT=8.d0, F168=1.68d2
-  real*8,  parameter ::  F9=9.d0,F45=4.5d1,F12=1.2d1,F672=6.72d2
-  real*8,  parameter :: F840=8.4d2
+  real,  parameter :: ZEO=0.e0,ONE=1.e0, F60=6.d1, F32 = 3.2d1
+  real,  parameter :: TWO=2.e0,THR=3.e0, EIT=8.e0, F168=1.68d2
+  real,  parameter ::  F9=9.e0,F45=4.5d1,F12=1.2d1,F672=6.72d2
+  real,  parameter :: F840=8.4d2
 
   dZ = Z(2)-Z(1)
   
@@ -3377,7 +3377,7 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
 
   SoA(1) = SYM3
   SoA(2) = SYM3
@@ -3451,24 +3451,24 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry,onoff
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx,fxy,fxz,fyy,fyz,fzz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdx,Sdydy,Sdzdz,Fdxdx,Fdydy,Fdzdz,Xdxdx,Xdydy,Xdzdz,Edxdx,Edydy,Edzdz
-  real*8  :: Sdxdy,Sdxdz,Sdydz,Fdxdy,Fdxdz,Fdydz,Xdxdy,Xdxdz,Xdydz,Edxdy,Edxdz,Edydz
+  real  :: Sdxdx,Sdydy,Sdzdz,Fdxdx,Fdydy,Fdzdz,Xdxdx,Xdydy,Xdzdz,Edxdx,Edydy,Edzdz
+  real  :: Sdxdy,Sdxdz,Sdydz,Fdxdy,Fdxdz,Fdydz,Xdxdy,Xdxdz,Xdydz,Edxdy,Edxdz,Edydz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1, F128=1.28d2
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
-  real*8, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.d0,F32=3.2d1,F168=1.68d2,F672=6.72d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
-  real*8, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1, F128=1.28d2
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
+  real, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.e0,F32=3.2d1,F168=1.68d2,F672=6.72d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -3481,9 +3481,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -3753,23 +3753,23 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxx
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdx,Fdxdx,Xdxdx,Edxdx
+  real  :: Sdxdx,Fdxdx,Xdxdx,Edxdx
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1, F128=1.28d2
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
-  real*8, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.d0,F32=3.2d1,F168=1.68d2,F672=6.72d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
-  real*8, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1, F128=1.28d2
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
+  real, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.e0,F32=3.2d1,F168=1.68d2,F672=6.72d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -3782,9 +3782,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -3834,23 +3834,23 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fyy
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fyy
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdydy,Fdydy,Xdydy,Edydy
+  real  :: Sdydy,Fdydy,Xdydy,Edydy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1, F128=1.28d2
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
-  real*8, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.d0,F32=3.2d1,F168=1.68d2,F672=6.72d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
-  real*8, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1, F128=1.28d2
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
+  real, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.e0,F32=3.2d1,F168=1.68d2,F672=6.72d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -3863,9 +3863,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -3918,23 +3918,23 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fzz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fzz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdzdz,Fdzdz,Xdzdz,Edzdz
+  real  :: Sdzdz,Fdzdz,Xdzdz,Edzdz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1, F128=1.28d2
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
-  real*8, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.d0,F32=3.2d1,F168=1.68d2,F672=6.72d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
-  real*8, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1, F128=1.28d2
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
+  real, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.e0,F32=3.2d1,F168=1.68d2,F672=6.72d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -3947,9 +3947,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -4002,23 +4002,23 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxy
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxy
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdy,Fdxdy,Xdxdy,Edxdy
+  real  :: Sdxdy,Fdxdy,Xdxdy,Edxdy
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1, F128=1.28d2
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
-  real*8, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.d0,F32=3.2d1,F168=1.68d2,F672=6.72d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
-  real*8, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1, F128=1.28d2
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
+  real, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.e0,F32=3.2d1,F168=1.68d2,F672=6.72d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -4031,9 +4031,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -4104,23 +4104,23 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fxz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fxz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdxdz,Fdxdz,Xdxdz,Edxdz
+  real  :: Sdxdz,Fdxdz,Xdxdz,Edxdz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1, F128=1.28d2
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
-  real*8, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.d0,F32=3.2d1,F168=1.68d2,F672=6.72d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
-  real*8, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1, F128=1.28d2
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
+  real, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.e0,F32=3.2d1,F168=1.68d2,F672=6.72d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -4133,9 +4133,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   SoA(1) = SYM1
   SoA(2) = SYM2
@@ -4204,23 +4204,23 @@
   implicit none
 
   integer,                             intent(in ):: ex(1:3),symmetry
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
-  real*8, dimension(ex(1),ex(2),ex(3)),intent(out):: fyz
-  real*8,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
+  real, dimension(ex(1),ex(2),ex(3)),intent(in ):: f
+  real, dimension(ex(1),ex(2),ex(3)),intent(out):: fyz
+  real,                              intent(in ):: X(ex(1)),Y(ex(2)),Z(ex(3)),SYM1,SYM2,SYM3
 
 !~~~~~~ other variables
-  real*8 :: dX,dY,dZ
-  real*8,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
-  real*8, dimension(3) :: SoA
+  real :: dX,dY,dZ
+  real,dimension(-3:ex(1),-3:ex(2),-3:ex(3))   :: fh
+  real, dimension(3) :: SoA
   integer :: imin,jmin,kmin,imax,jmax,kmax,i,j,k
-  real*8  :: Sdydz,Fdydz,Xdydz,Edydz
+  real  :: Sdydz,Fdydz,Xdydz,Edydz
   integer, parameter :: NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2
-  real*8, parameter :: ZEO=0.d0, ONE=1.d0, TWO=2.d0, F1o4=2.5d-1, F9=9.d0,  F45=4.5d1, F128=1.28d2
-  real*8, parameter :: F8=8.d0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
-  real*8, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.d0,F32=3.2d1,F168=1.68d2,F672=6.72d2
-  real*8, parameter :: F1o6=ONE/6.d0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
-  real*8, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
-  real*8, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
+  real, parameter :: ZEO=0.e0, ONE=1.e0, TWO=2.e0, F1o4=2.5d-1, F9=9.e0,  F45=4.5d1, F128=1.28d2
+  real, parameter :: F8=8.e0, F16=1.6d1, F30=3.d1, F27=2.7d1, F270=2.7d2, F490=4.9d2,F1008=1.008d3
+  real, parameter :: F8064=8.064d3,F14350=1.435d4,THR=3.e0,F32=3.2d1,F168=1.68d2,F672=6.72d2
+  real, parameter :: F1o6=ONE/6.e0, F1o12=ONE/1.2d1, F1o144=ONE/1.44d2
+  real, parameter :: F1o180=ONE/1.8d2,F1o3600=ONE/3.6d3
+  real, parameter :: F1o5040=ONE/5.04d3,F1o705600=ONE/7.056d5
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
@@ -4233,9 +4233,9 @@
   imin = 1
   jmin = 1
   kmin = 1
-  if(Symmetry > NO_SYMM .and. dabs(Z(1)) < dZ) kmin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(X(1)) < dX) imin = -3
-  if(Symmetry > EQ_SYMM .and. dabs(Y(1)) < dY) jmin = -3
+  if(Symmetry > NO_SYMM .and. abs(Z(1)) < dZ) kmin = -3
+  if(Symmetry > EQ_SYMM .and. abs(X(1)) < dX) imin = -3
+  if(Symmetry > EQ_SYMM .and. abs(Y(1)) < dY) jmin = -3
 
   SoA(1) = SYM1
   SoA(2) = SYM2

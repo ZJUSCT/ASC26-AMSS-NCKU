@@ -26,58 +26,58 @@
 
 extern "C"
 {
-	void f_rungekutta4_scalar(double &, double &, double &, double &, int &);
+	void f_rungekutta4_scalar(float &, float &, float &, float &, int &);
 }
 
 extern "C"
 {
-	int f_rungekutta4_rout(int *, double &,
-						   double *, double *, double *,
+	int f_rungekutta4_rout(int *, float &,
+						   float *, float *, float *,
 						   int &);
 }
 
 extern "C"
 {
-	void f_icn_scalar(double &, double &, double &, double &, int &);
+	void f_icn_scalar(float &, float &, float &, float &, int &);
 }
 
 extern "C"
 {
-	int f_icn_rout(int *, double &,
-				   double *, double *, double *,
+	int f_icn_rout(int *, float &,
+				   float *, float *, float *,
 				   int &);
 }
 
 extern "C"
 {
-	int f_euler_rout(int *, double &,
-					 double *, double *, double *);
+	int f_euler_rout(int *, float &,
+					 float *, float *, float *);
 }
 
 void gpu_rungekutta4_rout_launch(
     cudaStream_t &stream,
-    int ex[3], int pex[3], double dT,
-    const double* d_f0, double* d_f1, double* d_f_rhs, int RK4
+    int ex[3], int pex[3], float dT,
+    const float* d_f0, float* d_f1, float* d_f_rhs, int RK4
 );
 
 #include "gpu_fusion.h"
 
 void gpu_fused_rungekutta4_rout_launch(
     cudaStream_t &stream,
-    int ex[3], int pex[3], double dT,
+    int ex[3], int pex[3], float dT,
     FusedRK4Vars vars, int RK4
 );
 
 void gpu_icn_rout_launch(
     cudaStream_t &stream,
-    int ex[3], int pex[3], double dT,
-    const double* d_f0, double* d_f1, double* d_f_rhs, int step
+    int ex[3], int pex[3], float dT,
+    const float* d_f0, float* d_f1, float* d_f_rhs, int step
 );
 
 void gpu_euler_rout_launch(
     cudaStream_t &stream,
-    int ex[3], int pex[3], double dT,
-    const double* d_f0, double* d_f1, const double* d_f_rhs
+    int ex[3], int pex[3], float dT,
+    const float* d_f0, float* d_f1, const float* d_f_rhs
 );
 
 #endif /* RUNGEKUTTA4_H */

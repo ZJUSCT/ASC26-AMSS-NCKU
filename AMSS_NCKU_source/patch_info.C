@@ -178,9 +178,9 @@ if (! (    jtutil::fuzzy<fp>::is_integer(N_irho_zones_fp)
 "        ==> N_irho_zones_fp=%g N_isigma_zones_fp=%g\n"
 		   ,
 		   N_zones_per_right_angle,
-		   double(min_drho), double(max_drho),
-		   double(min_dsigma), double(max_dsigma),
-		   double(N_irho_zones_fp), double(N_isigma_zones_fp));
+		   float(min_drho), float(max_drho),
+		   float(min_dsigma), float(max_dsigma),
+		   float(N_irho_zones_fp), float(N_isigma_zones_fp));
 								/*NOTREACHED*/
 }
 

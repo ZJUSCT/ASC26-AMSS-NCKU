@@ -15,19 +15,19 @@
 // ============================================================
 
 // --- GW=2 ---
-__constant__ double C_PROLONG_GW2[4] = {
+__constant__ float C_PROLONG_GW2[4] = {
     -7.0  / 128.0,     // C1
     105.0 / 128.0,     // C2
      35.0 / 128.0,     // C3
     -5.0  / 128.0      // C4
 };
-__constant__ double C_RESTRICT_GW2[2] = {
+__constant__ float C_RESTRICT_GW2[2] = {
     -1.0 / 16.0,       // C1
      9.0 / 16.0        // C2
 };
 
 // --- GW=3 ---
-__constant__ double C_PROLONG_GW3[6] = {
+__constant__ float C_PROLONG_GW3[6] = {
      77.0  / 8192.0,   // C1
    -693.0  / 8192.0,   // C2
    3465.0  / 4096.0,   // C3
@@ -35,14 +35,14 @@ __constant__ double C_PROLONG_GW3[6] = {
    -495.0  / 8192.0,   // C5
      63.0  / 8192.0    // C6
 };
-__constant__ double C_RESTRICT_GW3[3] = {
+__constant__ float C_RESTRICT_GW3[3] = {
       3.0  / 256.0,    // C1
     -25.0  / 256.0,    // C2
      75.0  / 128.0     // C3
 };
 
 // --- GW=4 ---
-__constant__ double C_PROLONG_GW4[8] = {
+__constant__ float C_PROLONG_GW4[8] = {
     -495.0    / 262144.0,   // C1
     5005.0    / 262144.0,   // C2
   -27027.0    / 262144.0,   // C3
@@ -52,7 +52,7 @@ __constant__ double C_PROLONG_GW4[8] = {
     4095.0    / 262144.0,   // C7
     -429.0    / 262144.0    // C8
 };
-__constant__ double C_RESTRICT_GW4[4] = {
+__constant__ float C_RESTRICT_GW4[4] = {
      -5.0  / 2048.0,    // C1
      49.0  / 2048.0,    // C2
    -245.0  / 2048.0,    // C3
@@ -60,7 +60,7 @@ __constant__ double C_RESTRICT_GW4[4] = {
 };
 
 // --- GW=5 ---
-__constant__ double C_PROLONG_GW5[10] = {
+__constant__ float C_PROLONG_GW5[10] = {
      13585.0 / 33554432.0,  // C1
    -159885.0 / 33554432.0,  // C2
     230945.0 / 8388608.0,   // C3
@@ -72,7 +72,7 @@ __constant__ double C_PROLONG_GW5[10] = {
     -138567.0 / 33554432.0, // C9
       12155.0 / 33554432.0  // C10
 };
-__constant__ double C_RESTRICT_GW5[5] = {
+__constant__ float C_RESTRICT_GW5[5] = {
       35.0 / 65536.0,    // C1
     -405.0 / 65536.0,    // C2
      567.0 / 16384.0,    // C3
@@ -91,29 +91,29 @@ template<int GW> struct Coeffs;
 template<> struct Coeffs<2> {
     static constexpr int STENCIL = 4;
     static constexpr int HALF    = 2;
-    __device__ static const double* prolong()    { return C_PROLONG_GW2; }
-    __device__ static const double* restrict_c() { return C_RESTRICT_GW2; }
+    __device__ static const float* prolong()    { return C_PROLONG_GW2; }
+    __device__ static const float* restrict_c() { return C_RESTRICT_GW2; }
 };
 
 template<> struct Coeffs<3> {
     static constexpr int STENCIL = 6;
     static constexpr int HALF    = 3;
-    __device__ static const double* prolong()    { return C_PROLONG_GW3; }
-    __device__ static const double* restrict_c() { return C_RESTRICT_GW3; }
+    __device__ static const float* prolong()    { return C_PROLONG_GW3; }
+    __device__ static const float* restrict_c() { return C_RESTRICT_GW3; }
 };
 
 template<> struct Coeffs<4> {
     static constexpr int STENCIL = 8;
     static constexpr int HALF    = 4;
-    __device__ static const double* prolong()    { return C_PROLONG_GW4; }
-    __device__ static const double* restrict_c() { return C_RESTRICT_GW4; }
+    __device__ static const float* prolong()    { return C_PROLONG_GW4; }
+    __device__ static const float* restrict_c() { return C_RESTRICT_GW4; }
 };
 
 template<> struct Coeffs<5> {
     static constexpr int STENCIL = 10;
     static constexpr int HALF    = 5;
-    __device__ static const double* prolong()    { return C_PROLONG_GW5; }
-    __device__ static const double* restrict_c() { return C_RESTRICT_GW5; }
+    __device__ static const float* prolong()    { return C_PROLONG_GW5; }
+    __device__ static const float* restrict_c() { return C_RESTRICT_GW5; }
 };
 
 // ============================================================
@@ -140,9 +140,9 @@ __global__ void prolong_kernel(
     int pextc0, int pextc1, int pextc2,
     int extf0, int extf1, int extf2,
     int pextf0, int pextf1, int pextf2,
-    const double* __restrict__ d_src_c,
-    double* __restrict__ d_dst_f,
-    double SoA0, double SoA1, double SoA2,
+    const float* __restrict__ d_src_c,
+    float* __restrict__ d_dst_f,
+    float SoA0, float SoA1, float SoA2,
     int Symmetry
 ) {
     constexpr int STENCIL = Coeffs<GW>::STENCIL;
@@ -153,8 +153,8 @@ __global__ void prolong_kernel(
     constexpr int SMEM_X = 4 + 2 * GW;  // BX/2 + 2*GW
     constexpr int SMEM_TOTAL = SMEM_Z * SMEM_Y * SMEM_X;
 
-    extern __shared__ double smem_raw[];
-    double (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<double (*)[SMEM_Y][SMEM_X]>(smem_raw);
+    extern __shared__ float smem_raw[];
+    float (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<float (*)[SMEM_Y][SMEM_X]>(smem_raw);
 
     int tid = threadIdx.z * blockDim.y * blockDim.x
             + threadIdx.y * blockDim.x
@@ -211,19 +211,19 @@ __global__ void prolong_kernel(
     int smem_k_base = cxI_k_0b - (GW - 1) - base_c_k;
 
     // Fully-folded 3D interpolation
-    double final_val = 0.0;
-    const double* C_P = Coeffs<GW>::prolong();
+    float final_val = 0.0;
+    const float* C_P = Coeffs<GW>::prolong();
 
     #pragma unroll
     for (int step_x = 0; step_x < STENCIL; step_x++) {
         int c_idx_x = i_even ? step_x : (STENCIL - 1 - step_x);
         int cur_i = smem_i_base + step_x;
-        double val_y = 0.0;
+        float val_y = 0.0;
         #pragma unroll
         for (int step_y = 0; step_y < STENCIL; step_y++) {
             int c_idx_y = j_even ? step_y : (STENCIL - 1 - step_y);
             int cur_j = smem_j_base + step_y;
-            double val_z = 0.0;
+            float val_z = 0.0;
             #pragma unroll
             for (int step_z = 0; step_z < STENCIL; step_z++) {
                 int c_idx_z = k_even ? step_z : (STENCIL - 1 - step_z);
@@ -259,9 +259,9 @@ __global__ void restrict_kernel(
     int pextc0, int pextc1, int pextc2,
     int extf0, int extf1, int extf2,
     int pextf0, int pextf1, int pextf2,
-    const double* __restrict__ d_src_f,
-    double* __restrict__ d_dst_c,
-    double SoA0, double SoA1, double SoA2,
+    const float* __restrict__ d_src_f,
+    float* __restrict__ d_dst_c,
+    float SoA0, float SoA1, float SoA2,
     int Symmetry
 ) {
     constexpr int STENCIL = Coeffs<GW>::STENCIL;
@@ -272,8 +272,8 @@ __global__ void restrict_kernel(
     constexpr int SMEM_X = 16 + 2 * (GW - 1);  // 2*BX + 2*(GW-1)
     constexpr int SMEM_TOTAL = SMEM_Z * SMEM_Y * SMEM_X;
 
-    extern __shared__ double smem_raw[];
-    double (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<double (*)[SMEM_Y][SMEM_X]>(smem_raw);
+    extern __shared__ float smem_raw[];
+    float (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<float (*)[SMEM_Y][SMEM_X]>(smem_raw);
 
     int tid = threadIdx.z * blockDim.y * blockDim.x
             + threadIdx.y * blockDim.x
@@ -318,21 +318,21 @@ __global__ void restrict_kernel(
     int smem_k_start = 2 * threadIdx.z;
 
     // Fully-folded 3D restriction with symmetric coefficient folding
-    double final_val = 0.0;
-    const double* C_R = Coeffs<GW>::restrict_c();
+    float final_val = 0.0;
+    const float* C_R = Coeffs<GW>::restrict_c();
 
     #pragma unroll
     for (int step_x = 0; step_x < STENCIL; step_x++) {
         int cur_i_smem = smem_i_start + step_x;
         int c_idx_x = (step_x < GW) ? step_x : (STENCIL - 1 - step_x);
 
-        double val_y = 0.0;
+        float val_y = 0.0;
         #pragma unroll
         for (int step_y = 0; step_y < STENCIL; step_y++) {
             int cur_j_smem = smem_j_start + step_y;
             int c_idx_y = (step_y < GW) ? step_y : (STENCIL - 1 - step_y);
 
-            double val_z = 0.0;
+            float val_z = 0.0;
             #pragma unroll
             for (int step_z = 0; step_z < STENCIL; step_z++) {
                 int cur_k_smem = smem_k_start + step_z;
@@ -366,7 +366,7 @@ __global__ void fused_prolong_kernel(
     int pextc0, int pextc1, int pextc2,
     int extf0, int extf1, int extf2,
     FusedVars vars,
-    double* __restrict__ d_dst_1d,
+    float* __restrict__ d_dst_1d,
     int Symmetry
 ) {
     constexpr int STENCIL = Coeffs<GW>::STENCIL;
@@ -376,8 +376,8 @@ __global__ void fused_prolong_kernel(
     constexpr int SMEM_X = 4 + 2 * GW;
     constexpr int SMEM_TOTAL = SMEM_Z * SMEM_Y * SMEM_X;
 
-    extern __shared__ double smem_raw[];
-    double (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<double (*)[SMEM_Y][SMEM_X]>(smem_raw);
+    extern __shared__ float smem_raw[];
+    float (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<float (*)[SMEM_Y][SMEM_X]>(smem_raw);
 
     int tid = threadIdx.z * blockDim.y * blockDim.x
             + threadIdx.y * blockDim.x
@@ -427,7 +427,7 @@ __global__ void fused_prolong_kernel(
         out_idx = k * (extf0 * extf1) + j * extf0 + i;
     }
 
-    const double* C_P = Coeffs<GW>::prolong();
+    const float* C_P = Coeffs<GW>::prolong();
 
     for (int v = 0; v < vars.num_vars; ++v) {
 
@@ -446,20 +446,20 @@ __global__ void fused_prolong_kernel(
 
         // Fully-folded 3D interpolation
         if (is_valid) {
-            double final_val = 0.0;
+            float final_val = 0.0;
 
             #pragma unroll
             for (int step_x = 0; step_x < STENCIL; step_x++) {
                 int c_idx_x = i_even ? step_x : (STENCIL - 1 - step_x);
                 int cur_i = smem_i_base + step_x;
 
-                double val_y = 0.0;
+                float val_y = 0.0;
                 #pragma unroll
                 for (int step_y = 0; step_y < STENCIL; step_y++) {
                     int c_idx_y = j_even ? step_y : (STENCIL - 1 - step_y);
                     int cur_j = smem_j_base + step_y;
 
-                    double val_z = 0.0;
+                    float val_z = 0.0;
                     #pragma unroll
                     for (int step_z = 0; step_z < STENCIL; step_z++) {
                         int c_idx_z = k_even ? step_z : (STENCIL - 1 - step_z);
@@ -492,7 +492,7 @@ __global__ void fused_restrict_kernel(
     int extf0, int extf1, int extf2,
     int pextf0, int pextf1, int pextf2,
     FusedVars vars,
-    double* __restrict__ d_dst_1d,
+    float* __restrict__ d_dst_1d,
     int Symmetry
 ) {
     constexpr int STENCIL = Coeffs<GW>::STENCIL;
@@ -502,8 +502,8 @@ __global__ void fused_restrict_kernel(
     constexpr int SMEM_X = 16 + 2 * (GW - 1);
     constexpr int SMEM_TOTAL = SMEM_Z * SMEM_Y * SMEM_X;
 
-    extern __shared__ double smem_raw[];
-    double (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<double (*)[SMEM_Y][SMEM_X]>(smem_raw);
+    extern __shared__ float smem_raw[];
+    float (*smem)[SMEM_Y][SMEM_X] = reinterpret_cast<float (*)[SMEM_Y][SMEM_X]>(smem_raw);
 
     int tid = threadIdx.z * blockDim.y * blockDim.x
             + threadIdx.y * blockDim.x
@@ -539,7 +539,7 @@ __global__ void fused_restrict_kernel(
         out_idx = k * (extc0 * extc1) + j * extc0 + i;
     }
 
-    const double* C_R = Coeffs<GW>::restrict_c();
+    const float* C_R = Coeffs<GW>::restrict_c();
 
     for (int v = 0; v < vars.num_vars; ++v) {
 
@@ -558,20 +558,20 @@ __global__ void fused_restrict_kernel(
 
         // Fully-folded 3D restriction with symmetric coefficient folding
         if (is_valid) {
-            double final_val = 0.0;
+            float final_val = 0.0;
 
             #pragma unroll
             for (int step_x = 0; step_x < STENCIL; step_x++) {
                 int cur_i_smem = smem_i_start + step_x;
                 int c_idx_x = (step_x < GW) ? step_x : (STENCIL - 1 - step_x);
 
-                double val_y = 0.0;
+                float val_y = 0.0;
                 #pragma unroll
                 for (int step_y = 0; step_y < STENCIL; step_y++) {
                     int cur_j_smem = smem_j_start + step_y;
                     int c_idx_y = (step_y < GW) ? step_y : (STENCIL - 1 - step_y);
 
-                    double val_z = 0.0;
+                    float val_z = 0.0;
                     #pragma unroll
                     for (int step_z = 0; step_z < STENCIL; step_z++) {
                         int cur_k_smem = smem_k_start + step_z;
@@ -596,18 +596,18 @@ __global__ void fused_restrict_kernel(
 template<int GW>
 void gpu_prolong_launch_impl(
     cudaStream_t stream,
-    const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
+    const float* d_src_c, float* d_dst_f,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
+    const float* SoA, int Symmetry
 ) {
-    double CD[3], FD[3], base[3];
+    float CD[3], FD[3], base[3];
     int lbc[3], lbf[3], lbp[3], ubp[3];
 
     for (int d = 0; d < 3; d++) {
-        CD[d] = (uubc[d] - llbc[d]) / (double)extc[d];
-        FD[d] = (uubf[d] - llbf[d]) / (double)extf[d];
+        CD[d] = (uubc[d] - llbc[d]) / (float)extc[d];
+        FD[d] = (uubf[d] - llbf[d]) / (float)extf[d];
         if (llbc[d] <= llbf[d]) {
             base[d] = llbc[d];
         } else {
@@ -640,7 +640,7 @@ void gpu_prolong_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    constexpr size_t shmem_bytes = (2 + 2*GW) * (4 + 2*GW) * (4 + 2*GW) * sizeof(double);
+    constexpr size_t shmem_bytes = (2 + 2*GW) * (4 + 2*GW) * (4 + 2*GW) * sizeof(float);
     prolong_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
         ni, nj, nk,
         i_start, j_start, k_start,
@@ -659,18 +659,18 @@ void gpu_prolong_launch_impl(
 template<int GW>
 void gpu_restrict_launch_impl(
     cudaStream_t stream,
-    const double* d_src_f, double* d_dst_c,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
+    const float* d_src_f, float* d_dst_c,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
+    const float* SoA, int Symmetry
 ) {
-    double CD[3], FD[3], base[3];
+    float CD[3], FD[3], base[3];
     int lbc[3], lbf[3], lbr[3], ubr[3];
 
     for (int d = 0; d < 3; d++) {
-        CD[d] = (uubc[d] - llbc[d]) / (double)extc[d];
-        FD[d] = (uubf[d] - llbf[d]) / (double)extf[d];
+        CD[d] = (uubc[d] - llbc[d]) / (float)extc[d];
+        FD[d] = (uubf[d] - llbf[d]) / (float)extf[d];
         if (llbc[d] <= llbf[d]) {
             base[d] = llbc[d];
         } else {
@@ -703,7 +703,7 @@ void gpu_restrict_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    constexpr size_t shmem_bytes = (8 + 2*(GW-1)) * (16 + 2*(GW-1)) * (16 + 2*(GW-1)) * sizeof(double);
+    constexpr size_t shmem_bytes = (8 + 2*(GW-1)) * (16 + 2*(GW-1)) * (16 + 2*(GW-1)) * sizeof(float);
 
     if constexpr (GW >= 4) {
         cudaFuncSetAttribute(
@@ -735,20 +735,20 @@ void gpu_restrict_launch_impl(
 template<int GW>
 void gpu_fused_prolong_launch_impl(
     cudaStream_t stream,
-    FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf,
-    const double* llbt, const double* uubt,
+    FusedVars vars, float* d_dst_1d,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf,
+    const float* llbt, const float* uubt,
     int Symmetry
 ) {
     if (vars.num_vars == 0) return;
 
-    double CD[3], FD[3], base[3];
+    float CD[3], FD[3], base[3];
     int lbc[3], lbf[3], lbp[3], ubp[3];
 
     for (int d = 0; d < 3; d++) {
-        CD[d] = (uubc[d] - llbc[d]) / (double)extc[d];
-        FD[d] = (uubf[d] - llbf[d]) / (double)extf[d];
+        CD[d] = (uubc[d] - llbc[d]) / (float)extc[d];
+        FD[d] = (uubf[d] - llbf[d]) / (float)extf[d];
         if (llbc[d] <= llbf[d]) {
             base[d] = llbc[d];
         } else {
@@ -781,7 +781,7 @@ void gpu_fused_prolong_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    constexpr size_t shmem_bytes = (2 + 2*GW) * (4 + 2*GW) * (4 + 2*GW) * sizeof(double);
+    constexpr size_t shmem_bytes = (2 + 2*GW) * (4 + 2*GW) * (4 + 2*GW) * sizeof(float);
     fused_prolong_kernel<GW><<<grid, block, shmem_bytes, stream>>>(
         ni, nj, nk,
         i_start, j_start, k_start,
@@ -797,20 +797,20 @@ void gpu_fused_prolong_launch_impl(
 template<int GW>
 void gpu_fused_restrict_launch_impl(
     cudaStream_t stream,
-    FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
+    FusedVars vars, float* d_dst_1d,
+    const float* llbc, const float* uubc, const int* extc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
     int Symmetry
 ) {
     if (vars.num_vars == 0) return;
 
-    double CD[3], FD[3], base[3];
+    float CD[3], FD[3], base[3];
     int lbc[3], lbf[3], lbr[3], ubr[3];
 
     for (int d = 0; d < 3; d++) {
-        CD[d] = (uubc[d] - llbc[d]) / (double)extc[d];
-        FD[d] = (uubf[d] - llbf[d]) / (double)extf[d];
+        CD[d] = (uubc[d] - llbc[d]) / (float)extc[d];
+        FD[d] = (uubf[d] - llbf[d]) / (float)extf[d];
         if (llbc[d] <= llbf[d]) {
             base[d] = llbc[d];
         } else {
@@ -843,7 +843,7 @@ void gpu_fused_restrict_launch_impl(
               (nj + block.y - 1) / block.y,
               (nk + block.z - 1) / block.z);
 
-    constexpr size_t shmem_bytes = (8 + 2*(GW-1)) * (16 + 2*(GW-1)) * (16 + 2*(GW-1)) * sizeof(double);
+    constexpr size_t shmem_bytes = (8 + 2*(GW-1)) * (16 + 2*(GW-1)) * (16 + 2*(GW-1)) * sizeof(float);
 
     if constexpr (GW >= 4) {
         cudaFuncSetAttribute(
@@ -878,11 +878,11 @@ void gpu_fused_restrict_launch_impl(
 
 void gpu_prolong3_launch(
     cudaStream_t stream,
-    const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
+    const float* d_src_c, float* d_dst_f,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
+    const float* SoA, int Symmetry
 ) {
     gpu_prolong_launch_impl<ghost_width>(stream,
         d_src_c, d_dst_f, llbc, uubc, extc, pextc,
@@ -891,11 +891,11 @@ void gpu_prolong3_launch(
 
 void gpu_restrict3_launch(
     cudaStream_t stream,
-    const double* d_src_f, double* d_dst_c,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
+    const float* d_src_f, float* d_dst_c,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
+    const float* SoA, int Symmetry
 ) {
     gpu_restrict_launch_impl<ghost_width>(stream,
         d_src_f, d_dst_c, llbc, uubc, extc, pextc,
@@ -904,10 +904,10 @@ void gpu_restrict3_launch(
 
 void gpu_fused_prolong3_launch(
     cudaStream_t stream,
-    FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf,
-    const double* llbt, const double* uubt,
+    FusedVars vars, float* d_dst_1d,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf,
+    const float* llbt, const float* uubt,
     int Symmetry
 ) {
     gpu_fused_prolong_launch_impl<ghost_width>(stream,
@@ -917,10 +917,10 @@ void gpu_fused_prolong3_launch(
 
 void gpu_fused_restrict3_launch(
     cudaStream_t stream,
-    FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
+    FusedVars vars, float* d_dst_1d,
+    const float* llbc, const float* uubc, const int* extc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
     int Symmetry
 ) {
     gpu_fused_restrict_launch_impl<ghost_width>(stream,
@@ -938,8 +938,8 @@ __global__ void prolongcopy_kernel(
     int dst_i_start, int dst_j_start, int dst_k_start,
     int pextc0, int pextc1,
     int pextf0, int pextf1,
-    const double* __restrict__ d_src_c,
-    double* __restrict__ d_dst_f
+    const float* __restrict__ d_src_c,
+    float* __restrict__ d_dst_f
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -961,17 +961,17 @@ __global__ void prolongcopy_kernel(
 
 void gpu_prolongcopy_launch_impl(
     cudaStream_t stream,
-    const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
+    const float* d_src_c, float* d_dst_f,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
+    const float* SoA, int Symmetry
 ) {
-    double CD[3], FD[3], base[3];
+    float CD[3], FD[3], base[3];
     int lbc[3], ubc[3], lbf[3], ubf[3], lbp[3], ubp[3], lbpc[3], ubpc[3];
 
     for (int d = 0; d < 3; d++) {
-        CD[d] = (uubc[d] - llbc[d]) / (double)extc[d];
+        CD[d] = (uubc[d] - llbc[d]) / (float)extc[d];
         FD[d] = CD[d] / 2.0;
         if (llbc[d] <= llbf[d]) {
             base[d] = llbc[d];
@@ -1028,11 +1028,11 @@ void gpu_prolongcopy_launch_impl(
 
 void gpu_prolongcopy3_launch(
     cudaStream_t stream,
-    const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
+    const float* d_src_c, float* d_dst_f,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
+    const float* SoA, int Symmetry
 ) {
     gpu_prolongcopy_launch_impl(stream,
         d_src_c, d_dst_f,
@@ -1057,22 +1057,22 @@ __global__ void prolongmix_kernel(
     int iub0, int iub1, int iub2,
     int pextf0, int pextf1,
     int pexti0, int pexti1,
-    const double* __restrict__ d_src_f,
-    const double* __restrict__ d_src_i,
-    double* __restrict__ d_dst_f,
-    double illb_v0, double illb_v1, double illb_v2,
-    double iuub_v0, double iuub_v1, double iuub_v2,
-    double llbf_v0, double llbf_v1, double llbf_v2,
-    double FD_v0, double FD_v1, double FD_v2,
+    const float* __restrict__ d_src_f,
+    const float* __restrict__ d_src_i,
+    float* __restrict__ d_dst_f,
+    float illb_v0, float illb_v1, float illb_v2,
+    float iuub_v0, float iuub_v1, float iuub_v2,
+    float llbf_v0, float llbf_v1, float llbf_v2,
+    float FD_v0, float FD_v1, float FD_v2,
     int Symmetry
 ) {
     constexpr int STENCIL = 2 * GW;
     constexpr int NO_SYMM = 0, EQ_SYMM = 1, OCTANT = 2;
 
-    double illb_arr[3] = {illb_v0, illb_v1, illb_v2};
-    double iuub_arr[3] = {iuub_v0, iuub_v1, iuub_v2};
-    double llbf_arr[3] = {llbf_v0, llbf_v1, llbf_v2};
-    double FD_arr[3] = {FD_v0, FD_v1, FD_v2};
+    float illb_arr[3] = {illb_v0, illb_v1, illb_v2};
+    float iuub_arr[3] = {iuub_v0, iuub_v1, iuub_v2};
+    float llbf_arr[3] = {llbf_v0, llbf_v1, llbf_v2};
+    float FD_arr[3] = {FD_v0, FD_v1, FD_v2};
 
     int i_local = blockIdx.x * blockDim.x + threadIdx.x;
     int j_local = blockIdx.y * blockDim.y + threadIdx.y;
@@ -1088,7 +1088,7 @@ __global__ void prolongmix_kernel(
 
     // Cell center coordinate (before coarse conversion)
     // i,j,k are 0-based; Fortran uses (cxI_f - 0.5) with 1-based cxI_f = cxI_0 + 1
-    double ccp[3];
+    float ccp[3];
     for (int d = 0; d < 3; d++)
         ccp[d] = llbf_arr[d] + (cxI[d] + 0.5) * FD_arr[d];
 
@@ -1111,7 +1111,7 @@ __global__ void prolongmix_kernel(
         cxI_coarse[d] = (cxI[d] + lbf[d]) / 2 - lbpc[d] + 1;
 
     // Load stencil ya[STENCIL][STENCIL][STENCIL] from funi
-    double ya[10][10][10]; // max STENCIL=10
+    float ya[10][10][10]; // max STENCIL=10
     for (int sz = 0; sz < STENCIL; sz++) {
         for (int sy = 0; sy < STENCIL; sy++) {
             for (int sx = 0; sx < STENCIL; sx++) {
@@ -1132,9 +1132,9 @@ __global__ void prolongmix_kernel(
     bool j_even = ((jj / 2) * 2 == jj);
     bool k_even = ((kk / 2) * 2 == kk);
 
-    const double* C_P = Coeffs<GW>::prolong();
+    const float* C_P = Coeffs<GW>::prolong();
 
-    double X[10], Y[10], Z[10]; // coordinate arrays, max size 10
+    float X[10], Y[10], Z[10]; // coordinate arrays, max size 10
 
     // Determine which dimension needs interpolation
     int interp_dim = -1;
@@ -1150,7 +1150,7 @@ __global__ void prolongmix_kernel(
         if (d != interp_dim) continue;
 
         bool even = (d == 0) ? i_even : ((d == 1) ? j_even : k_even);
-        double* coord = (d == 0) ? X : ((d == 1) ? Y : Z);
+        float* coord = (d == 0) ? X : ((d == 1) ? Y : Z);
 
         if (even) {
             for (int n = 1; n <= GW; n++) {
@@ -1178,23 +1178,23 @@ __global__ void prolongmix_kernel(
 
     // Reduce ya through the two "fine" dimensions and interpolate
     // Dimension mapping: 0=x, 1=y, 2=z
-    double result = 0.0;
+    float result = 0.0;
 
     if (interp_dim == 0) {
         // Interpolate in x, reduce y and z with prolong coefficients
-        double tmp1[10];
+        float tmp1[10];
         for (int sx = 0; sx < STENCIL; sx++) {
-            double tmp2[10];
+            float tmp2[10];
             for (int sy = 0; sy < STENCIL; sy++) {
                 int c_idx_y = j_even ? sy : (STENCIL - 1 - sy);
-                double val_z = 0.0;
+                float val_z = 0.0;
                 for (int sz = 0; sz < STENCIL; sz++) {
                     int c_idx_z = k_even ? sz : (STENCIL - 1 - sz);
                     val_z += C_P[c_idx_z] * ya[sz][sy][sx];
                 }
                 tmp2[sy] = val_z;
             }
-            double val_y = 0.0;
+            float val_y = 0.0;
             for (int sy = 0; sy < STENCIL; sy++) {
                 int c_idx_y = j_even ? sy : (STENCIL - 1 - sy);
                 val_y += C_P[c_idx_y] * tmp2[sy];
@@ -1207,7 +1207,7 @@ __global__ void prolongmix_kernel(
             for (int n = cxB[0]; n <= cxT[0]; n++) {
                 int idx = GW - cxI_fine[0] + n;
                 if (idx >= 0 && idx < STENCIL) {
-                    X[idx] = (double)(n - cxI_fine[0]);
+                    X[idx] = (float)(n - cxI_fine[0]);
                     tmp1[idx] = d_src_f[(k * pextf1 + j) * pextf0 + n];
                 }
             }
@@ -1215,30 +1215,30 @@ __global__ void prolongmix_kernel(
             for (int n = cxB[0]; n <= cxT[0]; n++) {
                 int idx = GW - cxI_fine[0] + n;
                 if (idx >= 0 && idx < STENCIL) {
-                    X[idx] = (double)(n - cxI_fine[0]);
+                    X[idx] = (float)(n - cxI_fine[0]);
                     tmp1[idx] = d_src_f[(k * pextf1 + j) * pextf0 + n];
                 }
             }
         }
 
-        double dy;
+        float dy;
         result = polint_device(X, tmp1, 0.0, &dy, STENCIL);
 
     } else if (interp_dim == 1) {
         // Interpolate in y, reduce x and z
-        double tmp1[10];
+        float tmp1[10];
         for (int sy = 0; sy < STENCIL; sy++) {
-            double tmp2[10];
+            float tmp2[10];
             for (int sx = 0; sx < STENCIL; sx++) {
                 int c_idx_x = i_even ? sx : (STENCIL - 1 - sx);
-                double val_z = 0.0;
+                float val_z = 0.0;
                 for (int sz = 0; sz < STENCIL; sz++) {
                     int c_idx_z = k_even ? sz : (STENCIL - 1 - sz);
                     val_z += C_P[c_idx_z] * ya[sz][sy][sx];
                 }
                 tmp2[sx] = val_z;
             }
-            double val_x = 0.0;
+            float val_x = 0.0;
             for (int sx = 0; sx < STENCIL; sx++) {
                 int c_idx_x = i_even ? sx : (STENCIL - 1 - sx);
                 val_x += C_P[c_idx_x] * tmp2[sx];
@@ -1250,7 +1250,7 @@ __global__ void prolongmix_kernel(
             for (int n = cxB[1]; n <= cxT[1]; n++) {
                 int idx = GW - cxI_fine[1] + n;
                 if (idx >= 0 && idx < STENCIL) {
-                    Y[idx] = (double)(n - cxI_fine[1]);
+                    Y[idx] = (float)(n - cxI_fine[1]);
                     tmp1[idx] = d_src_f[(k * pextf1 + n) * pextf0 + i];
                 }
             }
@@ -1258,30 +1258,30 @@ __global__ void prolongmix_kernel(
             for (int n = cxB[1]; n <= cxT[1]; n++) {
                 int idx = GW - cxI_fine[1] + n;
                 if (idx >= 0 && idx < STENCIL) {
-                    Y[idx] = (double)(n - cxI_fine[1]);
+                    Y[idx] = (float)(n - cxI_fine[1]);
                     tmp1[idx] = d_src_f[(k * pextf1 + n) * pextf0 + i];
                 }
             }
         }
 
-        double dy;
+        float dy;
         result = polint_device(Y, tmp1, 0.0, &dy, STENCIL);
 
     } else { // interp_dim == 2
         // Interpolate in z, reduce x and y
-        double tmp1[10];
+        float tmp1[10];
         for (int sz = 0; sz < STENCIL; sz++) {
-            double tmp2[10];
+            float tmp2[10];
             for (int sx = 0; sx < STENCIL; sx++) {
                 int c_idx_x = i_even ? sx : (STENCIL - 1 - sx);
-                double val_y = 0.0;
+                float val_y = 0.0;
                 for (int sy = 0; sy < STENCIL; sy++) {
                     int c_idx_y = j_even ? sy : (STENCIL - 1 - sy);
                     val_y += C_P[c_idx_y] * ya[sz][sy][sx];
                 }
                 tmp2[sx] = val_y;
             }
-            double val_x = 0.0;
+            float val_x = 0.0;
             for (int sx = 0; sx < STENCIL; sx++) {
                 int c_idx_x = i_even ? sx : (STENCIL - 1 - sx);
                 val_x += C_P[c_idx_x] * tmp2[sx];
@@ -1293,7 +1293,7 @@ __global__ void prolongmix_kernel(
             for (int n = cxB[2]; n <= cxT[2]; n++) {
                 int idx = GW - cxI_fine[2] + n;
                 if (idx >= 0 && idx < STENCIL) {
-                    Z[idx] = (double)(n - cxI_fine[2]);
+                    Z[idx] = (float)(n - cxI_fine[2]);
                     tmp1[idx] = d_src_f[(n * pextf1 + j) * pextf0 + i];
                 }
             }
@@ -1301,13 +1301,13 @@ __global__ void prolongmix_kernel(
             for (int n = cxB[2]; n <= cxT[2]; n++) {
                 int idx = GW - cxI_fine[2] + n;
                 if (idx >= 0 && idx < STENCIL) {
-                    Z[idx] = (double)(n - cxI_fine[2]);
+                    Z[idx] = (float)(n - cxI_fine[2]);
                     tmp1[idx] = d_src_f[(n * pextf1 + j) * pextf0 + i];
                 }
             }
         }
 
-        double dy;
+        float dy;
         result = polint_device(Z, tmp1, 0.0, &dy, STENCIL);
     }
 
@@ -1317,20 +1317,20 @@ __global__ void prolongmix_kernel(
 template<int GW>
 void gpu_prolongmix_launch_impl(
     cudaStream_t stream,
-    const double* d_src_f, const double* d_src_i, double* d_dst_f,
-    const double* llbc, const double* uubc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
+    const float* d_src_f, const float* d_src_i, float* d_dst_f,
+    const float* llbc, const float* uubc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
     const int* exti,
-    const double* llbp, const double* uubp,
-    const double* illb, const double* iuub,
-    const double* SoA, int Symmetry
+    const float* llbp, const float* uubp,
+    const float* illb, const float* iuub,
+    const float* SoA, int Symmetry
 ) {
-    double FD[3], CD[3], base[3];
+    float FD[3], CD[3], base[3];
     int lbc[3], ubc[3], lbf[3], ubf[3], lbp[3], ubp[3], lbpc[3], ubpc[3];
     int ilb[3], iub_arr[3];
 
     for (int d = 0; d < 3; d++) {
-        FD[d] = (uubf[d] - llbf[d]) / (double)extf[d];
+        FD[d] = (uubf[d] - llbf[d]) / (float)extf[d];
         CD[d] = FD[d] * 2.0;
         if (llbc[d] <= llbf[d]) {
             base[d] = llbc[d];
@@ -1411,13 +1411,13 @@ void gpu_prolongmix_launch_impl(
 
 void gpu_prolongmix3_launch(
     cudaStream_t stream,
-    const double* d_src_f, const double* d_src_i, double* d_dst_f,
-    const double* llbc, const double* uubc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
+    const float* d_src_f, const float* d_src_i, float* d_dst_f,
+    const float* llbc, const float* uubc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
     const int* exti,
-    const double* llbp, const double* uubp,
-    const double* illb, const double* iuub,
-    const double* SoA, int Symmetry
+    const float* llbp, const float* uubp,
+    const float* illb, const float* iuub,
+    const float* SoA, int Symmetry
 ) {
     gpu_prolongmix_launch_impl<ghost_width>(stream,
         d_src_f, d_src_i, d_dst_f,

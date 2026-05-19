@@ -26,14 +26,14 @@ int main()
 		// fin1>>buf1;
 		// fout<<"if("<<buf<<") cudaFree("<<buf<<");\n";
 
-		// cudaMalloc((void**)&(Mh_ #), matrix_size * sizeof(double));
-		// fout<<"cudaMalloc((void**)&(Mh_"<<buf<<"), matrix_size * sizeof(double));"<<endl;
+		// cudaMalloc((void**)&(Mh_ #), matrix_size * sizeof(float));
+		// fout<<"cudaMalloc((void**)&(Mh_"<<buf<<"), matrix_size * sizeof(float));"<<endl;
 
-		// cudaMemcpy(Mh_ #, #, matrix_size * sizeof(double), cudaMemcpyHostToDevice);
-		// fout<<"cudaMemcpy(Mh_ "<<buf<<","<<buf<<", matrix_size * sizeof(double), cudaMemcpyHostToDevice);\n";
+		// cudaMemcpy(Mh_ #, #, matrix_size * sizeof(float), cudaMemcpyHostToDevice);
+		// fout<<"cudaMemcpy(Mh_ "<<buf<<","<<buf<<", matrix_size * sizeof(float), cudaMemcpyHostToDevice);\n";
 
-		// cudaMemcpy(#, Mh_ #, matrix_size * sizeof(double), cudaMemcpyDeviceToHost);
-		// fout<<"cudaMemcpy("<<buf<<", Mh_ "<<buf<<", matrix_size * sizeof(double), cudaMemcpyDeviceToHost);\n";
+		// cudaMemcpy(#, Mh_ #, matrix_size * sizeof(float), cudaMemcpyDeviceToHost);
+		// fout<<"cudaMemcpy("<<buf<<", Mh_ "<<buf<<", matrix_size * sizeof(float), cudaMemcpyDeviceToHost);\n";
 
 		// if(cg->[buf][i] != cg_gpu->[buf][i]){is_match = false; break;}
 		fout << "delta = cg->fgfs[" << buf << "][i] - cg_gpu->fgfs[" << buf << "][i];" << endl;

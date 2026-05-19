@@ -14,7 +14,7 @@ extern "C"
 		void
 		writefile_f_
 #endif
-		(int &filetag, double *matrix, int &msize)
+		(int &filetag, float *matrix, int &msize)
 	{
 		char fname[32];
 		char ftag[32];
@@ -44,8 +44,8 @@ extern "C"
 			exit(0);
 		}
 
-		// msize =  sizeof(double) * msize;
-		fwrite(matrix, sizeof(double), msize, fp);
+		// msize =  sizeof(float) * msize;
+		fwrite(matrix, sizeof(float), msize, fp);
 
 		fclose(fp);
 		// return 0;

@@ -35,13 +35,13 @@ int main(int argc, char *argv[])
   int checkrun;
   char checkfilename[50];
   int Steps;
-  double StartTime, TotalTime;
-  double AnasTime, DumpTime, d2DumpTime, CheckTime;
-  double Courant;
-  double numepss, numepsb, numepsh;
+  float StartTime, TotalTime;
+  float AnasTime, DumpTime, d2DumpTime, CheckTime;
+  float Courant;
+  float numepss, numepsb, numepsh;
   int Symmetry;
   int a_lev, maxl, decn;
-  double maxrex, drex;
+  float maxrex, drex;
   // read parameter from file
   {
     const int LEN = 256;

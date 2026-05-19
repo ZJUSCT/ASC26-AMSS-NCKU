@@ -7,19 +7,19 @@
 // Ported from bssn2adm.f90.
 // All inputs are conformal (tilde) BSSN quantities; outputs are ADM.
 __device__ __forceinline__ void d_bssn2adm(
-    double chi,
-    double trK,
-    double gxx, double gxy, double gxz,
-    double gyy, double gyz, double gzz,
-    double Axx, double Axy, double Axz,
-    double Ayy, double Ayz, double Azz,
-    double& adm_gxx, double& adm_gxy, double& adm_gxz,
-    double& adm_gyy, double& adm_gyz, double& adm_gzz,
-    double& Kxx, double& Kxy, double& Kxz,
-    double& Kyy, double& Kyz, double& Kzz
+    float chi,
+    float trK,
+    float gxx, float gxy, float gxz,
+    float gyy, float gyz, float gzz,
+    float Axx, float Axy, float Axz,
+    float Ayy, float Ayz, float Azz,
+    float& adm_gxx, float& adm_gxy, float& adm_gxz,
+    float& adm_gyy, float& adm_gyz, float& adm_gzz,
+    float& Kxx, float& Kxy, float& Kxz,
+    float& Kyy, float& Kyz, float& Kzz
 ) {
-    const double F1o3 = 1.0 / 3.0;
-    const double inv_chi = 1.0 / chi;
+    const float F1o3 = 1.0 / 3.0;
+    const float inv_chi = 1.0 / chi;
 
     adm_gxx = gxx * inv_chi;
     adm_gxy = gxy * inv_chi;

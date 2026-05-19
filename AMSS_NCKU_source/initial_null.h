@@ -32,69 +32,69 @@
 
 extern "C"
 {
-      void f_get_initial_nbhs_null(int *, double *, double *, double *,
-                                   double *, double *, double *,
-                                   int &, double &);
+      void f_get_initial_nbhs_null(int *, float *, float *, float *,
+                                   float *, float *, float *,
+                                   int &, float &);
 }
 
 extern "C"
 {
-      void f_get_initial_null(int *, double *, double *, double *,
-                              double *, double *,
-                              int &, double &);
+      void f_get_initial_null(int *, float *, float *, float *,
+                              float *, float *,
+                              int &, float &);
 }
 
 extern "C"
 {
-      void f_get_null_boundary(int *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *, double *, double *, double *, double *,
-                               double *, double *,
-                               double *, double *, double *, double *, double *, double *, double *, double *,
-                               double *, double *, double *, double *,
-                               double &, double &, int &);
+      void f_get_null_boundary(int *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *, float *, float *, float *, float *,
+                               float *, float *,
+                               float *, float *, float *, float *, float *, float *, float *, float *,
+                               float *, float *, float *, float *,
+                               float &, float &, int &);
 }
 
 extern "C"
 {
-      void f_get_null_boundary_c(int *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *, double *, double *,
-                                 double *, double *,
-                                 double *, double *, double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *,
-                                 double &, double &, int &);
+      void f_get_null_boundary_c(int *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *, float *, float *,
+                                 float *, float *,
+                                 float *, float *, float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *,
+                                 float &, float &, int &);
 }
 
 extern "C"
 {
-      void f_get_exact_null(int *, double *, double *, double *,
-                            double *, double *, int &, double &, double &,
-                            double *, double *, double *, double *, double *, double *, double *, double *,
-                            double *, double *,
-                            double *, double *, double *, double *, double *, double *, double *, double *,
-                            double *, double *, double *, double *);
+      void f_get_exact_null(int *, float *, float *, float *,
+                            float *, float *, int &, float &, float &,
+                            float *, float *, float *, float *, float *, float *, float *, float *,
+                            float *, float *,
+                            float *, float *, float *, float *, float *, float *, float *, float *,
+                            float *, float *, float *, float *);
 }
 
 extern "C"
 {
-      void f_get_exact_null_theta(int *, double *, double *, double *,
-                                  double *, double *, int &, double &, double &,
-                                  double *, double *, double *, double *, double *, double *, double *, double *,
-                                  double *, double *,
-                                  double *, double *, double *, double *, double *, double *, double *, double *,
-                                  double *, double *, double *, double *);
+      void f_get_exact_null_theta(int *, float *, float *, float *,
+                                  float *, float *, int &, float &, float &,
+                                  float *, float *, float *, float *, float *, float *, float *, float *,
+                                  float *, float *,
+                                  float *, float *, float *, float *, float *, float *, float *, float *,
+                                  float *, float *, float *, float *);
 }
 
 extern "C"
 {
-      void f_get_exact_omegau(int *, double *, double *, double *,
-                              double *,
-                              double *, double *, double *, double *, double *, double *, double *, double *,
-                              double *, double *,
-                              double *, double *, double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *,
-                              double &, double &, int &);
+      void f_get_exact_omegau(int *, float *, float *, float *,
+                              float *,
+                              float *, float *, float *, float *, float *, float *, float *, float *,
+                              float *, float *,
+                              float *, float *, float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *,
+                              float &, float &, int &);
 }
 
 #endif /* INITIAL_NULL_H */

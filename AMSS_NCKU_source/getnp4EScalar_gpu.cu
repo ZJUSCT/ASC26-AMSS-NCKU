@@ -15,27 +15,27 @@
 // ---------------------------------------------------------
 template<int TETRAD>
 __device__ __forceinline__ void d_getnp4scalar_point(
-    double X, double Y, double Z,
-    double chi, double trK, double Sphi,
-    double dxx, double gxy, double gxz, double dyy, double gyz, double dzz,
-    double Axx, double Axy, double Axz, double Ayy, double Ayz, double Azz,
-    double chix, double chiy, double chiz,
-    double trKx, double trKy, double trKz,
-    double& Axxx, double& Axxy, double& Axxz,
-    double& Axyx, double& Axyy, double& Axyz,
-    double& Axzx, double& Axzy, double& Axzz,
-    double& Ayyx, double& Ayyy, double& Ayyz,
-    double& Ayzx, double& Ayzy, double& Ayzz,
-    double& Azzx, double& Azzy, double& Azzz,
-    double Gamxxx, double Gamxxy, double Gamxxz,
-    double Gamxyy, double Gamxyz, double Gamxzz,
-    double Gamyxx, double Gamyxy, double Gamyxz,
-    double Gamyyy, double Gamyyz, double Gamyzz,
-    double Gamzxx, double Gamzxy, double Gamzxz,
-    double Gamzyy, double Gamzyz, double Gamzzz,
-    double Rxx, double Rxy, double Rxz,
-    double Ryy, double Ryz, double Rzz,
-    double& Rpsi4, double& Ipsi4
+    float X, float Y, float Z,
+    float chi, float trK, float Sphi,
+    float dxx, float gxy, float gxz, float dyy, float gyz, float dzz,
+    float Axx, float Axy, float Axz, float Ayy, float Ayz, float Azz,
+    float chix, float chiy, float chiz,
+    float trKx, float trKy, float trKz,
+    float& Axxx, float& Axxy, float& Axxz,
+    float& Axyx, float& Axyy, float& Axyz,
+    float& Axzx, float& Axzy, float& Axzz,
+    float& Ayyx, float& Ayyy, float& Ayyz,
+    float& Ayzx, float& Ayzy, float& Ayzz,
+    float& Azzx, float& Azzy, float& Azzz,
+    float Gamxxx, float Gamxxy, float Gamxxz,
+    float Gamxyy, float Gamxyz, float Gamxzz,
+    float Gamyxx, float Gamyxy, float Gamyxz,
+    float Gamyyy, float Gamyyz, float Gamyzz,
+    float Gamzxx, float Gamzxy, float Gamzxz,
+    float Gamzyy, float Gamzyz, float Gamzzz,
+    float Rxx, float Rxy, float Rxz,
+    float Ryy, float Ryz, float Rzz,
+    float& Rpsi4, float& Ipsi4
 ) {
     d_getnp4_point<TETRAD>(X, Y, Z, chi, trK,
         dxx, gxy, gxz, dyy, gyz, dzz,
@@ -58,7 +58,7 @@ __device__ __forceinline__ void d_getnp4scalar_point(
         Ryy, Ryz, Rzz,
         Rpsi4, Ipsi4);
 
-    double sf = exp(-4.0 * sqrt(M_PI / 3.0) * Sphi);
+    float sf = exp(-4.0 * sqrt(M_PI / 3.0) * Sphi);
     Rpsi4 *= sf;
     Ipsi4 *= sf;
 }
@@ -70,21 +70,21 @@ template<int GW, int TETRAD>
 __global__ void getnp4scalar_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* X, const double* Y, const double* Z,
-    const double* chi, const double* trK, const double* Sphi,
-    const double* dxx, const double* gxy, const double* gxz,
-    const double* dyy, const double* gyz, const double* dzz,
-    const double* Axx, const double* Axy, const double* Axz,
-    const double* Ayy, const double* Ayz, const double* Azz,
-    const double* Gamxxx, const double* Gamxxy, const double* Gamxxz,
-    const double* Gamxyy, const double* Gamxyz, const double* Gamxzz,
-    const double* Gamyxx, const double* Gamyxy, const double* Gamyxz,
-    const double* Gamyyy, const double* Gamyyz, const double* Gamyzz,
-    const double* Gamzxx, const double* Gamzxy, const double* Gamzxz,
-    const double* Gamzyy, const double* Gamzyz, const double* Gamzzz,
-    const double* Rxx, const double* Rxy, const double* Rxz,
-    const double* Ryy, const double* Ryz, const double* Rzz,
-    double* Rpsi4, double* Ipsi4,
+    const float* X, const float* Y, const float* Z,
+    const float* chi, const float* trK, const float* Sphi,
+    const float* dxx, const float* gxy, const float* gxz,
+    const float* dyy, const float* gyz, const float* dzz,
+    const float* Axx, const float* Axy, const float* Axz,
+    const float* Ayy, const float* Ayz, const float* Azz,
+    const float* Gamxxx, const float* Gamxxy, const float* Gamxxz,
+    const float* Gamxyy, const float* Gamxyz, const float* Gamxzz,
+    const float* Gamyxx, const float* Gamyxy, const float* Gamyxz,
+    const float* Gamyyy, const float* Gamyyz, const float* Gamyzz,
+    const float* Gamzxx, const float* Gamzxy, const float* Gamzxz,
+    const float* Gamzyy, const float* Gamzyz, const float* Gamzzz,
+    const float* Rxx, const float* Rxy, const float* Rxz,
+    const float* Ryy, const float* Ryz, const float* Rzz,
+    float* Rpsi4, float* Ipsi4,
     int symmetry
 ) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -98,43 +98,43 @@ __global__ void getnp4scalar_kernel(
     const int ex[3]  = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
-    const double ZEO = 0.0;
-    const double ONE = 1.0;
-    const double TWO = 2.0;
-    const double F1o3 = 1.0 / 3.0;
-    const double SYM = 1.0;
-    const double ANTI = -1.0;
-    const double TINYRR = 1e-14;
+    const float ZEO = 0.0;
+    const float ONE = 1.0;
+    const float TWO = 2.0;
+    const float F1o3 = 1.0 / 3.0;
+    const float SYM = 1.0;
+    const float ANTI = -1.0;
+    const float TINYRR = 1e-14;
 
-    double cx = X[i];
-    double cy = Y[j];
-    double cz = Z[k];
+    float cx = X[i];
+    float cy = Y[j];
+    float cz = Z[k];
 
     // Load physical metric
-    double l_gxx = dxx[idx] + ONE;
-    double l_gyy = dyy[idx] + ONE;
-    double l_gzz = dzz[idx] + ONE;
-    double l_gxy = gxy[idx];
-    double l_gxz = gxz[idx];
-    double l_gyz = gyz[idx];
+    float l_gxx = dxx[idx] + ONE;
+    float l_gyy = dyy[idx] + ONE;
+    float l_gzz = dzz[idx] + ONE;
+    float l_gxy = gxy[idx];
+    float l_gxz = gxz[idx];
+    float l_gyz = gyz[idx];
 
-    double l_chi = chi[idx];
-    double chipn1 = l_chi + ONE;
-    double f = ONE / chipn1;
+    float l_chi = chi[idx];
+    float chipn1 = l_chi + ONE;
+    float f = ONE / chipn1;
 
     // Inverse metric
-    double detG = l_gxx * l_gyy * l_gzz + l_gxy * l_gyz * l_gxz + l_gxz * l_gxy * l_gyz -
+    float detG = l_gxx * l_gyy * l_gzz + l_gxy * l_gyz * l_gxz + l_gxz * l_gxy * l_gyz -
                   l_gxz * l_gyy * l_gxz - l_gxy * l_gxy * l_gzz - l_gxx * l_gyz * l_gyz;
 
-    double l_gupxx =  (l_gyy * l_gzz - l_gyz * l_gyz) / detG;
-    double l_gupxy = -(l_gxy * l_gzz - l_gyz * l_gxz) / detG;
-    double l_gupxz =  (l_gxy * l_gyz - l_gyy * l_gxz) / detG;
-    double l_gupyy =  (l_gxx * l_gzz - l_gxz * l_gxz) / detG;
-    double l_gupyz = -(l_gxx * l_gyz - l_gxy * l_gxz) / detG;
-    double l_gupzz =  (l_gxx * l_gyy - l_gxy * l_gxy) / detG;
+    float l_gupxx =  (l_gyy * l_gzz - l_gyz * l_gyz) / detG;
+    float l_gupxy = -(l_gxy * l_gzz - l_gyz * l_gxz) / detG;
+    float l_gupxz =  (l_gxy * l_gyz - l_gyy * l_gxz) / detG;
+    float l_gupyy =  (l_gxx * l_gzz - l_gxz * l_gxz) / detG;
+    float l_gupyz = -(l_gxx * l_gyz - l_gxy * l_gxz) / detG;
+    float l_gupzz =  (l_gxx * l_gyy - l_gxy * l_gxy) / detG;
 
     // Initialize tetrad vectors U, V, W
-    double vx, vy, vz, ux, uy, uz, wx, wy, wz;
+    float vx, vy, vz, ux, uy, uz, wx, wy, wz;
 
     if (fabs(cx) < TINYRR && fabs(cy) < TINYRR && fabs(cz) < TINYRR) {
         vx = TINYRR; vy = TINYRR; vz = TINYRR;
@@ -152,12 +152,12 @@ __global__ void getnp4scalar_kernel(
 
     // Gram-Schmidt orthogonalization (order depends on tetradtype)
     if constexpr (TETRAD == 2) {
-        double fxt = vx, fyt = vy, fzt = vz;
+        float fxt = vx, fyt = vy, fzt = vz;
         vx = l_gupxx * fxt + l_gupxy * fyt + l_gupxz * fzt;
         vy = l_gupxy * fxt + l_gupyy * fyt + l_gupyz * fzt;
         vz = l_gupxz * fxt + l_gupyz * fyt + l_gupzz * fzt;
 
-        double temp;
+        float temp;
         temp = l_gxx*vx*vx + l_gyy*vy*vy + l_gzz*vz*vz + (l_gxy*vx*vy + l_gxz*vx*vz + l_gyz*vy*vz)*TWO;
         temp = sqrt(temp*f);
         vx /= temp; vy /= temp; vz /= temp;
@@ -189,7 +189,7 @@ __global__ void getnp4scalar_kernel(
         wx /= temp; wy /= temp; wz /= temp;
 
     } else if constexpr (TETRAD == 0) {
-        double temp;
+        float temp;
         temp = l_gxx*vx*vx + l_gyy*vy*vy + l_gzz*vz*vz + (l_gxy*vx*vy + l_gxz*vx*vz + l_gyz*vy*vz)*TWO;
         temp = sqrt(temp*f);
         vx /= temp; vy /= temp; vz /= temp;
@@ -221,7 +221,7 @@ __global__ void getnp4scalar_kernel(
         wx /= temp; wy /= temp; wz /= temp;
 
     } else if constexpr (TETRAD == 1) {
-        double temp;
+        float temp;
 
         temp = l_gxx*wx*wx + l_gyy*wy*wy + l_gzz*wz*wz + (l_gxy*wx*wy + l_gxz*wx*wz + l_gyz*wy*wz)*TWO;
         temp = sqrt(temp*f);
@@ -255,37 +255,37 @@ __global__ void getnp4scalar_kernel(
     }
 
     // Compute derivatives of A_ij, chi, trK
-    double Axxx, Axxy, Axxz;
+    float Axxx, Axxy, Axxz;
     d_fderivs_point_gw<GW>(ex, pex, Axx, &Axxx, &Axxy, &Axxz, X, Y, Z, SYM,  SYM,  SYM,  symmetry, 0, i, j, k);
 
-    double Axyx, Axyy, Axyz;
+    float Axyx, Axyy, Axyz;
     d_fderivs_point_gw<GW>(ex, pex, Axy, &Axyx, &Axyy, &Axyz, X, Y, Z, ANTI, ANTI, SYM,  symmetry, 0, i, j, k);
 
-    double Axzx, Axzy, Axzz;
+    float Axzx, Axzy, Axzz;
     d_fderivs_point_gw<GW>(ex, pex, Axz, &Axzx, &Axzy, &Axzz, X, Y, Z, ANTI, SYM,  ANTI, symmetry, 0, i, j, k);
 
-    double Ayyx, Ayyy, Ayyz;
+    float Ayyx, Ayyy, Ayyz;
     d_fderivs_point_gw<GW>(ex, pex, Ayy, &Ayyx, &Ayyy, &Ayyz, X, Y, Z, SYM,  SYM,  SYM,  symmetry, 0, i, j, k);
 
-    double Ayzx, Ayzy, Ayzz;
+    float Ayzx, Ayzy, Ayzz;
     d_fderivs_point_gw<GW>(ex, pex, Ayz, &Ayzx, &Ayzy, &Ayzz, X, Y, Z, SYM,  ANTI, ANTI, symmetry, 0, i, j, k);
 
-    double Azzx, Azzy, Azzz;
+    float Azzx, Azzy, Azzz;
     d_fderivs_point_gw<GW>(ex, pex, Azz, &Azzx, &Azzy, &Azzz, X, Y, Z, SYM,  SYM,  SYM,  symmetry, 0, i, j, k);
 
-    double chix, chiy, chiz;
+    float chix, chiy, chiz;
     d_fderivs_point_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
 
-    double fx_trk, fy_trk, fz_trk;
+    float fx_trk, fy_trk, fz_trk;
     d_fderivs_point_gw<GW>(ex, pex, trK, &fx_trk, &fy_trk, &fz_trk, X, Y, Z, SYM, SYM, SYM, symmetry, 0, i, j, k);
 
     // Load traceless extrinsic curvature at current point
-    double l_Axx = Axx[idx];
-    double l_Axy = Axy[idx];
-    double l_Axz = Axz[idx];
-    double l_Ayy = Ayy[idx];
-    double l_Ayz = Ayz[idx];
-    double l_Azz = Azz[idx];
+    float l_Axx = Axx[idx];
+    float l_Axy = Axy[idx];
+    float l_Axz = Axz[idx];
+    float l_Ayy = Ayy[idx];
+    float l_Ayz = Ayz[idx];
+    float l_Azz = Azz[idx];
 
     // Compute D_k K_ij (covariant derivative corrections using Christoffel symbols)
     Axxx -= (Gamxxx[idx]*l_Axx + Gamyxx[idx]*l_Axy + Gamzxx[idx]*l_Axz)*TWO + chix/chipn1*l_Axx - F1o3*l_gxx*fx_trk;
@@ -313,40 +313,40 @@ __global__ void getnp4scalar_kernel(
     Ayzz -= (Gamxzz[idx]*l_Axy + Gamyzz[idx]*l_Ayy + Gamzzz[idx]*l_Ayz + Gamxyz[idx]*l_Axz + Gamyyz[idx]*l_Ayz + Gamzyz[idx]*l_Azz) + chiz/chipn1*l_Ayz - F1o3*l_gyz*fz_trk;
 
     // Symmetrize B_ij = v^k (D_k K_ij - D_j K_ik)
-    double Bxx = (vy*(Axxy - Axyx) + vz*(Axxz - Axzx)) * f;
-    double Byy = (vx*(Ayyx - Axyy) + vz*(Ayyz - Ayzy)) * f;
-    double Bzz = (vx*(Azzx - Axzz) + vy*(Azzy - Ayzz)) * f;
-    double Bxy = (vx*(Axyx - (Axxy+Axyx)/TWO) + vy*(Axyy-Ayyx)/TWO + vz*(Axyz - (Axzy+Ayzx)/TWO)) * f;
-    double Bxz = (vx*(Axzx - (Axxz+Axzx)/TWO) + vy*(Axzy - (Axyz+Ayzx)/TWO) + vz*(Axzz-Azzx)/TWO) * f;
-    double Byz = (vx*(Ayzx - (Axyz+Axzy)/TWO) + vy*(Ayzy - (Ayyz+Ayzy)/TWO) + vz*(Ayzz-Azzy)/TWO) * f;
+    float Bxx = (vy*(Axxy - Axyx) + vz*(Axxz - Axzx)) * f;
+    float Byy = (vx*(Ayyx - Axyy) + vz*(Ayyz - Ayzy)) * f;
+    float Bzz = (vx*(Azzx - Axzz) + vy*(Azzy - Ayzz)) * f;
+    float Bxy = (vx*(Axyx - (Axxy+Axyx)/TWO) + vy*(Axyy-Ayyx)/TWO + vz*(Axyz - (Axzy+Ayzx)/TWO)) * f;
+    float Bxz = (vx*(Axzx - (Axxz+Axzx)/TWO) + vy*(Axzy - (Axyz+Ayzx)/TWO) + vz*(Axzz-Azzx)/TWO) * f;
+    float Byz = (vx*(Ayzx - (Axyz+Axzy)/TWO) + vy*(Ayzy - (Ayyz+Ayzy)/TWO) + vz*(Ayzz-Azzy)/TWO) * f;
 
-    double l_trK = trK[idx];
+    float l_trK = trK[idx];
 
     // Physical K_ij = A_ij + (1/3)*trK*g_ij
-    double Kxx_c = l_Axx + F1o3 * l_trK * l_gxx;
-    double Kxy_c = l_Axy + F1o3 * l_trK * l_gxy;
-    double Kxz_c = l_Axz + F1o3 * l_trK * l_gxz;
-    double Kyy_c = l_Ayy + F1o3 * l_trK * l_gyy;
-    double Kyz_c = l_Ayz + F1o3 * l_trK * l_gyz;
-    double Kzz_c = l_Azz + F1o3 * l_trK * l_gzz;
+    float Kxx_c = l_Axx + F1o3 * l_trK * l_gxx;
+    float Kxy_c = l_Axy + F1o3 * l_trK * l_gxy;
+    float Kxz_c = l_Axz + F1o3 * l_trK * l_gxz;
+    float Kyy_c = l_Ayy + F1o3 * l_trK * l_gyy;
+    float Kyz_c = l_Ayz + F1o3 * l_trK * l_gyz;
+    float Kzz_c = l_Azz + F1o3 * l_trK * l_gzz;
 
     // Compute E_ij = K_ik K^k_j
-    double Exx = l_gupxx*Kxx_c*Kxx_c + l_gupyy*Kxy_c*Kxy_c + l_gupzz*Kxz_c*Kxz_c +
+    float Exx = l_gupxx*Kxx_c*Kxx_c + l_gupyy*Kxy_c*Kxy_c + l_gupzz*Kxz_c*Kxz_c +
                  TWO*(l_gupxy*Kxx_c*Kxy_c + l_gupxz*Kxx_c*Kxz_c + l_gupyz*Kxy_c*Kxz_c);
-    double Eyy = l_gupxx*Kxy_c*Kxy_c + l_gupyy*Kyy_c*Kyy_c + l_gupzz*Kyz_c*Kyz_c +
+    float Eyy = l_gupxx*Kxy_c*Kxy_c + l_gupyy*Kyy_c*Kyy_c + l_gupzz*Kyz_c*Kyz_c +
                  TWO*(l_gupxy*Kxy_c*Kyy_c + l_gupxz*Kxy_c*Kyz_c + l_gupyz*Kyy_c*Kyz_c);
-    double Ezz = l_gupxx*Kxz_c*Kxz_c + l_gupyy*Kyz_c*Kyz_c + l_gupzz*Kzz_c*Kzz_c +
+    float Ezz = l_gupxx*Kxz_c*Kxz_c + l_gupyy*Kyz_c*Kyz_c + l_gupzz*Kzz_c*Kzz_c +
                  TWO*(l_gupxy*Kxz_c*Kyz_c + l_gupxz*Kxz_c*Kzz_c + l_gupyz*Kyz_c*Kzz_c);
 
-    double Exy = l_gupxx*Kxx_c*Kxy_c + l_gupyy*Kxy_c*Kyy_c + l_gupzz*Kxz_c*Kyz_c +
+    float Exy = l_gupxx*Kxx_c*Kxy_c + l_gupyy*Kxy_c*Kyy_c + l_gupzz*Kxz_c*Kyz_c +
                  l_gupxy*(Kxx_c*Kyy_c + Kxy_c*Kxy_c) +
                  l_gupxz*(Kxx_c*Kyz_c + Kxz_c*Kxy_c) +
                  l_gupyz*(Kxy_c*Kyz_c + Kxz_c*Kyy_c);
-    double Exz = l_gupxx*Kxx_c*Kxz_c + l_gupyy*Kxy_c*Kyz_c + l_gupzz*Kxz_c*Kzz_c +
+    float Exz = l_gupxx*Kxx_c*Kxz_c + l_gupyy*Kxy_c*Kyz_c + l_gupzz*Kxz_c*Kzz_c +
                  l_gupxy*(Kxx_c*Kyz_c + Kxy_c*Kxz_c) +
                  l_gupxz*(Kxx_c*Kzz_c + Kxz_c*Kxz_c) +
                  l_gupyz*(Kxy_c*Kzz_c + Kxz_c*Kyz_c);
-    double Eyz = l_gupxx*Kxy_c*Kxz_c + l_gupyy*Kyy_c*Kyz_c + l_gupzz*Kyz_c*Kzz_c +
+    float Eyz = l_gupxx*Kxy_c*Kxz_c + l_gupyy*Kyy_c*Kyz_c + l_gupzz*Kyz_c*Kzz_c +
                  l_gupxy*(Kxy_c*Kyz_c + Kyy_c*Kxz_c) +
                  l_gupxz*(Kxy_c*Kzz_c + Kyz_c*Kxz_c) +
                  l_gupyz*(Kyy_c*Kzz_c + Kyz_c*Kyz_c);
@@ -359,29 +359,29 @@ __global__ void getnp4scalar_kernel(
     Ezz = Rzz[idx] - (Ezz - Kzz_c*l_trK)*f - Bzz;
 
     // Projection tensors: uuww^ij = u^i u^j - w^i w^j, uw^ij = u^i w^j + w^i u^j
-    double uuwwxx = ux * ux - wx * wx;
-    double uuwwxy = ux * uy - wx * wy;
-    double uuwwxz = ux * uz - wx * wz;
-    double uuwwyy = uy * uy - wy * wy;
-    double uuwwyz = uy * uz - wy * wz;
-    double uuwwzz = uz * uz - wz * wz;
+    float uuwwxx = ux * ux - wx * wx;
+    float uuwwxy = ux * uy - wx * wy;
+    float uuwwxz = ux * uz - wx * wz;
+    float uuwwyy = uy * uy - wy * wy;
+    float uuwwyz = uy * uz - wy * wz;
+    float uuwwzz = uz * uz - wz * wz;
 
-    double uwxx = ux * wx + wx * ux;
-    double uwxy = ux * wy + wx * uy;
-    double uwxz = ux * wz + wx * uz;
-    double uwyy = uy * wy + wy * uy;
-    double uwyz = uy * wz + wy * uz;
-    double uwzz = uz * wz + wz * uz;
+    float uwxx = ux * wx + wx * ux;
+    float uwxy = ux * wy + wx * uy;
+    float uwxz = ux * wz + wx * uz;
+    float uwyy = uy * wy + wy * uy;
+    float uwyz = uy * wz + wy * uz;
+    float uwzz = uz * wz + wz * uz;
 
     // Combine Psi4
-    double l_Rpsi4 = Exx*uuwwxx + Eyy*uuwwyy + Ezz*uuwwzz + (Exy*uuwwxy + Exz*uuwwxz + Eyz*uuwwyz)*TWO;
-    double l_Ipsi4 = Exx*uwxx + Eyy*uwyy + Ezz*uwzz + (Exy*uwxy + Exz*uwxz + Eyz*uwyz)*TWO;
+    float l_Rpsi4 = Exx*uuwwxx + Eyy*uuwwyy + Ezz*uuwwzz + (Exy*uuwwxy + Exz*uuwwxz + Eyz*uuwwyz)*TWO;
+    float l_Ipsi4 = Exx*uwxx + Eyy*uwyy + Ezz*uwzz + (Exy*uwxy + Exz*uwxz + Eyz*uwyz)*TWO;
 
     l_Rpsi4 = -l_Rpsi4 / TWO;
     l_Ipsi4 = -l_Ipsi4 / TWO;
 
     // Scalar-field rescaling: Psi4 -> exp(-4 sqrt(pi/3) Sphi) * Psi4
-    double sf = exp(-4.0 * sqrt(M_PI / 3.0) * Sphi[idx]);
+    float sf = exp(-4.0 * sqrt(M_PI / 3.0) * Sphi[idx]);
     Rpsi4[idx] = l_Rpsi4 * sf;
     Ipsi4[idx] = l_Ipsi4 * sf;
 }
@@ -393,21 +393,21 @@ template<int GW, int TETRAD>
 void gpu_getnp4scalar_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi, const double* d_trK, const double* d_Sphi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Axx, const double* d_Axy, const double* d_Axz,
-    const double* d_Ayy, const double* d_Ayz, const double* d_Azz,
-    const double* d_Gamxxx, const double* d_Gamxxy, const double* d_Gamxxz,
-    const double* d_Gamxyy, const double* d_Gamxyz, const double* d_Gamxzz,
-    const double* d_Gamyxx, const double* d_Gamyxy, const double* d_Gamyxz,
-    const double* d_Gamyyy, const double* d_Gamyyz, const double* d_Gamyzz,
-    const double* d_Gamzxx, const double* d_Gamzxy, const double* d_Gamzxz,
-    const double* d_Gamzyy, const double* d_Gamzyz, const double* d_Gamzzz,
-    const double* d_Rxx, const double* d_Rxy, const double* d_Rxz,
-    const double* d_Ryy, const double* d_Ryz, const double* d_Rzz,
-    double* d_Rpsi4, double* d_Ipsi4,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi, const float* d_trK, const float* d_Sphi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Axx, const float* d_Axy, const float* d_Axz,
+    const float* d_Ayy, const float* d_Ayz, const float* d_Azz,
+    const float* d_Gamxxx, const float* d_Gamxxy, const float* d_Gamxxz,
+    const float* d_Gamxyy, const float* d_Gamxyz, const float* d_Gamxzz,
+    const float* d_Gamyxx, const float* d_Gamyxy, const float* d_Gamyxz,
+    const float* d_Gamyyy, const float* d_Gamyyz, const float* d_Gamyzz,
+    const float* d_Gamzxx, const float* d_Gamzxy, const float* d_Gamzxz,
+    const float* d_Gamzyy, const float* d_Gamzyz, const float* d_Gamzzz,
+    const float* d_Rxx, const float* d_Rxy, const float* d_Rxz,
+    const float* d_Ryy, const float* d_Ryz, const float* d_Rzz,
+    float* d_Rpsi4, float* d_Ipsi4,
     int symmetry
 ) {
     dim3 blockDim(8, 8, 4);
@@ -440,21 +440,21 @@ void gpu_getnp4scalar_launch_impl(
 void gpu_getnp4scalar_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* d_X, const double* d_Y, const double* d_Z,
-    const double* d_chi, const double* d_trK, const double* d_Sphi,
-    const double* d_dxx, const double* d_gxy, const double* d_gxz,
-    const double* d_dyy, const double* d_gyz, const double* d_dzz,
-    const double* d_Axx, const double* d_Axy, const double* d_Axz,
-    const double* d_Ayy, const double* d_Ayz, const double* d_Azz,
-    const double* d_Gamxxx, const double* d_Gamxxy, const double* d_Gamxxz,
-    const double* d_Gamxyy, const double* d_Gamxyz, const double* d_Gamxzz,
-    const double* d_Gamyxx, const double* d_Gamyxy, const double* d_Gamyxz,
-    const double* d_Gamyyy, const double* d_Gamyyz, const double* d_Gamyzz,
-    const double* d_Gamzxx, const double* d_Gamzxy, const double* d_Gamzxz,
-    const double* d_Gamzyy, const double* d_Gamzyz, const double* d_Gamzzz,
-    const double* d_Rxx, const double* d_Rxy, const double* d_Rxz,
-    const double* d_Ryy, const double* d_Ryz, const double* d_Rzz,
-    double* d_Rpsi4, double* d_Ipsi4,
+    const float* d_X, const float* d_Y, const float* d_Z,
+    const float* d_chi, const float* d_trK, const float* d_Sphi,
+    const float* d_dxx, const float* d_gxy, const float* d_gxz,
+    const float* d_dyy, const float* d_gyz, const float* d_dzz,
+    const float* d_Axx, const float* d_Axy, const float* d_Axz,
+    const float* d_Ayy, const float* d_Ayz, const float* d_Azz,
+    const float* d_Gamxxx, const float* d_Gamxxy, const float* d_Gamxxz,
+    const float* d_Gamxyy, const float* d_Gamxyz, const float* d_Gamxzz,
+    const float* d_Gamyxx, const float* d_Gamyxy, const float* d_Gamyxz,
+    const float* d_Gamyyy, const float* d_Gamyyz, const float* d_Gamyzz,
+    const float* d_Gamzxx, const float* d_Gamzxy, const float* d_Gamzxz,
+    const float* d_Gamzyy, const float* d_Gamzyz, const float* d_Gamzzz,
+    const float* d_Rxx, const float* d_Rxy, const float* d_Rxz,
+    const float* d_Ryy, const float* d_Ryz, const float* d_Rzz,
+    float* d_Rpsi4, float* d_Ipsi4,
     int symmetry
 ) {
     gpu_getnp4scalar_launch_impl<ghost_width, tetradtype>(

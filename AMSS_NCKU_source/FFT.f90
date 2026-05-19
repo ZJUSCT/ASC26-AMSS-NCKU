@@ -4,10 +4,10 @@
 program checkFFT
 use dfport
 implicit none
-double precision::x
+real::x
 integer,parameter::N=256
-double precision,dimension(N*2)::p
-double precision,dimension(N/2)::s
+real,dimension(N*2)::p
+real,dimension(N/2)::s
 integer::ncount,j,idum
 character(len=8)::tt
 tt=clock()
@@ -31,7 +31,7 @@ enddo
 s=s/x
 open(77,file='power.dat',status='unknown')
 do j=1,N/2
-  write(77,'(2(1x,f15.3))')dble(j-1)/dble(N),s(j)
+  write(77,'(2(1x,f15.3))')real(j-1)/real(N),s(j)
 enddo
 close(77)
 end program checkFFT
@@ -41,9 +41,9 @@ end program checkFFT
 SUBROUTINE four1(dataa,nn,isign)
 implicit none
 INTEGER::isign,nn
-double precision,dimension(2*nn)::dataa
+real,dimension(2*nn)::dataa
 INTEGER::i,istep,j,m,mmax,n
-double precision::tempi,tempr
+real::tempi,tempr
 DOUBLE PRECISION::theta,wi,wpi,wpr,wr,wtemp
 n=2*nn
 j=1
@@ -67,11 +67,11 @@ enddo
 mmax=2
 2  if (n.gt.mmax) then
      istep=2*mmax
-     theta=6.28318530717959d0/(isign*mmax)
-     wpr=-2.d0*sin(0.5d0*theta)**2
+     theta=6.28318530717959e0/(isign*mmax)
+     wpr=-2.e0*sin(0.5e0*theta)**2
      wpi=sin(theta)
-     wr=1.d0
-     wi=0.d0
+     wr=1.e0
+     wi=0.e0
      do m=1,mmax,2
        do i=m,n,istep
          j=i+mmax

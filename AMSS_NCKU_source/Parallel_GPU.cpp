@@ -12,7 +12,7 @@
 #include "gpu_info.h"
 
 int Parallel::gpu_data_packer(
-    double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
+    float *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
     MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry
 ) { // Fused version
     int myrank;
@@ -79,13 +79,13 @@ int Parallel::gpu_data_packer(
 
                 if (d_data) {
                     if (dir == PACK) {
-                        double* d_dst_ptr = d_data + size_out; 
+                        float* d_dst_ptr = d_data + size_out; 
 
                         switch (type) {
                         case 1: { // COPY (PACK)
-                            double dx = (src->data->Bg->bbox[3] - src->data->Bg->bbox[0]) / src->data->Bg->shape[0];
-                            double dy = (src->data->Bg->bbox[4] - src->data->Bg->bbox[1]) / src->data->Bg->shape[1];
-                            double dz = (src->data->Bg->bbox[5] - src->data->Bg->bbox[2]) / src->data->Bg->shape[2];
+                            float dx = (src->data->Bg->bbox[3] - src->data->Bg->bbox[0]) / src->data->Bg->shape[0];
+                            float dy = (src->data->Bg->bbox[4] - src->data->Bg->bbox[1]) / src->data->Bg->shape[1];
+                            float dz = (src->data->Bg->bbox[5] - src->data->Bg->bbox[2]) / src->data->Bg->shape[2];
 
                             int off_x = (int)std::trunc((dst->data->llb[0] - src->data->Bg->bbox[0]) / dx + 0.4);
                             int off_y = (int)std::trunc((dst->data->llb[1] - src->data->Bg->bbox[1]) / dy + 0.4);
@@ -140,11 +140,11 @@ int Parallel::gpu_data_packer(
                     }
                     
                     if (dir == UNPACK) {
-                        double* d_src_ptr = d_data + size_out;
+                        float* d_src_ptr = d_data + size_out;
 
-                        double dx = (dst->data->Bg->bbox[3] - dst->data->Bg->bbox[0]) / dst->data->Bg->shape[0];
-                        double dy = (dst->data->Bg->bbox[4] - dst->data->Bg->bbox[1]) / dst->data->Bg->shape[1];
-                        double dz = (dst->data->Bg->bbox[5] - dst->data->Bg->bbox[2]) / dst->data->Bg->shape[2];
+                        float dx = (dst->data->Bg->bbox[3] - dst->data->Bg->bbox[0]) / dst->data->Bg->shape[0];
+                        float dy = (dst->data->Bg->bbox[4] - dst->data->Bg->bbox[1]) / dst->data->Bg->shape[1];
+                        float dz = (dst->data->Bg->bbox[5] - dst->data->Bg->bbox[2]) / dst->data->Bg->shape[2];
 
                         int off_x = (int)std::trunc((dst->data->llb[0] - dst->data->Bg->bbox[0]) / dx + 0.4);
                         int off_y = (int)std::trunc((dst->data->llb[1] - dst->data->Bg->bbox[1]) / dy + 0.4);
@@ -181,8 +181,8 @@ void Parallel::gpu_transfer(
     MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-    double **send_data_d = new double *[cpusize];
-    double **rec_data_d  = new double *[cpusize];
+    float **send_data_d = new float *[cpusize];
+    float **rec_data_d  = new float *[cpusize];
     int *send_len = new int[cpusize];
     int *recv_len = new int[cpusize];
 
@@ -194,15 +194,15 @@ void Parallel::gpu_transfer(
         if (node == myrank) {
             recv_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0)
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<float>(recv_len[node]);
         } else {
             send_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (send_len[node] > 0)
-                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(send_len[node]);
+                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<float>(send_len[node]);
 
             recv_len[node] = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0)
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<float>(recv_len[node]);
         }
     }
 
@@ -231,9 +231,9 @@ void Parallel::gpu_transfer(
     for (int node = 0; node < cpusize; node++) {
         if (node != myrank) {
             if (send_len[node] > 0)
-                MPI_Isend((void *)send_data_d[node], send_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+                MPI_Isend((void *)send_data_d[node], send_len[node], MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
             if (recv_len[node] > 0)
-                MPI_Irecv((void *)rec_data_d[node], recv_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+                MPI_Irecv((void *)rec_data_d[node], recv_len[node], MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
         }
     }
     MPI_Waitall(req_no, reqs, stats);
@@ -274,10 +274,10 @@ void Parallel::gpu_transfer(
     MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-    double **send_data_d = new double *[cpusize];
-    double **rec_data_d  = new double *[cpusize];
-    double **send_data_h = new double *[cpusize];
-    double **rec_data_h  = new double *[cpusize];
+    float **send_data_d = new float *[cpusize];
+    float **rec_data_d  = new float *[cpusize];
+    float **send_data_h = new float *[cpusize];
+    float **rec_data_h  = new float *[cpusize];
     int *send_len = new int[cpusize];
     int *recv_len = new int[cpusize];
 
@@ -290,17 +290,17 @@ void Parallel::gpu_transfer(
         if (node == myrank) {
             recv_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0)
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<float>(recv_len[node]);
         } else {
             send_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry);
             if (send_len[node] > 0) {
-                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(send_len[node]);
-                send_data_h[node] = new double[send_len[node]];
+                send_data_d[node] = GPUManager::getInstance().allocate_device_memory<float>(send_len[node]);
+                send_data_h[node] = new float[send_len[node]];
             }
             recv_len[node] = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry);
             if (recv_len[node] > 0) {
-                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
-                rec_data_h[node] = new double[recv_len[node]];
+                rec_data_d[node] = GPUManager::getInstance().allocate_device_memory<float>(recv_len[node]);
+                rec_data_h[node] = new float[recv_len[node]];
             }
         }
     }
@@ -336,9 +336,9 @@ void Parallel::gpu_transfer(
     for (int node = 0; node < cpusize; node++) {
         if (node != myrank) {
             if (send_len[node] > 0)
-                MPI_Isend((void *)send_data_h[node], send_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+                MPI_Isend((void *)send_data_h[node], send_len[node], MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
             if (recv_len[node] > 0)
-                MPI_Irecv((void *)rec_data_h[node], recv_len[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+                MPI_Irecv((void *)rec_data_h[node], recv_len[node], MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
         }
     }
     MPI_Waitall(req_no, reqs, stats);
@@ -638,8 +638,8 @@ void Parallel::gpu_prepare_inter_time_level(
 bool Parallel::PatList_Interp_Points_GPU(
     cudaStream_t stream,
     MyList<Patch> *PatL, MyList<var> *VarList,
-    int NN, double *d_XX[3], 
-    double *d_Shellf,
+    int NN, float *d_XX[3], 
+    float *d_Shellf,
     int Symmetry
 ) {
     int myrank;
@@ -656,7 +656,7 @@ bool Parallel::PatList_Interp_Points_GPU(
         return false;
     }
 
-    double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var, stream);
+    float *d_local_shellf = GPUManager::getInstance().allocate_device_memory<float>(NN * num_var, stream);
     int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
     GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var, stream);
     GPUManager::getInstance().memset_device_memory(d_local_weight, NN, stream);
@@ -667,14 +667,14 @@ bool Parallel::PatList_Interp_Points_GPU(
     while (PL) {
         Patch *patch = PL->data;
         
-        double *DH = new double[dim];
+        float *DH = new float[dim];
         for (int i = 0; i < dim; i++) DH[i] = patch->getdX(i);
         
         MyList<Block> *Bp = patch->blb;
         while (Bp) {
             Block *BP = Bp->data;
             if (myrank == BP->rank) {
-                double llb[3] = {0}, uub[3] = {0};
+                float llb[3] = {0}, uub[3] = {0};
                 for (int i = 0; i < dim; i++) {
                     llb[i] = (feq(BP->bbox[i], patch->bbox[i], DH[i] / 2)) ? BP->bbox[i] + patch->lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
                     uub[i] = (feq(BP->bbox[dim + i], patch->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - patch->uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
@@ -712,6 +712,7 @@ bool Parallel::PatList_Interp_Points_GPU(
                         fused_vars,
                         llb[0], llb[1], llb[2],
                         uub[0], uub[1], uub[2],
+                        DH[0], DH[1], DH[2],
                         ordn, Symmetry,
                         k, num_var, d_local_shellf, d_local_weight
                     );
@@ -731,19 +732,19 @@ bool Parallel::PatList_Interp_Points_GPU(
 #if MPI_CUDA_AWARE
     // CUDA MPI 分支：全在显存上操作
     GPUManager::synchronize_stream(stream);
-    MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     MPI_Allreduce(d_local_weight, d_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 #else
     // 传统 MPI 分支：涉及大量 Host 数组声明与 CPU 拷贝
-    double *h_local_shellf = new double[NN * num_var];
+    float *h_local_shellf = new float[NN * num_var];
     int    *h_local_weight = new int[NN];
     GPUManager::getInstance().sync_to_cpu(h_local_shellf, d_local_shellf, NN * num_var, stream);
     GPUManager::getInstance().sync_to_cpu(h_local_weight, d_local_weight, NN, stream);
 
-    double *h_global_shellf = new double[NN * num_var];
+    float *h_global_shellf = new float[NN * num_var];
     int    *h_global_weight = new int[NN];
     GPUManager::synchronize_stream(stream);
-    MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(h_local_shellf, h_global_shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     MPI_Allreduce(h_local_weight, h_global_weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 
     GPUManager::getInstance().sync_to_gpu(h_global_shellf, d_Shellf, NN * num_var, stream);
@@ -923,15 +924,15 @@ void Parallel::gpu_fill_level_data(
     VarList->clearList();
 }
 
-double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
+float Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
     int myrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-    double tvf = 0.0;
+    float tvf = 0.0;
     int BDW = ghost_width;
 
     // 1. 在显存上分配当前进程的本地求和标量，并清零
-    double* d_local_sum = GPUManager::getInstance().allocate_device_memory<double>(1);
+    float* d_local_sum = GPUManager::getInstance().allocate_device_memory<float>(1);
     GPUManager::getInstance().memset_device_memory(d_local_sum, 1);
     GPUManager::getInstance().synchronize_memory();
 
@@ -960,25 +961,25 @@ double Parallel::L2Norm_GPU(Patch *Pat, var *vf) {
 
 #if MPI_CUDA_AWARE
     // 3A. CUDA MPI：直接在显存上进行全局 Allreduce
-    double* d_global_sum = GPUManager::getInstance().allocate_device_memory<double>(1);
-    MPI_Allreduce(d_local_sum, d_global_sum, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    float* d_global_sum = GPUManager::getInstance().allocate_device_memory<float>(1);
+    MPI_Allreduce(d_local_sum, d_global_sum, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
     
     GPUManager::getInstance().sync_to_cpu(&tvf, d_global_sum, 1);
     GPUManager::getInstance().free_device_memory(d_global_sum, 1);
 #else
     // 3B. 传统 MPI 回退逻辑
-    double h_local_sum = 0.0;
+    float h_local_sum = 0.0;
     GPUManager::getInstance().sync_to_cpu(&h_local_sum, d_local_sum, 1);
     GPUManager::getInstance().synchronize_memory(); 
 
-    MPI_Allreduce(&h_local_sum, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&h_local_sum, &tvf, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 #endif
 
     GPUManager::getInstance().free_device_memory(d_local_sum, 1);
     return sqrt(tvf);
 }
 
-void Parallel::Dump_Data_GPU(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, double time, double dT) {
+void Parallel::Dump_Data_GPU(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, float time, float dT) {
     int myrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
     Helper::move_to_cpu_whole(PL, myrank, DumpList);
@@ -994,7 +995,7 @@ void Parallel::Dump_Data_GPU(MyList<Patch> *PL, MyList<var> *DumpList, char *tag
     }
 }
 
-void Parallel::d2Dump_Data_GPU(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, double time, double dT) {
+void Parallel::d2Dump_Data_GPU(MyList<Patch> *PL, MyList<var> *DumpList, char *tag, float time, float dT) {
     int myrank;
     MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
     Helper::move_to_cpu_whole(PL, myrank, DumpList);

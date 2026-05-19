@@ -25,9 +25,9 @@
 __device__ __forceinline__ void d_kodis_sh_bounds(
     int GW,
     const int ex[3],
-    const double* X, const double* Y,
+    const float* X, const float* Y,
     int symmetry, int sst,
-    double dX, double dY,
+    float dX, float dY,
     int &imin, int &jmin, int &imax, int &jmax,
     int &kmin, int &kmax)
 {
@@ -59,25 +59,25 @@ __device__ __forceinline__ void d_kodis_sh_bounds(
 // Returns the value to be ADDED to f_rhs.
 // ==========================================================================
 template<int GW>
-__device__ __forceinline__ double d_kodis_sh_point(
-    const int ex[3], const int pex[3], const double* f,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst,
+__device__ __forceinline__ float d_kodis_sh_point(
+    const int ex[3], const int pex[3], const float* f,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst,
     int i, int j, int k)
 {
     constexpr int ORD = GW;
     // cof = 2^(2*GW), sign = (-1)^(GW-1)
     // GW=2: cof=16, sign=-1 | GW=3: cof=64, sign=+1
     // GW=4: cof=256, sign=-1 | GW=5: cof=1024, sign=+1
-    constexpr double cof = double(1 << (2 * GW));
-    constexpr double sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
+    constexpr float cof = float(1 << (2 * GW));
+    constexpr float sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
 
-    const double dX = X[1] - X[0];
-    const double dY = Y[1] - Y[0];
-    const double dZ = Z[1] - Z[0];
+    const float dX = X[1] - X[0];
+    const float dY = Y[1] - Y[0];
+    const float dZ = Z[1] - Z[0];
 
-    double SoA0, SoA1;
+    float SoA0, SoA1;
     d_sh_get_SoA(sst, SYM1, SYM2, SYM3, SoA0, SoA1);
 
     int imin, jmin, imax, jmax, kmin, kmax;
@@ -85,7 +85,7 @@ __device__ __forceinline__ double d_kodis_sh_point(
                       imin, jmin, imax, jmax, kmin, kmax);
 
     // Boundary accessor: shell version with 2 SoA factors, no z ghost zone
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_stbd_0b_pad(
             ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
             f, ii, jj, kk, SoA0, SoA1
@@ -99,23 +99,23 @@ __device__ __forceinline__ double d_kodis_sh_point(
         return 0.0;
     }
 
-    const double inv_cof_dx = sign * eps / (cof * dX);
-    const double inv_cof_dy = sign * eps / (cof * dY);
-    const double inv_cof_dz = sign * eps / (cof * dZ);
+    const float inv_cof_dx = sign * eps / (cof * dX);
+    const float inv_cof_dy = sign * eps / (cof * dY);
+    const float inv_cof_dz = sign * eps / (cof * dZ);
 
-    double rhs_add = 0.0;
+    float rhs_add = 0.0;
 
     // ================================================================
     // GW=2: (D+D-)^2, 5-point stencil, coefficients [1,-4,6,-4,1]
     // ================================================================
     if constexpr (GW == 2) {
-        double sx = (fh(i-2,j,k) + fh(i+2,j,k))
+        float sx = (fh(i-2,j,k) + fh(i+2,j,k))
                   - 4.0 * (fh(i-1,j,k) + fh(i+1,j,k))
                   + 6.0 * fh(i,j,k);
-        double sy = (fh(i,j-2,k) + fh(i,j+2,k))
+        float sy = (fh(i,j-2,k) + fh(i,j+2,k))
                   - 4.0 * (fh(i,j-1,k) + fh(i,j+1,k))
                   + 6.0 * fh(i,j,k);
-        double sz = (fh(i,j,k-2) + fh(i,j,k+2))
+        float sz = (fh(i,j,k-2) + fh(i,j,k+2))
                   - 4.0 * (fh(i,j,k-1) + fh(i,j,k+1))
                   + 6.0 * fh(i,j,k);
 
@@ -125,15 +125,15 @@ __device__ __forceinline__ double d_kodis_sh_point(
     // GW=3: (D+D-)^3, 7-point stencil, coefficients [1,-6,15,-20,15,-6,1]
     // ================================================================
     } else if constexpr (GW == 3) {
-        double sx = (fh(i-3,j,k) + fh(i+3,j,k))
+        float sx = (fh(i-3,j,k) + fh(i+3,j,k))
                   - 6.0 * (fh(i-2,j,k) + fh(i+2,j,k))
                   + 15.0 * (fh(i-1,j,k) + fh(i+1,j,k))
                   - 20.0 * fh(i,j,k);
-        double sy = (fh(i,j-3,k) + fh(i,j+3,k))
+        float sy = (fh(i,j-3,k) + fh(i,j+3,k))
                   - 6.0 * (fh(i,j-2,k) + fh(i,j+2,k))
                   + 15.0 * (fh(i,j-1,k) + fh(i,j+1,k))
                   - 20.0 * fh(i,j,k);
-        double sz = (fh(i,j,k-3) + fh(i,j,k+3))
+        float sz = (fh(i,j,k-3) + fh(i,j,k+3))
                   - 6.0 * (fh(i,j,k-2) + fh(i,j,k+2))
                   + 15.0 * (fh(i,j,k-1) + fh(i,j,k+1))
                   - 20.0 * fh(i,j,k);
@@ -144,17 +144,17 @@ __device__ __forceinline__ double d_kodis_sh_point(
     // GW=4: (D+D-)^4, 9-point stencil, coefficients [1,-8,28,-56,70,-56,28,-8,1]
     // ================================================================
     } else if constexpr (GW == 4) {
-        double sx = (fh(i-4,j,k) + fh(i+4,j,k))
+        float sx = (fh(i-4,j,k) + fh(i+4,j,k))
                   - 8.0 * (fh(i-3,j,k) + fh(i+3,j,k))
                   + 28.0 * (fh(i-2,j,k) + fh(i+2,j,k))
                   - 56.0 * (fh(i-1,j,k) + fh(i+1,j,k))
                   + 70.0 * fh(i,j,k);
-        double sy = (fh(i,j-4,k) + fh(i,j+4,k))
+        float sy = (fh(i,j-4,k) + fh(i,j+4,k))
                   - 8.0 * (fh(i,j-3,k) + fh(i,j+3,k))
                   + 28.0 * (fh(i,j-2,k) + fh(i,j+2,k))
                   - 56.0 * (fh(i,j-1,k) + fh(i,j+1,k))
                   + 70.0 * fh(i,j,k);
-        double sz = (fh(i,j,k-4) + fh(i,j,k+4))
+        float sz = (fh(i,j,k-4) + fh(i,j,k+4))
                   - 8.0 * (fh(i,j,k-3) + fh(i,j,k+3))
                   + 28.0 * (fh(i,j,k-2) + fh(i,j,k+2))
                   - 56.0 * (fh(i,j,k-1) + fh(i,j,k+1))
@@ -167,19 +167,19 @@ __device__ __forceinline__ double d_kodis_sh_point(
     // coefficients [1,-10,45,-120,210,-252,210,-120,45,-10,1]
     // ================================================================
     } else if constexpr (GW == 5) {
-        double sx = (fh(i-5,j,k) + fh(i+5,j,k))
+        float sx = (fh(i-5,j,k) + fh(i+5,j,k))
                   - 10.0 * (fh(i-4,j,k) + fh(i+4,j,k))
                   + 45.0 * (fh(i-3,j,k) + fh(i+3,j,k))
                   - 120.0 * (fh(i-2,j,k) + fh(i+2,j,k))
                   + 210.0 * (fh(i-1,j,k) + fh(i+1,j,k))
                   - 252.0 * fh(i,j,k);
-        double sy = (fh(i,j-5,k) + fh(i,j+5,k))
+        float sy = (fh(i,j-5,k) + fh(i,j+5,k))
                   - 10.0 * (fh(i,j-4,k) + fh(i,j+4,k))
                   + 45.0 * (fh(i,j-3,k) + fh(i,j+3,k))
                   - 120.0 * (fh(i,j-2,k) + fh(i,j+2,k))
                   + 210.0 * (fh(i,j-1,k) + fh(i,j+1,k))
                   - 252.0 * fh(i,j,k);
-        double sz = (fh(i,j,k-5) + fh(i,j,k+5))
+        float sz = (fh(i,j,k-5) + fh(i,j,k+5))
                   - 10.0 * (fh(i,j,k-4) + fh(i,j,k+4))
                   + 45.0 * (fh(i,j,k-3) + fh(i,j,k+3))
                   - 120.0 * (fh(i,j,k-2) + fh(i,j,k+2))
@@ -199,32 +199,32 @@ __device__ __forceinline__ double d_kodis_sh_point(
 // Used for all GW values.
 // ==========================================================================
 template<int GW>
-__device__ __forceinline__ double d_kodis_shor_point(
-    const int ex[3], const int pex[3], const double* f,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst,
+__device__ __forceinline__ float d_kodis_shor_point(
+    const int ex[3], const int pex[3], const float* f,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst,
     int i, int j, int k)
 {
     constexpr int ORD = GW;
-    constexpr double cof = double(1 << (2 * GW));
-    constexpr double sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
+    constexpr float cof = float(1 << (2 * GW));
+    constexpr float sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
 
-    const double dZ = Z[1] - Z[0];
+    const float dZ = Z[1] - Z[0];
 
-    double SoA0, SoA1;
+    float SoA0, SoA1;
     d_sh_get_SoA(sst, SYM1, SYM2, SYM3, SoA0, SoA1);
 
     // For radial-only, we need imin/jmin/kmin for the fh accessor,
     // but the boundary check is only on k.
-    const double dX = X[1] - X[0];
-    const double dY = Y[1] - Y[0];
+    const float dX = X[1] - X[0];
+    const float dY = Y[1] - Y[0];
     int imin, jmin, imax, jmax, kmin, kmax;
     d_kodis_sh_bounds(GW, ex, X, Y, symmetry, sst, dX, dY,
                       imin, jmin, imax, jmax, kmin, kmax);
 
     // z has no ghost zone: kmin=0, kmax=ex[2]
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_stbd_0b_pad(
             ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
             f, ii, jj, kk, SoA0, SoA1
@@ -236,24 +236,24 @@ __device__ __forceinline__ double d_kodis_shor_point(
         return 0.0;
     }
 
-    const double inv_cof_dz = sign * eps / (cof * dZ);
-    double rhs_add = 0.0;
+    const float inv_cof_dz = sign * eps / (cof * dZ);
+    float rhs_add = 0.0;
 
     if constexpr (GW == 2) {
-        double sz = (fh(i,j,k-2) + fh(i,j,k+2))
+        float sz = (fh(i,j,k-2) + fh(i,j,k+2))
                   - 4.0 * (fh(i,j,k-1) + fh(i,j,k+1))
                   + 6.0 * fh(i,j,k);
         rhs_add = inv_cof_dz * sz;
 
     } else if constexpr (GW == 3) {
-        double sz = (fh(i,j,k-3) + fh(i,j,k+3))
+        float sz = (fh(i,j,k-3) + fh(i,j,k+3))
                   - 6.0 * (fh(i,j,k-2) + fh(i,j,k+2))
                   + 15.0 * (fh(i,j,k-1) + fh(i,j,k+1))
                   - 20.0 * fh(i,j,k);
         rhs_add = inv_cof_dz * sz;
 
     } else if constexpr (GW == 4) {
-        double sz = (fh(i,j,k-4) + fh(i,j,k+4))
+        float sz = (fh(i,j,k-4) + fh(i,j,k+4))
                   - 8.0 * (fh(i,j,k-3) + fh(i,j,k+3))
                   + 28.0 * (fh(i,j,k-2) + fh(i,j,k+2))
                   - 56.0 * (fh(i,j,k-1) + fh(i,j,k+1))
@@ -261,7 +261,7 @@ __device__ __forceinline__ double d_kodis_shor_point(
         rhs_add = inv_cof_dz * sz;
 
     } else if constexpr (GW == 5) {
-        double sz = (fh(i,j,k-5) + fh(i,j,k+5))
+        float sz = (fh(i,j,k-5) + fh(i,j,k+5))
                   - 10.0 * (fh(i,j,k-4) + fh(i,j,k+4))
                   + 45.0 * (fh(i,j,k-3) + fh(i,j,k+3))
                   - 120.0 * (fh(i,j,k-2) + fh(i,j,k+2))
@@ -279,31 +279,31 @@ __device__ __forceinline__ double d_kodis_shor_point(
 // Only x and y directions. Only exists for GW>=3.
 // ==========================================================================
 template<int GW>
-__device__ __forceinline__ double d_kodis_shcr_point(
-    const int ex[3], const int pex[3], const double* f,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst,
+__device__ __forceinline__ float d_kodis_shcr_point(
+    const int ex[3], const int pex[3], const float* f,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst,
     int i, int j, int k)
 {
     if constexpr (GW < 3) {
         return 0.0;
     } else {
         constexpr int ORD = GW;
-        constexpr double cof = double(1 << (2 * GW));
-        constexpr double sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
+        constexpr float cof = float(1 << (2 * GW));
+        constexpr float sign = ((GW - 1) % 2 == 0) ? 1.0 : -1.0;
 
-        const double dX = X[1] - X[0];
-        const double dY = Y[1] - Y[0];
+        const float dX = X[1] - X[0];
+        const float dY = Y[1] - Y[0];
 
-        double SoA0, SoA1;
+        float SoA0, SoA1;
         d_sh_get_SoA(sst, SYM1, SYM2, SYM3, SoA0, SoA1);
 
         int imin, jmin, imax, jmax, kmin, kmax;
         d_kodis_sh_bounds(GW, ex, X, Y, symmetry, sst, dX, dY,
                           imin, jmin, imax, jmax, kmin, kmax);
 
-        const auto fh = [&](int ii, int jj, int kk) -> double {
+        const auto fh = [&](int ii, int jj, int kk) -> float {
             return d_symmetry_stbd_0b_pad(
                 ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                 f, ii, jj, kk, SoA0, SoA1
@@ -316,28 +316,28 @@ __device__ __forceinline__ double d_kodis_shcr_point(
             return 0.0;
         }
 
-        const double inv_cof_dx = sign * eps / (cof * dX);
-        const double inv_cof_dy = sign * eps / (cof * dY);
-        double rhs_add = 0.0;
+        const float inv_cof_dx = sign * eps / (cof * dX);
+        const float inv_cof_dy = sign * eps / (cof * dY);
+        float rhs_add = 0.0;
 
         if constexpr (GW == 3) {
-            double sx = (fh(i-3,j,k) + fh(i+3,j,k))
+            float sx = (fh(i-3,j,k) + fh(i+3,j,k))
                       - 6.0 * (fh(i-2,j,k) + fh(i+2,j,k))
                       + 15.0 * (fh(i-1,j,k) + fh(i+1,j,k))
                       - 20.0 * fh(i,j,k);
-            double sy = (fh(i,j-3,k) + fh(i,j+3,k))
+            float sy = (fh(i,j-3,k) + fh(i,j+3,k))
                       - 6.0 * (fh(i,j-2,k) + fh(i,j+2,k))
                       + 15.0 * (fh(i,j-1,k) + fh(i,j+1,k))
                       - 20.0 * fh(i,j,k);
             rhs_add = inv_cof_dx * sx + inv_cof_dy * sy;
 
         } else if constexpr (GW == 4) {
-            double sx = (fh(i-4,j,k) + fh(i+4,j,k))
+            float sx = (fh(i-4,j,k) + fh(i+4,j,k))
                       - 8.0 * (fh(i-3,j,k) + fh(i+3,j,k))
                       + 28.0 * (fh(i-2,j,k) + fh(i+2,j,k))
                       - 56.0 * (fh(i-1,j,k) + fh(i+1,j,k))
                       + 70.0 * fh(i,j,k);
-            double sy = (fh(i,j-4,k) + fh(i,j+4,k))
+            float sy = (fh(i,j-4,k) + fh(i,j+4,k))
                       - 8.0 * (fh(i,j-3,k) + fh(i,j+3,k))
                       + 28.0 * (fh(i,j-2,k) + fh(i,j+2,k))
                       - 56.0 * (fh(i,j-1,k) + fh(i,j+1,k))
@@ -345,13 +345,13 @@ __device__ __forceinline__ double d_kodis_shcr_point(
             rhs_add = inv_cof_dx * sx + inv_cof_dy * sy;
 
         } else if constexpr (GW == 5) {
-            double sx = (fh(i-5,j,k) + fh(i+5,j,k))
+            float sx = (fh(i-5,j,k) + fh(i+5,j,k))
                       - 10.0 * (fh(i-4,j,k) + fh(i+4,j,k))
                       + 45.0 * (fh(i-3,j,k) + fh(i+3,j,k))
                       - 120.0 * (fh(i-2,j,k) + fh(i+2,j,k))
                       + 210.0 * (fh(i-1,j,k) + fh(i+1,j,k))
                       - 252.0 * fh(i,j,k);
-            double sy = (fh(i,j-5,k) + fh(i,j+5,k))
+            float sy = (fh(i,j-5,k) + fh(i,j+5,k))
                       - 10.0 * (fh(i,j-4,k) + fh(i,j+4,k))
                       + 45.0 * (fh(i,j-3,k) + fh(i,j+3,k))
                       - 120.0 * (fh(i,j-2,k) + fh(i,j+2,k))
@@ -372,47 +372,47 @@ __device__ __forceinline__ double d_kodis_shcr_point(
 // Only exists for GW=2.
 // ==========================================================================
 template<int GW>
-__device__ __forceinline__ double d_kodis_sh_new_point(
-    const int ex[3], const int pex[3], const double* f,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
-    int symmetry, double eps, int sst,
+__device__ __forceinline__ float d_kodis_sh_new_point(
+    const int ex[3], const int pex[3], const float* f,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
+    int symmetry, float eps, int sst,
     int i, int j, int k)
 {
     if constexpr (GW != 2) {
         return 0.0;
     } else {
         constexpr int ORD = GW;
-        constexpr double cof = 16.0;  // 2^4 for GW=2
-        constexpr double sign = -1.0; // GW=2: sign=-1
+        constexpr float cof = 16.0;  // 2^4 for GW=2
+        constexpr float sign = -1.0; // GW=2: sign=-1
 
-        const double dX = X[1] - X[0];
-        const double dY = Y[1] - Y[0];
-        const double dZ = Z[1] - Z[0];
+        const float dX = X[1] - X[0];
+        const float dY = Y[1] - Y[0];
+        const float dZ = Z[1] - Z[0];
 
-        double SoA0, SoA1;
+        float SoA0, SoA1;
         d_sh_get_SoA(sst, SYM1, SYM2, SYM3, SoA0, SoA1);
 
         int imin, jmin, imax, jmax, kmin, kmax;
         d_kodis_sh_bounds(GW, ex, X, Y, symmetry, sst, dX, dY,
                           imin, jmin, imax, jmax, kmin, kmax);
 
-        const auto fh = [&](int ii, int jj, int kk) -> double {
+        const auto fh = [&](int ii, int jj, int kk) -> float {
             return d_symmetry_stbd_0b_pad(
                 ORD, ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
                 f, ii, jj, kk, SoA0, SoA1
             );
         };
 
-        const double inv_cof_dx = sign * eps / (cof * dX);
-        const double inv_cof_dy = sign * eps / (cof * dY);
-        const double inv_cof_dz = sign * eps / (cof * dZ);
+        const float inv_cof_dx = sign * eps / (cof * dX);
+        const float inv_cof_dy = sign * eps / (cof * dY);
+        const float inv_cof_dz = sign * eps / (cof * dZ);
 
-        double rhs_add = 0.0;
+        float rhs_add = 0.0;
 
         // x direction: independent boundary check
         if (i - GW >= imin && i + GW <= imax) {
-            double sx = (fh(i-2,j,k) + fh(i+2,j,k))
+            float sx = (fh(i-2,j,k) + fh(i+2,j,k))
                       - 4.0 * (fh(i-1,j,k) + fh(i+1,j,k))
                       + 6.0 * fh(i,j,k);
             rhs_add += inv_cof_dx * sx;
@@ -420,7 +420,7 @@ __device__ __forceinline__ double d_kodis_sh_new_point(
 
         // y direction: independent boundary check
         if (j - GW >= jmin && j + GW <= jmax) {
-            double sy = (fh(i,j-2,k) + fh(i,j+2,k))
+            float sy = (fh(i,j-2,k) + fh(i,j+2,k))
                       - 4.0 * (fh(i,j-1,k) + fh(i,j+1,k))
                       + 6.0 * fh(i,j,k);
             rhs_add += inv_cof_dy * sy;
@@ -428,7 +428,7 @@ __device__ __forceinline__ double d_kodis_sh_new_point(
 
         // z direction: independent boundary check
         if (k - GW >= kmin && k + GW <= kmax) {
-            double sz = (fh(i,j,k-2) + fh(i,j,k+2))
+            float sz = (fh(i,j,k-2) + fh(i,j,k+2))
                       - 4.0 * (fh(i,j,k-1) + fh(i,j,k+1))
                       + 6.0 * fh(i,j,k);
             rhs_add += inv_cof_dz * sz;

@@ -18,32 +18,32 @@
 extern "C"
 {
 	void f_enforce_ag(int *,
-					  double *, double *, double *, double *, double *, double *,
-					  double *, double *, double *, double *, double *, double *);
+					  float *, float *, float *, float *, float *, float *,
+					  float *, float *, float *, float *, float *, float *);
 }
 extern "C"
 {
 	void f_enforce_ga(int *,
-					  double *, double *, double *, double *, double *, double *,
-					  double *, double *, double *, double *, double *, double *);
+					  float *, float *, float *, float *, float *, float *,
+					  float *, float *, float *, float *, float *, float *);
 }
 
 void gpu_enforce_ga_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double* d_dxx, double* d_gxy, double* d_gxz,
-    double* d_dyy, double* d_gyz, double* d_dzz,
-    double* d_Axx, double* d_Axy, double* d_Axz,
-    double* d_Ayy, double* d_Ayz, double* d_Azz
+    float* d_dxx, float* d_gxy, float* d_gxz,
+    float* d_dyy, float* d_gyz, float* d_dzz,
+    float* d_Axx, float* d_Axy, float* d_Axz,
+    float* d_Ayy, float* d_Ayz, float* d_Azz
 );
 
 void gpu_enforce_ag_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double* d_dxx, double* d_gxy, double* d_gxz,
-    double* d_dyy, double* d_gyz, double* d_dzz,
-    double* d_Axx, double* d_Axy, double* d_Axz,
-    double* d_Ayy, double* d_Ayz, double* d_Azz
+    float* d_dxx, float* d_gxy, float* d_gxz,
+    float* d_dyy, float* d_gyz, float* d_dzz,
+    float* d_Axx, float* d_Axy, float* d_Axz,
+    float* d_Ayy, float* d_Ayz, float* d_Azz
 );
 
 #endif /* ENFORCE_ALGEBRA_H */

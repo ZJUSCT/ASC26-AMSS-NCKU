@@ -335,7 +335,7 @@ namespace AHFinderDirect
 		{
 			const bool active_flag = (ps_ptr != NULL) && (Jac_ptr != NULL);
 
-			const double epsilon = 1e-6;
+			const float epsilon = 1e-6;
 			// compute Theta(h+epsilon)
 			if (active_flag)
 				then

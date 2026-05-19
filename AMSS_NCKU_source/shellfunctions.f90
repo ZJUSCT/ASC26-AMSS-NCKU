@@ -21,25 +21,25 @@
  
   integer,intent(in) :: N
   integer, dimension(3),  intent(in) :: ex
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(in) :: X,Y,Z
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
-  real*8,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
-  real*8,  dimension(N), intent(in) :: Mass
-  real*8,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
+  real,  dimension(ex(1),ex(2),ex(3)), intent(in) :: X,Y,Z
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: chi
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: gxx,gxy,gxz,gyy,gyz,gzz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Axx,Axy,Axz,Ayy,Ayz,Azz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: trK,Lap,Sfx,Sfy,Sfz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: Gmx,Gmy,Gmz
+  real,  dimension(ex(1),ex(2),ex(3)), intent(out) :: dtSfx,dtSfy,dtSfz
+  real,  dimension(N), intent(in) :: Mass
+  real,  dimension(3*N), intent(in) :: Porg,Pmom,Spin
 
 !------= local variables
-  real*8,dimension(ex(1),ex(2),ex(3))::psi
+  real,dimension(ex(1),ex(2),ex(3))::psi
   integer :: i,j,k,bhi
-  real*8 :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
-  real*8 :: nx,ny,nz,rr,tmp
-  real*8 :: u,u1,u2,u3,u4,u5
-  real*8 :: mup,mus,b,ell
-  real*8,  parameter :: HLF = 5.d-1, ZEO = 0.d0, ONE = 1.d0, THR = 3.d0
-  real*8,parameter::TINYRR=1.d-14
+  real :: M,Px,Py,Pz,PP,Sx,Sy,Sz,SS
+  real :: nx,ny,nz,rr,tmp
+  real :: u,u1,u2,u3,u4,u5
+  real :: mup,mus,b,ell
+  real,  parameter :: HLF = 5.d-1, ZEO = 0.e0, ONE = 1.e0, THR = 3.e0
+  real,parameter::TINYRR=1.d-14
 
   do k = 1,ex(3)
    do j = 1,ex(2)
@@ -56,37 +56,37 @@
       Sy = Spin(2)
       Sz = Spin(3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2,1,1)-X(1,1,1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2,1,1)-X(1,1,1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-      u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-          +8.4d1*dlog(ell)/b)/4.d1/b**2
-      u3 = ell+ell**2+ell**3-4.d0*ell**4+2.d0*ell**5
+      u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+          +8.4d1*log(ell)/b)/4.d1/b**2
+      u3 = ell+ell**2+ell**3-4.e0*ell**4+2.e0*ell**5
       u4 = -b**2*ell**5
-      u5 = b*(1.d0+5.d0*b+1.d1*b**2)*ell**5/8.d1
+      u5 = b*(1.e0+5.e0*b+1.d1*b**2)*ell**5/8.d1
 
       tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-      u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-          2.d0*SS**2/5.d0/M**4*(u3 + u4*(3.d0*mus**2-ONE)) + &
+      u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+          2.e0*SS**2/5.e0/M**4*(u3 + u4*(3.e0*mus**2-ONE)) + &
           u5*tmp
 
      psi(i,j,k) = ONE + u + HLF*M/rr
@@ -129,37 +129,37 @@
       Sy = Spin(3*(bhi-1)+2)
       Sz = Spin(3*(bhi-1)+3)
 
-      rr = dsqrt(nx*nx+ny*ny+nz*nz)
-      if(rr.lt.TINYRR) rr=(X(2,1,1)-X(1,1,1))/2.d0
+      rr = sqrt(nx*nx+ny*ny+nz*nz)
+      if(rr.lt.TINYRR) rr=(X(2,1,1)-X(1,1,1))/2.e0
       nx = nx / rr
       ny = ny / rr
       nz = nz / rr
-      PP = dsqrt(Px**2 + Py**2 + Pz**2)
-      if(PP .gt. 0.d0) then
+      PP = sqrt(Px**2 + Py**2 + Pz**2)
+      if(PP .gt. 0.e0) then
         mup = (Px*nx+Py*ny+Pz*nz)/PP
       else
         mup = 0.0
       endif
-      SS = dsqrt(Sx**2 + Sy**2 + Sz**2)
-      if(SS .gt. 0.d0) then
+      SS = sqrt(Sx**2 + Sy**2 + Sz**2)
+      if(SS .gt. 0.e0) then
         mus = (Sx*nx+Sy*ny+Sz*nz)/SS
       else
         mus = 0.0
       endif
-      b = 2.d0*rr/M
-      ell = 1.d0/(1.d0+b)
+      b = 2.e0*rr/M
+      ell = 1.e0/(1.e0+b)
 
-      u1 = 5.d0/8.d0*ell*(1.d0-2.d0*ell+2.d0*ell**2-ell**3+ell**4/5.d0)       
-      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.d0*ell**5 &
-          +8.4d1*dlog(ell)/b)/4.d1/b**2
-      u3 = ell+ell**2+ell**3-4.d0*ell**4+2.d0*ell**5
+      u1 = 5.e0/8.e0*ell*(1.e0-2.e0*ell+2.e0*ell**2-ell**3+ell**4/5.e0)       
+      u2 = (1.5d1+1.17d2*ell-7.9d1*ell**2+4.3d1*ell**3-1.4d1*ell**4+2.e0*ell**5 &
+          +8.4d1*log(ell)/b)/4.d1/b**2
+      u3 = ell+ell**2+ell**3-4.e0*ell**4+2.e0*ell**5
       u4 = -b**2*ell**5
-      u5 = b*(1.d0+5.d0*b+1.d1*b**2)*ell**5/8.d1
+      u5 = b*(1.e0+5.e0*b+1.d1*b**2)*ell**5/8.d1
 
       tmp = (Py*Sz-Pz*Sy)*nx + (Pz*Sx-Px*Sz)*ny + (Px*Sy-Py*Sx)*nz
 
-      u = PP**2/M**2*(u1 + u2*(3.d0*mup**2-ONE)) + &
-          2.d0*SS**2/5.d0/M**4*(u3 + u4*(3.d0*mus**2-ONE)) + &
+      u = PP**2/M**2*(u1 + u2*(3.e0*mup**2-ONE)) + &
+          2.e0*SS**2/5.e0/M**4*(u3 + u4*(3.e0*mus**2-ONE)) + &
           u5*tmp
 
      psi(i,j,k) = psi(i,j,k) + u + HLF*M/rr
@@ -243,12 +243,12 @@
 subroutine shellcordpar(A,B,r0,eps)
 implicit none
 ! argument variables
-double precision,intent(out)::A,B,r0,eps
+real,intent(out)::A,B,r0,eps
 
-A=1.d0
-B=0.d0
-r0=0.d0
-eps=1.d0
+A=1.e0
+B=0.e0
+r0=0.e0
+eps=1.e0
 
 return
 
@@ -259,16 +259,16 @@ subroutine getcartr(ex,R,cartr)
 implicit none
 ! argument variables
 integer,intent(in)::ex
-double precision,intent(in),dimension(ex)::R
-double precision,intent(out),dimension(ex)::cartr
+real,intent(in),dimension(ex)::R
+real,intent(out),dimension(ex)::cartr
 
 !~~~~~~ local variables
-double precision,dimension(ex)::f
-double precision :: A,B,r0,eps
+real,dimension(ex)::f
+real :: A,B,r0,eps
 
 call shellcordpar(A,B,r0,eps)
 f = R+B
-cartr = r0+(A*f-B*dsqrt(A*A+(f*f-B*B)/eps))/(A*A-B*B/eps)
+cartr = r0+(A*f-B*sqrt(A*A+(f*f-B*B)/eps))/(A*A-B*B/eps)
 
 return
 end subroutine getcartr
@@ -277,17 +277,17 @@ subroutine getdRdcartr(ex,R,dRdcartr)
 implicit none
 ! argument variables
 integer,intent(in)::ex
-double precision,intent(in),dimension(ex)::R
-double precision,intent(out),dimension(ex)::dRdcartr
+real,intent(in),dimension(ex)::R
+real,intent(out),dimension(ex)::dRdcartr
 
 !~~~~~~ local variables
-double precision,dimension(ex)::cartr
-double precision :: A,B,r0,eps
+real,dimension(ex)::cartr
+real :: A,B,r0,eps
 
   call shellcordpar(A,B,r0,eps)
 
   call getcartr(ex,R,cartr)
-  dRdcartr = A + B*(cartr-r0)/dsqrt(eps*eps+eps*(cartr-r0)*(cartr-r0))
+  dRdcartr = A + B*(cartr-r0)/sqrt(eps*eps+eps*(cartr-r0)*(cartr-r0))
 
 return
 end subroutine getdRdcartr
@@ -296,18 +296,18 @@ subroutine getdRdcartrcartr(ex,R,dRdcartrcartr)
 implicit none
 ! argument variables
 integer,intent(in)::ex
-double precision,intent(in),dimension(ex)::R
-double precision,intent(out),dimension(ex)::dRdcartrcartr
+real,intent(in),dimension(ex)::R
+real,intent(out),dimension(ex)::dRdcartrcartr
 
 !~~~~~~ local variables
-double precision,dimension(ex)::cartr
+real,dimension(ex)::cartr
 
-double precision :: A,B,r0,eps
+real :: A,B,r0,eps
 
   call shellcordpar(A,B,r0,eps)
 
   call getcartr(ex,R,cartr)
-  dRdcartrcartr = B*dsqrt(eps)/(dsqrt(eps+(cartr-r0)*(cartr-r0)))**3
+  dRdcartrcartr = B*sqrt(eps)/(sqrt(eps+(cartr-r0)*(cartr-r0)))**3
 
   return
 
@@ -318,24 +318,24 @@ subroutine zp_getxyz(ex,rho,sigma,R,x,y,z)
 implicit none
 ! argument variables
 integer,dimension(3),intent(in)::ex
-double precision,intent(in),dimension(ex(1))::rho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::R
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
+real,intent(in),dimension(ex(1))::rho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
 !~~~~~~ other variables
-double precision,dimension(ex(3))::cartr
-double precision,dimension(ex(1))::tgrho
-double precision,dimension(ex(2))::tgsigma
+real,dimension(ex(3))::cartr
+real,dimension(ex(1))::tgrho
+real,dimension(ex(2))::tgsigma
 integer :: i,j,k
 
   call getcartr(ex(3),R,cartr)
-  tgrho = dtan(rho)
-  tgsigma = dtan(sigma)
+  tgrho = tan(rho)
+  tgsigma = tan(sigma)
 
   do k=1,ex(3)
   do j=1,ex(2)
   do i=1,ex(1)
-    z(i,j,k) = cartr(k)/dsqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
+    z(i,j,k) = cartr(k)/sqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
     x(i,j,k) = z(i,j,k)*tgrho(i)
     y(i,j,k) = z(i,j,k)*tgsigma(j)
   enddo
@@ -351,24 +351,24 @@ subroutine zm_getxyz(ex,rho,sigma,R,x,y,z)
 implicit none
 ! argument variables
 integer,dimension(3),intent(in)::ex
-double precision,intent(in),dimension(ex(1))::rho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::R
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
+real,intent(in),dimension(ex(1))::rho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
 !~~~~~~ other variables
-double precision,dimension(ex(3))::cartr
-double precision,dimension(ex(1))::tgrho
-double precision,dimension(ex(2))::tgsigma
+real,dimension(ex(3))::cartr
+real,dimension(ex(1))::tgrho
+real,dimension(ex(2))::tgsigma
 integer :: i,j,k
 
   call getcartr(ex(3),R,cartr)
-  tgrho = dtan(rho)
-  tgsigma = dtan(sigma)
+  tgrho = tan(rho)
+  tgsigma = tan(sigma)
 
   do k=1,ex(3)
   do j=1,ex(2)
   do i=1,ex(1)
-    z(i,j,k) = -cartr(k)/dsqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
+    z(i,j,k) = -cartr(k)/sqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
     x(i,j,k) = z(i,j,k)*tgrho(i)
     y(i,j,k) = z(i,j,k)*tgsigma(j)
   enddo
@@ -384,24 +384,24 @@ subroutine yp_getxyz(ex,rho,sigma,R,x,y,z)
 implicit none
 ! argument variables
 integer,dimension(3),intent(in)::ex
-double precision,intent(in),dimension(ex(1))::rho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::R
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
+real,intent(in),dimension(ex(1))::rho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
 !~~~~~~ other variables
-double precision,dimension(ex(3))::cartr
-double precision,dimension(ex(1))::tgrho
-double precision,dimension(ex(2))::tgsigma
+real,dimension(ex(3))::cartr
+real,dimension(ex(1))::tgrho
+real,dimension(ex(2))::tgsigma
 integer :: i,j,k
 
   call getcartr(ex(3),R,cartr)
-  tgrho = dtan(rho)
-  tgsigma = dtan(sigma)
+  tgrho = tan(rho)
+  tgsigma = tan(sigma)
 
   do k=1,ex(3)
   do j=1,ex(2)
   do i=1,ex(1)
-    y(i,j,k) = cartr(k)/dsqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
+    y(i,j,k) = cartr(k)/sqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
     x(i,j,k) = y(i,j,k)*tgrho(i)
     z(i,j,k) = y(i,j,k)*tgsigma(j)
   enddo
@@ -417,24 +417,24 @@ subroutine ym_getxyz(ex,rho,sigma,R,x,y,z)
 implicit none
 ! argument variables
 integer,dimension(3),intent(in)::ex
-double precision,intent(in),dimension(ex(1))::rho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::R
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
+real,intent(in),dimension(ex(1))::rho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
 !~~~~~~ other variables
-double precision,dimension(ex(3))::cartr
-double precision,dimension(ex(1))::tgrho
-double precision,dimension(ex(2))::tgsigma
+real,dimension(ex(3))::cartr
+real,dimension(ex(1))::tgrho
+real,dimension(ex(2))::tgsigma
 integer :: i,j,k
 
   call getcartr(ex(3),R,cartr)
-  tgrho = dtan(rho)
-  tgsigma = dtan(sigma)
+  tgrho = tan(rho)
+  tgsigma = tan(sigma)
 
   do k=1,ex(3)
   do j=1,ex(2)
   do i=1,ex(1)
-    y(i,j,k) = -cartr(k)/dsqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
+    y(i,j,k) = -cartr(k)/sqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
     x(i,j,k) = y(i,j,k)*tgrho(i)
     z(i,j,k) = y(i,j,k)*tgsigma(j)
   enddo
@@ -450,24 +450,24 @@ subroutine xp_getxyz(ex,rho,sigma,R,x,y,z)
 implicit none
 ! argument variables
 integer,dimension(3),intent(in)::ex
-double precision,intent(in),dimension(ex(1))::rho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::R
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
+real,intent(in),dimension(ex(1))::rho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
 !~~~~~~ other variables
-double precision,dimension(ex(3))::cartr
-double precision,dimension(ex(1))::tgrho
-double precision,dimension(ex(2))::tgsigma
+real,dimension(ex(3))::cartr
+real,dimension(ex(1))::tgrho
+real,dimension(ex(2))::tgsigma
 integer :: i,j,k
 
   call getcartr(ex(3),R,cartr)
-  tgrho = dtan(rho)
-  tgsigma = dtan(sigma)
+  tgrho = tan(rho)
+  tgsigma = tan(sigma)
 
   do k=1,ex(3)
   do j=1,ex(2)
   do i=1,ex(1)
-    x(i,j,k) = cartr(k)/dsqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
+    x(i,j,k) = cartr(k)/sqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
     y(i,j,k) = x(i,j,k)*tgrho(i)
     z(i,j,k) = x(i,j,k)*tgsigma(j)
   enddo
@@ -483,24 +483,24 @@ subroutine xm_getxyz(ex,rho,sigma,R,x,y,z)
 implicit none
 ! argument variables
 integer,dimension(3),intent(in)::ex
-double precision,intent(in),dimension(ex(1))::rho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::R
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
+real,intent(in),dimension(ex(1))::rho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,intent(out),dimension(ex(1),ex(2),ex(3))::x,y,z
 !~~~~~~ other variables
-double precision,dimension(ex(3))::cartr
-double precision,dimension(ex(1))::tgrho
-double precision,dimension(ex(2))::tgsigma
+real,dimension(ex(3))::cartr
+real,dimension(ex(1))::tgrho
+real,dimension(ex(2))::tgsigma
 integer :: i,j,k
 
   call getcartr(ex(3),R,cartr)
-  tgrho = dtan(rho)
-  tgsigma = dtan(sigma)
+  tgrho = tan(rho)
+  tgsigma = tan(sigma)
 
   do k=1,ex(3)
   do j=1,ex(2)
   do i=1,ex(1)
-    x(i,j,k) = -cartr(k)/dsqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
+    x(i,j,k) = -cartr(k)/sqrt(1+tgrho(i)*tgrho(i)+tgsigma(j)*tgsigma(j))
     y(i,j,k) = x(i,j,k)*tgrho(i)
     z(i,j,k) = x(i,j,k)*tgsigma(j)
   enddo
@@ -523,25 +523,25 @@ subroutine xpm_getjacobian(ex,rho,sigma,R,x,y,z,                        &
 implicit none
 ! argument variables
 integer,dimension(3),intent(in)::ex
-double precision,intent(in),dimension(ex(1))::rho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::R
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+real,intent(in),dimension(ex(1))::rho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+real,intent(out),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
 !~~~~~~ other variables
-double precision,dimension(ex(3))::cartr
-double precision,dimension(ex(1),ex(2),ex(3))::srt,xxyy,xxzz,dRdcartr,dRdcartrcartr
+real,dimension(ex(3))::cartr
+real,dimension(ex(1),ex(2),ex(3))::srt,xxyy,xxzz,dRdcartr,dRdcartrcartr
 integer :: i,j,k
-real*8,parameter :: ZEO=0.d0
+real,parameter :: ZEO=0.e0
 
   xxyy = x*x + y*y
   xxzz = x*x + z*z
-  srt = dsqrt(xxyy + z*z)
+  srt = sqrt(xxyy + z*z)
   call getdRdcartr(ex(3),R,dRdcartr(1,1,:))
   call getdRdcartrcartr(ex(3),R,dRdcartrcartr(1,1,:))
   do k=1,ex(3)
@@ -593,25 +593,25 @@ subroutine ypm_getjacobian(ex,rho,sigma,R,x,y,z,                        &
 implicit none
 ! argument variables
 integer,dimension(3),intent(in)::ex
-double precision,intent(in),dimension(ex(1))::rho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::R
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+real,intent(in),dimension(ex(1))::rho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+real,intent(out),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
 !~~~~~~ other variables
-double precision,dimension(ex(3))::cartr
-double precision,dimension(ex(1),ex(2),ex(3))::srt,xxyy,yyzz,dRdcartr,dRdcartrcartr
+real,dimension(ex(3))::cartr
+real,dimension(ex(1),ex(2),ex(3))::srt,xxyy,yyzz,dRdcartr,dRdcartrcartr
 integer :: i,j,k
-real*8,parameter :: ZEO=0.d0
+real,parameter :: ZEO=0.e0
 
   xxyy = x*x + y*y
   yyzz = y*y + z*z
-  srt = dsqrt(xxyy + z*z)
+  srt = sqrt(xxyy + z*z)
   call getdRdcartr(ex(3),R,dRdcartr(1,1,:))
   call getdRdcartrcartr(ex(3),R,dRdcartrcartr(1,1,:))
   do k=1,ex(3)
@@ -663,25 +663,25 @@ subroutine zpm_getjacobian(ex,rho,sigma,R,x,y,z,                        &
 implicit none
 ! argument variables
 integer,dimension(3),intent(in)::ex
-double precision,intent(in),dimension(ex(1))::rho
-double precision,intent(in),dimension(ex(2))::sigma
-double precision,intent(in),dimension(ex(3))::R
-double precision,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-double precision,intent(out),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+real,intent(in),dimension(ex(1))::rho
+real,intent(in),dimension(ex(2))::sigma
+real,intent(in),dimension(ex(3))::R
+real,intent(in),dimension(ex(1),ex(2),ex(3))::x,y,z
+real,intent(out),dimension(ex(1),ex(2),ex(3))::drhodx, drhody, drhodz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadx,dsigmady,dsigmadz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dRdx,dRdy,dRdz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+real,intent(out),dimension(ex(1),ex(2),ex(3))::dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
 !~~~~~~ other variables
-double precision,dimension(ex(3))::cartr
-double precision,dimension(ex(1),ex(2),ex(3))::srt,xxzz,yyzz,dRdcartr,dRdcartrcartr
+real,dimension(ex(3))::cartr
+real,dimension(ex(1),ex(2),ex(3))::srt,xxzz,yyzz,dRdcartr,dRdcartrcartr
 integer :: i,j,k
-real*8,parameter :: ZEO=0.d0
+real,parameter :: ZEO=0.e0
 
   xxzz = x*x + z*z
   yyzz = y*y + z*z
-  srt = dsqrt(xxzz + y*y)
+  srt = sqrt(xxzz + y*y)
   call getdRdcartr(ex(3),R,dRdcartr(1,1,:))
   call getdRdcartrcartr(ex(3),R,dRdcartrcartr(1,1,:))
   do k=1,ex(3)

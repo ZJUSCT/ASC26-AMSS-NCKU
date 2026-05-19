@@ -28,7 +28,7 @@ using namespace std;
 // so we need half of that
 #define overghost ((ghost_width + 1) / 2 + ghost_width)
 
-NullShellPatch::NullShellPatch(int *shapei, double Rmini, double xmini, double xmaxi, int Symmetryi, int myranki) : myrank(myranki), Rmin(Rmini), xmin(xmini), xmax(xmaxi), PatL(0), Symmetry(Symmetryi)
+NullShellPatch::NullShellPatch(int *shapei, float Rmini, float xmini, float xmaxi, int Symmetryi, int myranki) : myrank(myranki), Rmin(Rmini), xmin(xmini), xmax(xmaxi), PatL(0), Symmetry(Symmetryi)
 {
   for (int i = 0; i < dim; i++)
   {
@@ -60,14 +60,14 @@ NullShellPatch::NullShellPatch(int *shapei, double Rmini, double xmini, double x
 #error Both Cell and Vertex are defined
 #endif
   {
-    double ht = (xmax - xmin) / shape[2];
+    float ht = (xmax - xmin) / shape[2];
     xmax = xmax + ht / 2;
     xmin = xmin - ht / 2;
     shape[2] = shape[2] + 1;
   }
 #endif
 
-  double bbox[2 * dim];
+  float bbox[2 * dim];
   int shape_here[dim];
   bbox[2] = xmin;
   bbox[5] = xmax;
@@ -419,7 +419,7 @@ void NullShellPatch::fill_symmetric_boundarybuffer(MyList<var> *VarList, int *Va
 {
   MyList<var> *varl;
   int ind;
-  double drho = getdX(0), dsigma = getdX(1);
+  float drho = getdX(0), dsigma = getdX(1);
 
   if (Symmetry == 0)
     return;
@@ -517,7 +517,7 @@ MyList<Block> *NullShellPatch::compose_sh(int cpusize)
 
     Block *ng;
     int shape_here[3], ibbox_here[2 * 2];
-    double bbox_here[2 * 3], dd;
+    float bbox_here[2 * 3], dd;
 
     // ibbox : 0,...N-1
     for (int i = 0; i < nxy[0]; i++)
@@ -693,14 +693,14 @@ void NullShellPatch::Setup_dyad()
     Pp = Pp->next;
   }
 }
-void NullShellPatch::Setup_Initial_Data(bool checkrun, double PhysTime)
+void NullShellPatch::Setup_Initial_Data(bool checkrun, float PhysTime)
 {
   if (checkrun)
   {
   }
   else
   {
-    double one = 1.0;
+    float one = 1.0f;
     MyList<ss_patch> *Pp = PatL;
     while (Pp)
     {
@@ -817,9 +817,9 @@ void NullShellPatch::eth_dderivs(var *Rv, var *Iv, var *ethRv, var *ethIv, int s
   DG_List->clearList();
 }
 // lz is x instead of r
-void NullShellPatch::getlocalpox(double x, double y, double z, int &sst, double &lx, double &ly, double &lz)
+void NullShellPatch::getlocalpox(float x, float y, float z, int &sst, float &lx, float &ly, float &lz)
 {
-  double r;
+  float r;
   r = sqrt(x * x + y * y + z * z);
   lz = r / (r + Rmin);
   if (fabs(x) <= z && fabs(y) <= z)
@@ -865,9 +865,9 @@ void NullShellPatch::getlocalpox(double x, double y, double z, int &sst, double 
 }
 // lz is x instead of r
 // using fake global coordinates to get local coordinate
-void NullShellPatch::getlocalpox_fake(double x, double y, double z, int &sst, double &lx, double &ly, double &lz)
+void NullShellPatch::getlocalpox_fake(float x, float y, float z, int &sst, float &lx, float &ly, float &lz)
 {
-  double r;
+  float r;
   r = sqrt(x * x + y * y + z * z);
   lz = r;
   if (fabs(x) <= z && fabs(y) <= z)
@@ -913,10 +913,10 @@ void NullShellPatch::getlocalpox_fake(double x, double y, double z, int &sst, do
 }
 // lz is x instead of r
 // specially for usage from shell to shell
-void NullShellPatch::getlocalpox_ss(int isst, double ix, double iy, double iz, int &sst, double &lx, double &ly, double &lz)
+void NullShellPatch::getlocalpox_ss(int isst, float ix, float iy, float iz, int &sst, float &lx, float &ly, float &lz)
 {
   // fake global coordinate
-  double r = 1, x, y, z;
+  float r = 1, x, y, z;
   switch (isst)
   {
   case 0:
@@ -1010,9 +1010,9 @@ void NullShellPatch::getlocalpox_ss(int isst, double ix, double iy, double iz, i
   //     if(lx != lx) cout<<lx<<","<<ly<<","<<lz<<endl;
 }
 // lz is x instead of r
-void NullShellPatch::getlocalpoxsst(double x, double y, double z, int sst, double &lx, double &ly, double &lz)
+void NullShellPatch::getlocalpoxsst(float x, float y, float z, int sst, float &lx, float &ly, float &lz)
 {
-  double r;
+  float r;
   r = sqrt(x * x + y * y + z * z);
   lz = r / (r + Rmin);
   switch (sst)
@@ -1052,10 +1052,10 @@ void NullShellPatch::getlocalpoxsst(double x, double y, double z, int sst, doubl
 }
 // lz is x instead of r
 // special for usage from shell to shell
-void NullShellPatch::getlocalpoxsst_ss(int isst, double ix, double iy, double iz, int lsst, double &lx, double &ly, double &lz)
+void NullShellPatch::getlocalpoxsst_ss(int isst, float ix, float iy, float iz, int lsst, float &lx, float &ly, float &lz)
 {
   // fake global coordinate
-  double r = 1, x, y, z;
+  float r = 1, x, y, z;
   switch (isst)
   {
   case 0:
@@ -1136,9 +1136,9 @@ void NullShellPatch::getlocalpoxsst_ss(int isst, double ix, double iy, double iz
   lz = iz;
 }
 // lz is x instead of r
-void NullShellPatch::getglobalpox(double &x, double &y, double &z, int sst, double lx, double ly, double lz)
+void NullShellPatch::getglobalpox(float &x, float &y, float &z, int sst, float lx, float ly, float lz)
 {
-  double r = lz * Rmin / (1 - lz);
+  float r = lz * Rmin / (1 - lz);
   switch (sst)
   {
   case 0:
@@ -1187,29 +1187,29 @@ void NullShellPatch::getglobalpox(double &x, double &y, double &z, int sst, doub
 }
 // we assume pox is the coordinate of target point
 #if 1
-complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
+complex<float> NullShellPatch::get_swtf(float *pox, int tsst, int ssst)
 {
-  double rn = pox[0], sn = pox[1], ro, so;
-  double tcn, tsn, tco, tso;
+  float rn = pox[0], sn = pox[1], ro, so;
+  float tcn, tsn, tco, tso;
   tcn = sqrt((1 - sin(rn) * sin(sn)) / 2);
   tsn = sqrt((1 + sin(rn) * sin(sn)) / 2);
   // upper a
-  complex<double> qan[2];
-  qan[0] = complex<double>(tsn, tcn);
-  qan[1] = complex<double>(tsn, -tcn);
-  qan[0] = 2.0 * tcn * tsn / cos(sn) * qan[0];
-  qan[1] = 2.0 * tcn * tsn / cos(rn) * qan[1];
+  complex<float> qan[2];
+  qan[0] = complex<float>(tsn, tcn);
+  qan[1] = complex<float>(tsn, -tcn);
+  qan[0] = 2.0f * tcn * tsn / cos(sn) * qan[0];
+  qan[1] = 2.0f * tcn * tsn / cos(rn) * qan[1];
   if (tsst == 1 || tsst == 3 || tsst == 4)
   {
     qan[0] = conj(qan[0]);
     qan[1] = conj(qan[1]);
   }
 
-  complex<double> qao[2];
-  complex<double> gont;
+  complex<float> qao[2];
+  complex<float> gont;
 
-  double J[2][2];
-  double cosro, sinro, cosso, sinso;
+  float J[2][2];
+  float cosro, sinro, cosso, sinso;
   if (tsst == 0 || tsst == 1) // z
   {
     if (ssst == 2 || ssst == 3) // x
@@ -1223,8 +1223,8 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
       tco = sqrt((1 - sin(ro) * sin(so)) / 2);
       tso = sqrt((1 + sin(ro) * sin(so)) / 2);
       // upper a
-      qao[1] = complex<double>(tso, -tco);
-      qao[1] = 2.0 * tco * tso / cos(ro) * qao[1];
+      qao[1] = complex<float>(tso, -tco);
+      qao[1] = 2.0f * tco * tso / cos(ro) * qao[1];
       if (ssst == 1 || ssst == 3 || ssst == 4)
       {
         qao[1] = conj(qao[1]);
@@ -1242,8 +1242,8 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
       tco = sqrt((1 - sin(ro) * sin(so)) / 2);
       tso = sqrt((1 + sin(ro) * sin(so)) / 2);
       // upper a
-      qao[1] = complex<double>(tso, -tco);
-      qao[1] = 2.0 * tco * tso / cos(ro) * qao[1];
+      qao[1] = complex<float>(tso, -tco);
+      qao[1] = 2.0f * tco * tso / cos(ro) * qao[1];
       if (ssst == 1 || ssst == 3 || ssst == 4)
       {
         qao[1] = conj(qao[1]);
@@ -1266,8 +1266,8 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
       tco = sqrt((1 - sin(ro) * sin(so)) / 2);
       tso = sqrt((1 + sin(ro) * sin(so)) / 2);
       // upper a
-      qao[0] = complex<double>(tso, tco);
-      qao[0] = 2.0 * tco * tso / cos(so) * qao[0];
+      qao[0] = complex<float>(tso, tco);
+      qao[0] = 2.0f * tco * tso / cos(so) * qao[0];
       if (ssst == 1 || ssst == 3 || ssst == 4)
       {
         qao[0] = conj(qao[0]);
@@ -1285,8 +1285,8 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
       tco = sqrt((1 - sin(ro) * sin(so)) / 2);
       tso = sqrt((1 + sin(ro) * sin(so)) / 2);
       // upper a
-      qao[0] = complex<double>(tso, tco);
-      qao[0] = 2.0 * tco * tso / cos(so) * qao[0];
+      qao[0] = complex<float>(tso, tco);
+      qao[0] = 2.0f * tco * tso / cos(so) * qao[0];
       if (ssst == 1 || ssst == 3 || ssst == 4)
       {
         qao[0] = conj(qao[0]);
@@ -1309,8 +1309,8 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
       tco = sqrt((1 - sin(ro) * sin(so)) / 2);
       tso = sqrt((1 + sin(ro) * sin(so)) / 2);
       // upper a
-      qao[1] = complex<double>(tso, -tco);
-      qao[1] = 2.0 * tco * tso / cos(ro) * qao[1];
+      qao[1] = complex<float>(tso, -tco);
+      qao[1] = 2.0f * tco * tso / cos(ro) * qao[1];
       if (ssst == 1 || ssst == 3 || ssst == 4)
       {
         qao[1] = conj(qao[1]);
@@ -1328,8 +1328,8 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
       tco = sqrt((1 - sin(ro) * sin(so)) / 2);
       tso = sqrt((1 + sin(ro) * sin(so)) / 2);
       // upper a
-      qao[0] = complex<double>(tso, tco);
-      qao[0] = 2.0 * tco * tso / cos(so) * qao[0];
+      qao[0] = complex<float>(tso, tco);
+      qao[0] = 2.0f * tco * tso / cos(so) * qao[0];
       if (ssst == 1 || ssst == 3 || ssst == 4)
       {
         qao[0] = conj(qao[0]);
@@ -1344,19 +1344,19 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
 }
 #else
 // #define DEBUG
-complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
+complex<float> NullShellPatch::get_swtf(float *pox, int tsst, int ssst)
 {
-  double rn = pox[0], sn = pox[1], ro, so;
-  double tcn, tsn, tco, tso;
+  float rn = pox[0], sn = pox[1], ro, so;
+  float tcn, tsn, tco, tso;
   tcn = sqrt((1 - sin(rn) * sin(sn)) / 2);
   tsn = sqrt((1 + sin(rn) * sin(sn)) / 2);
 #ifdef DEBUG
   // upper a
-  complex<double> qan[2];
-  qan[0] = complex<double>(tsn, tcn);
-  qan[1] = complex<double>(tsn, -tcn);
-  qan[0] = 2.0 * tcn * tsn / cos(sn) * qan[0];
-  qan[1] = 2.0 * tcn * tsn / cos(rn) * qan[1];
+  complex<float> qan[2];
+  qan[0] = complex<float>(tsn, tcn);
+  qan[1] = complex<float>(tsn, -tcn);
+  qan[0] = 2.0f * tcn * tsn / cos(sn) * qan[0];
+  qan[1] = 2.0f * tcn * tsn / cos(rn) * qan[1];
   if (tsst == 1 || tsst == 3 || tsst == 4)
   {
     qan[0] = conj(qan[0]);
@@ -1364,11 +1364,11 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
   }
 #endif
   // lower bar a
-  complex<double> lan[2];
-  lan[0] = complex<double>(tcn, -tsn);
-  lan[1] = complex<double>(tcn, tsn);
-  lan[0] = cos(sn) / 4.0 / tcn / tcn / tsn / tsn * lan[0];
-  lan[1] = cos(rn) / 4.0 / tcn / tcn / tsn / tsn * lan[1];
+  complex<float> lan[2];
+  lan[0] = complex<float>(tcn, -tsn);
+  lan[1] = complex<float>(tcn, tsn);
+  lan[0] = cos(sn) / 4.0f / tcn / tcn / tsn / tsn * lan[0];
+  lan[1] = cos(rn) / 4.0f / tcn / tcn / tsn / tsn * lan[1];
 
   if (tsst == 1 || tsst == 3 || tsst == 4)
   {
@@ -1376,10 +1376,10 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     lan[1] = conj(lan[1]);
   }
 
-  complex<double> gont = complex<double>(2, 0);
+  complex<float> gont = complex<float>(2, 0);
 
-  double J[2][2];
-  double cosro, sinro, cosso, sinso;
+  float J[2][2];
+  float cosro, sinro, cosso, sinso;
   if (tsst == 0 || tsst == 1) // z
   {
     if (ssst == 2 || ssst == 3) // x
@@ -1482,12 +1482,12 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
   tco = sqrt((1 - sin(ro) * sin(so)) / 2);
   tso = sqrt((1 + sin(ro) * sin(so)) / 2);
 
-  complex<double> qao[2];
+  complex<float> qao[2];
   // upper a
-  qao[0] = complex<double>(tso, tco);
-  qao[1] = complex<double>(tso, -tco);
-  qao[0] = 2.0 * tco * tso / cos(so) * qao[0];
-  qao[1] = 2.0 * tco * tso / cos(ro) * qao[1];
+  qao[0] = complex<float>(tso, tco);
+  qao[1] = complex<float>(tso, -tco);
+  qao[0] = 2.0f * tco * tso / cos(so) * qao[0];
+  qao[1] = 2.0f * tco * tso / cos(ro) * qao[1];
   if (ssst == 1 || ssst == 3 || ssst == 4)
   {
     qao[0] = conj(qao[0]);
@@ -1498,12 +1498,12 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
 
 #ifdef DEBUG
 
-  complex<double> lao[2];
+  complex<float> lao[2];
   // lower bar a
-  lao[0] = complex<double>(tco, -tso);
-  lao[1] = complex<double>(tco, tso);
-  lao[0] = cos(so) / 4.0 / tco / tco / tso / tso * lao[0];
-  lao[1] = cos(ro) / 4.0 / tco / tco / tso / tso * lao[1];
+  lao[0] = complex<float>(tco, -tso);
+  lao[1] = complex<float>(tco, tso);
+  lao[0] = cos(so) / 4.0f / tco / tco / tso / tso * lao[0];
+  lao[1] = cos(ro) / 4.0f / tco / tco / tso / tso * lao[1];
   if (ssst == 1 || ssst == 3 || ssst == 4)
   {
     lao[0] = conj(lao[0]);
@@ -1513,29 +1513,29 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
   static bool f1 = true, f2 = true, f3 = true, f4 = true;
   static bool f5 = true, f6 = true, f7 = true, f8 = true;
   static bool f9 = true, f10 = true, f11 = true, f12 = true;
-  double hn11, hn12, hn22;
-  double ho11, ho12, ho22;
+  float hn11, hn12, hn22;
+  float ho11, ho12, ho22;
   if (f1 && tsst == 0 && ssst == 2)
   {
     cout << "tsst = " << tsst << ", ssst = " << ssst << endl;
     cout << tan(rn) << "," << tan(sn) << "," << lan[0] * qan[0] + lan[1] * qan[1] << endl;
     cout << tan(ro) << "," << tan(so) << "," << lao[0] * qao[0] + lao[1] * qao[1] << endl;
     cout << "x+ -> z+; g -> x+; g -> z+" << endl;
-    double the = atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
+    float the = atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
          << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
          << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1551,21 +1551,21 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << tan(rn) << "," << tan(sn) << "," << lan[0] * qan[0] + lan[1] * qan[1] << endl;
     cout << tan(ro) << "," << tan(so) << "," << lao[0] * qao[0] + lao[1] * qao[1] << endl;
     cout << "x- -> z+; g -> x-; g -> z+" << endl;
-    double the = atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
+    float the = atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
          << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
          << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1581,20 +1581,20 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << tan(rn) << "," << tan(sn) << "," << lan[0] * qan[0] + lan[1] * qan[1] << endl;
     cout << tan(ro) << "," << tan(so) << "," << lao[0] * qao[0] + lao[1] * qao[1] << endl;
     cout << "y+ -> z+; g -> y+; g -> z+" << endl;
-    double the = atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
+    float the = atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
          << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
          << endl;
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1610,21 +1610,21 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << tan(rn) << "," << tan(sn) << "," << lan[0] * qan[0] + lan[1] * qan[1] << endl;
     cout << tan(ro) << "," << tan(so) << "," << lao[0] * qao[0] + lao[1] * qao[1] << endl;
     cout << "y- -> z+; g -> y-; g -> z+" << endl;
-    double the = atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
+    float the = atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
          << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
          << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1640,21 +1640,21 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << tan(rn) << "," << tan(sn) << "," << lan[0] * qan[0] + lan[1] * qan[1] << endl;
     cout << tan(ro) << "," << tan(so) << "," << lao[0] * qao[0] + lao[1] * qao[1] << endl;
     cout << "x+ -> z-; g -> x+; g -> z-" << endl;
-    double the = PI - atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
+    float the = PI - atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
          << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
          << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1670,21 +1670,21 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << tan(rn) << "," << tan(sn) << "," << lan[0] * qan[0] + lan[1] * qan[1] << endl;
     cout << tan(ro) << "," << tan(so) << "," << lao[0] * qao[0] + lao[1] * qao[1] << endl;
     cout << "x- -> z-; g -> x-; g -> z-" << endl;
-    double the = PI - atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
+    float the = PI - atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
          << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
          << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1700,21 +1700,21 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << tan(rn) << "," << tan(sn) << "," << lan[0] * qan[0] + lan[1] * qan[1] << endl;
     cout << tan(ro) << "," << tan(so) << "," << lao[0] * qao[0] + lao[1] * qao[1] << endl;
     cout << "y+ -> z-; g -> y+; g -> z-" << endl;
-    double the = PI - atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
+    float the = PI - atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
          << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
          << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1730,21 +1730,21 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << tan(rn) << "," << tan(sn) << "," << lan[0] * qan[0] + lan[1] * qan[1] << endl;
     cout << tan(ro) << "," << tan(so) << "," << lao[0] * qao[0] + lao[1] * qao[1] << endl;
     cout << "y- -> z-; g -> y-; g -> z-" << endl;
-    double the = PI - atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
+    float the = PI - atan(sqrt(tan(rn) * tan(rn) + tan(sn) * tan(sn))), phi = atan2(tan(sn), tan(rn));
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
-         << complex<double>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
+         << complex<float>(cos(phi), sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[0]
          << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
-         << complex<double>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
+         << complex<float>(sin(phi), -cos(phi) * cos(the)) / (sin(phi) * sin(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
          << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1760,23 +1760,23 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << tan(rn) << "," << tan(sn) << "," << lan[0] * qan[0] + lan[1] * qan[1] << endl;
     cout << tan(ro) << "," << tan(so) << "," << lao[0] * qao[0] + lao[1] * qao[1] << endl;
     cout << "z+ -> x+; g -> z+; g -> x+" << endl;
-    double the = atan(sqrt(tan(rn) * tan(rn) + 1) / tan(sn)), phi = rn;
+    float the = atan(sqrt(tan(rn) * tan(rn) + 1) / tan(sn)), phi = rn;
     if (the < 0)
       the = PI + the;
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << ","
-         << complex<double>(0, -1) / sin(the) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
-         << complex<double>(0, -1) / sin(the) / qan[0]
+         << complex<float>(0, -1) / sin(the) / (J[0][0] * qao[0] + J[0][1] * qao[1]) << ","
+         << complex<float>(0, -1) / sin(the) / qan[0]
          << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << ","
-         << complex<double>(-cos(phi), -sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
-         << complex<double>(-cos(phi), -sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
+         << complex<float>(-cos(phi), -sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / (J[1][0] * qao[0] + J[1][1] * qao[1]) << ","
+         << complex<float>(-cos(phi), -sin(phi) * cos(the)) / (cos(phi) * cos(phi) * sin(the) * sin(the) + cos(the) * cos(the)) / qan[1]
          << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1794,11 +1794,11 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1816,11 +1816,11 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1838,11 +1838,11 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
     cout << (J[0][0] * qao[0] + J[0][1] * qao[1]) / qan[0] << endl;
     cout << (J[1][0] * qao[0] + J[1][1] * qao[1]) / qan[1] << endl;
     ho11 = pow(1 - sin(ro) * sin(ro) * sin(so) * sin(so), -2);
-    ho12 = -0.25 * sin(2 * ro) * sin(2 * so) * ho11;
+    ho12 = -0.25f * sin(2 * ro) * sin(2 * so) * ho11;
     ho22 = cos(ro) * cos(ro) * ho11;
     ho11 = cos(so) * cos(so) * ho11;
     hn11 = pow(1 - sin(rn) * sin(rn) * sin(sn) * sin(sn), -2);
-    hn12 = -0.25 * sin(2 * rn) * sin(2 * sn) * hn11;
+    hn12 = -0.25f * sin(2 * rn) * sin(2 * sn) * hn11;
     hn22 = cos(rn) * cos(rn) * hn11;
     hn11 = cos(sn) * cos(sn) * hn11;
     cout << ho11 << "," << ho12 << "," << ho22 << endl;
@@ -1861,16 +1861,16 @@ complex<double> NullShellPatch::get_swtf(double *pox, int tsst, int ssst)
 // for check
 // used by _dst construction, so these x,y,z must coinside with grid point
 // we have considered ghost points now
-void NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch> *sPpi, double DH[dim],
-                                      MyList<Patch> *Ppi, double CDH[dim], MyList<pointstru> *pss)
+void NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch> *sPpi, float DH[dim],
+                                      MyList<Patch> *Ppi, float CDH[dim], MyList<pointstru> *pss)
 {
   int n_dst = 0;
   MyList<ss_patch> *sPp = sPpi;
   MyList<Patch> *Pp = Ppi;
   MyList<Block> *Bgl;
   Block *Bg;
-  double llb[dim], uub[dim];
-  double lx, ly, lz, lsst;
+  float llb[dim], uub[dim];
+  float lx, ly, lz, lsst;
 
   if (pss->data->tsst >= 0)
   {
@@ -1894,9 +1894,9 @@ void NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch>
               uub[j] = Bg->bbox[j + dim];
             }
 
-            if (lx > llb[0] - 0.1 * DH[0] && lx < uub[0] + 0.1 * DH[0] &&
-                ly > llb[1] - 0.1 * DH[1] && ly < uub[1] + 0.1 * DH[1] &&
-                lz > llb[2] - 0.1 * DH[2] && lz < uub[2] + 0.1 * DH[2])
+            if (lx > llb[0] - 0.1f * DH[0] && lx < uub[0] + 0.1f * DH[0] &&
+                ly > llb[1] - 0.1f * DH[1] && ly < uub[1] + 0.1f * DH[1] &&
+                lz > llb[2] - 0.1f * DH[2] && lz < uub[2] + 0.1f * DH[2])
             {
               MyList<pointstru> *ps = new MyList<pointstru>;
               ps->data = new pointstru;
@@ -1948,9 +1948,9 @@ void NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch>
             uub[j] = Bg->bbox[j + dim];
           }
 
-          if (lx > llb[0] - 0.1 * CDH[0] && lx < uub[0] + 0.1 * CDH[0] &&
-              ly > llb[1] - 0.1 * CDH[1] && ly < uub[1] + 0.1 * CDH[1] &&
-              lz > llb[2] - 0.1 * CDH[2] && lz < uub[2] + 0.1 * CDH[2])
+          if (lx > llb[0] - 0.1f * CDH[0] && lx < uub[0] + 0.1f * CDH[0] &&
+              ly > llb[1] - 0.1f * CDH[1] && ly < uub[1] + 0.1f * CDH[1] &&
+              lz > llb[2] - 0.1f * CDH[2] && lz < uub[2] + 0.1f * CDH[2])
           {
             MyList<pointstru> *ps = new MyList<pointstru>;
             ps->data = new pointstru;
@@ -2039,13 +2039,13 @@ void NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch>
   }
 }
 // used by _src construction, so these x,y,z do not coinside with grid point
-bool NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int tsst, MyList<ss_patch> *sPp, double DH[dim],
-                                      MyList<Patch> *Pp, double CDH[dim], double x, double y, double z, int Symmetry, int rank_in)
+bool NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int tsst, MyList<ss_patch> *sPp, float DH[dim],
+                                      MyList<Patch> *Pp, float CDH[dim], float x, float y, float z, int Symmetry, int rank_in)
 {
   MyList<Block> *Bgl;
   Block *Bg;
-  double llb[dim], uub[dim];
-  double lx, ly, lz;
+  float llb[dim], uub[dim];
+  float lx, ly, lz;
 
   if (ssyn)
   {
@@ -2108,11 +2108,11 @@ bool NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int t
               uub[2] = Bg->bbox[dim + 2];
             else
               uub[2] = Bg->bbox[dim + 2] - ghost_width * DH[2];
-            if (lx > llb[0] - 0.0001 * DH[0] && lx < uub[0] + 0.0001 * DH[0] &&
-                ly > llb[1] - 0.0001 * DH[1] && ly < uub[1] + 0.0001 * DH[1] &&
-                lz > llb[2] - 0.0001 * DH[2] && lz < uub[2] + 0.0001 * DH[2]) // even ghost_width-1 the region is like |----|----|
+            if (lx > llb[0] - 0.0001f * DH[0] && lx < uub[0] + 0.0001f * DH[0] &&
+                ly > llb[1] - 0.0001f * DH[1] && ly < uub[1] + 0.0001f * DH[1] &&
+                lz > llb[2] - 0.0001f * DH[2] && lz < uub[2] + 0.0001f * DH[2]) // even ghost_width-1 the region is like |----|----|
                                                                               //                                            ^
-                                                                              // so for ^ point may miss for vertext center, so we use 0.0001
+                                                                              // so for ^ point may miss for vertext center, so we use 0.0001f
             {
               MyList<pointstru> *ps = new MyList<pointstru>;
               ps->data = new pointstru;
@@ -2178,9 +2178,9 @@ bool NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int t
             else
               uub[j] = Bg->bbox[dim + j] - ghost_width * CDH[j];
           }
-          if (x > llb[0] - 0.0001 * CDH[0] && x < uub[0] + 0.0001 * CDH[0] &&
-              y > llb[1] - 0.0001 * CDH[1] && y < uub[1] + 0.0001 * CDH[1] &&
-              z > llb[2] - 0.0001 * CDH[2] && z < uub[2] + 0.0001 * CDH[2])
+          if (x > llb[0] - 0.0001f * CDH[0] && x < uub[0] + 0.0001f * CDH[0] &&
+              y > llb[1] - 0.0001f * CDH[1] && y < uub[1] + 0.0001f * CDH[1] &&
+              z > llb[2] - 0.0001f * CDH[2] && z < uub[2] + 0.0001f * CDH[2])
           {
             MyList<pointstru> *ps = new MyList<pointstru>;
             ps->data = new pointstru;
@@ -2217,13 +2217,13 @@ bool NullShellPatch::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int t
 }
 // used by _src construction, so these x,y,z do not coinside with grid point
 // specially used from shell to shell
-bool NullShellPatch::prolongpointstru_ss(MyList<pointstru> *&psul, int tsst, MyList<ss_patch> *sPp, double DH[dim],
-                                         MyList<Patch> *Pp, double CDH[dim], double x, double y, double z, int Symmetry, int rank_in)
+bool NullShellPatch::prolongpointstru_ss(MyList<pointstru> *&psul, int tsst, MyList<ss_patch> *sPp, float DH[dim],
+                                         MyList<Patch> *Pp, float CDH[dim], float x, float y, float z, int Symmetry, int rank_in)
 {
   MyList<Block> *Bgl;
   Block *Bg;
-  double llb[dim], uub[dim];
-  double lx, ly, lz;
+  float llb[dim], uub[dim];
+  float lx, ly, lz;
 
   int sst;
   getlocalpox_ss(tsst, x, y, z, sst, lx, ly, lz);
@@ -2284,11 +2284,11 @@ bool NullShellPatch::prolongpointstru_ss(MyList<pointstru> *&psul, int tsst, MyL
             uub[2] = Bg->bbox[dim + 2];
           else
             uub[2] = Bg->bbox[dim + 2] - ghost_width * DH[2];
-          if (lx > llb[0] - 0.0001 * DH[0] && lx < uub[0] + 0.0001 * DH[0] &&
-              ly > llb[1] - 0.0001 * DH[1] && ly < uub[1] + 0.0001 * DH[1] &&
-              lz > llb[2] - 0.0001 * DH[2] && lz < uub[2] + 0.0001 * DH[2]) // even ghost_width-1 the region is like |----|----|
+          if (lx > llb[0] - 0.0001f * DH[0] && lx < uub[0] + 0.0001f * DH[0] &&
+              ly > llb[1] - 0.0001f * DH[1] && ly < uub[1] + 0.0001f * DH[1] &&
+              lz > llb[2] - 0.0001f * DH[2] && lz < uub[2] + 0.0001f * DH[2]) // even ghost_width-1 the region is like |----|----|
                                                                             //                                            ^
-                                                                            // so for ^ point may miss for vertext center, so we use 0.0001
+                                                                            // so for ^ point may miss for vertext center, so we use 0.0001f
           {
             MyList<pointstru> *ps = new MyList<pointstru>;
             ps->data = new pointstru;
@@ -2352,8 +2352,8 @@ void NullShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sym
   MyList<Block> *Bgl;
   MyList<Patch> *Pp;
   Block *Bg;
-  double CDH[dim], DH[dim], llb[dim], uub[dim];
-  double x, y, z;
+  float CDH[dim], DH[dim], llb[dim], uub[dim];
+  float x, y, z;
 
   for (int i = 0; i < dim; i++)
   {
@@ -2389,16 +2389,16 @@ void NullShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sym
           z = sPp->data->bbox[2] + iz * DH[2];
 #else
 #ifdef Cell
-          x = sPp->data->bbox[0] + (ir + 0.5) * DH[0];
-          y = sPp->data->bbox[1] + (is + 0.5) * DH[1];
-          z = sPp->data->bbox[2] + (iz + 0.5) * DH[2];
+          x = sPp->data->bbox[0] + (ir + 0.5f) * DH[0];
+          y = sPp->data->bbox[1] + (is + 0.5f) * DH[1];
+          z = sPp->data->bbox[2] + (iz + 0.5f) * DH[2];
 #else
 #error Not define Vertex nor Cell
 #endif
 #endif
-          if (CPatL && z < sPp->data->bbox[2] + (hSC_width + 0.0001) * DH[2])
+          if (CPatL && z < sPp->data->bbox[2] + (hSC_width + 0.0001f) * DH[2])
           {
-            double gx, gy, gz;
+            float gx, gy, gz;
             getglobalpox(gx, gy, gz, sPp->data->sst, x, y, z);
             bool flag = false;
             for (int i = 0; i < cpusize; i++)
@@ -2419,11 +2419,11 @@ void NullShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sym
               }
             }
           }
-          if (x < -PI / 4 - (overghost - ghost_width - 0.0001) * DH[0] || x > PI / 4 + (overghost - ghost_width - 0.0001) * DH[0] ||
-              y < -PI / 4 - (overghost - ghost_width - 0.0001) * DH[1] || y > PI / 4 + (overghost - ghost_width - 0.0001) * DH[1])
+          if (x < -PI / 4 - (overghost - ghost_width - 0.0001f) * DH[0] || x > PI / 4 + (overghost - ghost_width - 0.0001f) * DH[0] ||
+              y < -PI / 4 - (overghost - ghost_width - 0.0001f) * DH[1] || y > PI / 4 + (overghost - ghost_width - 0.0001f) * DH[1])
           {
-            double gx, gy, gz;
-            if (z < 1 - 0.0001 * DH[2])
+            float gx, gy, gz;
+            if (z < 1 - 0.0001f * DH[2])
               getglobalpox(gx, gy, gz, sPp->data->sst, x, y, z);
             bool flag = true;
             if (flag)
@@ -2431,7 +2431,7 @@ void NullShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sym
               flag = false;
               for (int i = 0; i < cpusize; i++)
               {
-                if (z < 1 - 0.0001 * DH[2])
+                if (z < 1 - 0.0001f * DH[2])
                   flag = prolongpointstru(ss_src[i], true, sPp->data->sst, PatL, DH, CPatL, CDH, gx, gy, gz, Symmetry, i);
                 else
                   flag = prolongpointstru_ss(ss_src[i], sPp->data->sst, PatL, DH, CPatL, CDH, x, y, z, Symmetry, i);
@@ -2442,7 +2442,7 @@ void NullShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sym
               {
                 if (myrank == 0)
                 {
-                  // if you used Vertex grid please note x=1, try 0.999999 instead
+                  // if you used Vertex grid please note x=1, try 0.999999f instead
                   cout << "NullShellPatch::prolongpointstru fail to find shell source point for" << endl;
                   cout << "sst = " << sPp->data->sst << " lx,ly,lz = " << x << "," << y << "," << z << endl;
                   MPI_Abort(MPI_COMM_WORLD, 1);
@@ -2459,19 +2459,19 @@ void NullShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sym
   Pp = CPatL;
   while (Pp)
   {
-    double llb[dim], uub[dim];
+    float llb[dim], uub[dim];
     if (Symmetry > 0)
-      llb[2] = Pp->data->bbox[2] - 0.0001 * CDH[2];
+      llb[2] = Pp->data->bbox[2] - 0.0001f * CDH[2];
     else
-      llb[2] = Pp->data->bbox[2] + (hCS_width + 0.0001) * CDH[2];
-    uub[2] = Pp->data->bbox[dim + 2] - (hCS_width + 0.0001) * CDH[2];
+      llb[2] = Pp->data->bbox[2] + (hCS_width + 0.0001f) * CDH[2];
+    uub[2] = Pp->data->bbox[dim + 2] - (hCS_width + 0.0001f) * CDH[2];
     for (int j = 0; j < 2; j++)
     {
       if (Symmetry > 1)
-        llb[j] = Pp->data->bbox[j] - 0.0001 * CDH[j];
+        llb[j] = Pp->data->bbox[j] - 0.0001f * CDH[j];
       else
-        llb[j] = Pp->data->bbox[j] + (hCS_width + 0.0001) * CDH[j];
-      uub[j] = Pp->data->bbox[dim + j] - (hCS_width + 0.0001) * CDH[j];
+        llb[j] = Pp->data->bbox[j] + (hCS_width + 0.0001f) * CDH[j];
+      uub[j] = Pp->data->bbox[dim + j] - (hCS_width + 0.0001f) * CDH[j];
     }
     for (int iz = 0; iz < Pp->data->shape[2]; iz++)
       for (int iy = 0; iy < Pp->data->shape[1]; iy++)
@@ -2486,9 +2486,9 @@ void NullShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sym
           z = Pp->data->bbox[2] + iz * CDH[2];
 #else
 #ifdef Cell
-          x = Pp->data->bbox[0] + (ix + 0.5) * CDH[0];
-          y = Pp->data->bbox[1] + (iy + 0.5) * CDH[1];
-          z = Pp->data->bbox[2] + (iz + 0.5) * CDH[2];
+          x = Pp->data->bbox[0] + (ix + 0.5f) * CDH[0];
+          y = Pp->data->bbox[1] + (iy + 0.5f) * CDH[1];
+          z = Pp->data->bbox[2] + (iz + 0.5f) * CDH[2];
 #else
 #error Not define Vertex nor Cell
 #endif
@@ -2498,7 +2498,7 @@ void NullShellPatch::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sym
               z < llb[2] || z > uub[2])
           {
             int sst;
-            double lx, ly, lz;
+            float lx, ly, lz;
             bool flag = false;
             getlocalpox(x, y, z, sst, lx, ly, lz);
             for (int i = 0; i < cpusize; i++)
@@ -2623,14 +2623,14 @@ void NullShellPatch::checkBlock(int sst)
     }
   }
 }
-double NullShellPatch::getdX(int dir)
+float NullShellPatch::getdX(int dir)
 {
   if (dir < 0 || dir >= dim)
   {
     cout << "NullShellPatch::getdX: error input dir = " << dir << ", this Patch has direction (0," << dim - 1 << ")" << endl;
     MPI_Abort(MPI_COMM_WORLD, 1);
   }
-  double h;
+  float h;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -2681,7 +2681,7 @@ void NullShellPatch::shellname(char *sn, int i)
   }
 }
 // Now we dump the data including overlap points
-void NullShellPatch::Dump_xyz(char *tag, double time, double dT)
+void NullShellPatch::Dump_xyz(char *tag, float time, float dT)
 {
   MyList<var> *DumpListi = 0;
   DumpListi = new MyList<var>(gx);
@@ -2690,23 +2690,23 @@ void NullShellPatch::Dump_xyz(char *tag, double time, double dT)
   Dump_Data(DumpListi, tag, time, dT);
   DumpListi->clearList();
 }
-void NullShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, double time, double dT)
+void NullShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, float time, float dT)
 {
   MyList<ss_patch> *PP = PatL;
   while (PP)
   {
     //   round at 4 and 5
-    int ncount = int(time / dT + 0.5);
+    int ncount = int(time / dT + 0.5f);
 
     MPI_Status sta;
     int DIM = 3;
-    double llb[3], uub[3];
-    double DX, DY, DZ;
+    float llb[3], uub[3];
+    float DX, DY, DZ;
 
-    double *databuffer = 0;
+    float *databuffer = 0;
     if (myrank == 0)
     {
-      databuffer = (double *)malloc(sizeof(double) * PP->data->shape[0] * PP->data->shape[1] * PP->data->shape[2]);
+      databuffer = (float *)malloc(sizeof(float) * PP->data->shape[0] * PP->data->shape[1] * PP->data->shape[2]);
       if (!databuffer)
       {
         cout << "NullShellPatch::Dump_Data: out of memory when dumping data." << endl;
@@ -2741,13 +2741,13 @@ void NullShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, double time, d
           int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
           if (myrank == 0)
           {
-            double *bufferhere = (double *)malloc(sizeof(double) * nnn);
+            float *bufferhere = (float *)malloc(sizeof(float) * nnn);
             if (!bufferhere)
             {
               cout << "on node#" << myrank << ", out of memory when dumping data." << endl;
               MPI_Abort(MPI_COMM_WORLD, 1);
             }
-            MPI_Recv(bufferhere, nnn, MPI_DOUBLE, BP->rank, 0, MPI_COMM_WORLD, &sta);
+            MPI_Recv(bufferhere, nnn, MPI_FLOAT, BP->rank, 0, MPI_COMM_WORLD, &sta);
             DX = BP->getdX(0);
             DY = BP->getdX(1);
             DZ = BP->getdX(2);
@@ -2762,7 +2762,7 @@ void NullShellPatch::Dump_Data(MyList<var> *DumpListi, char *tag, double time, d
           }
           else if (myrank == BP->rank)
           {
-            MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+            MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_FLOAT, 0, 0, MPI_COMM_WORLD);
           }
         }
         if (Bp == PP->data->ble)
@@ -2808,9 +2808,9 @@ void NullShellPatch::intertransfer(MyList<pointstru> **src, MyList<pointstru> **
   stats = new MPI_Status[2 * cpusize];
   int req_no = 0;
 
-  double **send_data, **rec_data;
-  send_data = new double *[cpusize];
-  rec_data = new double *[cpusize];
+  float **send_data, **rec_data;
+  send_data = new float *[cpusize];
+  rec_data = new float *[cpusize];
   int length;
 
   for (node = 0; node < cpusize; node++)
@@ -2820,7 +2820,7 @@ void NullShellPatch::intertransfer(MyList<pointstru> **src, MyList<pointstru> **
     {
       if (length = interdata_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry, Varwt))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 1" << endl;
@@ -2834,25 +2834,25 @@ void NullShellPatch::intertransfer(MyList<pointstru> **src, MyList<pointstru> **
       // send from this cpu to cpu#node
       if (length = interdata_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry, Varwt))
       {
-        send_data[node] = new double[length];
+        send_data[node] = new float[length];
         if (!send_data[node])
         {
           cout << "out of memory when new in short transfer, place 2" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
         interdata_packer(send_data[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry, Varwt);
-        MPI_Isend((void *)send_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Isend((void *)send_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
       // receive from cpu#node to this cpu
       if (length = interdata_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry, Varwt))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 3" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
-        MPI_Irecv((void *)rec_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Irecv((void *)rec_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
     }
   }
@@ -2878,7 +2878,7 @@ void NullShellPatch::intertransfer(MyList<pointstru> **src, MyList<pointstru> **
 }
 //   PACK: prepare target data in 'data'
 // UNPACK: copy target data from 'data' to corresponding numerical grids
-int NullShellPatch::interdata_packer(double *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
+int NullShellPatch::interdata_packer(float *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
                                      MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry, int *Varwt)
 {
   int myrank;
@@ -2937,16 +2937,16 @@ int NullShellPatch::interdata_packer(double *data, MyList<pointstru> *src, MyLis
             int DIMh = (src->data->dumyd == -1) ? dim : 1;
             if (src->data->coef == 0)
             {
-              src->data->coef = new double[ordn * DIMh];
+              src->data->coef = new float[ordn * DIMh];
               src->data->sind = new int[dim];
               if (DIMh == 3)
               {
                 for (int i = 0; i < DIMh; i++)
                 {
-                  double dd = src->data->Bg->getdX(i);
-                  // 0.001 instead of 0.4 makes the point locate more center
+                  float dd = src->data->Bg->getdX(i);
+                  // 0.001f instead of 0.4f makes the point locate more center
                   src->data->sind[i] = int((src->data->lpox[i] - src->data->Bg->X[i][0]) / dd) - ordn / 2 + 1;
-                  double h1, h2;
+                  float h1, h2;
                   for (int j = 0; j < ordn; j++)
                   {
                     h1 = src->data->Bg->X[i][0] + (src->data->sind[i] + j) * dd;
@@ -2967,9 +2967,9 @@ int NullShellPatch::interdata_packer(double *data, MyList<pointstru> *src, MyLis
               else
               {
                 int actd = 1 - src->data->dumyd;
-                double dd = src->data->Bg->getdX(actd);
+                float dd = src->data->Bg->getdX(actd);
                 src->data->sind[0] = int((src->data->lpox[actd] - src->data->Bg->X[actd][0]) / dd) - ordn / 2 + 1;
-                double h1, h2;
+                float h1, h2;
                 for (int j = 0; j < ordn; j++)
                 {
                   h1 = src->data->Bg->X[actd][0] + (src->data->sind[0] + j) * dd;
@@ -2985,12 +2985,12 @@ int NullShellPatch::interdata_packer(double *data, MyList<pointstru> *src, MyLis
                     src->data->coef[j] *= (src->data->lpox[actd] - h2) / (h1 - h2);
                   }
                 }
-                src->data->sind[2] = int((src->data->lpox[2] - src->data->Bg->X[2][0]) / src->data->Bg->getdX(2) + 0.001);
+                src->data->sind[2] = int((src->data->lpox[2] - src->data->Bg->X[2][0]) / src->data->Bg->getdX(2) + 0.001f);
                 if (!feq(src->data->Bg->X[2][src->data->sind[2]], src->data->lpox[2], src->data->Bg->getdX(2) / 2000))
                   cout << "error in NullShellPatch::interdata_packer point = " << src->data->lpox[2] << " != grid " << src->data->Bg->X[2][src->data->sind[2]] << endl;
                 src->data->sind[1] = int((src->data->lpox[src->data->dumyd] - src->data->Bg->X[src->data->dumyd][0]) /
                                              src->data->Bg->getdX(src->data->dumyd) +
-                                         0.001);
+                                         0.001f);
                 if (!feq(src->data->Bg->X[src->data->dumyd][src->data->sind[1]], src->data->lpox[src->data->dumyd], src->data->Bg->getdX(src->data->dumyd) / 2000))
                   cout << "error in NullShellPatch::interdata_packer for dumy dimension point = "
                        << src->data->lpox[src->data->dumyd] << " != grid " << src->data->Bg->X[src->data->dumyd][src->data->sind[1]] << endl;
@@ -3028,14 +3028,14 @@ int NullShellPatch::interdata_packer(double *data, MyList<pointstru> *src, MyLis
             {
               if (flag)
               {
-                complex<double> rtp = complex<double>(data[size_out], data[size_out + 1]);
+                complex<float> rtp = complex<float>(data[size_out], data[size_out + 1]);
                 rtp = rtp * pow(dst->data->swtf, Varwt[vind / 2]); // note we only stored the factor in dst
                 data[size_out] = rtp.real();
                 data[size_out + 1] = rtp.imag();
               }
               flag = !flag; // on-off method
             }
-            // if(dst->data->tsst==2 && fabs(dst->data->lpox[0]+0.02617993878)<0.00001 && fabs(dst->data->lpox[2]-0.510417)<0.00001)cout<<varld->data->name<<endl;
+            // if(dst->data->tsst==2 && fabs(dst->data->lpox[0]+0.02617993878f)<0.00001f && fabs(dst->data->lpox[2]-0.510417f)<0.00001f)cout<<varld->data->name<<endl;
             f_pointcopy(DIM, dst->data->Bg->bbox, dst->data->Bg->bbox + dim, dst->data->Bg->shape, dst->data->Bg->fgfs[varld->data->sgfn],
                         dst->data->lpox[0], dst->data->lpox[1], dst->data->lpox[2], data[size_out]);
           }
@@ -3186,11 +3186,11 @@ void NullShellPatch::check_pointstrul2(MyList<pointstru> *pp, int first_last_onl
 }
 void NullShellPatch::matchcheck(MyList<Patch> *CPatL)
 {
-  double cbd = CPatL->data->bbox[dim];
+  float cbd = CPatL->data->bbox[dim];
   for (int i = 1; i < dim; i++)
     cbd = Mymin(cbd, CPatL->data->bbox[dim + i]);
   cbd = cbd - xmin * Rmin / (1 - xmin);
-  double dr, dc;
+  float dr, dc;
   dc = CPatL->data->getdX(0);
   dr = getdX(2);
   for (int i = 1; i < dim; i++)
@@ -3215,8 +3215,8 @@ void NullShellPatch::matchcheck(MyList<Patch> *CPatL)
   }
 }
 void NullShellPatch::Interp_Points(MyList<var> *VarList,
-                                   int NN, double **XX, /*input global Cartesian coordinate*/
-                                   double *Shellf, int Symmetry)
+                                   int NN, float **XX, /*input global Cartesian coordinate*/
+                                   float *Shellf, int Symmetry)
 {
   // NOTE: we do not Synchnize variables here, make sure of that before calling this routine
   int myrank;
@@ -3232,28 +3232,28 @@ void NullShellPatch::Interp_Points(MyList<var> *VarList,
     varl = varl->next;
   }
 
-  double *shellf;
-  shellf = new double[NN * num_var];
-  memset(shellf, 0, sizeof(double) * NN * num_var);
+  float *shellf;
+  shellf = new float[NN * num_var];
+  memset(shellf, 0, sizeof(float) * NN * num_var);
 
   // we use weight to monitor code, later some day we can move it for optimization
   int *weight;
   weight = new int[NN];
   memset(weight, 0, sizeof(int) * NN);
 
-  double *DH, *llb, *uub;
-  DH = new double[dim];
+  float *DH, *llb, *uub;
+  DH = new float[dim];
 
   for (int i = 0; i < dim; i++)
   {
     DH[i] = getdX(i);
   }
-  llb = new double[dim];
-  uub = new double[dim];
+  llb = new float[dim];
+  uub = new float[dim];
 
   for (int j = 0; j < NN; j++) // run along points
   {
-    double pox[dim];
+    float pox[dim];
     int sst;
     getlocalpox(XX[0][j], XX[1][j], XX[2][j], sst, pox[0], pox[1], pox[2]); // pox[2] is x indeed
 
@@ -3261,7 +3261,7 @@ void NullShellPatch::Interp_Points(MyList<var> *VarList,
     while (sPp->data->sst != sst)
       sPp = sPp->next;
 
-    if (myrank == 0 && ((!sPp) || pox[2] < xmin - 0.0001 * DH[2] || pox[2] > xmax + 0.0001 * DH[2]))
+    if (myrank == 0 && ((!sPp) || pox[2] < xmin - 0.0001f * DH[2] || pox[2] > xmax + 0.0001f * DH[2]))
     {
       cout << "NullShellPatch::Interp_Points: point gc = (";
       for (int k = 0; k < dim; k++)
@@ -3301,16 +3301,16 @@ void NullShellPatch::Interp_Points(MyList<var> *VarList,
 // -1 0
 //       1  2
 // so (0,1) does not belong to any part for vertex structure
-// here we put (0,0.5) to left part and (0.5,1) to right part
-// BUT for cell structure the bbox is (-1.5,0.5) and (0.5,2.5), there is no missing region at all
+// here we put (0,0.5f) to left part and (0.5f,1) to right part
+// BUT for cell structure the bbox is (-1.5f,0.5f) and (0.5f,2.5f), there is no missing region at all
 //
 // because of getlocalpox, pox will not goes into overghost region of ss_patch
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
 #endif
-        llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + (ghost_width - 0.5) * DH[i];
-        uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - (ghost_width - 0.5) * DH[i];
+        llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + (ghost_width - 0.5f) * DH[i];
+        uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - (ghost_width - 0.5f) * DH[i];
 #else
 #ifdef Cell
         llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + ghost_width * DH[i];
@@ -3350,7 +3350,7 @@ void NullShellPatch::Interp_Points(MyList<var> *VarList,
     }
   }
 
-  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
   int *Weight;
   Weight = new int[NN];
   MPI_Allreduce(weight, Weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
@@ -3395,8 +3395,8 @@ void NullShellPatch::Interp_Points(MyList<var> *VarList,
 #ifdef Cell
 #error Both Cell and Vertex are defined
 #endif
-            llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + (ghost_width - 0.5) * DH[i];
-            uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - (ghost_width - 0.5) * DH[i];
+            llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + (ghost_width - 0.5f) * DH[i];
+            uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - (ghost_width - 0.5f) * DH[i];
 #else
 #ifdef Cell
             llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + ghost_width * DH[i];
@@ -3433,8 +3433,8 @@ void NullShellPatch::Interp_Points(MyList<var> *VarList,
   delete[] uub;
 }
 void NullShellPatch::Interp_Points_2D(MyList<var> *VarList,
-                                      int NN, double **XX, /*input fake global Cartesian coordinate*/
-                                      double *Shellf, int Symmetry)
+                                      int NN, float **XX, /*input fake global Cartesian coordinate*/
+                                      float *Shellf, int Symmetry)
 {
   // NOTE: we do not Synchnize variables here, make sure of that before calling this routine
   int myrank;
@@ -3450,28 +3450,28 @@ void NullShellPatch::Interp_Points_2D(MyList<var> *VarList,
     varl = varl->next;
   }
 
-  double *shellf;
-  shellf = new double[NN * num_var];
-  memset(shellf, 0, sizeof(double) * NN * num_var);
+  float *shellf;
+  shellf = new float[NN * num_var];
+  memset(shellf, 0, sizeof(float) * NN * num_var);
 
   // we use weight to monitor code, later some day we can move it for optimization
   int *weight;
   weight = new int[NN];
   memset(weight, 0, sizeof(int) * NN);
 
-  double *DH, *llb, *uub;
-  DH = new double[dim];
+  float *DH, *llb, *uub;
+  DH = new float[dim];
 
   for (int i = 0; i < dim; i++)
   {
     DH[i] = getdX(i);
   }
-  llb = new double[dim];
-  uub = new double[dim];
+  llb = new float[dim];
+  uub = new float[dim];
 
   for (int j = 0; j < NN; j++) // run along points
   {
-    double pox[dim];
+    float pox[dim];
     int sst;
     getlocalpox_fake(XX[0][j], XX[1][j], XX[2][j], sst, pox[0], pox[1], pox[2]); // pox[2] is x indeed
 
@@ -3480,7 +3480,7 @@ void NullShellPatch::Interp_Points_2D(MyList<var> *VarList,
     while (sPp->data->sst != sst)
       sPp = sPp->next;
 
-    if (myrank == 0 && ((!sPp) || pox[2] < xmin - 0.0001 * DH[2] || pox[2] > xmax + 0.0001 * DH[2]))
+    if (myrank == 0 && ((!sPp) || pox[2] < xmin - 0.0001f * DH[2] || pox[2] > xmax + 0.0001f * DH[2]))
     {
       cout << "NullShellPatch::Interp_Points: point gc = (";
       for (int k = 0; k < dim; k++)
@@ -3520,16 +3520,16 @@ void NullShellPatch::Interp_Points_2D(MyList<var> *VarList,
 // -1 0
 //       1  2
 // so (0,1) does not belong to any part for vertex structure
-// here we put (0,0.5) to left part and (0.5,1) to right part
-// BUT for cell structure the bbox is (-1.5,0.5) and (0.5,2.5), there is no missing region at all
+// here we put (0,0.5f) to left part and (0.5f,1) to right part
+// BUT for cell structure the bbox is (-1.5f,0.5f) and (0.5f,2.5f), there is no missing region at all
 //
 // because of getlocalpox, pox will not goes into overghost region of ss_patch
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
 #endif
-        llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + (ghost_width - 0.5) * DH[i];
-        uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - (ghost_width - 0.5) * DH[i];
+        llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + (ghost_width - 0.5f) * DH[i];
+        uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - (ghost_width - 0.5f) * DH[i];
 #else
 #ifdef Cell
         llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + ghost_width * DH[i];
@@ -3569,7 +3569,7 @@ void NullShellPatch::Interp_Points_2D(MyList<var> *VarList,
     }
   }
 
-  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
   int *Weight;
   Weight = new int[NN];
   MPI_Allreduce(weight, Weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
@@ -3614,8 +3614,8 @@ void NullShellPatch::Interp_Points_2D(MyList<var> *VarList,
 #ifdef Cell
 #error Both Cell and Vertex are defined
 #endif
-            llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + (ghost_width - 0.5) * DH[i];
-            uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - (ghost_width - 0.5) * DH[i];
+            llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + (ghost_width - 0.5f) * DH[i];
+            uub[i] = (feq(BP->bbox[dim + i], sPp->data->bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] : BP->bbox[dim + i] - (ghost_width - 0.5f) * DH[i];
 #else
 #ifdef Cell
             llb[i] = (feq(BP->bbox[i], sPp->data->bbox[i], DH[i] / 2)) ? BP->bbox[i] : BP->bbox[i] + ghost_width * DH[i];
@@ -3651,13 +3651,13 @@ void NullShellPatch::Interp_Points_2D(MyList<var> *VarList,
   delete[] llb;
   delete[] uub;
 }
-void NullShellPatch::Step(double dT, double PhysTime, monitor *ErrorMonitor)
+void NullShellPatch::Step(float dT, float PhysTime, monitor *ErrorMonitor)
 {
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
-  double TT = PhysTime;
-  double neps = 0.05;
+  float TT = PhysTime;
+  float neps = 0.05f;
   MyList<ss_patch> *sPp;
 
   // Predictor
@@ -3786,7 +3786,7 @@ void NullShellPatch::Step(double dT, double PhysTime, monitor *ErrorMonitor)
     */
   }
 }
-void NullShellPatch::Null_Boundary(double PhysTime)
+void NullShellPatch::Null_Boundary(float PhysTime)
 {
   MyList<ss_patch> *sPp;
 
@@ -3837,7 +3837,7 @@ void NullShellPatch::Null_Boundary(double PhysTime)
 }
 #if 1
 // real evolve
-void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonitor, int RK_count)
+void NullShellPatch::HyperSlice(float dT, float PhysTime, monitor *ErrorMonitor, int RK_count)
 {
   int ERROR = 0;
   Null_Boundary(PhysTime);
@@ -4117,7 +4117,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
 #if 0
 //For check, give all surface varialbes
 //check J evolve only
-void NullShellPatch::HyperSlice(double dT,double PhysTime,monitor *ErrorMonitor,int RK_count)
+void NullShellPatch::HyperSlice(float dT,float PhysTime,monitor *ErrorMonitor,int RK_count)
 { 
     int ERROR=0;	
 
@@ -4166,7 +4166,7 @@ void NullShellPatch::HyperSlice(double dT,double PhysTime,monitor *ErrorMonitor,
 }
 #elif 0
 // For check Theta calculation with given Theta_x
-void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonitor, int RK_count)
+void NullShellPatch::HyperSlice(float dT, float PhysTime, monitor *ErrorMonitor, int RK_count)
 {
   int ERROR = 0;
 
@@ -4336,7 +4336,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
 }
 #elif 0
 // For check Theta calculation
-void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonitor, int RK_count)
+void NullShellPatch::HyperSlice(float dT, float PhysTime, monitor *ErrorMonitor, int RK_count)
 {
   int ERROR = 0;
 
@@ -4498,7 +4498,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
 }
 #elif 0
 // For check W and Theta calculation
-void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonitor, int RK_count)
+void NullShellPatch::HyperSlice(float dT, float PhysTime, monitor *ErrorMonitor, int RK_count)
 {
   int ERROR = 0;
 
@@ -4685,7 +4685,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
 }
 #elif 1
 // For check Q, U, W and Theta calculation
-void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonitor, int RK_count)
+void NullShellPatch::HyperSlice(float dT, float PhysTime, monitor *ErrorMonitor, int RK_count)
 {
   int ERROR = 0;
 
@@ -4965,7 +4965,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
 // need evolve step
 // 0: real L2 norm; 1: root mean squar
 #define L2m 0
-double NullShellPatch::Error_Check(double PhysTime, double dT, bool dp)
+float NullShellPatch::Error_Check(float PhysTime, float dT, bool dp)
 {
   MyList<ss_patch> *sPp;
 
@@ -5013,7 +5013,7 @@ double NullShellPatch::Error_Check(double PhysTime, double dT, bool dp)
     DG_List->clearList();
   }
 
-  double tvf, dtvf = 0;
+  float tvf, dtvf = 0;
   int tN, dtN = 0;
   int BDW = ghost_width, OBDW = overghost;
   sPp = PatL;
@@ -5047,11 +5047,11 @@ double NullShellPatch::Error_Check(double PhysTime, double dT, bool dp)
     sPp = sPp->next;
   }
 
-  MPI_Allreduce(&dtvf, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&dtvf, &tvf, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 #if (L2m == 0)
   tvf = sqrt(tvf);
 #elif (L2m == 1)
-  MPI_Allreduce(&dtN, &tN, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&dtN, &tN, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
   tvf = sqrt(tvf / tN);
 #endif
 #if 0 
@@ -5069,7 +5069,7 @@ double NullShellPatch::Error_Check(double PhysTime, double dT, bool dp)
 }
 #else
 // only check Theta calculation, do not need Evolve step
-double NullShellPatch::Error_Check(double PhysTime, double dT, bool dp)
+float NullShellPatch::Error_Check(float PhysTime, float dT, bool dp)
 {
   MyList<ss_patch> *sPp;
 
@@ -5157,7 +5157,7 @@ double NullShellPatch::Error_Check(double PhysTime, double dT, bool dp)
     DG_List->clearList();
   }
 
-  double tvf, dtvf = 0;
+  float tvf, dtvf = 0;
   int BDW = ghost_width, OBDW = overghost;
   sPp = PatL;
   while (sPp)
@@ -5183,14 +5183,14 @@ double NullShellPatch::Error_Check(double PhysTime, double dT, bool dp)
     sPp = sPp->next;
   }
 
-  MPI_Allreduce(&dtvf, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&dtvf, &tvf, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
   tvf = sqrt(tvf);
 
   return tvf;
 }
 #endif
-double NullShellPatch::EqTheta_Check(double PhysTime, double dT, bool dp)
+float NullShellPatch::EqTheta_Check(float PhysTime, float dT, bool dp)
 {
   int ERROR = 0;
 
@@ -5348,7 +5348,7 @@ double NullShellPatch::EqTheta_Check(double PhysTime, double dT, bool dp)
     DG_List->clearList();
   }
 
-  double tvf, dtvf = 0;
+  float tvf, dtvf = 0;
   int BDW = ghost_width, OBDW = overghost;
   sPp = PatL;
   while (sPp)
@@ -5372,13 +5372,13 @@ double NullShellPatch::EqTheta_Check(double PhysTime, double dT, bool dp)
     sPp = sPp->next;
   }
 
-  MPI_Allreduce(&dtvf, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&dtvf, &tvf, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
   tvf = sqrt(tvf);
 
   return tvf;
 }
-void NullShellPatch::Compute_News(double PhysTime, double dT, bool dp)
+void NullShellPatch::Compute_News(float PhysTime, float dT, bool dp)
 {
   MyList<ss_patch> *sPp;
 
@@ -5442,7 +5442,7 @@ void NullShellPatch::Compute_News(double PhysTime, double dT, bool dp)
 }
 #if 1
 // evolve omega
-void NullShellPatch::Check_News(double PhysTime, double dT, bool dp)
+void NullShellPatch::Check_News(float PhysTime, float dT, bool dp)
 {
   MyList<ss_patch> *sPp;
 
@@ -5509,7 +5509,7 @@ void NullShellPatch::Check_News(double PhysTime, double dT, bool dp)
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
-  double TT = PhysTime;
+  float TT = PhysTime;
 
   // Predictor
   {
@@ -5702,13 +5702,13 @@ void NullShellPatch::Check_News(double PhysTime, double dT, bool dp)
      Dump_Data(DG_List,"exa",PhysTime,dT);
      DG_List->clearList(); 
 
-     if(TT>0.5 && myrank==0) MPI_Abort(MPI_COMM_WORLD,1);
+     if(TT>0.5f && myrank==0) MPI_Abort(MPI_COMM_WORLD,1);
 }
 #endif
 }
 #else
 // given omega
-void NullShellPatch::Check_News(double PhysTime, double dT, bool dp)
+void NullShellPatch::Check_News(float PhysTime, float dT, bool dp)
 {
   MyList<ss_patch> *sPp;
 
@@ -5776,11 +5776,11 @@ void NullShellPatch::Check_News(double PhysTime, double dT, bool dp)
   }
 }
 #endif
-double NullShellPatch::News_Error_Check(double PhysTime, double dT, bool dp)
+float NullShellPatch::News_Error_Check(float PhysTime, float dT, bool dp)
 {
   MyList<ss_patch> *sPp;
 
-  double tvf, dtvf = 0;
+  float tvf, dtvf = 0;
   int BDW = ghost_width, OBDW = overghost;
   sPp = PatL;
   while (sPp)
@@ -5804,7 +5804,7 @@ double NullShellPatch::News_Error_Check(double PhysTime, double dT, bool dp)
     sPp = sPp->next;
   }
 
-  MPI_Allreduce(&dtvf, &tvf, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(&dtvf, &tvf, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
 
   tvf = sqrt(tvf);
 

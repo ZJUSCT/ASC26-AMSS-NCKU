@@ -18,95 +18,95 @@
 #endif
 extern "C"
 {
-	int f_david_milton_extroplate_ss(int *, double *, double *, double *,								   // ex,crho,sigma,R
-									 double *, double *, double *,										   // TZ, chi, trK
-									 double *, double *, double *, double *, double *, double *,		   // gij
-									 double *, double *, double *, double *, double *, double *,		   // Aij
-									 double *, double *, double *,										   // Gam
-									 double *, double *, double *, double *, double *, double *, double *, // Gauge
-									 double &, double &);
+	int f_david_milton_extroplate_ss(int *, float *, float *, float *,								   // ex,crho,sigma,R
+									 float *, float *, float *,										   // TZ, chi, trK
+									 float *, float *, float *, float *, float *, float *,		   // gij
+									 float *, float *, float *, float *, float *, float *,		   // Aij
+									 float *, float *, float *,										   // Gam
+									 float *, float *, float *, float *, float *, float *, float *, // Gauge
+									 float &, float &);
 } // zmin,zmax
 
 // GPU launch functions
 void gpu_david_milton_cpbc_ss_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double *crho, double *sigma, double *R,
-    double *x, double *y, double *z,
-    double *drhodx, double *drhody, double *drhodz,
-    double *dsigmadx, double *dsigmady, double *dsigmadz,
-    double *dRdx, double *dRdy, double *dRdz,
-    double *drhodxx, double *drhodxy, double *drhodxz, double *drhodyy, double *drhodyz, double *drhodzz,
-    double *dsigmadxx, double *dsigmadxy, double *dsigmadxz, double *dsigmadyy, double *dsigmadyz, double *dsigmadzz,
-    double *dRdxx, double *dRdxy, double *dRdxz, double *dRdyy, double *dRdyz, double *dRdzz,
-    double xmin, double ymin, double zmin, double xmax, double ymax, double zmax,
-    double *TZ, double *chi, double *trK,
-    double *dxx, double *gxy, double *gxz, double *dyy, double *gyz, double *dzz,
-    double *Axx, double *Axy, double *Axz, double *Ayy, double *Ayz, double *Azz,
-    double *Gamx, double *Gamy, double *Gamz,
-    double *Lap, double *betax, double *betay, double *betaz,
-    double *dtSfx, double *dtSfy, double *dtSfz,
-    double *TZ_rhs, double *chi_rhs, double *trK_rhs,
-    double *gxx_rhs, double *gxy_rhs, double *gxz_rhs,
-    double *gyy_rhs, double *gyz_rhs, double *gzz_rhs,
-    double *Axx_rhs, double *Axy_rhs, double *Axz_rhs,
-    double *Ayy_rhs, double *Ayz_rhs, double *Azz_rhs,
-    double *Gamx_rhs, double *Gamy_rhs, double *Gamz_rhs,
-    double *Lap_rhs, double *betax_rhs, double *betay_rhs, double *betaz_rhs,
-    double *dtSfx_rhs, double *dtSfy_rhs, double *dtSfz_rhs,
-    double *pGamxxx, double *pGamxxy, double *pGamxxz,
-    double *pGamxyy, double *pGamxyz, double *pGamxzz,
-    double *pGamyxx, double *pGamyxy, double *pGamyxz,
-    double *pGamyyy, double *pGamyyz, double *pGamyzz,
-    double *pGamzxx, double *pGamzxy, double *pGamzxz,
-    double *pGamzyy, double *pGamzyz, double *pGamzzz,
-    double *Rxx, double *Rxy, double *Rxz,
-    double *Ryy, double *Ryz, double *Rzz,
-    double *Gmxcon, double *Gmycon, double *Gmzcon,
-    int Symmetry, double eps, int sst,
+    float *crho, float *sigma, float *R,
+    float *x, float *y, float *z,
+    float *drhodx, float *drhody, float *drhodz,
+    float *dsigmadx, float *dsigmady, float *dsigmadz,
+    float *dRdx, float *dRdy, float *dRdz,
+    float *drhodxx, float *drhodxy, float *drhodxz, float *drhodyy, float *drhodyz, float *drhodzz,
+    float *dsigmadxx, float *dsigmadxy, float *dsigmadxz, float *dsigmadyy, float *dsigmadyz, float *dsigmadzz,
+    float *dRdxx, float *dRdxy, float *dRdxz, float *dRdyy, float *dRdyz, float *dRdzz,
+    float xmin, float ymin, float zmin, float xmax, float ymax, float zmax,
+    float *TZ, float *chi, float *trK,
+    float *dxx, float *gxy, float *gxz, float *dyy, float *gyz, float *dzz,
+    float *Axx, float *Axy, float *Axz, float *Ayy, float *Ayz, float *Azz,
+    float *Gamx, float *Gamy, float *Gamz,
+    float *Lap, float *betax, float *betay, float *betaz,
+    float *dtSfx, float *dtSfy, float *dtSfz,
+    float *TZ_rhs, float *chi_rhs, float *trK_rhs,
+    float *gxx_rhs, float *gxy_rhs, float *gxz_rhs,
+    float *gyy_rhs, float *gyz_rhs, float *gzz_rhs,
+    float *Axx_rhs, float *Axy_rhs, float *Axz_rhs,
+    float *Ayy_rhs, float *Ayz_rhs, float *Azz_rhs,
+    float *Gamx_rhs, float *Gamy_rhs, float *Gamz_rhs,
+    float *Lap_rhs, float *betax_rhs, float *betay_rhs, float *betaz_rhs,
+    float *dtSfx_rhs, float *dtSfy_rhs, float *dtSfz_rhs,
+    float *pGamxxx, float *pGamxxy, float *pGamxxz,
+    float *pGamxyy, float *pGamxyz, float *pGamxzz,
+    float *pGamyxx, float *pGamyxy, float *pGamyxz,
+    float *pGamyyy, float *pGamyyz, float *pGamyzz,
+    float *pGamzxx, float *pGamzxy, float *pGamzxz,
+    float *pGamzyy, float *pGamzyz, float *pGamzzz,
+    float *Rxx, float *Rxy, float *Rxz,
+    float *Ryy, float *Ryz, float *Rzz,
+    float *Gmxcon, float *Gmycon, float *Gmzcon,
+    int Symmetry, float eps, int sst,
     bool has_outer);
 
 void gpu_david_milton_extroplate_ss_launch(
     cudaStream_t &stream,
     int ex[3], int pex[3],
-    double *crho, double *sigma, double *R,
-    double *TZ, double *chi, double *trK,
-    double *dxx, double *gxy, double *gxz,
-    double *dyy, double *gyz, double *dzz,
-    double *Axx, double *Axy, double *Axz,
-    double *Ayy, double *Ayz, double *Azz,
-    double *Gmx, double *Gmy, double *Gmz,
-    double *Lap, double *betax, double *betay, double *betaz,
-    double *dtSfx, double *dtSfy, double *dtSfz,
-    double zmin, double zmax,
+    float *crho, float *sigma, float *R,
+    float *TZ, float *chi, float *trK,
+    float *dxx, float *gxy, float *gxz,
+    float *dyy, float *gyz, float *dzz,
+    float *Axx, float *Axy, float *Axz,
+    float *Ayy, float *Ayz, float *Azz,
+    float *Gmx, float *Gmy, float *Gmz,
+    float *Lap, float *betax, float *betay, float *betaz,
+    float *dtSfx, float *dtSfy, float *dtSfz,
+    float zmin, float zmax,
     bool has_outer);
 
 extern "C"
 {
-	int f_david_milton_cpbc_ss(int *, double *, double *, double *,									 // ex,crho,sigma,R
-							   double *, double *, double *,										 // x,y,z
-							   double *, double *, double *,										 // drhodx,drhody,drhodz
-							   double *, double *, double *,										 // dsigmadx,dsigmady,dsigmadz
-							   double *, double *, double *,										 // dRdx,dRdy,dRdz
-							   double *, double *, double *, double *, double *, double *,			 // drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
-							   double *, double *, double *, double *, double *, double *,			 // dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
-							   double *, double *, double *, double *, double *, double *,			 // dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
-							   double &, double &, double &, double &, double &, double &,			 // xmin,ymin,zmin,xmax,ymax,zmax
-							   double *, double *, double *,										 // TZ,chi, trK
-							   double *, double *, double *, double *, double *, double *,			 // gij
-							   double *, double *, double *, double *, double *, double *,			 // Aij
-							   double *, double *, double *,										 // Gam
-							   double *, double *, double *, double *, double *, double *, double *, // Gauge
-							   double *, double *, double *,										 // TZ, chi, trK
-							   double *, double *, double *, double *, double *, double *,			 // gij
-							   double *, double *, double *, double *, double *, double *,			 // Aij
-							   double *, double *, double *,										 // Gam
-							   double *, double *, double *, double *, double *, double *, double *, // Gauge
-							   double *, double *, double *, double *, double *, double *,			 // Christoffel
-							   double *, double *, double *, double *, double *, double *,			 // Christoffel
-							   double *, double *, double *, double *, double *, double *,			 // Christoffel
-							   double *, double *, double *, double *, double *, double *,			 // Ricci
-							   double *, double *, double *,										 // Gama constraint
-							   int &, double &, int &);
+	int f_david_milton_cpbc_ss(int *, float *, float *, float *,									 // ex,crho,sigma,R
+							   float *, float *, float *,										 // x,y,z
+							   float *, float *, float *,										 // drhodx,drhody,drhodz
+							   float *, float *, float *,										 // dsigmadx,dsigmady,dsigmadz
+							   float *, float *, float *,										 // dRdx,dRdy,dRdz
+							   float *, float *, float *, float *, float *, float *,			 // drhodxx,drhodxy,drhodxz,drhodyy,drhodyz,drhodzz
+							   float *, float *, float *, float *, float *, float *,			 // dsigmadxx,dsigmadxy,dsigmadxz,dsigmadyy,dsigmadyz,dsigmadzz
+							   float *, float *, float *, float *, float *, float *,			 // dRdxx,dRdxy,dRdxz,dRdyy,dRdyz,dRdzz
+							   float &, float &, float &, float &, float &, float &,			 // xmin,ymin,zmin,xmax,ymax,zmax
+							   float *, float *, float *,										 // TZ,chi, trK
+							   float *, float *, float *, float *, float *, float *,			 // gij
+							   float *, float *, float *, float *, float *, float *,			 // Aij
+							   float *, float *, float *,										 // Gam
+							   float *, float *, float *, float *, float *, float *, float *, // Gauge
+							   float *, float *, float *,										 // TZ, chi, trK
+							   float *, float *, float *, float *, float *, float *,			 // gij
+							   float *, float *, float *, float *, float *, float *,			 // Aij
+							   float *, float *, float *,										 // Gam
+							   float *, float *, float *, float *, float *, float *, float *, // Gauge
+							   float *, float *, float *, float *, float *, float *,			 // Christoffel
+							   float *, float *, float *, float *, float *, float *,			 // Christoffel
+							   float *, float *, float *, float *, float *, float *,			 // Christoffel
+							   float *, float *, float *, float *, float *, float *,			 // Ricci
+							   float *, float *, float *,										 // Gama constraint
+							   int &, float &, int &);
 } // Symmetry, eps, sst
 #endif /* CPBC_H */

@@ -3,7 +3,7 @@ ABE::checkrun  =  0
 ABE::checkfile =  bssn.chk
 ABE::Steps     =  10000000
 ABE::StartTime =  0.0
-ABE::TotalTime =  1.0
+ABE::TotalTime =  10000.0
 ABE::DumpTime  =  100.0
 ABE::d2DumpTime   =  100.0
 ABE::CheckTime    =  100.0
@@ -20,7 +20,7 @@ ABE::farest detector position =  160.0
 ABE::detector distance = 10.0
 ABE::cpu part   =  0.0
 ABE::gpu part   =  1.0
-ABE::output dir =  binary_output
+ABE::output dir =  binary_output_test
 ABE::ID Type    = 0
 
 AHF::AHfindevery =  24

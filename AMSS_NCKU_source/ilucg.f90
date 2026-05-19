@@ -29,8 +29,8 @@
 !       IS DEEMED TO HAVE OCCURED WHEN THE INFINITY-NORM OF THE
 !       CHANGE IN THE SOLUTION IN ONE ITERATION IS .LE. EPS * THE
 !       INFINITY-NORM OF THE CURRENT SOLUTION.  HOWEVER, IF EPS
-!       .LT. 0.0D0, IT IS INTERNALLY SCALED BY THE MACHINE PRECISION,
-!       SO THAT, FOR EXAMPLE, EPS = -256.0D0 WILL ALLOW THE LAST 8 BITS
+!       .LT. 0.0e0, IT IS INTERNALLY SCALED BY THE MACHINE PRECISION,
+!       SO THAT, FOR EXAMPLE, EPS = -256.0e0 WILL ALLOW THE LAST 8 BITS
 !       OF THE SOLUTION TO BE IN ERROR.
 !     MAXITER GIVES THE REQUESTED NUMBER OF ITERATIONS,
 !       OR IS 0 FOR "NO LIMIT".
@@ -187,12 +187,12 @@
 !
 ! DO LU DECOMPOSITION USING GAUSSIAN ELIMINATION
       DO 120 I=1,N
-        V(I)=0.0D0
+        V(I)=0.0e0
 120   CONTINUE
       DO 200 IROW=1,N
         I=ID(IROW)
         PIVOT=ALU(I)
-        IF (PIVOT.NE.0.0D0) GO TO 140
+        IF (PIVOT.NE.0.0e0) GO TO 140
 ! THIS CASE MAKES THE ILU LESS ACCURATE
         ICBAD=ICBAD+1
         KS=ILU(IROW)
@@ -200,8 +200,8 @@
         DO 130 K=KS,KE
           PIVOT=PIVOT+DABS(ALU(K))
 130     CONTINUE
-        IF (PIVOT.EQ.0.0D0) GO TO 220
-140     PIVOT=1.0D0/PIVOT
+        IF (PIVOT.EQ.0.0e0) GO TO 220
+140     PIVOT=1.0e0/PIVOT
         ALU(I)=PIVOT
         KKS=I+1
         KKE=ILU(IROW+1)-1
@@ -226,7 +226,7 @@
             ALU(L)=AMULT
             IF (AMULT.EQ.0.0) GO TO 190
             GO TO 180
-170         IF (V(J).EQ.0.0D0) GO TO 180
+170         IF (V(J).EQ.0.0e0) GO TO 180
             ALU(L)=ALU(L)-AMULT*V(J)
 180       CONTINUE
 190     CONTINUE
@@ -234,7 +234,7 @@
         IF (KKS.GT.KKE) GO TO 200
         DO 195 K=KKS,KKE
           J=JLU(K)
-          V(J)=0.0D0
+          V(J)=0.0e0
 195     CONTINUE
 200   CONTINUE
 ! NORMAL RETURN
@@ -287,11 +287,11 @@
 
       PDOT = DGVV(P,S2,N)
 
-      IF (PDOT.EQ.0.0D0) RETURN
+      IF (PDOT.EQ.0.0e0) RETURN
 
       ALPHA=RDOT/PDOT
-      XMAX=0.0D0
-      XDIF=0.0D0
+      XMAX=0.0e0
+      XDIF=0.0e0
       DO 30 I=1,N
         AP=ALPHA*P(I)
         X(I)=X(I)+AP
@@ -301,8 +301,8 @@
         IF (XX.GT.XMAX) XMAX=XX
 30    CONTINUE
       IE=IE+1
-      IF ((EPS .GT. 0.0D0) .AND. (XDIF .LE. EPS * XMAX)) RETURN
-      IF ((EPS .LT. 0.0D0) .AND. (XMAX + XDIF/DABS(EPS) .EQ. XMAX))   RETURN
+      IF ((EPS .GT. 0.0e0) .AND. (XDIF .LE. EPS * XMAX)) RETURN
+      IF ((EPS .LT. 0.0e0) .AND. (XMAX + XDIF/DABS(EPS) .EQ. XMAX))   RETURN
 !
 ! EXCEEDED ITERATION LIMIT?
 !
@@ -341,7 +341,7 @@
       DO 20 I=1,N
         KS=IA(I)
         KE=IA(I+1)-1
-        SUM=0.0D0
+        SUM=0.0e0
         DO 10 K=KS,KE
           J=JA(K)
           SUM=SUM+A(K)*B(J)
@@ -365,7 +365,7 @@
 !     X IS THE PRODUCT (MUST BE DIFFERENT FROM B)
 
       DO 10 I=1,N
-        X(I)=0.0D0
+        X(I)=0.0e0
 10    CONTINUE
       DO 30 I=1,N
         KS=IA(I)
@@ -394,12 +394,12 @@
 !     X IS THE PRODUCT UT*U*B (X MUST BE DIFFERENT FROM B)
 
       DO 10 I=1,N
-        X(I)=0.0D0
+        X(I)=0.0e0
 10    CONTINUE
       DO 50 I=1,N
         KS=ID(I)+1
         KE=ILU(I+1)-1
-        DIAG=1.0D0/ALU(KS-1)
+        DIAG=1.0e0/ALU(KS-1)
         XX=DIAG*B(I)
         IF (KS.GT.KE) GO TO 30
         DO 20 K=KS,KE
@@ -451,7 +451,7 @@
         I=NP-II
         KS=ID(I)+1
         KE=ILU(I+1)-1
-        SUM=0.0D0
+        SUM=0.0e0
         IF (KS.GT.KE) GO TO 50
         DO 40 K=KS,KE
           J=JLU(K)
@@ -485,7 +485,7 @@
         KS=ILU(I)
         KE=ID(I)-1
         IF (KS.GT.KE) GO TO 30
-        SUM=0.0D0
+        SUM=0.0e0
         DO 20 K=KS,KE
           J=JLU(K)
           SUM=SUM+ALU(K)*X(J)
@@ -513,7 +513,7 @@
       DIMENSION V(N),W(N)
 !     SUBROUTINE TO COMPUTE DOUBLE PRECISION VECTOR DOT PRODUCT.
 
-      SUM = 0.0D0
+      SUM = 0.0e0
             DO 10 I = 1,N
             SUM = SUM + V(I)*W(I)
 10          CONTINUE

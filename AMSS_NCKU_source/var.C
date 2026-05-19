@@ -14,7 +14,7 @@ using namespace std;
 #include "var.h"
 
 var::var(const char *namei, int sgfni,
-         const double SYM1, const double SYM2, const double SYM3) : sgfn(sgfni)
+         const float SYM1, const float SYM2, const float SYM3) : sgfn(sgfni)
 {
   const char *p = namei;
   int i = 0;
@@ -32,7 +32,7 @@ var::var(const char *namei, int sgfni,
 
 var::~var() {}
 
-void var::setpropspeed(const double vl)
+void var::setpropspeed(const float vl)
 {
   propspeed = vl;
 }

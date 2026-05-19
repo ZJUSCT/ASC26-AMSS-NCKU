@@ -38,19 +38,19 @@ int main(int argc, char *argv[])
   int checkrun;
   char checkfilename[50];
   int Steps;
-  double StartTime, TotalTime;
-  double AnasTime, DumpTime, CheckTime;
-  double Courant;
-  double numepss, numepsb;
+  float StartTime, TotalTime;
+  float AnasTime, DumpTime, CheckTime;
+  float Courant;
+  float numepss, numepsb;
   int Symmetry;
   int a_lev, maxl, decn;
-  double maxrex, drex;
+  float maxrex, drex;
 
   int shapei[dim];
-  double Rmin, xmin, xmax;
+  float Rmin, xmin, xmax;
 
-  // double RJerror[2];
-  double RJerror;
+  // float RJerror[2];
+  float RJerror;
   // read parameter from file
   {
     char filename[100] = "input.par";
@@ -144,21 +144,21 @@ int main(int argc, char *argv[])
   ADM->Dump_xyz(0, 0, 1);
   ADM->setupintintstuff(nprocs, 0, Symmetry);
 
-  double PhysTime = 0, dT = Courant * PI / 4 / shapei[0];
-  double LastDump = 0, LastAnas = 0;
+  float PhysTime = 0, dT = Courant * PI / 4 / shapei[0];
+  float LastDump = 0, LastAnas = 0;
 
   ADM->Setup_Initial_Data(false, PhysTime);
   while (PhysTime < TotalTime)
   {
     if (LastAnas >= AnasTime)
     {
-      double *RP, *IP;
+      float *RP, *IP;
       int NN = 0;
       for (int pl = 2; pl < maxl + 1; pl++)
         for (int pm = -pl; pm < pl + 1; pm++)
           NN++;
-      RP = new double[NN];
-      IP = new double[NN];
+      RP = new float[NN];
+      IP = new float[NN];
 //      ADM->Check_News(PhysTime,dT,false);
 #ifdef Vertex
 #ifdef Cell

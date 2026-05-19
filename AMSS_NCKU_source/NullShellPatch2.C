@@ -22,7 +22,7 @@ using namespace std;
 
 #define PI M_PI
 
-NullShellPatch2::NullShellPatch2(int *shapei, double Rmini, double xmini, double xmaxi, int Symmetryi, int myranki) : myrank(myranki), Rmin(Rmini), xmin(xmini), xmax(xmaxi), PatL(0), Symmetry(Symmetryi)
+NullShellPatch2::NullShellPatch2(int *shapei, float Rmini, float xmini, float xmaxi, int Symmetryi, int myranki) : myrank(myranki), Rmin(Rmini), xmin(xmini), xmax(xmaxi), PatL(0), Symmetry(Symmetryi)
 {
   for (int i = 0; i < dim; i++)
   {
@@ -54,14 +54,14 @@ NullShellPatch2::NullShellPatch2(int *shapei, double Rmini, double xmini, double
 #error Both Cell and Vertex are defined
 #endif
   {
-    double ht = (xmax - xmin) / shape[2];
+    float ht = (xmax - xmin) / shape[2];
     xmax = xmax + ht / 2;
     xmin = xmin - ht / 2;
     shape[2] = shape[2] + 1;
   }
 #endif
 
-  double bbox[2 * dim];
+  float bbox[2 * dim];
   int shape_here[dim];
   bbox[2] = xmin;
   bbox[5] = xmax;
@@ -211,10 +211,10 @@ NullShellPatch2::NullShellPatch2(int *shapei, double Rmini, double xmini, double
   NewsList->insert(INews);
 
   g01List = new MyList<var>(g01);
-  g01wt = new double *[1];
+  g01wt = new float *[1];
   for (int ii = 0; ii < 1; ii++)
   {
-    g01wt[ii] = new double[3];
+    g01wt[ii] = new float[3];
     g01wt[ii][0] = g01wt[ii][1] = g01wt[ii][2] = 1;
   }
 
@@ -222,29 +222,29 @@ NullShellPatch2::NullShellPatch2(int *shapei, double Rmini, double xmini, double
   pg0AList->insert(p03);
   pg0AList->insert(g02);
   pg0AList->insert(g03);
-  pg0Awt = new double *[4];
+  pg0Awt = new float *[4];
   for (int ii = 0; ii < 4; ii++)
   {
-    pg0Awt[ii] = new double[3];
+    pg0Awt[ii] = new float[3];
     pg0Awt[ii][0] = pg0Awt[ii][1] = pg0Awt[ii][2] = 1;
   }
   pg0Awt[0][0] = pg0Awt[1][1] = pg0Awt[2][0] = pg0Awt[3][1] = -1;
 
   g00List = new MyList<var>(g00);
-  g00wt = new double *[1];
+  g00wt = new float *[1];
   for (int ii = 0; ii < 1; ii++)
   {
-    g00wt[ii] = new double[3];
+    g00wt[ii] = new float[3];
     g00wt[ii][0] = g00wt[ii][1] = g00wt[ii][2] = 1;
   }
 
   ThetaList = new MyList<var>(Theta22);
   ThetaList->insert(Theta23);
   ThetaList->insert(Theta33);
-  Thetawt = new double *[3];
+  Thetawt = new float *[3];
   for (int ii = 0; ii < 3; ii++)
   {
-    Thetawt[ii] = new double[3];
+    Thetawt[ii] = new float[3];
     Thetawt[ii][0] = Thetawt[ii][1] = Thetawt[ii][2] = 1;
   }
   Thetawt[1][0] = Thetawt[1][1] = -1;
@@ -365,14 +365,14 @@ NullShellPatch2::~NullShellPatch2()
     delete[] Thetawt[ii];
   delete[] Thetawt;
 }
-double NullShellPatch2::getdX(int dir)
+float NullShellPatch2::getdX(int dir)
 {
   if (dir < 0 || dir >= dim)
   {
     cout << "NullShellPatch::getdX: error input dir = " << dir << ", this Patch has direction (0," << dim - 1 << ")" << endl;
     MPI_Abort(MPI_COMM_WORLD, 1);
   }
-  double h;
+  float h;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -499,7 +499,7 @@ MyList<Block> *NullShellPatch2::compose_sh(int cpusize)
 
     Block *ng;
     int shape_here[3], ibbox_here[2 * 2];
-    double bbox_here[2 * 3], dd;
+    float bbox_here[2 * 3], dd;
 
     // ibbox : 0,...N-1
     for (int i = 0; i < nxy[0]; i++)
@@ -581,7 +581,7 @@ MyList<Block> *NullShellPatch2::compose_sh(int cpusize)
 
   return BlL;
 }
-void NullShellPatch2::Dump_Data(MyList<var> *DumpListi, char *tag, double time, double dT)
+void NullShellPatch2::Dump_Data(MyList<var> *DumpListi, char *tag, float time, float dT)
 {
   MyList<ss_patch> *PP = PatL;
   while (PP)
@@ -591,13 +591,13 @@ void NullShellPatch2::Dump_Data(MyList<var> *DumpListi, char *tag, double time, 
 
     MPI_Status sta;
     int DIM = 3;
-    double llb[3], uub[3];
-    double DX, DY, DZ;
+    float llb[3], uub[3];
+    float DX, DY, DZ;
 
-    double *databuffer = 0;
+    float *databuffer = 0;
     if (myrank == 0)
     {
-      databuffer = (double *)malloc(sizeof(double) * PP->data->shape[0] * PP->data->shape[1] * PP->data->shape[2]);
+      databuffer = (float *)malloc(sizeof(float) * PP->data->shape[0] * PP->data->shape[1] * PP->data->shape[2]);
       if (!databuffer)
       {
         cout << "NullShellPatch::Dump_Data: out of memory when dumping data." << endl;
@@ -632,13 +632,13 @@ void NullShellPatch2::Dump_Data(MyList<var> *DumpListi, char *tag, double time, 
           int nnn = (BP->shape[0]) * (BP->shape[1]) * (BP->shape[2]);
           if (myrank == 0)
           {
-            double *bufferhere = (double *)malloc(sizeof(double) * nnn);
+            float *bufferhere = (float *)malloc(sizeof(float) * nnn);
             if (!bufferhere)
             {
               cout << "on node#" << myrank << ", out of memory when dumping data." << endl;
               MPI_Abort(MPI_COMM_WORLD, 1);
             }
-            MPI_Recv(bufferhere, nnn, MPI_DOUBLE, BP->rank, 0, MPI_COMM_WORLD, &sta);
+            MPI_Recv(bufferhere, nnn, MPI_FLOAT, BP->rank, 0, MPI_COMM_WORLD, &sta);
             DX = BP->getdX(0);
             DY = BP->getdX(1);
             DZ = BP->getdX(2);
@@ -653,7 +653,7 @@ void NullShellPatch2::Dump_Data(MyList<var> *DumpListi, char *tag, double time, 
           }
           else if (myrank == BP->rank)
           {
-            MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
+            MPI_Send(BP->fgfs[VP->sgfn], nnn, MPI_FLOAT, 0, 0, MPI_COMM_WORLD);
           }
         }
         if (Bp == PP->data->ble)
@@ -684,7 +684,7 @@ void NullShellPatch2::Dump_Data(MyList<var> *DumpListi, char *tag, double time, 
   }
 }
 // Now we dump the data including overlap points
-void NullShellPatch2::Dump_xyz(char *tag, double time, double dT)
+void NullShellPatch2::Dump_xyz(char *tag, float time, float dT)
 {
   MyList<var> *DumpListi = 0;
   DumpListi = new MyList<var>(gx);
@@ -722,8 +722,8 @@ void NullShellPatch2::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sy
   MyList<Block> *Bgl;
   MyList<Patch> *Pp;
   Block *Bg;
-  double CDH[dim], DH[dim], llb[dim], uub[dim];
-  double x, y, z;
+  float CDH[dim], DH[dim], llb[dim], uub[dim];
+  float x, y, z;
 
   for (int i = 0; i < dim; i++)
   {
@@ -768,7 +768,7 @@ void NullShellPatch2::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sy
 #endif
           if (CPatL && z < sPp->data->bbox[2] + (hSC_width + 0.0001) * DH[2])
           {
-            double gx, gy, gz;
+            float gx, gy, gz;
             getglobalpox(gx, gy, gz, sPp->data->sst, x, y, z);
             bool flag = false;
             for (int i = 0; i < cpusize; i++)
@@ -792,7 +792,7 @@ void NullShellPatch2::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sy
           if (x < -PI / 4 - (overghost - ghost_width - 0.0001) * DH[0] || x > PI / 4 + (overghost - ghost_width - 0.0001) * DH[0] ||
               y < -PI / 4 - (overghost - ghost_width - 0.0001) * DH[1] || y > PI / 4 + (overghost - ghost_width - 0.0001) * DH[1])
           {
-            double gx, gy, gz;
+            float gx, gy, gz;
             if (z < 1 - 0.0001 * DH[2])
               getglobalpox(gx, gy, gz, sPp->data->sst, x, y, z);
             bool flag = true;
@@ -829,7 +829,7 @@ void NullShellPatch2::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sy
   Pp = CPatL;
   while (Pp)
   {
-    double llb[dim], uub[dim];
+    float llb[dim], uub[dim];
     if (Symmetry > 0)
       llb[2] = Pp->data->bbox[2] - 0.0001 * CDH[2];
     else
@@ -868,7 +868,7 @@ void NullShellPatch2::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sy
               z < llb[2] || z > uub[2])
           {
             int sst;
-            double lx, ly, lz;
+            float lx, ly, lz;
             bool flag = false;
             getlocalpox(x, y, z, sst, lx, ly, lz);
             for (int i = 0; i < cpusize; i++)
@@ -939,9 +939,9 @@ void NullShellPatch2::setupintintstuff(int cpusize, MyList<Patch> *CPatL, int Sy
   */
 }
 // lz is x instead of r
-void NullShellPatch2::getlocalpox(double x, double y, double z, int &sst, double &lx, double &ly, double &lz)
+void NullShellPatch2::getlocalpox(float x, float y, float z, int &sst, float &lx, float &ly, float &lz)
 {
-  double r;
+  float r;
   r = sqrt(x * x + y * y + z * z);
   lz = r / (r + Rmin);
   if (fabs(x) <= z && fabs(y) <= z)
@@ -987,9 +987,9 @@ void NullShellPatch2::getlocalpox(double x, double y, double z, int &sst, double
 }
 // lz is x instead of r
 // using fake global coordinates to get local coordinate
-void NullShellPatch2::getlocalpox_fake(double x, double y, double z, int &sst, double &lx, double &ly, double &lz)
+void NullShellPatch2::getlocalpox_fake(float x, float y, float z, int &sst, float &lx, float &ly, float &lz)
 {
-  double r;
+  float r;
   r = sqrt(x * x + y * y + z * z);
   lz = r;
   if (fabs(x) <= z && fabs(y) <= z)
@@ -1035,10 +1035,10 @@ void NullShellPatch2::getlocalpox_fake(double x, double y, double z, int &sst, d
 }
 // lz is x instead of r
 // specially for usage from shell to shell
-void NullShellPatch2::getlocalpox_ss(int isst, double ix, double iy, double iz, int &sst, double &lx, double &ly, double &lz)
+void NullShellPatch2::getlocalpox_ss(int isst, float ix, float iy, float iz, int &sst, float &lx, float &ly, float &lz)
 {
   // fake global coordinate
-  double r = 1, x, y, z;
+  float r = 1, x, y, z;
   switch (isst)
   {
   case 0:
@@ -1132,9 +1132,9 @@ void NullShellPatch2::getlocalpox_ss(int isst, double ix, double iy, double iz, 
   //     if(lx != lx) cout<<lx<<","<<ly<<","<<lz<<endl;
 }
 // lz is x instead of r
-void NullShellPatch2::getlocalpoxsst(double x, double y, double z, int sst, double &lx, double &ly, double &lz)
+void NullShellPatch2::getlocalpoxsst(float x, float y, float z, int sst, float &lx, float &ly, float &lz)
 {
-  double r;
+  float r;
   r = sqrt(x * x + y * y + z * z);
   lz = r / (r + Rmin);
   switch (sst)
@@ -1174,10 +1174,10 @@ void NullShellPatch2::getlocalpoxsst(double x, double y, double z, int sst, doub
 }
 // lz is x instead of r
 // special for usage from shell to shell
-void NullShellPatch2::getlocalpoxsst_ss(int isst, double ix, double iy, double iz, int lsst, double &lx, double &ly, double &lz)
+void NullShellPatch2::getlocalpoxsst_ss(int isst, float ix, float iy, float iz, int lsst, float &lx, float &ly, float &lz)
 {
   // fake global coordinate
-  double r = 1, x, y, z;
+  float r = 1, x, y, z;
   switch (isst)
   {
   case 0:
@@ -1258,9 +1258,9 @@ void NullShellPatch2::getlocalpoxsst_ss(int isst, double ix, double iy, double i
   lz = iz;
 }
 // lz is x instead of r
-void NullShellPatch2::getglobalpox(double &x, double &y, double &z, int sst, double lx, double ly, double lz)
+void NullShellPatch2::getglobalpox(float &x, float &y, float &z, int sst, float lx, float ly, float lz)
 {
-  double r = lz * Rmin / (1 - lz);
+  float r = lz * Rmin / (1 - lz);
   switch (sst)
   {
   case 0:
@@ -1374,16 +1374,16 @@ void NullShellPatch2::check_pointstrul(MyList<pointstru> *pp, bool first_only)
 // for check
 // used by _dst construction, so these x,y,z must coinside with grid point
 // we have considered ghost points now
-void NullShellPatch2::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch> *sPpi, double DH[dim],
-                                       MyList<Patch> *Ppi, double CDH[dim], MyList<pointstru> *pss)
+void NullShellPatch2::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch> *sPpi, float DH[dim],
+                                       MyList<Patch> *Ppi, float CDH[dim], MyList<pointstru> *pss)
 {
   int n_dst = 0;
   MyList<ss_patch> *sPp = sPpi;
   MyList<Patch> *Pp = Ppi;
   MyList<Block> *Bgl;
   Block *Bg;
-  double llb[dim], uub[dim];
-  double lx, ly, lz, lsst;
+  float llb[dim], uub[dim];
+  float lx, ly, lz, lsst;
 
   if (pss->data->tsst >= 0)
   {
@@ -1559,14 +1559,14 @@ void NullShellPatch2::prolongpointstru(MyList<pointstru> *&psul, MyList<ss_patch
   }
 }
 // used by _src construction, so these x,y,z do not coinside with grid point
-bool NullShellPatch2::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int tsst, MyList<ss_patch> *sPp, double DH[dim],
-                                       MyList<Patch> *Pp, double CDH[dim], double x, double y, double z, int Symmetry, int rank_in,
+bool NullShellPatch2::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int tsst, MyList<ss_patch> *sPp, float DH[dim],
+                                       MyList<Patch> *Pp, float CDH[dim], float x, float y, float z, int Symmetry, int rank_in,
                                        const int iz)
 {
   MyList<Block> *Bgl;
   Block *Bg;
-  double llb[dim], uub[dim];
-  double lx, ly, lz;
+  float llb[dim], uub[dim];
+  float lx, ly, lz;
 
   if (ssyn)
   {
@@ -1744,13 +1744,13 @@ bool NullShellPatch2::prolongpointstru(MyList<pointstru> *&psul, bool ssyn, int 
 }
 // used by _src construction, so these x,y,z do not coinside with grid point
 // specially used from shell to shell
-bool NullShellPatch2::prolongpointstru_ss(MyList<pointstru> *&psul, int tsst, MyList<ss_patch> *sPp, double DH[dim],
-                                          MyList<Patch> *Pp, double CDH[dim], double x, double y, double z, int Symmetry, int rank_in, const int iz)
+bool NullShellPatch2::prolongpointstru_ss(MyList<pointstru> *&psul, int tsst, MyList<ss_patch> *sPp, float DH[dim],
+                                          MyList<Patch> *Pp, float CDH[dim], float x, float y, float z, int Symmetry, int rank_in, const int iz)
 {
   MyList<Block> *Bgl;
   Block *Bg;
-  double llb[dim], uub[dim];
-  double lx, ly, lz;
+  float llb[dim], uub[dim];
+  float lx, ly, lz;
 
   int sst;
   getlocalpox_ss(tsst, x, y, z, sst, lx, ly, lz);
@@ -1854,11 +1854,11 @@ bool NullShellPatch2::prolongpointstru_ss(MyList<pointstru> *&psul, int tsst, My
   return false;
 }
 // J[new][old] = d x_new/d x_old
-void NullShellPatch2::get_Jacob(double *pox, int tsst, int ssst, double J[2][2])
+void NullShellPatch2::get_Jacob(float *pox, int tsst, int ssst, float J[2][2])
 {
-  double rn = pox[0], sn = pox[1], ro, so;
+  float rn = pox[0], sn = pox[1], ro, so;
 
-  double cosro, sinro, cosso, sinso;
+  float cosro, sinro, cosso, sinso;
   if (tsst == 0 || tsst == 1) // z
   {
     if (ssst == 2 || ssst == 3) // x
@@ -2025,7 +2025,7 @@ int NullShellPatch2::getdumydimension(int acsst, int posst) // -1 means no dumy 
     return -1;
   }
 }
-void NullShellPatch2::Synch(MyList<var> *VarList, int Symmetry, double **Varwt, const short int svt)
+void NullShellPatch2::Synch(MyList<var> *VarList, int Symmetry, float **Varwt, const short int svt)
 {
   MyList<ss_patch> *Pp = PatL;
   while (Pp)
@@ -2045,11 +2045,11 @@ void NullShellPatch2::Synch(MyList<var> *VarList, int Symmetry, double **Varwt, 
     fill_symmetric_boundarybuffer(VarList, Varwt);
 }
 // Varwt: AoS of rho, sigma, x
-void NullShellPatch2::fill_symmetric_boundarybuffer(MyList<var> *VarList, double **Varwt)
+void NullShellPatch2::fill_symmetric_boundarybuffer(MyList<var> *VarList, float **Varwt)
 {
   MyList<var> *varl;
   int ind;
-  double drho = getdX(0), dsigma = getdX(1);
+  float drho = getdX(0), dsigma = getdX(1);
 
   if (Symmetry == 0)
     return;
@@ -2085,7 +2085,7 @@ void NullShellPatch2::fill_symmetric_boundarybuffer(MyList<var> *VarList, double
 }
 void NullShellPatch2::intertransfer(MyList<pointstru> **src, MyList<pointstru> **dst,
                                     MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /*target */,
-                                    int Symmetry, double **Varwt, const short int svt)
+                                    int Symmetry, float **Varwt, const short int svt)
 {
   int myrank, cpusize;
   MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
@@ -2099,9 +2099,9 @@ void NullShellPatch2::intertransfer(MyList<pointstru> **src, MyList<pointstru> *
   stats = new MPI_Status[2 * cpusize];
   int req_no = 0;
 
-  double **send_data, **rec_data;
-  send_data = new double *[cpusize];
-  rec_data = new double *[cpusize];
+  float **send_data, **rec_data;
+  send_data = new float *[cpusize];
+  rec_data = new float *[cpusize];
   int length;
 
   for (node = 0; node < cpusize; node++)
@@ -2111,7 +2111,7 @@ void NullShellPatch2::intertransfer(MyList<pointstru> **src, MyList<pointstru> *
     {
       if (length = interdata_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry, Varwt, svt))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 1" << endl;
@@ -2125,25 +2125,25 @@ void NullShellPatch2::intertransfer(MyList<pointstru> **src, MyList<pointstru> *
       // send from this cpu to cpu#node
       if (length = interdata_packer(0, src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry, Varwt, svt))
       {
-        send_data[node] = new double[length];
+        send_data[node] = new float[length];
         if (!send_data[node])
         {
           cout << "out of memory when new in short transfer, place 2" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
         interdata_packer(send_data[node], src[myrank], dst[myrank], node, PACK, VarList1, VarList2, Symmetry, Varwt, svt);
-        MPI_Isend((void *)send_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Isend((void *)send_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
       // receive from cpu#node to this cpu
       if (length = interdata_packer(0, src[node], dst[node], node, UNPACK, VarList1, VarList2, Symmetry, Varwt, svt))
       {
-        rec_data[node] = new double[length];
+        rec_data[node] = new float[length];
         if (!rec_data[node])
         {
           cout << "out of memory when new in short transfer, place 3" << endl;
           MPI_Abort(MPI_COMM_WORLD, 1);
         }
-        MPI_Irecv((void *)rec_data[node], length, MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+        MPI_Irecv((void *)rec_data[node], length, MPI_FLOAT, node, 1, MPI_COMM_WORLD, reqs + req_no++);
       }
     }
   }
@@ -2169,8 +2169,8 @@ void NullShellPatch2::intertransfer(MyList<pointstru> **src, MyList<pointstru> *
 }
 //   PACK: prepare target data in 'data'
 // UNPACK: copy target data from 'data' to corresponding numerical grids
-int NullShellPatch2::interdata_packer(double *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
-                                      MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry, double **Varwt,
+int NullShellPatch2::interdata_packer(float *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
+                                      MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry, float **Varwt,
                                       const short int svt)
 {
   int rev;
@@ -2180,8 +2180,8 @@ int NullShellPatch2::interdata_packer(double *data, MyList<pointstru> *src, MyLi
   rev = interdata_packer_pot(data, src, dst, rank_in, dir, VarLists, VarListd, Symmetry, Varwt, svt);
   return rev;
 }
-int NullShellPatch2::interdata_packer_pre(double *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
-                                          MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry, double **Varwt,
+int NullShellPatch2::interdata_packer_pre(float *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
+                                          MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry, float **Varwt,
                                           const short int svt)
 {
   int myrank;
@@ -2235,16 +2235,16 @@ int NullShellPatch2::interdata_packer_pre(double *data, MyList<pointstru> *src, 
             int DIMh = (src->data->dumyd == -1) ? dim : 1;
             if (src->data->coef == 0)
             {
-              src->data->coef = new double[ordn * DIMh];
+              src->data->coef = new float[ordn * DIMh];
               src->data->sind = new int[dim];
               if (DIMh == 3)
               {
                 for (int i = 0; i < DIMh; i++)
                 {
-                  double dd = src->data->Bg->getdX(i);
+                  float dd = src->data->Bg->getdX(i);
                   // 0.001 instead of 0.4 makes the point locate more center
                   src->data->sind[i] = int((src->data->lpox[i] - src->data->Bg->X[i][0]) / dd) - ordn / 2 + 1;
-                  double h1, h2;
+                  float h1, h2;
                   for (int j = 0; j < ordn; j++)
                   {
                     h1 = src->data->Bg->X[i][0] + (src->data->sind[i] + j) * dd;
@@ -2265,9 +2265,9 @@ int NullShellPatch2::interdata_packer_pre(double *data, MyList<pointstru> *src, 
               else
               {
                 int actd = 1 - src->data->dumyd;
-                double dd = src->data->Bg->getdX(actd);
+                float dd = src->data->Bg->getdX(actd);
                 src->data->sind[0] = int((src->data->lpox[actd] - src->data->Bg->X[actd][0]) / dd) - ordn / 2 + 1;
-                double h1, h2;
+                float h1, h2;
                 for (int j = 0; j < ordn; j++)
                 {
                   h1 = src->data->Bg->X[actd][0] + (src->data->sind[0] + j) * dd;
@@ -2331,8 +2331,8 @@ int NullShellPatch2::interdata_packer_pre(double *data, MyList<pointstru> *src, 
             {
               if (vind / 2 * 2 == vind)
               {
-                double tmp[2];
-                double Jon[2][2];
+                float tmp[2];
+                float Jon[2][2];
                 Jon[0][0] = dst->data->Jacob[0][0];
                 Jon[0][1] = dst->data->Jacob[0][1];
                 Jon[1][0] = dst->data->Jacob[1][0];
@@ -2358,8 +2358,8 @@ int NullShellPatch2::interdata_packer_pre(double *data, MyList<pointstru> *src, 
             {
               if (vind / 3 * 3 == vind)
               {
-                double tmp[3];
-                double Jon[2][2];
+                float tmp[3];
+                float Jon[2][2];
                 Jon[0][0] = dst->data->Jacob[0][0];
                 Jon[0][1] = dst->data->Jacob[0][1];
                 Jon[1][0] = dst->data->Jacob[1][0];
@@ -2402,8 +2402,8 @@ int NullShellPatch2::interdata_packer_pre(double *data, MyList<pointstru> *src, 
 
   return size_out;
 }
-int NullShellPatch2::interdata_packer_pot(double *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
-                                          MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry, double **Varwt,
+int NullShellPatch2::interdata_packer_pot(float *data, MyList<pointstru> *src, MyList<pointstru> *dst, int rank_in, int dir,
+                                          MyList<var> *VarLists /* source */, MyList<var> *VarListd /* target */, int Symmetry, float **Varwt,
                                           const short int svt)
 {
   if (dir != UNPACK)
@@ -2463,8 +2463,8 @@ int NullShellPatch2::interdata_packer_pot(double *data, MyList<pointstru> *src, 
   return size_out;
 }
 void NullShellPatch2::Interp_Points_2D(MyList<var> *VarList,
-                                       int NN, double **XX, /*input fake global Cartesian coordinate*/
-                                       double *Shellf, int Symmetry)
+                                       int NN, float **XX, /*input fake global Cartesian coordinate*/
+                                       float *Shellf, int Symmetry)
 {
   // NOTE: we do not Synchnize variables here, make sure of that before calling this routine
   int myrank;
@@ -2480,28 +2480,28 @@ void NullShellPatch2::Interp_Points_2D(MyList<var> *VarList,
     varl = varl->next;
   }
 
-  double *shellf;
-  shellf = new double[NN * num_var];
-  memset(shellf, 0, sizeof(double) * NN * num_var);
+  float *shellf;
+  shellf = new float[NN * num_var];
+  memset(shellf, 0, sizeof(float) * NN * num_var);
 
   // we use weight to monitor code, later some day we can move it for optimization
   int *weight;
   weight = new int[NN];
   memset(weight, 0, sizeof(int) * NN);
 
-  double *DH, *llb, *uub;
-  DH = new double[dim];
+  float *DH, *llb, *uub;
+  DH = new float[dim];
 
   for (int i = 0; i < dim; i++)
   {
     DH[i] = getdX(i);
   }
-  llb = new double[dim];
-  uub = new double[dim];
+  llb = new float[dim];
+  uub = new float[dim];
 
   for (int j = 0; j < NN; j++) // run along points
   {
-    double pox[dim];
+    float pox[dim];
     int sst;
     getlocalpox_fake(XX[0][j], XX[1][j], XX[2][j], sst, pox[0], pox[1], pox[2]); // pox[2] is x indeed
 
@@ -2600,7 +2600,7 @@ void NullShellPatch2::Interp_Points_2D(MyList<var> *VarList,
     }
   }
 
-  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+  MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
   int *Weight;
   Weight = new int[NN];
   MPI_Allreduce(weight, Weight, NN, MPI_INT, MPI_SUM, MPI_COMM_WORLD);

@@ -29,7 +29,7 @@
 #endif
 
 void bssnEScalar_class::Step_GPU(int lev, int YN) {
-	double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+	float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
 #if (MAPBH == 1)
 	// for black hole position
@@ -79,10 +79,10 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 #endif
 
 	bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-	double ndeps = numepss;
+	float ndeps = numepss;
 	if (lev < GH->movls)
 		ndeps = numepsb;
-	double TRK4 = PhysTime;
+	float TRK4 = PhysTime;
 	int iter_count = 0; // count RK4 substeps
 	int pre = 0, cor = 1;
 
@@ -354,7 +354,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 			{
 				prev_clock = curr_clock;
 				curr_clock = clock();
-				cout << " Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+				cout << " Shell stuff synchronization used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds!" << endl;
 			}
 		}
 #endif
@@ -694,7 +694,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 				{
 					prev_clock = curr_clock;
 					curr_clock = clock();
-					cout << " Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+					cout << " Shell stuff synchronization used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds!" << endl;
 				}
 			}
 #endif
@@ -794,7 +794,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 			{
 				prev_clock = curr_clock;
 				curr_clock = clock();
-				cout << "CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
+				cout << "CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds!" << endl;
 			}
 		}
 #endif

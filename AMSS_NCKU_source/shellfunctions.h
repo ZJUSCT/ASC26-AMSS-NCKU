@@ -44,69 +44,69 @@
 
 extern "C"
 {
-	void f_get_initial_nbhs_sh(int *, double *, double *, double *,
-							   double *, double *,
-							   double *, double *, double *, double *, double *, double *,
-							   double *, double *, double *, double *, double *, double *,
-							   double *, double *, double *,
-							   double *, double *, double *, double *,
-							   double *, double *, double *,
-							   double *, double *, double *, double *, int &);
+	void f_get_initial_nbhs_sh(int *, float *, float *, float *,
+							   float *, float *,
+							   float *, float *, float *, float *, float *, float *,
+							   float *, float *, float *, float *, float *, float *,
+							   float *, float *, float *,
+							   float *, float *, float *, float *,
+							   float *, float *, float *,
+							   float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-	void f_xp_getxyz(int *, double *, double *, double *, double *, double *, double *);
+	void f_xp_getxyz(int *, float *, float *, float *, float *, float *, float *);
 }
 extern "C"
 {
-	void f_xm_getxyz(int *, double *, double *, double *, double *, double *, double *);
+	void f_xm_getxyz(int *, float *, float *, float *, float *, float *, float *);
 }
 extern "C"
 {
-	void f_yp_getxyz(int *, double *, double *, double *, double *, double *, double *);
+	void f_yp_getxyz(int *, float *, float *, float *, float *, float *, float *);
 }
 extern "C"
 {
-	void f_ym_getxyz(int *, double *, double *, double *, double *, double *, double *);
+	void f_ym_getxyz(int *, float *, float *, float *, float *, float *, float *);
 }
 extern "C"
 {
-	void f_zp_getxyz(int *, double *, double *, double *, double *, double *, double *);
+	void f_zp_getxyz(int *, float *, float *, float *, float *, float *, float *);
 }
 extern "C"
 {
-	void f_zm_getxyz(int *, double *, double *, double *, double *, double *, double *);
-}
-
-extern "C"
-{
-	void f_xpm_getjacobian(int *, double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *);
-}
-extern "C"
-{
-	void f_ypm_getjacobian(int *, double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *);
-}
-extern "C"
-{
-	void f_zpm_getjacobian(int *, double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *,
-						   double *, double *, double *, double *, double *, double *);
+	void f_zm_getxyz(int *, float *, float *, float *, float *, float *, float *);
 }
 
 extern "C"
 {
-	void f_shellcordpar(double &, double &, double &, double &);
+	void f_xpm_getjacobian(int *, float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *);
+}
+extern "C"
+{
+	void f_ypm_getjacobian(int *, float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *);
+}
+extern "C"
+{
+	void f_zpm_getjacobian(int *, float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *,
+						   float *, float *, float *, float *, float *, float *);
+}
+
+extern "C"
+{
+	void f_shellcordpar(float &, float &, float &, float &);
 }
 
 #endif /* SHELLFUNCTIONS_H */

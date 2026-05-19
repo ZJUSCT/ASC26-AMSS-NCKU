@@ -47,11 +47,11 @@ using namespace std;
 
 //================================================================================================
 
-bssn_class::bssn_class(double Couranti, double StartTimei, double TotalTimei, 
-                       double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
+bssn_class::bssn_class(float Couranti, float StartTimei, float TotalTimei, 
+                       float DumpTimei, float d2DumpTimei, float CheckTimei, float AnasTimei,
                        int Symmetryi, int checkruni, char *checkfilenamei, 
-                       double numepssi, double numepsbi, double numepshi,
-                       int a_levi, int maxli, int decni, double maxrexi, double drexi) 
+                       float numepssi, float numepsbi, float numepshi,
+                       int a_levi, int maxli, int decni, float maxrexi, float drexi) 
                        : Courant(Couranti), StartTime(StartTimei), TotalTime(TotalTimei), 
                          DumpTime(DumpTimei), d2DumpTime(d2DumpTimei), CheckTime(CheckTimei), AnasTime(AnasTimei),
                          Symmetry(Symmetryi), checkrun(checkruni), numepss(numepssi), numepsb(numepsbi), numepsh(numepshi),
@@ -389,7 +389,7 @@ bssn_class::bssn_class(double Couranti, double StartTimei, double TotalTimei,
 
   // specific properspeed for 1+log slice
   {
-    const double vl = sqrt(2);
+    const float vl = sqrt(2);
     trKo->setpropspeed(vl);
     trK0->setpropspeed(vl);
     trK->setpropspeed(vl);
@@ -715,7 +715,7 @@ void bssn_class::Initialize()
   SH = 0;
 #endif
 
-  double h = GH->PatL[0]->data->blb->data->getdX(0);
+  float h = GH->PatL[0]->data->blb->data->getdX(0);
   for (int i = 1; i < dim; i++)
     h = Mymin(h, GH->PatL[0]->data->blb->data->getdX(i));
   dT = Courant * h;
@@ -1049,7 +1049,7 @@ void bssn_class::Setup_Initial_Data_Lousto()
       }
     }
     int BH_NM;
-    double *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
+    float *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
     // read parameter from file
     {
       const int LEN = 256;
@@ -1089,10 +1089,10 @@ void bssn_class::Setup_Initial_Data_Lousto()
       inf.close();
     }
 
-    Porg_here = new double[3 * BH_NM];
-    Pmom_here = new double[3 * BH_NM];
-    Spin_here = new double[3 * BH_NM];
-    Mass_here = new double[BH_NM];
+    Porg_here = new float[3 * BH_NM];
+    Pmom_here = new float[3 * BH_NM];
+    Spin_here = new float[3 * BH_NM];
+    Mass_here = new float[BH_NM];
     // read parameter from file
     {
       const int LEN = 256;
@@ -1263,7 +1263,7 @@ void bssn_class::Setup_Initial_Data_Cao()
       }
     }
     int BH_NM;
-    double *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
+    float *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
     // read parameter from file
     {
       const int LEN = 256;
@@ -1303,10 +1303,10 @@ void bssn_class::Setup_Initial_Data_Cao()
       inf.close();
     }
 
-    Porg_here = new double[3 * BH_NM];
-    Pmom_here = new double[3 * BH_NM];
-    Spin_here = new double[3 * BH_NM];
-    Mass_here = new double[BH_NM];
+    Porg_here = new float[3 * BH_NM];
+    Pmom_here = new float[3 * BH_NM];
+    Spin_here = new float[3 * BH_NM];
+    Mass_here = new float[BH_NM];
     // read parameter from file
     {
       const int LEN = 256;
@@ -1620,7 +1620,7 @@ void bssn_class::Setup_KerrSchild()
 //|----------------------------------------------------------------------------
 //  read ASCII file with the style of Pablo
 //|----------------------------------------------------------------------------
-bool bssn_class::read_Pablo_file(int *ext, double *datain, char *filename)
+bool bssn_class::read_Pablo_file(int *ext, float *datain, char *filename)
 {
   if (myrank == 0)
   {
@@ -1631,7 +1631,7 @@ bool bssn_class::read_Pablo_file(int *ext, double *datain, char *filename)
 
   int nx = ext[0], ny = ext[1], nz = ext[2];
   int i, j, k;
-  double x, y, z;
+  float x, y, z;
   //|--->open in put file
   ifstream infile;
   infile.open(filename);
@@ -1665,16 +1665,16 @@ bool bssn_class::read_Pablo_file(int *ext, double *datain, char *filename)
 //|----------------------------------------------------------------------------
 //  write ASCII file with the style of Pablo
 //|----------------------------------------------------------------------------
-void bssn_class::write_Pablo_file(int *ext, double xmin, double xmax, double ymin, double ymax, double zmin, double zmax,
+void bssn_class::write_Pablo_file(int *ext, float xmin, float xmax, float ymin, float ymax, float zmin, float zmax,
                                   char *filename)
 {
   int nx = ext[0], ny = ext[1], nz = ext[2];
   int i, j, k;
-  double *X, *Y, *Z;
-  X = new double[nx];
-  Y = new double[ny];
-  Z = new double[nz];
-  double dX, dY, dZ;
+  float *X, *Y, *Z;
+  X = new float[nx];
+  Y = new float[ny];
+  Z = new float[nz];
+  float dX, dY, dZ;
 #ifdef Vertex
 #ifdef Cell
 #error Both Cell and Vertex are defined
@@ -1760,7 +1760,7 @@ void bssn_class::Read_Ansorg()
       }
     }
     int BH_NM;
-    double *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
+    float *Porg_here, *Pmom_here, *Spin_here, *Mass_here;
     // read parameter from file
     {
       const int LEN = 256;
@@ -1800,10 +1800,10 @@ void bssn_class::Read_Ansorg()
       inf.close();
     }
 
-    Porg_here = new double[3 * BH_NM];
-    Pmom_here = new double[3 * BH_NM];
-    Spin_here = new double[3 * BH_NM];
-    Mass_here = new double[BH_NM];
+    Porg_here = new float[3 * BH_NM];
+    Pmom_here = new float[3 * BH_NM];
+    Spin_here = new float[3 * BH_NM];
+    Mass_here = new float[BH_NM];
     // read parameter from file
     {
       const int LEN = 256;
@@ -1997,7 +1997,7 @@ void bssn_class::Read_Ansorg()
 void bssn_class::Evolve(int Steps)
 {
   clock_t prev_clock, curr_clock;
-  double LastDump = 0.0, LastCheck = 0.0, Last2dDump = 0.0;
+  float LastDump = 0.0, LastCheck = 0.0, Last2dDump = 0.0;
   LastAnas = 0;
 #if 0
 //initial checkpoint for special uasge
@@ -2029,13 +2029,13 @@ void bssn_class::Evolve(int Steps)
 
     lastahdumpid = new int[HN_num];
     findeveryl = new int[HN_num];
-    xc = new double[HN_num];
-    yc = new double[HN_num];
-    zc = new double[HN_num];
-    xr = new double[HN_num];
-    yr = new double[HN_num];
-    zr = new double[HN_num];
-    dTT = new double[HN_num];
+    xc = new float[HN_num];
+    yc = new float[HN_num];
+    zc = new float[HN_num];
+    xr = new float[HN_num];
+    yr = new float[HN_num];
+    zr = new float[HN_num];
+    dTT = new float[HN_num];
     trigger = new bool[HN_num];
     dumpid = new int[HN_num];
 
@@ -2050,14 +2050,14 @@ void bssn_class::Evolve(int Steps)
   if (checkrun)
     CheckPoint->read_bssn(LastDump, Last2dDump, LastAnas);
 
-  double dT_mon = dT * pow(0.5, Mymax(0, trfls));
+  float dT_mon = dT * pow(0.5, Mymax(0, trfls));
   
   /*
   #ifdef With_AHF
   //initial apparent horizon finding
       {
-         double gam;
-         double massmin=Mass[0];
+         float gam;
+         float massmin=Mass[0];
          for(int ihn=1;ihn<BH_num;ihn++) massmin=Mymin(massmin,Mass[ihn]);
 
          for(int ihn=0;ihn<BH_num;ihn++)
@@ -2169,7 +2169,7 @@ void bssn_class::Evolve(int Steps)
       curr_clock = clock();
       cout << endl;
       cout << " Timestep # " << ncount << ": integrating to time: " << PhysTime << "   "
-           << " Computer used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+           << " Computer used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
       // cout << endl;
     }
@@ -2196,12 +2196,12 @@ void bssn_class::Evolve(int Steps)
     {
       printf(" Memory usage: current %0.4lg/%0.4lg/%0.4lgMB, "
              "peak %0.4lg/%0.4lg/%0.4lgMB\n",
-             (double)current_min / (1024.0 * 1024.0),
-             (double)current_avg / (1024.0 * 1024.0),
-             (double)current_max / (1024.0 * 1024.0),
-             (double)peak_min / (1024.0 * 1024.0),
-             (double)peak_avg / (1024.0 * 1024.0),
-             (double)peak_max / (1024.0 * 1024.0));
+             (float)current_min / (1024.0 * 1024.0),
+             (float)current_avg / (1024.0 * 1024.0),
+             (float)current_max / (1024.0 * 1024.0),
+             (float)peak_min / (1024.0 * 1024.0),
+             (float)peak_avg / (1024.0 * 1024.0),
+             (float)peak_max / (1024.0 * 1024.0));
       cout << endl;
     }
     
@@ -2267,7 +2267,7 @@ void bssn_class::Evolve(int Steps)
   #ifdef With_AHF
   // final apparent horizon finding
       {
-         double gam;
+         float gam;
          for(int ihn=0;ihn<BH_num;ihn++)
          {
            xc[ihn] = Porg0[ihn][0];
@@ -2319,7 +2319,7 @@ void bssn_class::Evolve(int Steps)
 #if (PSTR == 0)
 void bssn_class::RecursiveStep(int lev)
 {
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
   int NoIterations = 1, YN;
   if (lev <= trfls)
@@ -2378,7 +2378,7 @@ void bssn_class::RecursiveStep(int lev)
       {
         prev_clock = curr_clock;
         curr_clock = clock();
-        cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds! " << endl;
+        cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds! " << endl;
       }
     }
 #endif
@@ -2413,7 +2413,7 @@ void bssn_class::RecursiveStep(int lev)
 #elif (PSTR == 1 || PSTR == 2)
 void bssn_class::RecursiveStep(int lev)
 {
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
   int NoIterations = 1, YN;
   if (lev <= trfls)
@@ -2485,7 +2485,7 @@ void bssn_class::ParallelStep()
   else
     NoIterations = int(pow(2.0, GH->mylev - trfls));
 
-  double dT_lev = dT * pow(0.5, Mymax(GH->mylev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(GH->mylev, trfls));
 
   for (int i = 0; i < NoIterations; i++)
   {
@@ -2517,7 +2517,7 @@ void bssn_class::ParallelStep()
       {
         prev_clock = curr_clock;
         curr_clock = clock();
-        cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds! " << endl;
+        cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) << " seconds! " << endl;
       }
     }
 #endif
@@ -2528,9 +2528,9 @@ void bssn_class::ParallelStep()
   //  stringstream a_stream;
   //  a_stream.setf(ios::left);
 
-  double *tporg, *tporgo;
-  tporg = new double[3 * BH_num];
-  tporgo = new double[3 * BH_num];
+  float *tporg, *tporgo;
+  tporg = new float[3 * BH_num];
+  tporgo = new float[3 * BH_num];
   {
     int lev = GH->mylev;
     MPI_Status status;
@@ -2539,13 +2539,13 @@ void bssn_class::ParallelStep()
     {
       if (myrank == GH->start_rank[lev])
       {
-        MPI_Recv(tporgo, 3 * BH_num, MPI_DOUBLE, GH->start_rank[lev + 1], 1, MPI_COMM_WORLD, &status);
+        MPI_Recv(tporgo, 3 * BH_num, MPI_FLOAT, GH->start_rank[lev + 1], 1, MPI_COMM_WORLD, &status);
         //	 cout<<tporgo[0]<<","<<tporgo[1]<<","<<tporgo[2]<<endl;
       }
       else
         for (int i = 0; i < 3 * BH_num; i++)
           tporgo[i] = 0;
-      MPI_Allreduce(tporgo, tporg, 3 * BH_num, MPI_DOUBLE, MPI_SUM, GH->Commlev[lev]);
+      MPI_Allreduce(tporgo, tporg, 3 * BH_num, MPI_FLOAT, MPI_SUM, GH->Commlev[lev]);
 
       for (int i = 0; i < BH_num; i++)
         for (int j = 0; j < 3; j++)
@@ -2560,7 +2560,7 @@ void bssn_class::ParallelStep()
         for (int j = 0; j < 3; j++)
           tporg[3 * i + j] = Porg0[i][j];
 
-      MPI_Send(tporg, 3 * BH_num, MPI_DOUBLE, GH->start_rank[lev - 1], 1, MPI_COMM_WORLD);
+      MPI_Send(tporg, 3 * BH_num, MPI_FLOAT, GH->start_rank[lev - 1], 1, MPI_COMM_WORLD);
     }
 
     //   a_stream.clear();
@@ -2594,14 +2594,14 @@ void bssn_class::ParallelStep()
   //  stringstream a_stream;
   //  a_stream.setf(ios::left);
 
-  double *tporg, *tporgo;
-  tporg = new double[3 * BH_num];
-  tporgo = new double[3 * BH_num];
+  float *tporg, *tporgo;
+  tporg = new float[3 * BH_num];
+  tporgo = new float[3 * BH_num];
 
   int lev = GH->mylev;
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
-  double dT_levp1 = dT * pow(0.5, Mymax(lev + 1, trfls));
-  double dT_levm1 = dT * pow(0.5, Mymax(lev - 1, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_levp1 = dT * pow(0.5, Mymax(lev + 1, trfls));
+  float dT_levm1 = dT * pow(0.5, Mymax(lev - 1, trfls));
 
   int NoIterations = 1, YN;
   if (lev <= trfls)
@@ -2701,13 +2701,13 @@ void bssn_class::ParallelStep()
       {
         if (myrank == GH->start_rank[lev])
         {
-          MPI_Recv(tporgo, 3 * BH_num, MPI_DOUBLE, GH->start_rank[lev + 1], 1, MPI_COMM_WORLD, &status);
+          MPI_Recv(tporgo, 3 * BH_num, MPI_FLOAT, GH->start_rank[lev + 1], 1, MPI_COMM_WORLD, &status);
           //	 cout<<tporgo[0]<<","<<tporgo[1]<<","<<tporgo[2]<<endl;
         }
         else
           for (int i = 0; i < 3 * BH_num; i++)
             tporgo[i] = 0;
-        MPI_Allreduce(tporgo, tporg, 3 * BH_num, MPI_DOUBLE, MPI_SUM, GH->Commlev[lev]);
+        MPI_Allreduce(tporgo, tporg, 3 * BH_num, MPI_FLOAT, MPI_SUM, GH->Commlev[lev]);
 
         for (int i = 0; i < BH_num; i++)
           for (int j = 0; j < 3; j++)
@@ -2722,7 +2722,7 @@ void bssn_class::ParallelStep()
           for (int j = 0; j < 3; j++)
             tporg[3 * i + j] = Porg0[i][j];
 
-        MPI_Send(tporg, 3 * BH_num, MPI_DOUBLE, GH->start_rank[lev - 1], 1, MPI_COMM_WORLD);
+        MPI_Send(tporg, 3 * BH_num, MPI_FLOAT, GH->start_rank[lev - 1], 1, MPI_COMM_WORLD);
       }
 
       //   a_stream.clear();
@@ -2815,7 +2815,7 @@ void bssn_class::ParallelStep()
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+      cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
     //               a_stream.clear();
@@ -2854,12 +2854,12 @@ void bssn_class::ParallelStep()
   //  stringstream a_stream;
   //  a_stream.setf(ios::left);
 
-  double *tporg, *tporgo;
-  tporg = new double[3 * BH_num];
-  tporgo = new double[3 * BH_num];
+  float *tporg, *tporgo;
+  tporg = new float[3 * BH_num];
+  tporgo = new float[3 * BH_num];
 
   int lev = GH->mylev;
-  double dT_lev = dT * pow(0.5, Mymax(GH->levels - 1, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(GH->levels - 1, trfls));
   if (lev == 1)
   {
     lev = GH->levels - 1;
@@ -2902,13 +2902,13 @@ void bssn_class::ParallelStep()
     {
       if (myrank == GH->start_rank[lev])
       {
-        MPI_Recv(tporgo, 3 * BH_num, MPI_DOUBLE, GH->start_rank[GH->levels - 1], 1, MPI_COMM_WORLD, &status);
+        MPI_Recv(tporgo, 3 * BH_num, MPI_FLOAT, GH->start_rank[GH->levels - 1], 1, MPI_COMM_WORLD, &status);
         //	 cout<<tporgo[0]<<","<<tporgo[1]<<","<<tporgo[2]<<endl;
       }
       else
         for (int i = 0; i < 3 * BH_num; i++)
           tporgo[i] = 0;
-      MPI_Allreduce(tporgo, tporg, 3 * BH_num, MPI_DOUBLE, MPI_SUM, GH->Commlev[lev]);
+      MPI_Allreduce(tporgo, tporg, 3 * BH_num, MPI_FLOAT, MPI_SUM, GH->Commlev[lev]);
 
       for (int i = 0; i < BH_num; i++)
         for (int j = 0; j < 3; j++)
@@ -2923,7 +2923,7 @@ void bssn_class::ParallelStep()
         for (int j = 0; j < 3; j++)
           tporg[3 * i + j] = Porg0[i][j];
 
-      MPI_Send(tporg, 3 * BH_num, MPI_DOUBLE, GH->start_rank[0], 1, MPI_COMM_WORLD);
+      MPI_Send(tporg, 3 * BH_num, MPI_FLOAT, GH->start_rank[0], 1, MPI_COMM_WORLD);
     }
   }
 
@@ -2952,7 +2952,7 @@ void bssn_class::RecursiveStep(int lev, int num) // in all 2^(lev+1)-1 steps
   else
   {
     Step(lev, 0);
-    double dT_lev = dT * pow(0.5, Mymax(lev + 1, trfls));
+    float dT_lev = dT * pow(0.5, Mymax(lev + 1, trfls));
     if (myrank == 0)
       cout << "level now = " << lev + 1 << ", " << (num - 1) % 2 << ", " 
            << fgt(PhysTime - dT_lev, StartTime, dT_lev / 2) << endl;
@@ -2979,7 +2979,7 @@ void bssn_class::Step(int lev, int YN)
 {
   setpbh(BH_num, Porg0, Mass, BH_num_input);
 
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
 // new code 2013-2-15, zjcao
 #if (MAPBH == 1)
@@ -3026,10 +3026,10 @@ void bssn_class::Step(int lev, int YN)
   AH_Step_Find(lev, dT_lev);
 #endif
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double ndeps = numepss;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -3348,7 +3348,7 @@ void bssn_class::Step(int lev, int YN)
       prev_clock = curr_clock;
       curr_clock = clock();
       cout << " Shell stuff synchronization used " 
-           << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+           << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -3718,7 +3718,7 @@ void bssn_class::Step(int lev, int YN)
         prev_clock = curr_clock;
         curr_clock = clock();
         cout << " Shell stuff synchronization used " 
-             << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+             << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
              << " seconds! " << endl;
       }
     }
@@ -3825,7 +3825,7 @@ void bssn_class::Step(int lev, int YN)
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+      cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -3913,15 +3913,15 @@ void bssn_class::Step(int lev, int YN)
 #else
 void bssn_class::Step(int lev, int YN)
 {
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 #ifdef With_AHF
   AH_Step_Find(lev, dT_lev);
 #endif
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double ndeps = numepss;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -4222,7 +4222,7 @@ void bssn_class::Step(int lev, int YN)
       prev_clock = curr_clock;
       curr_clock = clock();
       cout << " Shell stuff synchronization used " 
-      << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+      << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
       << " seconds! " << endl;
     }
   }
@@ -4574,7 +4574,7 @@ void bssn_class::Step(int lev, int YN)
         prev_clock = curr_clock;
         curr_clock = clock();
         cout << " Shell stuff synchronization used " 
-             << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+             << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
              << " seconds! " << endl;
       }
     }
@@ -4674,7 +4674,7 @@ void bssn_class::Step(int lev, int YN)
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+      cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -4765,7 +4765,7 @@ void bssn_class::Step(int lev, int YN)
 
   setpbh(BH_num, Porg0, Mass, BH_num_input);
 
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
 // new code 2013-2-15, zjcao
 #if (MAPBH == 1)
@@ -4808,10 +4808,10 @@ void bssn_class::Step(int lev, int YN)
   AH_Step_Find(lev, dT_lev);
 #endif
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double ndeps = numepss;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -5298,7 +5298,7 @@ void bssn_class::SHStep()
 
   setpbh(BH_num, Porg0, Mass, BH_num_input);
 
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
   // #if (PSTR == 1 || PSTR == 2)
   //    misc::tillherecheck(GH->Commlev[lev],GH->start_rank[lev],"before Predictor");
@@ -5308,10 +5308,10 @@ void bssn_class::SHStep()
   AH_Step_Find(lev, dT_lev);
 #endif
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double ndeps = numepss;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -5474,7 +5474,7 @@ void bssn_class::SHStep()
       prev_clock = curr_clock;
       curr_clock = clock();
       cout << " Shell stuff synchronization used " 
-           << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+           << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -5648,7 +5648,7 @@ void bssn_class::SHStep()
         prev_clock = curr_clock;
         curr_clock = clock();
         cout << " Shell stuff synchronization used " 
-             << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+             << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
              << " seconds! " << endl;
       }
     }
@@ -5678,7 +5678,7 @@ void bssn_class::SHStep()
     {
       prev_clock = curr_clock;
       curr_clock = clock();
-      cout << " CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+      cout << " CS_Inter used " << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -6006,7 +6006,7 @@ void bssn_class::RestrictProlong_aux(int lev, int YN, bool BB,
 
 void bssn_class::RestrictProlong(int lev, int YN, bool BB)
 {
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
   // we assume  for fine
   // SynchList_cor 1   -----------
   //
@@ -6283,7 +6283,7 @@ for(int ilev = GH->levels-1;ilev>=lev;ilev--)
 #if 0  
     Parallel::Sync(GH->PatL[ilev],DG_List,Symmetry);
 }
-// because of double level data change, you can not do this in above loop
+// because of float level data change, you can not do this in above loop
 // prolong restrict Psi4
 for(int ilev=GH->levels-1;ilev>lev;ilev--)
     RestrictProlong(ilev,1,false,DG_List,DG_List,DG_List);
@@ -6529,21 +6529,21 @@ void bssn_class::Setup_Black_Hole_position()
   }
   // set up the data for black holes
   // these arrays will be deleted when bssn_class is deleted
-  Pmom = new double[3 * BH_num];
-  Spin = new double[3 * BH_num];
-  Mass = new double[BH_num];
-  Porg0 = new double *[BH_num];
-  Porgbr = new double *[BH_num];
-  Porg = new double *[BH_num];
-  Porg1 = new double *[BH_num];
-  Porg_rhs = new double *[BH_num];
+  Pmom = new float[3 * BH_num];
+  Spin = new float[3 * BH_num];
+  Mass = new float[BH_num];
+  Porg0 = new float *[BH_num];
+  Porgbr = new float *[BH_num];
+  Porg = new float *[BH_num];
+  Porg1 = new float *[BH_num];
+  Porg_rhs = new float *[BH_num];
   for (int i = 0; i < BH_num; i++)
   {
-    Porg0[i] = new double[3];
-    Porgbr[i] = new double[3];
-    Porg[i] = new double[3];
-    Porg1[i] = new double[3];
-    Porg_rhs[i] = new double[3];
+    Porg0[i] = new float[3];
+    Porgbr[i] = new float[3];
+    Porg[i] = new float[3];
+    Porg1[i] = new float[3];
+    Porg_rhs[i] = new float[3];
   }
   // read parameter from file
   {
@@ -6634,7 +6634,7 @@ void bssn_class::Setup_Black_Hole_position()
   int maxl = 1;
   int levels;
   int *grids;
-  double bbox[6];
+  float bbox[6];
   // read parameter from file
   {
     const int LEN = 256;
@@ -6730,10 +6730,10 @@ void bssn_class::Setup_Black_Hole_position()
     {
       maxl = BH_numc;
       int bhi;
-      double *tmp;
+      float *tmp;
 
       tmp = Pmom;
-      Pmom = new double[3 * maxl];
+      Pmom = new float[3 * maxl];
       bhi = 0;
       for (int i = 0; i < BH_num; i++)
         if (Porg0[i])
@@ -6745,7 +6745,7 @@ void bssn_class::Setup_Black_Hole_position()
       delete[] tmp;
 
       tmp = Spin;
-      Spin = new double[3 * maxl];
+      Spin = new float[3 * maxl];
       bhi = 0;
       for (int i = 0; i < BH_num; i++)
         if (Porg0[i])
@@ -6757,7 +6757,7 @@ void bssn_class::Setup_Black_Hole_position()
       delete[] tmp;
 
       tmp = Mass;
-      Mass = new double[3 * maxl];
+      Mass = new float[3 * maxl];
       bhi = 0;
       for (int i = 0; i < BH_num; i++)
         if (Porg0[i])
@@ -6767,9 +6767,9 @@ void bssn_class::Setup_Black_Hole_position()
         }
       delete[] tmp;
 
-      double **ttmp;
+      float **ttmp;
       ttmp = Porg0;
-      Porg0 = new double *[maxl];
+      Porg0 = new float *[maxl];
       bhi = 0;
       for (int i = 0; i < BH_num; i++)
         if (ttmp[i])
@@ -6793,17 +6793,17 @@ void bssn_class::Setup_Black_Hole_position()
 
       BH_num = maxl;
 
-      Porgbr = new double *[BH_num];
-      Porg = new double *[BH_num];
-      Porg1 = new double *[BH_num];
-      Porg_rhs = new double *[BH_num];
+      Porgbr = new float *[BH_num];
+      Porg = new float *[BH_num];
+      Porg1 = new float *[BH_num];
+      Porg_rhs = new float *[BH_num];
 
       for (int i = 0; i < BH_num; i++)
       {
-        Porgbr[i] = new double[3];
-        Porg[i] = new double[3];
-        Porg1[i] = new double[3];
-        Porg_rhs[i] = new double[3];
+        Porgbr[i] = new float[3];
+        Porg[i] = new float[3];
+        Porg1[i] = new float[3];
+        Porg_rhs[i] = new float[3];
       }
     }
   }
@@ -6830,7 +6830,7 @@ void bssn_class::Setup_Black_Hole_position()
 #if 0
 // old code 
 
-void bssn_class::compute_Porg_rhs(double **BH_PS,double **BH_RHS,var *forx,var *fory,var *forz,int lev)
+void bssn_class::compute_Porg_rhs(float **BH_PS,float **BH_RHS,var *forx,var *fory,var *forz,int lev)
 {
   const int InList = 3;
 
@@ -6838,11 +6838,11 @@ void bssn_class::compute_Porg_rhs(double **BH_PS,double **BH_RHS,var *forx,var *
   DG_List->insert(fory); DG_List->insert(forz);
 
   int n;
-  double *x1,*y1,*z1;
-  double *shellf;
-  shellf=new double[3*BH_num];
-  double *pox[3];
-  for(int i=0;i<3;i++) pox[i] = new double[BH_num];
+  float *x1,*y1,*z1;
+  float *shellf;
+  shellf=new float[3*BH_num];
+  float *pox[3];
+  for(int i=0;i<3;i++) pox[i] = new float[BH_num];
   for( n = 0; n < BH_num; n++)
   {
     pox[0][n] = BH_PS[n][0];
@@ -6873,7 +6873,7 @@ void bssn_class::compute_Porg_rhs(double **BH_PS,double **BH_RHS,var *forx,var *
 
 // new code considering diferent levels for different black hole
 
-void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, var *fory, var *forz, int ilev)
+void bssn_class::compute_Porg_rhs(float **BH_PS, float **BH_RHS, var *forx, var *fory, var *forz, int ilev)
 {
   const int InList = 3;
 
@@ -6881,12 +6881,12 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
   DG_List->insert(fory);
   DG_List->insert(forz);
 
-  double *x1, *y1, *z1;
-  double *shellf;
-  shellf = new double[3];
-  double *pox[3];
+  float *x1, *y1, *z1;
+  float *shellf;
+  shellf = new float[3];
+  float *pox[3];
   for (int i = 0; i < 3; i++)
-    pox[i] = new double[1];
+    pox[i] = new float[1];
 
   for (int n = 0; n < BH_num; n++)
   {
@@ -6939,7 +6939,7 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
 
 //================================================================================================
 
-void bssn_class::AnalysisStuff(int lev, double dT_lev)
+void bssn_class::AnalysisStuff(int lev, float dT_lev)
 {
   LastAnas += dT_lev;
 
@@ -6948,7 +6948,7 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev)
 #ifdef Point_Psi4
 #error "not support parallel levels yet"
     // Gam_ijk and R_ij have been calculated in Interp_Constraint()
-    double SYM = 1, ANT = -1;
+    float SYM = 1, ANT = -1;
     for (int levh = lev; levh < GH->levels; levh++)
     {
       MyList<Patch> *Pp = GH->PatL[levh];
@@ -7139,15 +7139,15 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev)
 #else
     Compute_Psi4(lev);
 #endif
-    double *RP, *IP, *RoutMAP;
+    float *RP, *IP, *RoutMAP;
     int NN = 0;
     for (int pl = 2; pl < maxl + 1; pl++)
       for (int pm = -pl; pm < pl + 1; pm++)
         NN++;
-    RP = new double[NN];
-    IP = new double[NN];
-    RoutMAP = new double[7];
-    double Rex = maxrex;
+    RP = new float[NN];
+    IP = new float[NN];
+    RoutMAP = new float[7];
+    float Rex = maxrex;
     for (int i = 0; i < decn; i++)
     {
 #ifdef Point_Psi4
@@ -7244,16 +7244,16 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev)
         // receive
         if (myrank == 0)
         {
-          MPI_Recv(RP, NN, MPI_DOUBLE, GH->start_rank[a_lev], 1, MPI_COMM_WORLD, &status);
-          MPI_Recv(IP, NN, MPI_DOUBLE, GH->start_rank[a_lev], 2, MPI_COMM_WORLD, &status);
-          MPI_Recv(RoutMAP, 7, MPI_DOUBLE, GH->start_rank[a_lev], 3, MPI_COMM_WORLD, &status);
+          MPI_Recv(RP, NN, MPI_FLOAT, GH->start_rank[a_lev], 1, MPI_COMM_WORLD, &status);
+          MPI_Recv(IP, NN, MPI_FLOAT, GH->start_rank[a_lev], 2, MPI_COMM_WORLD, &status);
+          MPI_Recv(RoutMAP, 7, MPI_FLOAT, GH->start_rank[a_lev], 3, MPI_COMM_WORLD, &status);
         }
         // send
         if (myrank == GH->start_rank[a_lev])
         {
-          MPI_Send(RP, NN, MPI_DOUBLE, 0, 1, MPI_COMM_WORLD);
-          MPI_Send(IP, NN, MPI_DOUBLE, 0, 2, MPI_COMM_WORLD);
-          MPI_Send(RoutMAP, 7, MPI_DOUBLE, 0, 3, MPI_COMM_WORLD);
+          MPI_Send(RP, NN, MPI_FLOAT, 0, 1, MPI_COMM_WORLD);
+          MPI_Send(IP, NN, MPI_FLOAT, 0, 2, MPI_COMM_WORLD);
+          MPI_Send(RoutMAP, 7, MPI_FLOAT, 0, 3, MPI_COMM_WORLD);
         }
       }
 #endif
@@ -7267,8 +7267,8 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev)
 
     // black hole's position
     {
-      double *pox;
-      pox = new double[dim * BH_num];
+      float *pox;
+      pox = new float[dim * BH_num];
       for (int bhi = 0; bhi < BH_num; bhi++)
         for (int i = 0; i < dim; i++)
           pox[dim * bhi + i] = Porg0[bhi][i];
@@ -7303,8 +7303,8 @@ void bssn_class::Constraint_Out()
       // make sure the data consistent for higher levels
       if (lev > 0) // if the constrait quantities can be reused from the step rhs calculation
       {
-        double TRK4 = PhysTime;
-        double ndeps = numepsb;
+        float TRK4 = PhysTime;
+        float ndeps = numepsb;
         int pre = 0;
         MyList<Patch> *Pp = GH->PatL[lev];
         while (Pp)
@@ -7366,7 +7366,7 @@ void bssn_class::Constraint_Out()
       sPp = SH->PatL;
       while (sPp)
       {
-        double TRK4 = PhysTime;
+        float TRK4 = PhysTime;
         int pre = 0;
         int lev = 0;
         MyList<Block> *BP = sPp->data->blb;
@@ -7451,9 +7451,9 @@ void bssn_class::Constraint_Out()
     SH->Synch(ConstraintList, Symmetry);
 #endif
 
-    double ConV[7];
+    float ConV[7];
 #if (PSTR == 1 || PSTR == 2)
-    double ConV_h[7];
+    float ConV_h[7];
 #endif
 
 #ifdef WithShell
@@ -7494,7 +7494,7 @@ void bssn_class::Constraint_Out()
         else
           for (int i = 0; i < 7; i++)
             ConV_h[i] = 0;
-        MPI_Allreduce(ConV_h, ConV, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+        MPI_Allreduce(ConV_h, ConV, 7, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
       }
 #endif
       ConVMonitor->writefile(PhysTime, 7, ConV);
@@ -7530,7 +7530,7 @@ void bssn_class::Constraint_Out()
 #ifdef With_AHF
 void bssn_class::AH_Prepare_derivatives()
 {
-  double SYM = 1.0, ANT = -1.0;
+  float SYM = 1.0, ANT = -1.0;
   int ZEO = 0;
 
   for (int lev = 0; lev < GH->levels; lev++)
@@ -7594,8 +7594,8 @@ void bssn_class::AH_Prepare_derivatives()
 //================================================================================================
 
 bool bssn_class::AH_Interp_Points(MyList<var> *VarList,
-                                  int NN, double **XX,
-                                  double *Shellf, int Symmetryi)
+                                  int NN, float **XX,
+                                  float *Shellf, int Symmetryi)
 {
   MyList<var> *varl;
   int num_var = 0;
@@ -7606,7 +7606,7 @@ bool bssn_class::AH_Interp_Points(MyList<var> *VarList,
     varl = varl->next;
   }
 
-  double pox[3];
+  float pox[3];
   for (int i = 0; i < NN; i++)
   {
     for (int j = 0; j < 3; j++)
@@ -7675,7 +7675,7 @@ bool bssn_class::AH_Interp_Points(MyList<var> *VarList,
 
 //================================================================================================
 
-void bssn_class::AH_Step_Find(int lev, double dT_lev)
+void bssn_class::AH_Step_Find(int lev, float dT_lev)
 {
   if ((lev == GH->levels - 1))
   {
@@ -7698,7 +7698,7 @@ void bssn_class::AH_Step_Find(int lev, double dT_lev)
       for (int ihn = 0; ihn < HN_num; ihn++)
         dumpid[ihn] = cdumpid;
 
-      double gam;
+      float gam;
       for (int ihn = 0; ihn < BH_num; ihn++)
       {
         xc[ihn] = Porg0[ihn][0];
@@ -7774,7 +7774,7 @@ void bssn_class::AH_Step_Find(int lev, double dT_lev)
       {
         curr_clock = clock();
         cout << " Finding horizon used " 
-             << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+             << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
              << " seconds! " << endl;
       }
     }
@@ -7806,8 +7806,8 @@ void bssn_class::Interp_Constraint(bool infg)
       // make sure the data consistent for higher levels
       if (lev > 0) // if the constrait quantities can be reused from the step rhs calculation
       {
-        double TRK4 = PhysTime;
-        double ndeps = numepsb;
+        float TRK4 = PhysTime;
+        float ndeps = numepsb;
         int pre = 0;
         MyList<Patch> *Pp = GH->PatL[lev];
         while (Pp)
@@ -7869,7 +7869,7 @@ void bssn_class::Interp_Constraint(bool infg)
       sPp = SH->PatL;
       while (sPp)
       {
-        double TRK4 = PhysTime;
+        float TRK4 = PhysTime;
         int pre = 0;
         int lev = 0;
         MyList<Block> *BP = sPp->data->blb;
@@ -7955,9 +7955,9 @@ void bssn_class::Interp_Constraint(bool infg)
 #endif
   }
   //    interpolate
-  double *x1, *y1, *z1;
+  float *x1, *y1, *z1;
   const int n = 1000;
-  double lmax, lmin, dd;
+  float lmax, lmin, dd;
   lmin = 0;
 #ifdef WithShell
   lmax = SH->Rrange[1];
@@ -7976,9 +7976,9 @@ void bssn_class::Interp_Constraint(bool infg)
 #error Not define Vertex nor Cell
 #endif
 #endif
-  x1 = new double[n];
-  y1 = new double[n];
-  z1 = new double[n];
+  x1 = new float[n];
+  y1 = new float[n];
+  z1 = new float[n];
   for (int i = 0; i < n; i++)
   {
     x1[i] = 0;
@@ -8005,11 +8005,11 @@ void bssn_class::Interp_Constraint(bool infg)
     InList++;
     varl = varl->next;
   }
-  double *shellf;
-  shellf = new double[n * InList];
+  float *shellf;
+  shellf = new float[n * InList];
   for (int i = 0; i < n; i++)
   {
-    double XX[3];
+    float XX[3];
     XX[0] = x1[i];
     XX[1] = y1[i];
     XX[2] = z1[i];
@@ -8059,8 +8059,8 @@ void bssn_class::Interp_Constraint(bool infg)
 
 void bssn_class::Compute_Constraint()
 {
-  double TRK4 = PhysTime;
-  double ndeps = numepsb;
+  float TRK4 = PhysTime;
+  float ndeps = numepsb;
   int pre = 0;
   int lev;
 
@@ -8226,7 +8226,7 @@ void bssn_class::testRestrict()
 {
   MyList<var> *DG_List = new MyList<var>(phi0);
   int lev = 0;
-  double ZEO = 0, ONE = 1;
+  float ZEO = 0, ONE = 1;
   MyList<Patch> *Pp = GH->PatL[lev];
   while (Pp)
   {
@@ -8284,7 +8284,7 @@ void bssn_class::testOutBd()
 {
   MyList<var> *DG_List = new MyList<var>(phi0);
   int lev = 1;
-  double ZEO = 0, ONE = 1;
+  float ZEO = 0, ONE = 1;
   MyList<Patch> *Pp = GH->PatL[lev];
   while (Pp)
   {

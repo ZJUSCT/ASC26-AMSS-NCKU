@@ -18,25 +18,25 @@ namespace diff_new_detail {
 // We use __device__ inline functions instead of static constexpr arrays
 // to ensure broad CUDA compatibility
 
-__device__ __forceinline__ void get_fd1_2(double* c, int* o, double& d) {
+__device__ __forceinline__ void get_fd1_2(float* c, int* o, float& d) {
     d = 2.0;
     c[0] = -1.0; c[1] = 1.0;
     o[0] = -1; o[1] = 1;
 }
 
-__device__ __forceinline__ void get_fd1_4(double* c, int* o, double& d) {
+__device__ __forceinline__ void get_fd1_4(float* c, int* o, float& d) {
     d = 12.0;
     c[0] = 1.0; c[1] = -8.0; c[2] = 8.0; c[3] = -1.0;
     o[0] = -2; o[1] = -1; o[2] = 1; o[3] = 2;
 }
 
-__device__ __forceinline__ void get_fd1_6(double* c, int* o, double& d) {
+__device__ __forceinline__ void get_fd1_6(float* c, int* o, float& d) {
     d = 60.0;
     c[0] = -1.0; c[1] = 9.0; c[2] = -45.0; c[3] = 45.0; c[4] = -9.0; c[5] = 1.0;
     o[0] = -3; o[1] = -2; o[2] = -1; o[3] = 1; o[4] = 2; o[5] = 3;
 }
 
-__device__ __forceinline__ void get_fd1_8(double* c, int* o, double& d) {
+__device__ __forceinline__ void get_fd1_8(float* c, int* o, float& d) {
     d = 840.0;
     c[0] = 3.0; c[1] = -32.0; c[2] = 168.0; c[3] = -672.0;
     c[4] = 672.0; c[5] = -168.0; c[6] = 32.0; c[7] = -3.0;
@@ -48,14 +48,14 @@ __device__ __forceinline__ void get_fd1_8(double* c, int* o, double& d) {
 // Axis1 = inner (x-type), Axis2 = outer (y-type)
 // 0=x, 1=y, 2=z
 template<int NC, int Axis1, int Axis2, typename FH>
-__device__ __forceinline__ double cross_deriv(
+__device__ __forceinline__ float cross_deriv(
     FH fh, int i, int j, int k,
-    const double* c, const int* off, double denom2, double inv_h1h2
+    const float* c, const int* off, float denom2, float inv_h1h2
 ) {
-    double sum = 0.0;
+    float sum = 0.0;
     #pragma unroll
     for (int jn = 0; jn < NC; jn++) {
-        double row = 0.0;
+        float row = 0.0;
         #pragma unroll
         for (int in = 0; in < NC; in++) {
             int ii = i, jj = j, kk = k;
@@ -79,18 +79,18 @@ __device__ __forceinline__ double cross_deriv(
 // ============================================================
 template<int GW>
 __device__ __forceinline__ void d_fderivs_point_gw(
-    const int ex[3], const int pex[3], const double* f,
-    double* fx, double* fy, double* fz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const int ex[3], const int pex[3], const float* f,
+    float* fx, float* fy, float* fz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff,
     int i, int j, int k
 ) {
     constexpr int ORD = GW - 1;
 
-    const double dX = X[1] - X[0];
-    const double dY = Y[1] - Y[0];
-    const double dZ = Z[1] - Z[0];
+    const float dX = X[1] - X[0];
+    const float dY = Y[1] - Y[0];
+    const float dZ = Z[1] - Z[0];
 
     const int imax = ex[0] - 1;
     const int jmax = ex[1] - 1;
@@ -104,7 +104,7 @@ __device__ __forceinline__ void d_fderivs_point_gw(
     if (symmetry > 1 && fabs(X[0]) < dX) imin = -ORD;
     if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -ORD;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(
             ORD,
             ex[0], ex[1], ex[2],
@@ -115,9 +115,9 @@ __device__ __forceinline__ void d_fderivs_point_gw(
     };
 
     if constexpr (GW == 2) {
-        const double d2dx = 0.5/dX;
-        const double d2dy = 0.5/dY;
-        const double d2dz = 0.5/dZ;
+        const float d2dx = 0.5/dX;
+        const float d2dy = 0.5/dY;
+        const float d2dz = 0.5/dZ;
         if (i+1 <= imax && i-1 >= imin) {
             *fx = d2dx*(-fh(i-1,j,k) + fh(i+1,j,k));
         }
@@ -132,9 +132,9 @@ __device__ __forceinline__ void d_fderivs_point_gw(
         if (i+2 <= imax && i-2 >= imin &&
             j+2 <= jmax && j-2 >= jmin &&
             k+2 <= kmax && k-2 >= kmin) {
-            const double d12dx = 1.0/12.0/dX;
-            const double d12dy = 1.0/12.0/dY;
-            const double d12dz = 1.0/12.0/dZ;
+            const float d12dx = 1.0/12.0/dX;
+            const float d12dy = 1.0/12.0/dY;
+            const float d12dz = 1.0/12.0/dZ;
             *fx = d12dx*(fh(i-2,j,k) - 8*fh(i-1,j,k) + 8*fh(i+1,j,k) - fh(i+2,j,k));
             *fy = d12dy*(fh(i,j-2,k) - 8*fh(i,j-1,k) + 8*fh(i,j+1,k) - fh(i,j+2,k));
             *fz = d12dz*(fh(i,j,k-2) - 8*fh(i,j,k-1) + 8*fh(i,j,k+1) - fh(i,j,k+2));
@@ -143,9 +143,9 @@ __device__ __forceinline__ void d_fderivs_point_gw(
         if (i+1 <= imax && i-1 >= imin &&
             j+1 <= jmax && j-1 >= jmin &&
             k+1 <= kmax && k-1 >= kmin) {
-            const double d2dx = 0.5/dX;
-            const double d2dy = 0.5/dY;
-            const double d2dz = 0.5/dZ;
+            const float d2dx = 0.5/dX;
+            const float d2dy = 0.5/dY;
+            const float d2dz = 0.5/dZ;
             *fx = d2dx*(-fh(i-1,j,k) + fh(i+1,j,k));
             *fy = d2dy*(-fh(i,j-1,k) + fh(i,j+1,k));
             *fz = d2dz*(-fh(i,j,k-1) + fh(i,j,k+1));
@@ -156,25 +156,25 @@ __device__ __forceinline__ void d_fderivs_point_gw(
         do {
             if constexpr (GW >= 5) {
                 if (i+4 <= imax && i-4 >= imin) {
-                    const double d840dx = 1.0/840.0/dX;
+                    const float d840dx = 1.0/840.0/dX;
                     *fx = d840dx*(  3*fh(i-4,j,k) - 32*fh(i-3,j,k) + 168*fh(i-2,j,k) - 672*fh(i-1,j,k)
                                   + 672*fh(i+1,j,k) - 168*fh(i+2,j,k) + 32*fh(i+3,j,k) - 3*fh(i+4,j,k));
                     break;
                 }
             }
             if (i+3 <= imax && i-3 >= imin) {
-                const double d60dx = 1.0/60.0/dX;
+                const float d60dx = 1.0/60.0/dX;
                 *fx = d60dx*(-fh(i-3,j,k) + 9*fh(i-2,j,k) - 45*fh(i-1,j,k)
                              + 45*fh(i+1,j,k) - 9*fh(i+2,j,k) + fh(i+3,j,k));
                 break;
             }
             if (i+2 <= imax && i-2 >= imin) {
-                const double d12dx = 1.0/12.0/dX;
+                const float d12dx = 1.0/12.0/dX;
                 *fx = d12dx*(fh(i-2,j,k) - 8*fh(i-1,j,k) + 8*fh(i+1,j,k) - fh(i+2,j,k));
                 break;
             }
             if (i+1 <= imax && i-1 >= imin) {
-                const double d2dx = 0.5/dX;
+                const float d2dx = 0.5/dX;
                 *fx = d2dx*(-fh(i-1,j,k) + fh(i+1,j,k));
             }
         } while(false);
@@ -183,25 +183,25 @@ __device__ __forceinline__ void d_fderivs_point_gw(
         do {
             if constexpr (GW >= 5) {
                 if (j+4 <= jmax && j-4 >= jmin) {
-                    const double d840dy = 1.0/840.0/dY;
+                    const float d840dy = 1.0/840.0/dY;
                     *fy = d840dy*(  3*fh(i,j-4,k) - 32*fh(i,j-3,k) + 168*fh(i,j-2,k) - 672*fh(i,j-1,k)
                                   + 672*fh(i,j+1,k) - 168*fh(i,j+2,k) + 32*fh(i,j+3,k) - 3*fh(i,j+4,k));
                     break;
                 }
             }
             if (j+3 <= jmax && j-3 >= jmin) {
-                const double d60dy = 1.0/60.0/dY;
+                const float d60dy = 1.0/60.0/dY;
                 *fy = d60dy*(-fh(i,j-3,k) + 9*fh(i,j-2,k) - 45*fh(i,j-1,k)
                              + 45*fh(i,j+1,k) - 9*fh(i,j+2,k) + fh(i,j+3,k));
                 break;
             }
             if (j+2 <= jmax && j-2 >= jmin) {
-                const double d12dy = 1.0/12.0/dY;
+                const float d12dy = 1.0/12.0/dY;
                 *fy = d12dy*(fh(i,j-2,k) - 8*fh(i,j-1,k) + 8*fh(i,j+1,k) - fh(i,j+2,k));
                 break;
             }
             if (j+1 <= jmax && j-1 >= jmin) {
-                const double d2dy = 0.5/dY;
+                const float d2dy = 0.5/dY;
                 *fy = d2dy*(-fh(i,j-1,k) + fh(i,j+1,k));
             }
         } while(false);
@@ -210,25 +210,25 @@ __device__ __forceinline__ void d_fderivs_point_gw(
         do {
             if constexpr (GW >= 5) {
                 if (k+4 <= kmax && k-4 >= kmin) {
-                    const double d840dz = 1.0/840.0/dZ;
+                    const float d840dz = 1.0/840.0/dZ;
                     *fz = d840dz*(  3*fh(i,j,k-4) - 32*fh(i,j,k-3) + 168*fh(i,j,k-2) - 672*fh(i,j,k-1)
                                   + 672*fh(i,j,k+1) - 168*fh(i,j,k+2) + 32*fh(i,j,k+3) - 3*fh(i,j,k+4));
                     break;
                 }
             }
             if (k+3 <= kmax && k-3 >= kmin) {
-                const double d60dz = 1.0/60.0/dZ;
+                const float d60dz = 1.0/60.0/dZ;
                 *fz = d60dz*(-fh(i,j,k-3) + 9*fh(i,j,k-2) - 45*fh(i,j,k-1)
                              + 45*fh(i,j,k+1) - 9*fh(i,j,k+2) + fh(i,j,k+3));
                 break;
             }
             if (k+2 <= kmax && k-2 >= kmin) {
-                const double d12dz = 1.0/12.0/dZ;
+                const float d12dz = 1.0/12.0/dZ;
                 *fz = d12dz*(fh(i,j,k-2) - 8*fh(i,j,k-1) + 8*fh(i,j,k+1) - fh(i,j,k+2));
                 break;
             }
             if (k+1 <= kmax && k-1 >= kmin) {
-                const double d2dz = 0.5/dZ;
+                const float d2dz = 0.5/dZ;
                 *fz = d2dz*(-fh(i,j,k-1) + fh(i,j,k+1));
             }
         } while(false);
@@ -242,19 +242,19 @@ __device__ __forceinline__ void d_fderivs_point_gw(
 // ============================================================
 template<int GW>
 __device__ __forceinline__ void d_fdderivs_point_gw(
-    const int ex[3], const int pex[3], const double* f,
-    double* fxx, double* fxy, double* fxz,
-    double* fyy, double* fyz, double* fzz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const int ex[3], const int pex[3], const float* f,
+    float* fxx, float* fxy, float* fxz,
+    float* fyy, float* fyz, float* fzz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff,
     int i, int j, int k
 ) {
     constexpr int ORD = GW - 1;
 
-    const double dX = X[1] - X[0];
-    const double dY = Y[1] - Y[0];
-    const double dZ = Z[1] - Z[0];
+    const float dX = X[1] - X[0];
+    const float dY = Y[1] - Y[0];
+    const float dZ = Z[1] - Z[0];
 
     const int imax = ex[0] - 1;
     const int jmax = ex[1] - 1;
@@ -270,7 +270,7 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
     if (symmetry > 1 && fabs(X[0]) < dX) imin = -ORD;
     if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -ORD;
 
-    const auto fh = [&](int ii, int jj, int kk) -> double {
+    const auto fh = [&](int ii, int jj, int kk) -> float {
         return d_symmetry_bd_0b_pad(
             ORD,
             ex[0], ex[1], ex[2],
@@ -285,12 +285,12 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         const bool fit_y = (j+1 <= jmax && j-1 >= jmin);
         const bool fit_z = (k+1 <= kmax && k-1 >= kmin);
 
-        const double Sdxdx = 1.0/(dX*dX);
-        const double Sdydy = 1.0/(dY*dY);
-        const double Sdzdz = 1.0/(dZ*dZ);
-        const double Sdxdy = 0.25/(dX*dY);
-        const double Sdxdz = 0.25/(dX*dZ);
-        const double Sdydz = 0.25/(dY*dZ);
+        const float Sdxdx = 1.0/(dX*dX);
+        const float Sdydy = 1.0/(dY*dY);
+        const float Sdzdz = 1.0/(dZ*dZ);
+        const float Sdxdy = 0.25/(dX*dY);
+        const float Sdxdz = 0.25/(dX*dZ);
+        const float Sdydz = 0.25/(dY*dZ);
 
         if (fit_x) {
             *fxx = Sdxdx*(fh(i-1,j,k) - 2*fh(i,j,k) + fh(i+1,j,k));
@@ -316,12 +316,12 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         if (i+2 <= imax && i-2 >= imin &&
             j+2 <= jmax && j-2 >= jmin &&
             k+2 <= kmax && k-2 >= kmin) {
-            const double Fdxdx = 1.0/12.0/(dX*dX);
-            const double Fdydy = 1.0/12.0/(dY*dY);
-            const double Fdzdz = 1.0/12.0/(dZ*dZ);
-            const double Fdxdy = 1.0/144.0/(dX*dY);
-            const double Fdxdz = 1.0/144.0/(dX*dZ);
-            const double Fdydz = 1.0/144.0/(dY*dZ);
+            const float Fdxdx = 1.0/12.0/(dX*dX);
+            const float Fdydy = 1.0/12.0/(dY*dY);
+            const float Fdzdz = 1.0/12.0/(dZ*dZ);
+            const float Fdxdy = 1.0/144.0/(dX*dY);
+            const float Fdxdz = 1.0/144.0/(dX*dZ);
+            const float Fdydz = 1.0/144.0/(dY*dZ);
 
             *fxx = Fdxdx*(-fh(i-2,j,k)+16*fh(i-1,j,k)-30*fh(i,j,k)
                           -fh(i+2,j,k)+16*fh(i+1,j,k));
@@ -348,12 +348,12 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         if (i+1 <= imax && i-1 >= imin &&
             j+1 <= jmax && j-1 >= jmin &&
             k+1 <= kmax && k-1 >= kmin) {
-            const double Sdxdx = 1.0/(dX*dX);
-            const double Sdydy = 1.0/(dY*dY);
-            const double Sdzdz = 1.0/(dZ*dZ);
-            const double Sdxdy = 0.25/(dX*dY);
-            const double Sdxdz = 0.25/(dX*dZ);
-            const double Sdydz = 0.25/(dY*dZ);
+            const float Sdxdx = 1.0/(dX*dX);
+            const float Sdydy = 1.0/(dY*dY);
+            const float Sdzdz = 1.0/(dZ*dZ);
+            const float Sdxdy = 0.25/(dX*dY);
+            const float Sdxdz = 0.25/(dX*dZ);
+            const float Sdydz = 0.25/(dY*dZ);
 
             *fxx = Sdxdx*(fh(i-1,j,k) - 2*fh(i,j,k) + fh(i+1,j,k));
             *fyy = Sdydy*(fh(i,j-1,k) - 2*fh(i,j,k) + fh(i,j+1,k));
@@ -369,26 +369,26 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         do {
             if constexpr (GW >= 5) {
                 if (i+4 <= imax && i-4 >= imin) {
-                    const double Edxdx = 1.0/5040.0/(dX*dX);
+                    const float Edxdx = 1.0/5040.0/(dX*dX);
                     *fxx = Edxdx*(- 9*fh(i-4,j,k)+128*fh(i-3,j,k)-1008*fh(i-2,j,k)+8064*fh(i-1,j,k)-14350*fh(i,j,k)
                                   +8064*fh(i+1,j,k)-1008*fh(i+2,j,k)+128*fh(i+3,j,k)- 9*fh(i+4,j,k));
                     break;
                 }
             }
             if (i+3 <= imax && i-3 >= imin) {
-                const double Xdxdx = 1.0/180.0/(dX*dX);
+                const float Xdxdx = 1.0/180.0/(dX*dX);
                 *fxx = Xdxdx*(2*fh(i-3,j,k)-27*fh(i-2,j,k)+270*fh(i-1,j,k)-490*fh(i,j,k)
                               +270*fh(i+1,j,k)-27*fh(i+2,j,k)+2*fh(i+3,j,k));
                 break;
             }
             if (i+2 <= imax && i-2 >= imin) {
-                const double Fdxdx = 1.0/12.0/(dX*dX);
+                const float Fdxdx = 1.0/12.0/(dX*dX);
                 *fxx = Fdxdx*(-fh(i-2,j,k)+16*fh(i-1,j,k)-30*fh(i,j,k)
                               -fh(i+2,j,k)+16*fh(i+1,j,k));
                 break;
             }
             if (i+1 <= imax && i-1 >= imin) {
-                const double Sdxdx = 1.0/(dX*dX);
+                const float Sdxdx = 1.0/(dX*dX);
                 *fxx = Sdxdx*(fh(i-1,j,k) - 2*fh(i,j,k) + fh(i+1,j,k));
             }
         } while(false);
@@ -397,26 +397,26 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         do {
             if constexpr (GW >= 5) {
                 if (j+4 <= jmax && j-4 >= jmin) {
-                    const double Edydy = 1.0/5040.0/(dY*dY);
+                    const float Edydy = 1.0/5040.0/(dY*dY);
                     *fyy = Edydy*(- 9*fh(i,j-4,k)+128*fh(i,j-3,k)-1008*fh(i,j-2,k)+8064*fh(i,j-1,k)-14350*fh(i,j,k)
                                   +8064*fh(i,j+1,k)-1008*fh(i,j+2,k)+128*fh(i,j+3,k)- 9*fh(i,j+4,k));
                     break;
                 }
             }
             if (j+3 <= jmax && j-3 >= jmin) {
-                const double Xdydy = 1.0/180.0/(dY*dY);
+                const float Xdydy = 1.0/180.0/(dY*dY);
                 *fyy = Xdydy*(2*fh(i,j-3,k)-27*fh(i,j-2,k)+270*fh(i,j-1,k)-490*fh(i,j,k)
                               +270*fh(i,j+1,k)-27*fh(i,j+2,k)+2*fh(i,j+3,k));
                 break;
             }
             if (j+2 <= jmax && j-2 >= jmin) {
-                const double Fdydy = 1.0/12.0/(dY*dY);
+                const float Fdydy = 1.0/12.0/(dY*dY);
                 *fyy = Fdydy*(-fh(i,j-2,k)+16*fh(i,j-1,k)-30*fh(i,j,k)
                               -fh(i,j+2,k)+16*fh(i,j+1,k));
                 break;
             }
             if (j+1 <= jmax && j-1 >= jmin) {
-                const double Sdydy = 1.0/(dY*dY);
+                const float Sdydy = 1.0/(dY*dY);
                 *fyy = Sdydy*(fh(i,j-1,k) - 2*fh(i,j,k) + fh(i,j+1,k));
             }
         } while(false);
@@ -425,26 +425,26 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         do {
             if constexpr (GW >= 5) {
                 if (k+4 <= kmax && k-4 >= kmin) {
-                    const double Edzdz = 1.0/5040.0/(dZ*dZ);
+                    const float Edzdz = 1.0/5040.0/(dZ*dZ);
                     *fzz = Edzdz*(- 9*fh(i,j,k-4)+128*fh(i,j,k-3)-1008*fh(i,j,k-2)+8064*fh(i,j,k-1)-14350*fh(i,j,k)
                                   +8064*fh(i,j,k+1)-1008*fh(i,j,k+2)+128*fh(i,j,k+3)- 9*fh(i,j,k+4));
                     break;
                 }
             }
             if (k+3 <= kmax && k-3 >= kmin) {
-                const double Xdzdz = 1.0/180.0/(dZ*dZ);
+                const float Xdzdz = 1.0/180.0/(dZ*dZ);
                 *fzz = Xdzdz*(2*fh(i,j,k-3)-27*fh(i,j,k-2)+270*fh(i,j,k-1)-490*fh(i,j,k)
                               +270*fh(i,j,k+1)-27*fh(i,j,k+2)+2*fh(i,j,k+3));
                 break;
             }
             if (k+2 <= kmax && k-2 >= kmin) {
-                const double Fdzdz = 1.0/12.0/(dZ*dZ);
+                const float Fdzdz = 1.0/12.0/(dZ*dZ);
                 *fzz = Fdzdz*(-fh(i,j,k-2)+16*fh(i,j,k-1)-30*fh(i,j,k)
                               -fh(i,j,k+2)+16*fh(i,j,k+1));
                 break;
             }
             if (k+1 <= kmax && k-1 >= kmin) {
-                const double Sdzdz = 1.0/(dZ*dZ);
+                const float Sdzdz = 1.0/(dZ*dZ);
                 *fzz = Sdzdz*(fh(i,j,k-1) - 2*fh(i,j,k) + fh(i,j,k+1));
             }
         } while(false);
@@ -453,22 +453,22 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         do {
             if constexpr (GW >= 5) {
                 if (i+4 <= imax && i-4 >= imin && j+4 <= jmax && j-4 >= jmin) {
-                    double c[8]; int o[8]; double fd1_denom_;
+                    float c[8]; int o[8]; float fd1_denom_;
                     diff_new_detail::get_fd1_8(c, o, fd1_denom_);
-                    const double d2 = fd1_denom_ * fd1_denom_;
+                    const float d2 = fd1_denom_ * fd1_denom_;
                     *fxy = diff_new_detail::cross_deriv<8, 0, 1>(fh, i, j, k, c, o, d2, 1.0/(dX*dY));
                     break;
                 }
             }
             if (i+3 <= imax && i-3 >= imin && j+3 <= jmax && j-3 >= jmin) {
-                double c[6]; int o[6]; double fd1_denom_;
+                float c[6]; int o[6]; float fd1_denom_;
                 diff_new_detail::get_fd1_6(c, o, fd1_denom_);
-                const double d2 = fd1_denom_ * fd1_denom_;
+                const float d2 = fd1_denom_ * fd1_denom_;
                 *fxy = diff_new_detail::cross_deriv<6, 0, 1>(fh, i, j, k, c, o, d2, 1.0/(dX*dY));
                 break;
             }
             if (i+2 <= imax && i-2 >= imin && j+2 <= jmax && j-2 >= jmin) {
-                const double Fdxdy = 1.0/144.0/(dX*dY);
+                const float Fdxdy = 1.0/144.0/(dX*dY);
                 *fxy = Fdxdy*(   (fh(i-2,j-2,k)- 8*fh(i-1,j-2,k)+ 8*fh(i+1,j-2,k)-fh(i+2,j-2,k))
                             - 8*(fh(i-2,j-1,k)- 8*fh(i-1,j-1,k)+ 8*fh(i+1,j-1,k)-fh(i+2,j-1,k))
                             + 8*(fh(i-2,j+1,k)- 8*fh(i-1,j+1,k)+ 8*fh(i+1,j+1,k)-fh(i+2,j+1,k))
@@ -476,7 +476,7 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
                 break;
             }
             if (i+1 <= imax && i-1 >= imin && j+1 <= jmax && j-1 >= jmin) {
-                const double Sdxdy = 0.25/(dX*dY);
+                const float Sdxdy = 0.25/(dX*dY);
                 *fxy = Sdxdy*(fh(i-1,j-1,k) - fh(i+1,j-1,k) - fh(i-1,j+1,k) + fh(i+1,j+1,k));
             }
         } while(false);
@@ -485,22 +485,22 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         do {
             if constexpr (GW >= 5) {
                 if (i+4 <= imax && i-4 >= imin && k+4 <= kmax && k-4 >= kmin) {
-                    double c[8]; int o[8]; double fd1_denom_;
+                    float c[8]; int o[8]; float fd1_denom_;
                     diff_new_detail::get_fd1_8(c, o, fd1_denom_);
-                    const double d2 = fd1_denom_ * fd1_denom_;
+                    const float d2 = fd1_denom_ * fd1_denom_;
                     *fxz = diff_new_detail::cross_deriv<8, 0, 2>(fh, i, j, k, c, o, d2, 1.0/(dX*dZ));
                     break;
                 }
             }
             if (i+3 <= imax && i-3 >= imin && k+3 <= kmax && k-3 >= kmin) {
-                double c[6]; int o[6]; double fd1_denom_;
+                float c[6]; int o[6]; float fd1_denom_;
                 diff_new_detail::get_fd1_6(c, o, fd1_denom_);
-                const double d2 = fd1_denom_ * fd1_denom_;
+                const float d2 = fd1_denom_ * fd1_denom_;
                 *fxz = diff_new_detail::cross_deriv<6, 0, 2>(fh, i, j, k, c, o, d2, 1.0/(dX*dZ));
                 break;
             }
             if (i+2 <= imax && i-2 >= imin && k+2 <= kmax && k-2 >= kmin) {
-                const double Fdxdz = 1.0/144.0/(dX*dZ);
+                const float Fdxdz = 1.0/144.0/(dX*dZ);
                 *fxz = Fdxdz*(   (fh(i-2,j,k-2)- 8*fh(i-1,j,k-2)+ 8*fh(i+1,j,k-2)-fh(i+2,j,k-2))
                             - 8*(fh(i-2,j,k-1)- 8*fh(i-1,j,k-1)+ 8*fh(i+1,j,k-1)-fh(i+2,j,k-1))
                             + 8*(fh(i-2,j,k+1)- 8*fh(i-1,j,k+1)+ 8*fh(i+1,j,k+1)-fh(i+2,j,k+1))
@@ -508,7 +508,7 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
                 break;
             }
             if (i+1 <= imax && i-1 >= imin && k+1 <= kmax && k-1 >= kmin) {
-                const double Sdxdz = 0.25/(dX*dZ);
+                const float Sdxdz = 0.25/(dX*dZ);
                 *fxz = Sdxdz*(fh(i-1,j,k-1) - fh(i+1,j,k-1) - fh(i-1,j,k+1) + fh(i+1,j,k+1));
             }
         } while(false);
@@ -517,22 +517,22 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
         do {
             if constexpr (GW >= 5) {
                 if (j+4 <= jmax && j-4 >= jmin && k+4 <= kmax && k-4 >= kmin) {
-                    double c[8]; int o[8]; double fd1_denom_;
+                    float c[8]; int o[8]; float fd1_denom_;
                     diff_new_detail::get_fd1_8(c, o, fd1_denom_);
-                    const double d2 = fd1_denom_ * fd1_denom_;
+                    const float d2 = fd1_denom_ * fd1_denom_;
                     *fyz = diff_new_detail::cross_deriv<8, 1, 2>(fh, i, j, k, c, o, d2, 1.0/(dY*dZ));
                     break;
                 }
             }
             if (j+3 <= jmax && j-3 >= jmin && k+3 <= kmax && k-3 >= kmin) {
-                double c[6]; int o[6]; double fd1_denom_;
+                float c[6]; int o[6]; float fd1_denom_;
                 diff_new_detail::get_fd1_6(c, o, fd1_denom_);
-                const double d2 = fd1_denom_ * fd1_denom_;
+                const float d2 = fd1_denom_ * fd1_denom_;
                 *fyz = diff_new_detail::cross_deriv<6, 1, 2>(fh, i, j, k, c, o, d2, 1.0/(dY*dZ));
                 break;
             }
             if (j+2 <= jmax && j-2 >= jmin && k+2 <= kmax && k-2 >= kmin) {
-                const double Fdydz = 1.0/144.0/(dY*dZ);
+                const float Fdydz = 1.0/144.0/(dY*dZ);
                 *fyz = Fdydz*(   (fh(i,j-2,k-2)- 8*fh(i,j-1,k-2)+ 8*fh(i,j+1,k-2)-fh(i,j+2,k-2))
                             - 8*(fh(i,j-2,k-1)- 8*fh(i,j-1,k-1)+ 8*fh(i,j+1,k-1)-fh(i,j+2,k-1))
                             + 8*(fh(i,j-2,k+1)- 8*fh(i,j-1,k+1)+ 8*fh(i,j+1,k+1)-fh(i,j+2,k+1))
@@ -540,7 +540,7 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
                 break;
             }
             if (j+1 <= jmax && j-1 >= jmin && k+1 <= kmax && k-1 >= kmin) {
-                const double Sdydz = 0.25/(dY*dZ);
+                const float Sdydz = 0.25/(dY*dZ);
                 *fyz = Sdydz*(fh(i,j-1,k-1) - fh(i,j+1,k-1) - fh(i,j-1,k+1) + fh(i,j+1,k+1));
             }
         } while(false);
@@ -553,10 +553,10 @@ __device__ __forceinline__ void d_fdderivs_point_gw(
 // Backward-compatible wrappers (default GW=3)
 // ============================================================
 __device__ __forceinline__ void d_fderivs_point(
-    const int ex[3], const int pex[3], const double* f,
-    double* fx, double* fy, double* fz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const int ex[3], const int pex[3], const float* f,
+    float* fx, float* fy, float* fz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff,
     int i, int j, int k
 ) {
@@ -568,11 +568,11 @@ __device__ __forceinline__ void d_fderivs_point(
 }
 
 __device__ __forceinline__ void d_fdderivs_point(
-    const int ex[3], const int pex[3], const double* f,
-    double* fxx, double* fxy, double* fxz,
-    double* fyy, double* fyz, double* fzz,
-    const double* X, const double* Y, const double* Z,
-    double SYM1, double SYM2, double SYM3,
+    const int ex[3], const int pex[3], const float* f,
+    float* fxx, float* fxy, float* fxz,
+    float* fyy, float* fyz, float* fzz,
+    const float* X, const float* Y, const float* Z,
+    float SYM1, float SYM2, float SYM3,
     int symmetry, int onoff,
     int i, int j, int k
 ) {

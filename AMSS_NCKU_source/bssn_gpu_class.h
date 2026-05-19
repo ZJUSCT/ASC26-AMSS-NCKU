@@ -34,7 +34,7 @@ using namespace std;
 // added by yangquan
 #include "bssn_macro.h"
 
-extern void setpbh(int iBHN, double **iPBH, double *iMass, int rBHN);
+extern void setpbh(int iBHN, float **iPBH, float *iMass, int rBHN);
 
 class bssn_class
 {
@@ -57,28 +57,28 @@ public:
        int nprocs, myrank;
        cgh *GH;
        ShellPatch *SH;
-       double PhysTime;
+       float PhysTime;
 
        int checkrun;
        char checkfilename[50];
        int Steps;
-       double StartTime, TotalTime;
-       double AnasTime, DumpTime, d2DumpTime, CheckTime;
-       double LastAnas, LastConsOut;
-       double Courant;
-       double numepss, numepsb, numepsh;
+       float StartTime, TotalTime;
+       float AnasTime, DumpTime, d2DumpTime, CheckTime;
+       float LastAnas, LastConsOut;
+       float Courant;
+       float numepss, numepsb, numepsh;
        int Symmetry;
        int maxl, decn;
-       double maxrex, drex;
+       float maxrex, drex;
        int trfls, a_lev;
 
-       double dT;
-       double chitiny;
+       float dT;
+       float chitiny;
 
-       double **Porg0, **Porgbr, **Porg, **Porg1, **Porg_rhs;
+       float **Porg0, **Porgbr, **Porg, **Porg1, **Porg_rhs;
        int BH_num, BH_num_input;
-       double *Mass, *Pmom, *Spin;
-       double ADMMass;
+       float *Mass, *Pmom, *Spin;
+       float ADMMass;
 
        // OldStateList
        var *phio, *trKo;
@@ -158,9 +158,9 @@ public:
        checkpoint *CheckPoint;
 
 public:
-       bssn_class(double Couranti, double StartTimei, double TotalTimei, double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
-                  int Symmetryi, int checkruni, char *checkfilenamei, double numepssi, double numepsbi, double numepshi,
-                  int a_levi, int maxli, int decni, double maxrexi, double drexi);
+       bssn_class(float Couranti, float StartTimei, float TotalTimei, float DumpTimei, float d2DumpTimei, float CheckTimei, float AnasTimei,
+                  int Symmetryi, int checkruni, char *checkfilenamei, float numepssi, float numepsbi, float numepshi,
+                  int a_levi, int maxli, int decni, float maxrexi, float drexi);
        ~bssn_class();
 
        void Evolve(int Steps);
@@ -174,11 +174,11 @@ public:
        void RestrictProlong(int lev, int YN, bool BB);
        void ProlongRestrict(int lev, int YN, bool BB);
        void Setup_Black_Hole_position();
-       void compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, var *fory, var *forz, int lev);
-       bool read_Pablo_file(int *ext, double *datain, char *filename);
-       void write_Pablo_file(int *ext, double xmin, double xmax, double ymin, double ymax, double zmin, double zmax,
+       void compute_Porg_rhs(float **BH_PS, float **BH_RHS, var *forx, var *fory, var *forz, int lev);
+       bool read_Pablo_file(int *ext, float *datain, char *filename);
+       void write_Pablo_file(int *ext, float xmin, float xmax, float ymin, float ymax, float zmin, float zmax,
                              char *filename);
-       void AnalysisStuff(int lev, double dT_lev);
+       void AnalysisStuff(int lev, float dT_lev);
        void Setup_KerrSchild();
        void Enforce_algcon(int lev, int fg);
 
@@ -203,20 +203,20 @@ public:
 protected:
        MyList<var> *AHList, *AHDList, *GaugeList;
        int AHfindevery;
-       double AHdumptime;
+       float AHdumptime;
        int *lastahdumpid, HN_num; // number of possible horizons
        int *findeveryl;
-       double *xc, *yc, *zc, *xr, *yr, *zr;
+       float *xc, *yc, *zc, *xr, *yr, *zr;
        bool *trigger;
-       double *dTT;
+       float *dTT;
        int *dumpid;
 
 public:
        void AH_Prepare_derivatives();
        bool AH_Interp_Points(MyList<var> *VarList,
-                             int NN, double **XX,
-                             double *Shellf, int Symmetryi);
-       void AH_Step_Find(int lev, double dT_lev);
+                             int NN, float **XX,
+                             float *Shellf, int Symmetryi);
+       void AH_Step_Find(int lev, float dT_lev);
 #endif
 };
 #endif /* BSSN_GPU_CLASS_H */

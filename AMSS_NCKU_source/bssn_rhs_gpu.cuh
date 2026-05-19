@@ -30,8 +30,8 @@ struct TileParams {
 
 template<int GW>
 __device__ __forceinline__ void load_3_fields_to_smem(
-    double smem[3][TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X],
-    const double* fA, const double* fB, const double* fC,
+    float smem[3][TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X],
+    const float* fA, const float* fB, const float* fC,
     const int pex[3], int block_i, int block_j, int block_k
 ) {
     constexpr int HALO = GW - 1;
@@ -59,11 +59,11 @@ __device__ __forceinline__ void load_3_fields_to_smem(
 
 template<int GW>
 __device__ __forceinline__ void load_field_to_smem(
-    double smem[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X],
-    const double* f,
+    float smem[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X],
+    const float* f,
     const int ex[3], const int pex[3],
     int block_i, int block_j, int block_k,
-    double SYM1, double SYM2, double SYM3
+    float SYM1, float SYM2, float SYM3
 ) {
     constexpr int HALO = GW - 1;
     constexpr int TX = TileParams<GW>::X;
@@ -97,11 +97,11 @@ __device__ __forceinline__ void load_field_to_smem(
 // ============================================================
 template<int GW>
 __device__ __forceinline__ void compute_all_derivs_smem(
-    const double smem[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X],
-    double* fx, double* fy, double* fz,
-    double* fxx, double* fxy, double* fxz,
-    double* fyy, double* fyz, double* fzz,
-    double dX, double dY, double dZ,
+    const float smem[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X],
+    float* fx, float* fy, float* fz,
+    float* fxx, float* fxy, float* fxz,
+    float* fyy, float* fyz, float* fzz,
+    float dX, float dY, float dZ,
     int i, int j, int k,
     int imin, int jmin, int kmin,
     int imax, int jmax, int kmax
@@ -118,7 +118,7 @@ __device__ __forceinline__ void compute_all_derivs_smem(
     int c_j = threadIdx.y + HALO;
     int c_k = threadIdx.z + HALO;
 
-    auto fh = [&](int di, int dj, int dk) -> double {
+    auto fh = [&](int di, int dj, int dk) -> float {
         return smem[c_k + dk][c_j + dj][c_i + di];
     };
 
@@ -128,16 +128,16 @@ __device__ __forceinline__ void compute_all_derivs_smem(
         bool fit_y = (j + 1 <= jmax && j - 1 >= jmin);
         bool fit_z = (k + 1 <= kmax && k - 1 >= kmin);
 
-        const double d2dx = 1.0 / 2.0 / dX;
-        const double d2dy = 1.0 / 2.0 / dY;
-        const double d2dz = 1.0 / 2.0 / dZ;
+        const float d2dx = 1.0 / 2.0 / dX;
+        const float d2dy = 1.0 / 2.0 / dY;
+        const float d2dz = 1.0 / 2.0 / dZ;
 
-        const double Sdxdx = 1.0 / (dX * dX);
-        const double Sdydy = 1.0 / (dY * dY);
-        const double Sdzdz = 1.0 / (dZ * dZ);
-        const double Sdxdy = 0.25 / (dX * dY);
-        const double Sdxdz = 0.25 / (dX * dZ);
-        const double Sdydz = 0.25 / (dY * dZ);
+        const float Sdxdx = 1.0 / (dX * dX);
+        const float Sdydy = 1.0 / (dY * dY);
+        const float Sdzdz = 1.0 / (dZ * dZ);
+        const float Sdxdy = 0.25 / (dX * dY);
+        const float Sdxdz = 0.25 / (dX * dZ);
+        const float Sdydz = 0.25 / (dY * dZ);
 
         if (fit_x) {
             *fx = d2dx * (-fh(-1,0,0) + fh(1,0,0));
@@ -167,16 +167,16 @@ __device__ __forceinline__ void compute_all_derivs_smem(
         {
             bool fit_4th = (i + 2 <= imax && i - 2 >= imin && j + 2 <= jmax && j - 2 >= jmin && k + 2 <= kmax && k - 2 >= kmin);
             if (fit_4th) {
-                const double d12dx = 1.0 / 12.0 / dX;
-                const double d12dy = 1.0 / 12.0 / dY;
-                const double d12dz = 1.0 / 12.0 / dZ;
+                const float d12dx = 1.0 / 12.0 / dX;
+                const float d12dy = 1.0 / 12.0 / dY;
+                const float d12dz = 1.0 / 12.0 / dZ;
 
-                const double Fdxdx = (1.0 / 12.0) / (dX * dX);
-                const double Fdydy = (1.0 / 12.0) / (dY * dY);
-                const double Fdzdz = (1.0 / 12.0) / (dZ * dZ);
-                const double Fdxdy = (1.0 / 144.0) / (dX * dY);
-                const double Fdxdz = (1.0 / 144.0) / (dX * dZ);
-                const double Fdydz = (1.0 / 144.0) / (dY * dZ);
+                const float Fdxdx = (1.0 / 12.0) / (dX * dX);
+                const float Fdydy = (1.0 / 12.0) / (dY * dY);
+                const float Fdzdz = (1.0 / 12.0) / (dZ * dZ);
+                const float Fdxdy = (1.0 / 144.0) / (dX * dY);
+                const float Fdxdz = (1.0 / 144.0) / (dX * dZ);
+                const float Fdydz = (1.0 / 144.0) / (dY * dZ);
 
                 *fx = d12dx * (fh(-2,0,0) - 8.0*fh(-1,0,0) + 8.0*fh(1,0,0) - fh(2,0,0));
                 *fy = d12dy * (fh(0,-2,0) - 8.0*fh(0,-1,0) + 8.0*fh(0,1,0) - fh(0,2,0));
@@ -207,16 +207,16 @@ __device__ __forceinline__ void compute_all_derivs_smem(
         {
             bool fit_2nd = (i + 1 <= imax && i - 1 >= imin && j + 1 <= jmax && j - 1 >= jmin && k + 1 <= kmax && k - 1 >= kmin);
 
-            const double d2dx = 1.0 / 2.0 / dX;
-            const double d2dy = 1.0 / 2.0 / dY;
-            const double d2dz = 1.0 / 2.0 / dZ;
+            const float d2dx = 1.0 / 2.0 / dX;
+            const float d2dy = 1.0 / 2.0 / dY;
+            const float d2dz = 1.0 / 2.0 / dZ;
 
-            const double Sdxdx = 1.0 / (dX * dX);
-            const double Sdydy = 1.0 / (dY * dY);
-            const double Sdzdz = 1.0 / (dZ * dZ);
-            const double Sdxdy = 0.25 / (dX * dY);
-            const double Sdxdz = 0.25 / (dX * dZ);
-            const double Sdydz = 0.25 / (dY * dZ);
+            const float Sdxdx = 1.0 / (dX * dX);
+            const float Sdydy = 1.0 / (dY * dY);
+            const float Sdzdz = 1.0 / (dZ * dZ);
+            const float Sdxdy = 0.25 / (dX * dY);
+            const float Sdxdz = 0.25 / (dX * dZ);
+            const float Sdydz = 0.25 / (dY * dZ);
 
             if (fit_2nd) {
                 *fx = d2dx * (-fh(-1,0,0) + fh(1,0,0));
@@ -518,9 +518,9 @@ __device__ __forceinline__ void compute_all_derivs_smem(
 // ============================================================
 template<int GW>
 __device__ __forceinline__ void compute_first_derivs_smem(
-    const double smem[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X],
-    double* fx, double* fy, double* fz,
-    double dX, double dY, double dZ,
+    const float smem[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X],
+    float* fx, float* fy, float* fz,
+    float dX, float dY, float dZ,
     int i, int j, int k,
     int imin, int jmin, int kmin,
     int imax, int jmax, int kmax
@@ -535,7 +535,7 @@ __device__ __forceinline__ void compute_first_derivs_smem(
     int c_j = threadIdx.y + HALO;
     int c_k = threadIdx.z + HALO;
 
-    auto fh = [&](int di, int dj, int dk) -> double {
+    auto fh = [&](int di, int dj, int dk) -> float {
         return smem[c_k + dk][c_j + dj][c_i + di];
     };
 
@@ -545,9 +545,9 @@ __device__ __forceinline__ void compute_first_derivs_smem(
         bool fit_y = (j + 1 <= jmax && j - 1 >= jmin);
         bool fit_z = (k + 1 <= kmax && k - 1 >= kmin);
 
-        const double d2dx = 1.0 / 2.0 / dX;
-        const double d2dy = 1.0 / 2.0 / dY;
-        const double d2dz = 1.0 / 2.0 / dZ;
+        const float d2dx = 1.0 / 2.0 / dX;
+        const float d2dy = 1.0 / 2.0 / dY;
+        const float d2dz = 1.0 / 2.0 / dZ;
 
         if (fit_x) *fx = d2dx * (-fh(-1,0,0) + fh(1,0,0));
         if (fit_y) *fy = d2dy * (-fh(0,-1,0) + fh(0,1,0));
@@ -559,9 +559,9 @@ __device__ __forceinline__ void compute_first_derivs_smem(
         {
             bool fit_4th = (i + 2 <= imax && i - 2 >= imin && j + 2 <= jmax && j - 2 >= jmin && k + 2 <= kmax && k - 2 >= kmin);
             if (fit_4th) {
-                const double d12dx = 1.0 / 12.0 / dX;
-                const double d12dy = 1.0 / 12.0 / dY;
-                const double d12dz = 1.0 / 12.0 / dZ;
+                const float d12dx = 1.0 / 12.0 / dX;
+                const float d12dy = 1.0 / 12.0 / dY;
+                const float d12dz = 1.0 / 12.0 / dZ;
 
                 *fx = d12dx * (fh(-2,0,0) - 8.0*fh(-1,0,0) + 8.0*fh(1,0,0) - fh(2,0,0));
                 *fy = d12dy * (fh(0,-2,0) - 8.0*fh(0,-1,0) + 8.0*fh(0,1,0) - fh(0,2,0));
@@ -574,9 +574,9 @@ __device__ __forceinline__ void compute_first_derivs_smem(
         {
             bool fit_2nd = (i + 1 <= imax && i - 1 >= imin && j + 1 <= jmax && j - 1 >= jmin && k + 1 <= kmax && k - 1 >= kmin);
 
-            const double d2dx = 1.0 / 2.0 / dX;
-            const double d2dy = 1.0 / 2.0 / dY;
-            const double d2dz = 1.0 / 2.0 / dZ;
+            const float d2dx = 1.0 / 2.0 / dX;
+            const float d2dy = 1.0 / 2.0 / dY;
+            const float d2dz = 1.0 / 2.0 / dZ;
 
             if (fit_2nd) {
                 *fx = d2dx * (-fh(-1,0,0) + fh(1,0,0));

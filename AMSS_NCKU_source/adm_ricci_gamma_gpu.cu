@@ -12,20 +12,20 @@ template<int GW, bool Shell>
 __global__ void adm_ricci_gamma_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
-    const double* __restrict__ crho,
-    const double* __restrict__ sigma,
-    const double* __restrict__ Rcoord,
-    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
-    const double* __restrict__ dxx, const double* __restrict__ gxy, const double* __restrict__ gxz,
-    const double* __restrict__ dyy, const double* __restrict__ gyz, const double* __restrict__ dzz,
-    double* __restrict__ Gamxxx, double* __restrict__ Gamxxy, double* __restrict__ Gamxxz,
-    double* __restrict__ Gamxyy, double* __restrict__ Gamxyz, double* __restrict__ Gamxzz,
-    double* __restrict__ Gamyxx, double* __restrict__ Gamyxy, double* __restrict__ Gamyxz,
-    double* __restrict__ Gamyyy, double* __restrict__ Gamyyz, double* __restrict__ Gamyzz,
-    double* __restrict__ Gamzxx, double* __restrict__ Gamzxy, double* __restrict__ Gamzxz,
-    double* __restrict__ Gamzyy, double* __restrict__ Gamzyz, double* __restrict__ Gamzzz,
-    double* __restrict__ Rxx, double* __restrict__ Rxy, double* __restrict__ Rxz,
-    double* __restrict__ Ryy, double* __restrict__ Ryz, double* __restrict__ Rzz,
+    const float* __restrict__ crho,
+    const float* __restrict__ sigma,
+    const float* __restrict__ Rcoord,
+    const float* __restrict__ X, const float* __restrict__ Y, const float* __restrict__ Z,
+    const float* __restrict__ dxx, const float* __restrict__ gxy, const float* __restrict__ gxz,
+    const float* __restrict__ dyy, const float* __restrict__ gyz, const float* __restrict__ dzz,
+    float* __restrict__ Gamxxx, float* __restrict__ Gamxxy, float* __restrict__ Gamxxz,
+    float* __restrict__ Gamxyy, float* __restrict__ Gamxyz, float* __restrict__ Gamxzz,
+    float* __restrict__ Gamyxx, float* __restrict__ Gamyxy, float* __restrict__ Gamyxz,
+    float* __restrict__ Gamyyy, float* __restrict__ Gamyyz, float* __restrict__ Gamyzz,
+    float* __restrict__ Gamzxx, float* __restrict__ Gamzxy, float* __restrict__ Gamzxz,
+    float* __restrict__ Gamzyy, float* __restrict__ Gamzyz, float* __restrict__ Gamzzz,
+    float* __restrict__ Rxx, float* __restrict__ Rxy, float* __restrict__ Rxz,
+    float* __restrict__ Ryy, float* __restrict__ Ryz, float* __restrict__ Rzz,
     int symmetry, int sst)
 {
     const int n = ex0 * ex1 * ex2;
@@ -40,13 +40,13 @@ __global__ void adm_ricci_gamma_kernel(
     const size_t id = static_cast<size_t>(i) + static_cast<size_t>(pex0) *
         (static_cast<size_t>(j) + static_cast<size_t>(pex1) * static_cast<size_t>(k));
 
-    double l_Gamxxx, l_Gamxxy, l_Gamxxz;
-    double l_Gamxyy, l_Gamxyz, l_Gamxzz;
-    double l_Gamyxx, l_Gamyxy, l_Gamyxz;
-    double l_Gamyyy, l_Gamyyz, l_Gamyzz;
-    double l_Gamzxx, l_Gamzxy, l_Gamzxz;
-    double l_Gamzyy, l_Gamzyz, l_Gamzzz;
-    double l_Rxx, l_Rxy, l_Rxz, l_Ryy, l_Ryz, l_Rzz;
+    float l_Gamxxx, l_Gamxxy, l_Gamxxz;
+    float l_Gamxyy, l_Gamxyz, l_Gamxzz;
+    float l_Gamyxx, l_Gamyxy, l_Gamyxz;
+    float l_Gamyyy, l_Gamyyz, l_Gamyzz;
+    float l_Gamzxx, l_Gamzxy, l_Gamzxz;
+    float l_Gamzyy, l_Gamzyz, l_Gamzzz;
+    float l_Rxx, l_Rxy, l_Rxz, l_Ryy, l_Ryz, l_Rzz;
 
     if constexpr (Shell) {
         d_adm_ricci_gamma_point_ss<GW>(
@@ -94,18 +94,18 @@ template<bool Shell>
 void launch_adm_ricci_gamma(
     cudaStream_t stream,
     int ex[3], int pex[3],
-    const double* crho, const double* sigma, const double* Rcoord,
-    const double* X, const double* Y, const double* Z,
-    const double* dxx, const double* gxy, const double* gxz,
-    const double* dyy, const double* gyz, const double* dzz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz,
-    double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz,
-    double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz,
-    double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz,
-    double* Ryy, double* Ryz, double* Rzz,
+    const float* crho, const float* sigma, const float* Rcoord,
+    const float* X, const float* Y, const float* Z,
+    const float* dxx, const float* gxy, const float* gxz,
+    const float* dyy, const float* gyz, const float* dzz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz,
+    float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz,
+    float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz,
+    float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz,
+    float* Ryy, float* Ryz, float* Rzz,
     int symmetry, int sst)
 {
     const int n = ex[0] * ex[1] * ex[2];
@@ -127,14 +127,14 @@ void launch_adm_ricci_gamma(
 #define INSTANTIATE_ADM_RICCI_GAMMA_LAUNCH(CartShell) \
 template void launch_adm_ricci_gamma<CartShell>( \
     cudaStream_t, int[3], int[3], \
-    const double*, const double*, const double*, \
-    const double*, const double*, const double*, \
-    const double*, const double*, const double*, \
-    const double*, const double*, const double*, \
-    double*, double*, double*, double*, double*, double*, \
-    double*, double*, double*, double*, double*, double*, \
-    double*, double*, double*, double*, double*, double*, \
-    double*, double*, double*, double*, double*, double*, \
+    const float*, const float*, const float*, \
+    const float*, const float*, const float*, \
+    const float*, const float*, const float*, \
+    const float*, const float*, const float*, \
+    float*, float*, float*, float*, float*, float*, \
+    float*, float*, float*, float*, float*, float*, \
+    float*, float*, float*, float*, float*, float*, \
+    float*, float*, float*, float*, float*, float*, \
     int, int);
 #else
 #define INSTANTIATE_ADM_RICCI_GAMMA_LAUNCH(CartShell)
@@ -146,17 +146,17 @@ INSTANTIATE_ADM_RICCI_GAMMA_LAUNCH(true)
 // C-linkage wrappers
 extern "C" void gpu_adm_ricci_gamma_launch(
     cudaStream_t stream, int ex[3], int pex[3],
-    double* X, double* Y, double* Z,
-    double* dxx, double* gxy, double* gxz,
-    double* dyy, double* gyz, double* dzz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz,
-    double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz,
-    double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz,
-    double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz,
-    double* Ryy, double* Ryz, double* Rzz,
+    float* X, float* Y, float* Z,
+    float* dxx, float* gxy, float* gxz,
+    float* dyy, float* gyz, float* dzz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz,
+    float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz,
+    float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz,
+    float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz,
+    float* Ryy, float* Ryz, float* Rzz,
     int symmetry)
 {
     launch_adm_ricci_gamma<false>(stream, ex, pex,
@@ -171,17 +171,17 @@ extern "C" void gpu_adm_ricci_gamma_launch(
 
 extern "C" void gpu_adm_ricci_gamma_ss_launch(
     cudaStream_t stream, int ex[3], int pex[3],
-    double* crho, double* sigma, double* Rcoord,
-    double* dxx, double* gxy, double* gxz,
-    double* dyy, double* gyz, double* dzz,
-    double* Gamxxx, double* Gamxxy, double* Gamxxz,
-    double* Gamxyy, double* Gamxyz, double* Gamxzz,
-    double* Gamyxx, double* Gamyxy, double* Gamyxz,
-    double* Gamyyy, double* Gamyyz, double* Gamyzz,
-    double* Gamzxx, double* Gamzxy, double* Gamzxz,
-    double* Gamzyy, double* Gamzyz, double* Gamzzz,
-    double* Rxx, double* Rxy, double* Rxz,
-    double* Ryy, double* Ryz, double* Rzz,
+    float* crho, float* sigma, float* Rcoord,
+    float* dxx, float* gxy, float* gxz,
+    float* dyy, float* gyz, float* dzz,
+    float* Gamxxx, float* Gamxxy, float* Gamxxz,
+    float* Gamxyy, float* Gamxyz, float* Gamxzz,
+    float* Gamyxx, float* Gamyxy, float* Gamyxz,
+    float* Gamyyy, float* Gamyyz, float* Gamyzz,
+    float* Gamzxx, float* Gamzxy, float* Gamzxz,
+    float* Gamzyy, float* Gamzyz, float* Gamzzz,
+    float* Rxx, float* Rxy, float* Rxz,
+    float* Ryy, float* Ryz, float* Rzz,
     int symmetry, int sst)
 {
     launch_adm_ricci_gamma<true>(stream, ex, pex,

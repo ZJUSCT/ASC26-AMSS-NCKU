@@ -44,11 +44,11 @@ using namespace std;
 
 //================================================================================================
 
-bssnEM_class::bssnEM_class(double Couranti, double StartTimei, double TotalTimei, 
-                           double DumpTimei, double d2DumpTimei, double CheckTimei, double AnasTimei,
+bssnEM_class::bssnEM_class(float Couranti, float StartTimei, float TotalTimei, 
+                           float DumpTimei, float d2DumpTimei, float CheckTimei, float AnasTimei,
                            int Symmetryi, int checkruni, char *checkfilenamei, 
-                           double numepssi, double numepsbi, double numepshi,
-                           int a_levi, int maxli, int decni, double maxrexi, double drexi) 
+                           float numepssi, float numepsbi, float numepshi,
+                           int a_levi, int maxli, int decni, float maxrexi, float drexi) 
                            : bssn_class(Couranti, StartTimei, TotalTimei, 
                                         DumpTimei, d2DumpTimei, CheckTimei, AnasTimei,
                                         Symmetryi, checkruni, checkfilenamei, numepssi, numepsbi, numepshi,
@@ -244,7 +244,7 @@ void bssnEM_class::Initialize()
     CheckPoint->readcheck_sh(SH, myrank);
 #endif
 
-  double h = GH->PatL[0]->data->blb->data->getdX(0);
+  float h = GH->PatL[0]->data->blb->data->getdX(0);
   for (int i = 1; i < dim; i++)
     h = Mymin(h, GH->PatL[0]->data->blb->data->getdX(i));
   dT = Courant * h;
@@ -373,7 +373,7 @@ void bssnEM_class::Read_Ansorg()
       }
     }
     int BH_NM;
-    double *Porg_here, *Qchar;
+    float *Porg_here, *Qchar;
     // read parameter from file
     {
       const int LEN = 256;
@@ -414,11 +414,11 @@ void bssnEM_class::Read_Ansorg()
       inf.close();
     }
 
-    Porg_here = new double[3 * BH_NM];
-    Pmom = new double[3 * BH_NM];
-    Spin = new double[3 * BH_NM];
-    Mass = new double[BH_NM];
-    Qchar = new double[BH_NM];
+    Porg_here = new float[3 * BH_NM];
+    Pmom = new float[3 * BH_NM];
+    Spin = new float[3 * BH_NM];
+    Mass = new float[BH_NM];
+    Qchar = new float[BH_NM];
     // read parameter from file
     {
       const int LEN = 256;
@@ -619,7 +619,7 @@ void bssnEM_class::Setup_Initial_Data()
       }
     }
     int BH_NM;
-    double *Porg_here, *Qchar_here, *Pmom_here, *Spin_here, *Mass_here;
+    float *Porg_here, *Qchar_here, *Pmom_here, *Spin_here, *Mass_here;
     // read parameter from file
     {
       const int LEN = 256;
@@ -660,11 +660,11 @@ void bssnEM_class::Setup_Initial_Data()
       inf.close();
     }
 
-    Porg_here = new double[3 * BH_NM];
-    Pmom_here = new double[3 * BH_NM];
-    Spin_here = new double[3 * BH_NM];
-    Mass_here = new double[BH_NM];
-    Qchar_here = new double[BH_NM];
+    Porg_here = new float[3 * BH_NM];
+    Pmom_here = new float[3 * BH_NM];
+    Spin_here = new float[3 * BH_NM];
+    Mass_here = new float[BH_NM];
+    Qchar_here = new float[BH_NM];
     // read parameter from file
     {
       const int LEN = 256;
@@ -821,15 +821,15 @@ void bssnEM_class::Setup_Initial_Data()
 
 void bssnEM_class::Step(int lev, int YN)
 {
-  double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+  float dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 #ifdef With_AHF
   AH_Step_Find(lev, dT_lev);
 #endif
   bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-  double ndeps = numepss;
+  float ndeps = numepss;
   if (lev < GH->movls)
     ndeps = numepsb;
-  double TRK4 = PhysTime;
+  float TRK4 = PhysTime;
   int iter_count = 0; // count RK4 substeps
   int pre = 0, cor = 1;
   int ERROR = 0;
@@ -1235,7 +1235,7 @@ void bssnEM_class::Step(int lev, int YN)
       prev_clock = curr_clock;
       curr_clock = clock();
       cout << " Shell stuff synchronization used " 
-           << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+           << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -1697,7 +1697,7 @@ void bssnEM_class::Step(int lev, int YN)
         prev_clock = curr_clock;
         curr_clock = clock();
         cout << " Shell stuff synchronization used " 
-             << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+             << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
              << " seconds! " << endl;
       }
     }
@@ -1799,7 +1799,7 @@ void bssnEM_class::Step(int lev, int YN)
       prev_clock = curr_clock;
       curr_clock = clock();
       cout << " CS_Inter used " 
-           << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) 
+           << (float)(curr_clock - prev_clock) / ((float)CLOCKS_PER_SEC) 
            << " seconds! " << endl;
     }
   }
@@ -2030,22 +2030,22 @@ void bssnEM_class::Compute_Phi2(int lev)
 
 //================================================================================================
 
-void bssnEM_class::AnalysisStuff_EM(int lev, double dT_lev)
+void bssnEM_class::AnalysisStuff_EM(int lev, float dT_lev)
 {
   LastAnas += dT_lev;
   
   if (LastAnas >= AnasTime)
   {
     Compute_Phi2(lev);
-    double *RP, *IP;
+    float *RP, *IP;
     int NN = 0;
     // for phi2
     for (int pl = 1; pl < maxl + 1; pl++)
       for (int pm = -pl; pm < pl + 1; pm++)
         NN++;
-    RP = new double[NN];
-    IP = new double[NN];
-    double Rex = maxrex;
+    RP = new float[NN];
+    IP = new float[NN];
+    float Rex = maxrex;
     for (int i = 0; i < decn; i++)
     {
 #ifdef WithShell
@@ -2087,8 +2087,8 @@ void bssnEM_class::AnalysisStuff_EM(int lev, double dT_lev)
     for (int pl = 0; pl < maxl + 1; pl++)
       for (int pm = -pl; pm < pl + 1; pm++)
         NN++;
-    RP = new double[NN];
-    IP = new double[NN];
+    RP = new float[NN];
+    IP = new float[NN];
     Rex = maxrex;
     for (int i = 0; i < decn; i++)
     {
@@ -2153,8 +2153,8 @@ void bssnEM_class::Interp_Constraint()
     // make sure the data consistent for higher levels
     if (lev > 0)
     {
-      double TRK4 = PhysTime;
-      double ndeps = numepsb;
+      float TRK4 = PhysTime;
+      float ndeps = numepsb;
       int pre = 0;
       MyList<Patch> *Pp = GH->PatL[lev];
       while (Pp)
@@ -2233,9 +2233,9 @@ void bssnEM_class::Interp_Constraint()
   SH->Synch(ConstraintList, Symmetry);
 #endif
   //    interpolate
-  double *x1, *y1, *z1;
+  float *x1, *y1, *z1;
   const int n = 1000;
-  double lmax, lmin, dd;
+  float lmax, lmin, dd;
   lmin = 0;
 #ifdef WithShell
   lmax = SH->Rrange[1];
@@ -2254,9 +2254,9 @@ void bssnEM_class::Interp_Constraint()
 #error Not define Vertex nor Cell
 #endif
 #endif
-  x1 = new double[n];
-  y1 = new double[n];
-  z1 = new double[n];
+  x1 = new float[n];
+  y1 = new float[n];
+  z1 = new float[n];
   for (int i = 0; i < n; i++)
   {
     x1[i] = 0;
@@ -2283,11 +2283,11 @@ void bssnEM_class::Interp_Constraint()
     InList++;
     varl = varl->next;
   }
-  double *shellf;
-  shellf = new double[n * InList];
+  float *shellf;
+  shellf = new float[n * InList];
   for (int i = 0; i < n; i++)
   {
-    double XX[3];
+    float XX[3];
     XX[0] = x1[i];
     XX[1] = y1[i];
     XX[2] = z1[i];

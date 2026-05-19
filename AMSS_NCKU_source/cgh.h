@@ -16,11 +16,11 @@ public:
    int levels, movls, BH_num_in;
    // information of boxes
    int *grids;
-   double ***bbox;
+   float ***bbox;
    int ***shape;
-   double ***handle;
-   double ***Porgls;
-   double *Lt;
+   float ***handle;
+   float ***Porgls;
+   float *Lt;
 
    // information of Patch list
    MyList<Patch> **PatL;
@@ -38,7 +38,7 @@ public:
 
 protected:
    int ingfs, fngfs;
-   static constexpr double ratio = 0.75;
+   static constexpr float ratio = 0.75;
    int trfls;
 
 public:
@@ -49,11 +49,11 @@ public:
    void compose_cgh(int nprocs);
    void sethandle(monitor *ErrorMonitor);
    void checkPatchList(MyList<Patch> *PatL, bool buflog);
-   void Regrid(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
+   void Regrid(int Symmetry, int BH_num, float **Porgbr, float **Porg0,
                MyList<var> *OldList, MyList<var> *StateList,
                MyList<var> *FutureList, MyList<var> *tmList, bool BB,
                monitor *ErrorMonitor);
-   void Regrid_fake(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
+   void Regrid_fake(int Symmetry, int BH_num, float **Porgbr, float **Porg0,
                     MyList<var> *OldList, MyList<var> *StateList,
                     MyList<var> *FutureList, MyList<var> *tmList, bool BB,
                     monitor *ErrorMonitor);
@@ -68,25 +68,25 @@ public:
    void read_bbox(int Symmetry, char *filename);
    MyList<Patch> *construct_patchlist(int lev, int Symmetry);
    bool Interp_One_Point(MyList<var> *VarList,
-                         double *XX, /*input global Cartesian coordinate*/
-                         double *Shellf, int Symmetry);
+                         float *XX, /*input global Cartesian coordinate*/
+                         float *Shellf, int Symmetry);
    void recompose_cgh_Onelevel(int nprocs, int lev,
                                MyList<var> *OldList, MyList<var> *StateList,
                                MyList<var> *FutureList, MyList<var> *tmList,
                                int Symmetry, bool BB);
-   void Regrid_Onelevel(int lev, int Symmetry, int BH_num, double **Porgbr, double **Porg0,
+   void Regrid_Onelevel(int lev, int Symmetry, int BH_num, float **Porgbr, float **Porg0,
                         MyList<var> *OldList, MyList<var> *StateList,
                         MyList<var> *FutureList, MyList<var> *tmList, bool BB,
                         monitor *ErrorMonitor);
-   void Regrid_Onelevel_aux(int lev, int Symmetry, int BH_num, double **Porgbr, double **Porg0,
+   void Regrid_Onelevel_aux(int lev, int Symmetry, int BH_num, float **Porgbr, float **Porg0,
                             MyList<var> *OldList, MyList<var> *StateList,
                             MyList<var> *FutureList, MyList<var> *tmList, bool BB,
                             monitor *ErrorMonitor);
    void settrfls(const int lev);
    bool Interp_N_Points_GPU(
       MyList<var> *VarList,
-      int NN, double *d_XX_0, double *d_XX_1, double *d_XX_2,
-      double *d_shellf, int *d_weight, int Symmetry
+      int NN, float *d_XX_0, float *d_XX_1, float *d_XX_2,
+      float *d_shellf, int *d_weight, int Symmetry
    );
 
 #if (PSTR == 1 || PSTR == 2 || PSTR == 3)

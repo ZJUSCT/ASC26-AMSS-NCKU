@@ -8,7 +8,7 @@
 // ============================================================
 
 __device__ __forceinline__
-void d_shellcordpar(double &A, double &B, double &r0, double &eps)
+void d_shellcordpar(float &A, float &B, float &r0, float &eps)
 {
     A   = 1.0;
     B   = 0.0;
@@ -21,14 +21,14 @@ void d_shellcordpar(double &A, double &B, double &r0, double &eps)
 // ============================================================
 
 __device__ __forceinline__
-double d_getcartr_scalar(double R_val)
+float d_getcartr_scalar(float R_val)
 {
-    double A, B, r0, eps;
+    float A, B, r0, eps;
     d_shellcordpar(A, B, r0, eps);
-    double f = R_val + B;
-    double AAsq = A * A;
-    double BBsq = B * B;
-    double AAe  = AAsq - BBsq / eps;
+    float f = R_val + B;
+    float AAsq = A * A;
+    float BBsq = B * B;
+    float AAe  = AAsq - BBsq / eps;
     return r0 + (A * f - B * sqrt(AAsq + (f * f - BBsq) / eps)) / AAe;
 }
 
@@ -37,12 +37,12 @@ double d_getcartr_scalar(double R_val)
 // ============================================================
 
 __device__ __forceinline__
-double d_getdRdcartr_scalar(double R_val, double cartr_val)
+float d_getdRdcartr_scalar(float R_val, float cartr_val)
 {
     (void)R_val;
-    double A, B, r0, eps;
+    float A, B, r0, eps;
     d_shellcordpar(A, B, r0, eps);
-    double cmr = cartr_val - r0;
+    float cmr = cartr_val - r0;
     return A + B * cmr / sqrt(eps * eps + eps * cmr * cmr);
 }
 
@@ -51,13 +51,13 @@ double d_getdRdcartr_scalar(double R_val, double cartr_val)
 // ============================================================
 
 __device__ __forceinline__
-double d_getdRdcartrcartr_scalar(double R_val, double cartr_val)
+float d_getdRdcartrcartr_scalar(float R_val, float cartr_val)
 {
     (void)R_val;
-    double A, B, r0, eps;
+    float A, B, r0, eps;
     d_shellcordpar(A, B, r0, eps);
-    double cmr = cartr_val - r0;
-    double den = sqrt(eps + cmr * cmr);
+    float cmr = cartr_val - r0;
+    float den = sqrt(eps + cmr * cmr);
     return B * sqrt(eps) / (den * den * den);
 }
 
@@ -66,78 +66,78 @@ double d_getdRdcartrcartr_scalar(double R_val, double cartr_val)
 // ============================================================
 
 __device__ __forceinline__
-void d_zp_getxyz(double rho_val, double sigma_val, double R_val,
-                 double &x, double &y, double &z)
+void d_zp_getxyz(float rho_val, float sigma_val, float R_val,
+                 float &x, float &y, float &z)
 {
-    double cartr   = d_getcartr_scalar(R_val);
-    double tgrho   = tan(rho_val);
-    double tgsigma = tan(sigma_val);
-    double invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
+    float cartr   = d_getcartr_scalar(R_val);
+    float tgrho   = tan(rho_val);
+    float tgsigma = tan(sigma_val);
+    float invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
     z = cartr * invden;
     x = z * tgrho;
     y = z * tgsigma;
 }
 
 __device__ __forceinline__
-void d_zm_getxyz(double rho_val, double sigma_val, double R_val,
-                 double &x, double &y, double &z)
+void d_zm_getxyz(float rho_val, float sigma_val, float R_val,
+                 float &x, float &y, float &z)
 {
-    double cartr   = d_getcartr_scalar(R_val);
-    double tgrho   = tan(rho_val);
-    double tgsigma = tan(sigma_val);
-    double invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
+    float cartr   = d_getcartr_scalar(R_val);
+    float tgrho   = tan(rho_val);
+    float tgsigma = tan(sigma_val);
+    float invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
     z = -cartr * invden;
     x = z * tgrho;
     y = z * tgsigma;
 }
 
 __device__ __forceinline__
-void d_yp_getxyz(double rho_val, double sigma_val, double R_val,
-                 double &x, double &y, double &z)
+void d_yp_getxyz(float rho_val, float sigma_val, float R_val,
+                 float &x, float &y, float &z)
 {
-    double cartr   = d_getcartr_scalar(R_val);
-    double tgrho   = tan(rho_val);
-    double tgsigma = tan(sigma_val);
-    double invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
+    float cartr   = d_getcartr_scalar(R_val);
+    float tgrho   = tan(rho_val);
+    float tgsigma = tan(sigma_val);
+    float invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
     y = cartr * invden;
     x = y * tgrho;
     z = y * tgsigma;
 }
 
 __device__ __forceinline__
-void d_ym_getxyz(double rho_val, double sigma_val, double R_val,
-                 double &x, double &y, double &z)
+void d_ym_getxyz(float rho_val, float sigma_val, float R_val,
+                 float &x, float &y, float &z)
 {
-    double cartr   = d_getcartr_scalar(R_val);
-    double tgrho   = tan(rho_val);
-    double tgsigma = tan(sigma_val);
-    double invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
+    float cartr   = d_getcartr_scalar(R_val);
+    float tgrho   = tan(rho_val);
+    float tgsigma = tan(sigma_val);
+    float invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
     y = -cartr * invden;
     x = y * tgrho;
     z = y * tgsigma;
 }
 
 __device__ __forceinline__
-void d_xp_getxyz(double rho_val, double sigma_val, double R_val,
-                 double &x, double &y, double &z)
+void d_xp_getxyz(float rho_val, float sigma_val, float R_val,
+                 float &x, float &y, float &z)
 {
-    double cartr   = d_getcartr_scalar(R_val);
-    double tgrho   = tan(rho_val);
-    double tgsigma = tan(sigma_val);
-    double invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
+    float cartr   = d_getcartr_scalar(R_val);
+    float tgrho   = tan(rho_val);
+    float tgsigma = tan(sigma_val);
+    float invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
     x = cartr * invden;
     y = x * tgrho;
     z = x * tgsigma;
 }
 
 __device__ __forceinline__
-void d_xm_getxyz(double rho_val, double sigma_val, double R_val,
-                 double &x, double &y, double &z)
+void d_xm_getxyz(float rho_val, float sigma_val, float R_val,
+                 float &x, float &y, float &z)
 {
-    double cartr   = d_getcartr_scalar(R_val);
-    double tgrho   = tan(rho_val);
-    double tgsigma = tan(sigma_val);
-    double invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
+    float cartr   = d_getcartr_scalar(R_val);
+    float tgrho   = tan(rho_val);
+    float tgsigma = tan(sigma_val);
+    float invden  = 1.0 / sqrt(1.0 + tgrho * tgrho + tgsigma * tgsigma);
     x = -cartr * invden;
     y = x * tgrho;
     z = x * tgsigma;
@@ -149,13 +149,13 @@ void d_xm_getxyz(double rho_val, double sigma_val, double R_val,
 
 __device__ __forceinline__
 void d_compute_dR_second_derivs(
-    double x, double y, double z,
-    double srt, double dRdcartr, double dRdcartrcartr,
-    double &dRdxx, double &dRdxy, double &dRdxz,
-    double &dRdyy, double &dRdyz, double &dRdzz)
+    float x, float y, float z,
+    float srt, float dRdcartr, float dRdcartrcartr,
+    float &dRdxx, float &dRdxy, float &dRdxz,
+    float &dRdyy, float &dRdyz, float &dRdzz)
 {
-    double srt2 = srt * srt;
-    double srt3 = srt2 * srt;
+    float srt2 = srt * srt;
+    float srt3 = srt2 * srt;
     dRdxx = dRdcartrcartr * x * x / srt2 + dRdcartr * (y * y + z * z) / srt3;
     dRdxy = dRdcartrcartr * x * y / srt2 - dRdcartr * (x * y) / srt3;
     dRdxz = dRdcartrcartr * x * z / srt2 - dRdcartr * (x * z) / srt3;
@@ -170,24 +170,24 @@ void d_compute_dR_second_derivs(
 
 __device__ __forceinline__
 void d_xpm_getjacobian(
-    double x, double y, double z, double R_val,
-    double &drhodx,  double &drhody,  double &drhodz,
-    double &dsigmadx, double &dsigmady, double &dsigmadz,
-    double &dRdx,     double &dRdy,     double &dRdz,
-    double &drhodxx,  double &drhodxy,  double &drhodxz,
-    double &drhodyy,  double &drhodyz,  double &drhodzz,
-    double &dsigmadxx, double &dsigmadxy, double &dsigmadxz,
-    double &dsigmadyy, double &dsigmadyz, double &dsigmadzz,
-    double &dRdxx,    double &dRdxy,    double &dRdxz,
-    double &dRdyy,    double &dRdyz,    double &dRdzz)
+    float x, float y, float z, float R_val,
+    float &drhodx,  float &drhody,  float &drhodz,
+    float &dsigmadx, float &dsigmady, float &dsigmadz,
+    float &dRdx,     float &dRdy,     float &dRdz,
+    float &drhodxx,  float &drhodxy,  float &drhodxz,
+    float &drhodyy,  float &drhodyz,  float &drhodzz,
+    float &dsigmadxx, float &dsigmadxy, float &dsigmadxz,
+    float &dsigmadyy, float &dsigmadyz, float &dsigmadzz,
+    float &dRdxx,    float &dRdxy,    float &dRdxz,
+    float &dRdyy,    float &dRdyz,    float &dRdzz)
 {
-    double cartr_val = d_getcartr_scalar(R_val);
-    double dRdcartr     = d_getdRdcartr_scalar(R_val, cartr_val);
-    double dRdcartrcartr = d_getdRdcartrcartr_scalar(R_val, cartr_val);
+    float cartr_val = d_getcartr_scalar(R_val);
+    float dRdcartr     = d_getdRdcartr_scalar(R_val, cartr_val);
+    float dRdcartrcartr = d_getdRdcartrcartr_scalar(R_val, cartr_val);
 
-    double xxyy = x * x + y * y;
-    double xxzz = x * x + z * z;
-    double srt  = sqrt(xxyy + z * z);
+    float xxyy = x * x + y * y;
+    float xxzz = x * x + z * z;
+    float srt  = sqrt(xxyy + z * z);
 
     dRdx = x / srt * dRdcartr;
     dRdy = y / srt * dRdcartr;
@@ -203,8 +203,8 @@ void d_xpm_getjacobian(
     d_compute_dR_second_derivs(x, y, z, srt, dRdcartr, dRdcartrcartr,
                                dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz);
 
-    double xxyy2 = xxyy * xxyy;
-    double xxzz2 = xxzz * xxzz;
+    float xxyy2 = xxyy * xxyy;
+    float xxzz2 = xxzz * xxzz;
 
     drhodxx  =  2.0 * x * y / xxyy2;
     drhodxy  = (-x * x + y * y) / xxyy2;
@@ -227,24 +227,24 @@ void d_xpm_getjacobian(
 
 __device__ __forceinline__
 void d_ypm_getjacobian(
-    double x, double y, double z, double R_val,
-    double &drhodx,  double &drhody,  double &drhodz,
-    double &dsigmadx, double &dsigmady, double &dsigmadz,
-    double &dRdx,     double &dRdy,     double &dRdz,
-    double &drhodxx,  double &drhodxy,  double &drhodxz,
-    double &drhodyy,  double &drhodyz,  double &drhodzz,
-    double &dsigmadxx, double &dsigmadxy, double &dsigmadxz,
-    double &dsigmadyy, double &dsigmadyz, double &dsigmadzz,
-    double &dRdxx,    double &dRdxy,    double &dRdxz,
-    double &dRdyy,    double &dRdyz,    double &dRdzz)
+    float x, float y, float z, float R_val,
+    float &drhodx,  float &drhody,  float &drhodz,
+    float &dsigmadx, float &dsigmady, float &dsigmadz,
+    float &dRdx,     float &dRdy,     float &dRdz,
+    float &drhodxx,  float &drhodxy,  float &drhodxz,
+    float &drhodyy,  float &drhodyz,  float &drhodzz,
+    float &dsigmadxx, float &dsigmadxy, float &dsigmadxz,
+    float &dsigmadyy, float &dsigmadyz, float &dsigmadzz,
+    float &dRdxx,    float &dRdxy,    float &dRdxz,
+    float &dRdyy,    float &dRdyz,    float &dRdzz)
 {
-    double cartr_val = d_getcartr_scalar(R_val);
-    double dRdcartr     = d_getdRdcartr_scalar(R_val, cartr_val);
-    double dRdcartrcartr = d_getdRdcartrcartr_scalar(R_val, cartr_val);
+    float cartr_val = d_getcartr_scalar(R_val);
+    float dRdcartr     = d_getdRdcartr_scalar(R_val, cartr_val);
+    float dRdcartrcartr = d_getdRdcartrcartr_scalar(R_val, cartr_val);
 
-    double xxyy = x * x + y * y;
-    double yyzz = y * y + z * z;
-    double srt  = sqrt(xxyy + z * z);
+    float xxyy = x * x + y * y;
+    float yyzz = y * y + z * z;
+    float srt  = sqrt(xxyy + z * z);
 
     dRdx = x / srt * dRdcartr;
     dRdy = y / srt * dRdcartr;
@@ -260,8 +260,8 @@ void d_ypm_getjacobian(
     d_compute_dR_second_derivs(x, y, z, srt, dRdcartr, dRdcartrcartr,
                                dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz);
 
-    double xxyy2 = xxyy * xxyy;
-    double yyzz2 = yyzz * yyzz;
+    float xxyy2 = xxyy * xxyy;
+    float yyzz2 = yyzz * yyzz;
 
     drhodxx  = -2.0 * x * y / xxyy2;
     drhodxy  = (x * x - y * y) / xxyy2;
@@ -284,24 +284,24 @@ void d_ypm_getjacobian(
 
 __device__ __forceinline__
 void d_zpm_getjacobian(
-    double x, double y, double z, double R_val,
-    double &drhodx,  double &drhody,  double &drhodz,
-    double &dsigmadx, double &dsigmady, double &dsigmadz,
-    double &dRdx,     double &dRdy,     double &dRdz,
-    double &drhodxx,  double &drhodxy,  double &drhodxz,
-    double &drhodyy,  double &drhodyz,  double &drhodzz,
-    double &dsigmadxx, double &dsigmadxy, double &dsigmadxz,
-    double &dsigmadyy, double &dsigmadyz, double &dsigmadzz,
-    double &dRdxx,    double &dRdxy,    double &dRdxz,
-    double &dRdyy,    double &dRdyz,    double &dRdzz)
+    float x, float y, float z, float R_val,
+    float &drhodx,  float &drhody,  float &drhodz,
+    float &dsigmadx, float &dsigmady, float &dsigmadz,
+    float &dRdx,     float &dRdy,     float &dRdz,
+    float &drhodxx,  float &drhodxy,  float &drhodxz,
+    float &drhodyy,  float &drhodyz,  float &drhodzz,
+    float &dsigmadxx, float &dsigmadxy, float &dsigmadxz,
+    float &dsigmadyy, float &dsigmadyz, float &dsigmadzz,
+    float &dRdxx,    float &dRdxy,    float &dRdxz,
+    float &dRdyy,    float &dRdyz,    float &dRdzz)
 {
-    double cartr_val = d_getcartr_scalar(R_val);
-    double dRdcartr     = d_getdRdcartr_scalar(R_val, cartr_val);
-    double dRdcartrcartr = d_getdRdcartrcartr_scalar(R_val, cartr_val);
+    float cartr_val = d_getcartr_scalar(R_val);
+    float dRdcartr     = d_getdRdcartr_scalar(R_val, cartr_val);
+    float dRdcartrcartr = d_getdRdcartrcartr_scalar(R_val, cartr_val);
 
-    double xxzz = x * x + z * z;
-    double yyzz = y * y + z * z;
-    double srt  = sqrt(xxzz + y * y);
+    float xxzz = x * x + z * z;
+    float yyzz = y * y + z * z;
+    float srt  = sqrt(xxzz + y * y);
 
     dRdx = x / srt * dRdcartr;
     dRdy = y / srt * dRdcartr;
@@ -317,8 +317,8 @@ void d_zpm_getjacobian(
     d_compute_dR_second_derivs(x, y, z, srt, dRdcartr, dRdcartrcartr,
                                dRdxx, dRdxy, dRdxz, dRdyy, dRdyz, dRdzz);
 
-    double xxzz2 = xxzz * xxzz;
-    double yyzz2 = yyzz * yyzz;
+    float xxzz2 = xxzz * xxzz;
+    float yyzz2 = yyzz * yyzz;
 
     drhodxx  = -2.0 * x * z / xxzz2;
     drhodxy  = 0.0;

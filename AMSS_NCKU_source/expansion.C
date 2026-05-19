@@ -192,48 +192,48 @@ namespace AHFinderDirect
                   // ***** interpolation points *****
                   //
                   const int N_interp_points = (ps_ptr == NULL) ? 0 : ps_ptr->N_grid_points();
-                  double *interp_coords[3] = {
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_x)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_y)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__global_z)),
+                  float *interp_coords[3] = {
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_x)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_y)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__global_z)),
                   };
 
-                  double *const output_arrays[] = {
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__g_dd_11)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_111)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_211)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_311)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__g_dd_12)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_112)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_212)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_312)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__g_dd_13)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_113)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_213)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_313)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__g_dd_22)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_122)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_222)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_322)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__g_dd_23)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_123)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_223)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_323)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__g_dd_33)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_133)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_233)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_333)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__psi)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_psi_1)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_psi_2)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__partial_d_psi_3)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__K_dd_11)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__K_dd_12)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__K_dd_13)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__K_dd_22)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__K_dd_23)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__K_dd_33)),
-                      CAST_PTR_OR_NULL(double *, ps_ptr->gridfn_data(gfns::gfn__trK)),
+                  float *const output_arrays[] = {
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__g_dd_11)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_111)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_211)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_311)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__g_dd_12)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_112)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_212)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_312)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__g_dd_13)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_113)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_213)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_313)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__g_dd_22)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_122)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_222)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_322)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__g_dd_23)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_123)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_223)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_323)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__g_dd_33)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_133)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_233)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_g_dd_333)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__psi)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_psi_1)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_psi_2)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__partial_d_psi_3)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__K_dd_11)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__K_dd_12)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__K_dd_13)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__K_dd_22)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__K_dd_23)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__K_dd_33)),
+                      CAST_PTR_OR_NULL(float *, ps_ptr->gridfn_data(gfns::gfn__trK)),
                   };
 
                   const int N_output_arrays_dim = sizeof(output_arrays) / sizeof(output_arrays[0]);
@@ -253,13 +253,13 @@ namespace AHFinderDirect
                         {
                               if (state.my_proc == ncpu)
                               {
-                                    memcpy(state.oX, interp_coords[0], Npts * sizeof(double));
-                                    memcpy(state.oY, interp_coords[1], Npts * sizeof(double));
-                                    memcpy(state.oZ, interp_coords[2], Npts * sizeof(double));
+                                    memcpy(state.oX, interp_coords[0], Npts * sizeof(float));
+                                    memcpy(state.oY, interp_coords[1], Npts * sizeof(float));
+                                    memcpy(state.oZ, interp_coords[2], Npts * sizeof(float));
                               }
-                              MPI_Bcast(state.oX, Npts, MPI_DOUBLE, ncpu, MPI_COMM_WORLD);
-                              MPI_Bcast(state.oY, Npts, MPI_DOUBLE, ncpu, MPI_COMM_WORLD);
-                              MPI_Bcast(state.oZ, Npts, MPI_DOUBLE, ncpu, MPI_COMM_WORLD);
+                              MPI_Bcast(state.oX, Npts, MPI_FLOAT, ncpu, MPI_COMM_WORLD);
+                              MPI_Bcast(state.oY, Npts, MPI_FLOAT, ncpu, MPI_COMM_WORLD);
+                              MPI_Bcast(state.oZ, Npts, MPI_FLOAT, ncpu, MPI_COMM_WORLD);
 
                               // each cpu calls interpolator
                               s = globalInterpGFL(state.oX, state.oY, state.oZ, Npts, state.Data); // 1 succuss; 0 fail
@@ -273,7 +273,7 @@ namespace AHFinderDirect
                                           for (int ngf = 0; ngf < N_output_arrays_use; ngf++)
                                           {
                                                 memcpy(output_arrays[ngf], state.Data + ngf * N_interp_points,
-                                                       sizeof(double) * N_interp_points);
+                                                       sizeof(float) * N_interp_points);
                                           }
                                     }
                                     else
@@ -481,9 +481,9 @@ namespace AHFinderDirect
                                                            "\n"
                                                            "   h=%g isn't finite!\n"
                                                            "   %s patch (rho,sigma)=(%g,%g) (drho,dsigma)=(%g,%g)\n",
-                                                           double(h),
-                                                           p.name(), double(rho), double(sigma),
-                                                           double(drho), double(dsigma));
+                                                           float(h),
+                                                           p.name(), float(rho), float(sigma),
+                                                           float(drho), float(dsigma));
                                                 return false; // *** found a NaN ***
                                           }
                               }
@@ -576,32 +576,32 @@ namespace AHFinderDirect
                                                            "   partial_d_g_dd_311=%g   _312=%g   _313=%g\n"
                                                            "                 _322=%g   _323=%g   _333=%g\n",
                                                            p.name(),
-                                                           double(h), double(rho), double(sigma),
-                                                           double(drho), double(dsigma),
-                                                           double(local_x), double(local_y), double(local_z),
-                                                           double(global_x), double(global_y), double(global_z),
-                                                           double(g_dd_11), double(g_dd_12), double(g_dd_13),
-                                                           double(g_dd_22), double(g_dd_23), double(g_dd_33),
-                                                           double(K_dd_11), double(K_dd_12), double(K_dd_13),
-                                                           double(K_dd_22), double(K_dd_23), double(K_dd_33),
-                                                           double(partial_d_g_dd_111),
-                                                           double(partial_d_g_dd_112),
-                                                           double(partial_d_g_dd_113),
-                                                           double(partial_d_g_dd_122),
-                                                           double(partial_d_g_dd_123),
-                                                           double(partial_d_g_dd_133),
-                                                           double(partial_d_g_dd_211),
-                                                           double(partial_d_g_dd_212),
-                                                           double(partial_d_g_dd_213),
-                                                           double(partial_d_g_dd_222),
-                                                           double(partial_d_g_dd_223),
-                                                           double(partial_d_g_dd_233),
-                                                           double(partial_d_g_dd_311),
-                                                           double(partial_d_g_dd_312),
-                                                           double(partial_d_g_dd_313),
-                                                           double(partial_d_g_dd_322),
-                                                           double(partial_d_g_dd_323),
-                                                           double(partial_d_g_dd_333));
+                                                           float(h), float(rho), float(sigma),
+                                                           float(drho), float(dsigma),
+                                                           float(local_x), float(local_y), float(local_z),
+                                                           float(global_x), float(global_y), float(global_z),
+                                                           float(g_dd_11), float(g_dd_12), float(g_dd_13),
+                                                           float(g_dd_22), float(g_dd_23), float(g_dd_33),
+                                                           float(K_dd_11), float(K_dd_12), float(K_dd_13),
+                                                           float(K_dd_22), float(K_dd_23), float(K_dd_33),
+                                                           float(partial_d_g_dd_111),
+                                                           float(partial_d_g_dd_112),
+                                                           float(partial_d_g_dd_113),
+                                                           float(partial_d_g_dd_122),
+                                                           float(partial_d_g_dd_123),
+                                                           float(partial_d_g_dd_133),
+                                                           float(partial_d_g_dd_211),
+                                                           float(partial_d_g_dd_212),
+                                                           float(partial_d_g_dd_213),
+                                                           float(partial_d_g_dd_222),
+                                                           float(partial_d_g_dd_223),
+                                                           float(partial_d_g_dd_233),
+                                                           float(partial_d_g_dd_311),
+                                                           float(partial_d_g_dd_312),
+                                                           float(partial_d_g_dd_313),
+                                                           float(partial_d_g_dd_322),
+                                                           float(partial_d_g_dd_323),
+                                                           float(partial_d_g_dd_333));
                                                 return false; // *** found a NaN ***
                                           }
                               }
@@ -1116,8 +1116,8 @@ namespace AHFinderDirect
                                                            "   compute_Theta(): Theta_D = $g^{ij} s_i s_j$ = %g <= 0\n"
                                                            "                    at %s patch rho=%g sigma=%g!\n"
                                                            "                    (i.e. the interpolated g_ij isn't positive definite)",
-                                                           double(Theta_D),
-                                                           p.name(), double(rho), double(sigma));
+                                                           float(Theta_D),
+                                                           p.name(), float(rho), float(sigma));
 
                                                 cout << g_dd_11 << "," << g_dd_12 << "," << g_dd_13 << "," << g_dd_22 << "," << g_dd_23 << "," << g_dd_33 << endl;
                                                 cout << xx << "," << yy << "," << zz << endl;

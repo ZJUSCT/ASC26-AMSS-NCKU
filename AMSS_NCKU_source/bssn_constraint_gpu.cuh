@@ -10,13 +10,13 @@
 
 namespace bssn_constraint_gpu {
 
-constexpr double ONE = 1.0;
-constexpr double TWO = 2.0;
-constexpr double F2O3 = 2.0 / 3.0;
-constexpr double F8 = 8.0;
-constexpr double F16 = 16.0;
-constexpr double SYM = 1.0;
-constexpr double ANTI = -1.0;
+constexpr float ONE = 1.0;
+constexpr float TWO = 2.0;
+constexpr float F2O3 = 2.0 / 3.0;
+constexpr float F8 = 8.0;
+constexpr float F16 = 16.0;
+constexpr float SYM = 1.0;
+constexpr float ANTI = -1.0;
 
 __device__ __forceinline__ size_t idx3(int i, int j, int k, const int pex[3])
 {
@@ -25,13 +25,13 @@ __device__ __forceinline__ size_t idx3(int i, int j, int k, const int pex[3])
 }
 
 __device__ __forceinline__ void invert_metric(
-    double gxx, double gxy, double gxz, double gyy, double gyz, double gzz,
-    double& gupxx, double& gupxy, double& gupxz,
-    double& gupyy, double& gupyz, double& gupzz)
+    float gxx, float gxy, float gxz, float gyy, float gyz, float gzz,
+    float& gupxx, float& gupxy, float& gupxz,
+    float& gupyy, float& gupyz, float& gupzz)
 {
-    const double det = gxx * gyy * gzz + TWO * gxy * gyz * gxz
+    const float det = gxx * gyy * gzz + TWO * gxy * gyz * gxz
                      - gxz * gyy * gxz - gxy * gxy * gzz - gxx * gyz * gyz;
-    const double inv_det = ONE / det;
+    const float inv_det = ONE / det;
     gupxx =  (gyy * gzz - gyz * gyz) * inv_det;
     gupxy = -(gxy * gzz - gyz * gxz) * inv_det;
     gupxz =  (gxy * gyz - gyy * gxz) * inv_det;
@@ -40,11 +40,11 @@ __device__ __forceinline__ void invert_metric(
     gupzz =  (gxx * gyy - gxy * gxy) * inv_det;
 }
 
-__device__ __forceinline__ double fetch_lower_symmetric(
-    const int ex[3], const int pex[3], const double* f,
-    int i, int j, int k, double sym1, double sym2, double sym3)
+__device__ __forceinline__ float fetch_lower_symmetric(
+    const int ex[3], const int pex[3], const float* f,
+    int i, int j, int k, float sym1, float sym2, float sym3)
 {
-    double factor = ONE;
+    float factor = ONE;
     if (i < 0) { i = -i - 1; factor *= sym1; }
     if (j < 0) { j = -j - 1; factor *= sym2; }
     if (k < 0) { k = -k - 1; factor *= sym3; }
@@ -55,7 +55,7 @@ __device__ __forceinline__ double fetch_lower_symmetric(
 }
 
 __device__ __forceinline__ bool lower_symmetry_enabled(
-    int axis, int symmetry, const double* X, const double* Y, const double* Z)
+    int axis, int symmetry, const float* X, const float* Y, const float* Z)
 {
     if (axis == 2) return symmetry > 0 && fabs(Z[0]) < fabs(Z[1] - Z[0]);
     if (axis == 0) return symmetry > 1 && fabs(X[0]) < fabs(X[1] - X[0]);
@@ -63,10 +63,10 @@ __device__ __forceinline__ bool lower_symmetry_enabled(
 }
 
 template<int Axis>
-__device__ __forceinline__ double deriv_axis_safe(
-    const int ex[3], const int pex[3], const double* f,
-    int i, int j, int k, double h, bool lower_sym, bool upper_sym,
-    double sym1, double sym2, double sym3)
+__device__ __forceinline__ float deriv_axis_safe(
+    const int ex[3], const int pex[3], const float* f,
+    int i, int j, int k, float h, bool lower_sym, bool upper_sym,
+    float sym1, float sym2, float sym3)
 {
     const int n = ex[Axis];
     const int q = (Axis == 0) ? i : ((Axis == 1) ? j : k);
@@ -107,10 +107,10 @@ __device__ __forceinline__ double deriv_axis_safe(
 
 template<int GW>
 __device__ __forceinline__ void first_derivs_cart(
-    const int ex[3], const int pex[3], const double* f,
-    double& fx, double& fy, double& fz,
-    const double* X, const double* Y, const double* Z,
-    double sym1, double sym2, double sym3, int symmetry,
+    const int ex[3], const int pex[3], const float* f,
+    float& fx, float& fy, float& fz,
+    const float* X, const float* Y, const float* Z,
+    float sym1, float sym2, float sym3, int symmetry,
     int i, int j, int k)
 {
     d_fderivs_point_gw<GW>(
@@ -119,7 +119,7 @@ __device__ __forceinline__ void first_derivs_cart(
 }
 
 __device__ __forceinline__ bool shell_lower_symmetry_enabled(
-    int axis, int symmetry, int sst, const double* crho, const double* sigma)
+    int axis, int symmetry, int sst, const float* crho, const float* sigma)
 {
     if (symmetry == 2) {
         if (axis == 0) return fabs(crho[0]) < fabs(crho[1] - crho[0]);
@@ -132,7 +132,7 @@ __device__ __forceinline__ bool shell_lower_symmetry_enabled(
 }
 
 __device__ __forceinline__ bool shell_upper_symmetry_enabled(
-    int axis, int symmetry, int sst, const int ex[3], const double* sigma)
+    int axis, int symmetry, int sst, const int ex[3], const float* sigma)
 {
     return symmetry == 1 && axis == 1 && (sst == 3 || sst == 5) &&
            fabs(sigma[ex[1] - 1]) < fabs(sigma[1] - sigma[0]);
@@ -140,19 +140,19 @@ __device__ __forceinline__ bool shell_upper_symmetry_enabled(
 
 template<int GW>
 __device__ __forceinline__ void first_derivs_shell(
-    const int ex[3], const int pex[3], const double* f,
-    double& fx, double& fy, double& fz,
-    const double* crho, const double* sigma, const double* R,
-    const double* drhodx, const double* drhody, const double* drhodz,
-    const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
-    const double* dRdx, const double* dRdy, const double* dRdz,
-    double sym1, double sym2, double sym3, int symmetry,
+    const int ex[3], const int pex[3], const float* f,
+    float& fx, float& fy, float& fz,
+    const float* crho, const float* sigma, const float* R,
+    const float* drhodx, const float* drhody, const float* drhodz,
+    const float* dsigmadx, const float* dsigmady, const float* dsigmadz,
+    const float* dRdx, const float* dRdy, const float* dRdz,
+    float sym1, float sym2, float sym3, int symmetry,
     int sst, int i, int j, int k)
 {
-    double frho, fsigma, fR;
-    const double drho = crho[1] - crho[0];
-    const double dsigma = sigma[1] - sigma[0];
-    const double dRad = R[1] - R[0];
+    float frho, fsigma, fR;
+    const float drho = crho[1] - crho[0];
+    const float dsigma = sigma[1] - sigma[0];
+    const float dRad = R[1] - R[0];
     frho = deriv_axis_safe<0>(ex, pex, f, i, j, k, drho,
                               shell_lower_symmetry_enabled(0, symmetry, sst, crho, sigma),
                               false, sym1, sym2, sym3);
@@ -167,9 +167,9 @@ __device__ __forceinline__ void first_derivs_shell(
     fz = frho * drhodz[id] + fsigma * dsigmadz[id] + fR * dRdz[id];
 }
 
-__device__ __forceinline__ double contract_symmetric_square(
-    double gupxx, double gupxy, double gupxz, double gupyy, double gupyz, double gupzz,
-    double Axx, double Axy, double Axz, double Ayy, double Ayz, double Azz)
+__device__ __forceinline__ float contract_symmetric_square(
+    float gupxx, float gupxy, float gupxz, float gupyy, float gupyz, float gupzz,
+    float Axx, float Axy, float Axz, float Ayy, float Ayz, float Azz)
 {
     return gupxx * (
                gupxx * Axx * Axx + gupyy * Axy * Axy + gupzz * Axz * Axz +
@@ -199,12 +199,12 @@ __device__ __forceinline__ double contract_symmetric_square(
 }
 
 __device__ __forceinline__ void gamma_constraint_residual(
-    double gupxx, double gupxy, double gupxz, double gupyy, double gupyz, double gupzz,
-    double gxxx, double gxyx, double gxzx, double gyyx, double gyzx, double gzzx,
-    double gxxy, double gxyy, double gxzy, double gyyy, double gyzy, double gzzy,
-    double gxxz, double gxyz, double gxzz, double gyyz, double gyzz, double gzzz,
-    double Gmx, double Gmy, double Gmz,
-    double& Gmx_res, double& Gmy_res, double& Gmz_res)
+    float gupxx, float gupxy, float gupxz, float gupyy, float gupyz, float gupzz,
+    float gxxx, float gxyx, float gxzx, float gyyx, float gyzx, float gzzx,
+    float gxxy, float gxyy, float gxzy, float gyyy, float gyzy, float gzzy,
+    float gxxz, float gxyz, float gxzz, float gyyz, float gyzz, float gzzz,
+    float Gmx, float Gmy, float Gmz,
+    float& Gmx_res, float& Gmy_res, float& Gmz_res)
 {
     Gmx_res = Gmx - (gupxx*(gupxx*gxxx+gupxy*gxyx+gupxz*gxzx)
                     +gupxy*(gupxx*gxyx+gupxy*gyyx+gupxz*gyzx)
@@ -236,16 +236,16 @@ __device__ __forceinline__ void gamma_constraint_residual(
 }
 
 __device__ __forceinline__ void covariant_momentum(
-    double gupxx, double gupxy, double gupxz, double gupyy, double gupyz, double gupzz,
-    double Txx, double Txy, double Txz, double Tyy, double Tyz, double Tzz,
-    double Txxx, double Txyx, double Txzx, double Tyyx, double Tyzx, double Tzzx,
-    double Txxy, double Txyy, double Txzy, double Tyyy, double Tyzy, double Tzzy,
-    double Txxz, double Txyz, double Txzz, double Tyyz, double Tyzz, double Tzzz,
-    double Gamxxx, double Gamxxy, double Gamxxz, double Gamxyy, double Gamxyz, double Gamxzz,
-    double Gamyxx, double Gamyxy, double Gamyxz, double Gamyyy, double Gamyyz, double Gamyzz,
-    double Gamzxx, double Gamzxy, double Gamzxz, double Gamzyy, double Gamzyz, double Gamzzz,
-    double chix, double chiy, double chiz, double inv_chi_factor,
-    double& movx, double& movy, double& movz)
+    float gupxx, float gupxy, float gupxz, float gupyy, float gupyz, float gupzz,
+    float Txx, float Txy, float Txz, float Tyy, float Tyz, float Tzz,
+    float Txxx, float Txyx, float Txzx, float Tyyx, float Tyzx, float Tzzx,
+    float Txxy, float Txyy, float Txzy, float Tyyy, float Tyzy, float Tzzy,
+    float Txxz, float Txyz, float Txzz, float Tyyz, float Tyzz, float Tzzz,
+    float Gamxxx, float Gamxxy, float Gamxxz, float Gamxyy, float Gamxyz, float Gamxzz,
+    float Gamyxx, float Gamyxy, float Gamyxz, float Gamyyy, float Gamyyz, float Gamyzz,
+    float Gamzxx, float Gamzxy, float Gamzxz, float Gamzyy, float Gamzyz, float Gamzzz,
+    float chix, float chiy, float chiz, float inv_chi_factor,
+    float& movx, float& movy, float& movz)
 {
     Txxx = Txxx - (Gamxxx*Txx + Gamyxx*Txy + Gamzxx*Txz + Gamxxx*Txx + Gamyxx*Txy + Gamzxx*Txz) - chix*Txx*inv_chi_factor;
     Txyx = Txyx - (Gamxxy*Txx + Gamyxy*Txy + Gamzxy*Txz + Gamxxx*Txy + Gamyxx*Tyy + Gamzxx*Tyz) - chix*Txy*inv_chi_factor;

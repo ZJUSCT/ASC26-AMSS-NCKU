@@ -25,89 +25,89 @@
 
 extern "C"
 {
-	int f_prolong3(int &, double *, double *, int *, double *,
-				   double *, double *, int *, double *,
-				   double *, double *, double *, int &);
+	int f_prolong3(int &, float *, float *, int *, float *,
+				   float *, float *, int *, float *,
+				   float *, float *, float *, int &);
 }
 
 extern "C"
 {
-	void f_restrict3(int &, double *, double *, int *, double *,
-					 double *, double *, int *, double *,
-					 double *, double *, double *, int &);
+	void f_restrict3(int &, float *, float *, int *, float *,
+					 float *, float *, int *, float *,
+					 float *, float *, float *, int &);
 }
 
 extern "C"
 {
-	int f_prolongmix3(int &, double *, double *, int *, double *,
-					  double *, double *, int *, double *,
-					  double *, double *, double *, int &,
-					  double *, double *);
+	int f_prolongmix3(int &, float *, float *, int *, float *,
+					  float *, float *, int *, float *,
+					  float *, float *, float *, int &,
+					  float *, float *);
 }
 
 extern "C"
 {
-	int f_prolongcopy3(int &, double *, double *, int *, double *,
-					   double *, double *, int *, double *,
-					   double *, double *, double *, int &);
+	int f_prolongcopy3(int &, float *, float *, int *, float *,
+					   float *, float *, int *, float *,
+					   float *, float *, float *, int &);
 }
 
 #include "gpu_fusion.h"
 
 void gpu_prolong3_launch(
     cudaStream_t stream,
-    const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
+    const float* d_src_c, float* d_dst_f,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
+    const float* SoA, int Symmetry
 );
 
 void gpu_restrict3_launch(
     cudaStream_t stream,
-    const double* d_src_f, double* d_dst_c,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
+    const float* d_src_f, float* d_dst_c,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
+    const float* SoA, int Symmetry
 );
 
 void gpu_fused_prolong3_launch(
     cudaStream_t stream,
-    FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf,
-    const double* llbt, const double* uubt,
+    FusedVars vars, float* d_dst_1d,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf,
+    const float* llbt, const float* uubt,
     int Symmetry
 );
 
 void gpu_fused_restrict3_launch(
     cudaStream_t stream,
-    FusedVars vars, double* d_dst_1d,
-    const double* llbc, const double* uubc, const int* extc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
+    FusedVars vars, float* d_dst_1d,
+    const float* llbc, const float* uubc, const int* extc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
     int Symmetry
 );
 
 void gpu_prolongcopy3_launch(
     cudaStream_t stream,
-    const double* d_src_c, double* d_dst_f,
-    const double* llbc, const double* uubc, const int* extc, const int* pextc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
-    const double* llbt, const double* uubt,
-    const double* SoA, int Symmetry
+    const float* d_src_c, float* d_dst_f,
+    const float* llbc, const float* uubc, const int* extc, const int* pextc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
+    const float* llbt, const float* uubt,
+    const float* SoA, int Symmetry
 );
 
 void gpu_prolongmix3_launch(
     cudaStream_t stream,
-    const double* d_src_f, const double* d_src_i, double* d_dst_f,
-    const double* llbc, const double* uubc,
-    const double* llbf, const double* uubf, const int* extf, const int* pextf,
+    const float* d_src_f, const float* d_src_i, float* d_dst_f,
+    const float* llbc, const float* uubc,
+    const float* llbf, const float* uubf, const int* extf, const int* pextf,
     const int* exti,
-    const double* llbp, const double* uubp,
-    const double* illb, const double* iuub,
-    const double* SoA, int Symmetry
+    const float* llbp, const float* uubp,
+    const float* illb, const float* iuub,
+    const float* SoA, int Symmetry
 );
 
 #endif /* PROLONGRESTRICT_H */

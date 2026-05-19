@@ -23,54 +23,54 @@
 
 extern "C"
 {
-    void f_get_initial_nbhsem(int *, double *, double *, double *,
-                              double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, int &);
+    void f_get_initial_nbhsem(int *, float *, float *, float *,
+                              float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_initial_nbhsem_ss(int *, double *, double *, double *,
-                                 double *, double *,
-                                 double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *,
-                                 double *, double *, double *, double *,
-                                 double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, int &);
+    void f_get_initial_nbhsem_ss(int *, float *, float *, float *,
+                                 float *, float *,
+                                 float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *,
+                                 float *, float *, float *, float *,
+                                 float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_ansorg_nbhs_em(int *, double *, double *, double *,
-                              double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double *, double *, double *, double *,
-                              double *, double *, double *,
-                              double *, double *, double *, double *, double *, double *, double *, double *,
-                              double *, double *, double *, double *, double *, int &);
+    void f_get_ansorg_nbhs_em(int *, float *, float *, float *,
+                              float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float *, float *, float *, float *,
+                              float *, float *, float *,
+                              float *, float *, float *, float *, float *, float *, float *, float *,
+                              float *, float *, float *, float *, float *, int &);
 }
 
 extern "C"
 {
-    void f_get_ansorg_nbhs_ss_em(int *, double *, double *, double *,
-                                 double *, double *,
-                                 double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *,
-                                 double *, double *, double *, double *,
-                                 double *, double *, double *,
-                                 double *, double *, double *, double *, double *, double *, double *, double *,
-                                 double *, double *, double *, double *, double *, int &);
+    void f_get_ansorg_nbhs_ss_em(int *, float *, float *, float *,
+                                 float *, float *,
+                                 float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *,
+                                 float *, float *, float *, float *,
+                                 float *, float *, float *,
+                                 float *, float *, float *, float *, float *, float *, float *, float *,
+                                 float *, float *, float *, float *, float *, int &);
 }
 
 #endif /* GET_INITIAL_MAXWELL_H */

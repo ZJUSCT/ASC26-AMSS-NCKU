@@ -34,20 +34,20 @@ protected:
      int myrank;
      cgh *GH;
      ShellPatch *SH;
-     double PhysTime;
+     float PhysTime;
 
      int checkrun;
      char checkfilename[50];
      int Steps;
-     double StartTime, TotalTime;
-     double AnasTime, DumpTime, CheckTime;
-     double LastAnas;
-     double Courant;
-     double numepss, numepsb;
+     float StartTime, TotalTime;
+     float AnasTime, DumpTime, CheckTime;
+     float LastAnas;
+     float Courant;
+     float numepss, numepsb;
      int Symmetry;
      int trfls, a_lev;
 
-     double dT;
+     float dT;
 
      var *Sphio, *Spio;
      var *Sphi0, *Spi0;
@@ -61,8 +61,8 @@ protected:
      monitor *ErrorMonitor;
 
 public:
-     scalar_class(double Couranti, double StartTimei, double TotalTimei, double DumpTimei, double CheckTimei, double AnasTimei,
-                  int Symmetryi, int checkruni, char *checkfilenamei, double numepssi, double numepsbi,
+     scalar_class(float Couranti, float StartTimei, float TotalTimei, float DumpTimei, float CheckTimei, float AnasTimei,
+                  int Symmetryi, int checkruni, char *checkfilenamei, float numepssi, float numepsbi,
                   int a_levi);
      ~scalar_class();
      void Setup_Initial_Data();
