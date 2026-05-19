@@ -52,6 +52,58 @@ if [ "$miss" = 1 ]; then
     exit 1
 fi
 
+# ---------- 0.5 Parse summary_out.txt + logs for correctness/perf numbers ----------
+SUMMARY="$RESULT_SRC/summary_out.txt"
+
+# Max RMS (percent) per case, from summary_out.txt
+get_rms_pct() {
+    grep -E "^case$1 Max RMS = " "$SUMMARY" 2>/dev/null | head -1 \
+        | sed -E 's/^case[0-9]+ Max RMS = ([0-9.]+)%.*/\1/'
+}
+# Ham constraint max (first float in the constraint tuple) per case
+get_h_max() {
+    grep -E "^case$1 bssn_constraint max" "$SUMMARY" 2>/dev/null | head -1 \
+        | grep -oE 'np\.float64\([0-9.]+\)' | head -1 \
+        | sed -E 's/np\.float64\(([0-9.]+)\)/\1/'
+}
+# PASS iff Max RMS (in %) < 1.0 AND |H| max < 2.0, else FAIL; UNKNOWN if missing
+verdict() {
+    local rms="${1:-}" h="${2:-}"
+    if [ -z "$rms" ] || [ -z "$h" ]; then echo UNKNOWN; return; fi
+    awk -v r="$rms" -v h="$h" 'BEGIN { exit !(r+0 < 1.0 && h+0 < 2.0) }' \
+        && echo PASS || echo FAIL
+}
+# MPI ranks: grep the mpirun command line from the case log
+get_mpi() {
+    grep -oE 'mpirun -np [0-9]+' "$RESULT_SRC/case$1/case$1.log" 2>/dev/null \
+        | head -1 | grep -oE '[0-9]+$'
+}
+extract_cost() {
+    grep -E "This Program Cost" "$1" 2>/dev/null | tail -1 \
+        | sed -E 's/.*= *([0-9.]+) *Seconds.*/\1/'
+}
+
+case1_rms=$(get_rms_pct 1); case2_rms=$(get_rms_pct 2); case3_rms=$(get_rms_pct 3)
+case1_h=$(get_h_max 1);     case2_h=$(get_h_max 2);     case3_h=$(get_h_max 3)
+case1_v=$(verdict "$case1_rms" "$case1_h")
+case2_v=$(verdict "$case2_rms" "$case2_h")
+case3_v=$(verdict "$case3_rms" "$case3_h")
+case1_mpi=$(get_mpi 1);     case2_mpi=$(get_mpi 2);     case3_mpi=$(get_mpi 3)
+case1_t=$(extract_cost "$RESULT_SRC/case1/case1.log")
+case2_t=$(extract_cost "$RESULT_SRC/case2/case2.log")
+case3_t=$(extract_cost "$RESULT_SRC/case3/case3.log")
+
+echo ">>> Parsed correctness + perf:"
+printf "      case1   RMS=%s%%   |H|=%s   MPI=%s   t=%ss   %s\n" \
+       "${case1_rms:-?}" "${case1_h:-?}" "${case1_mpi:-?}" "${case1_t:-?}" "$case1_v"
+printf "      case2   RMS=%s%%   |H|=%s   MPI=%s   t=%ss   %s\n" \
+       "${case2_rms:-?}" "${case2_h:-?}" "${case2_mpi:-?}" "${case2_t:-?}" "$case2_v"
+printf "      case3   RMS=%s%%   |H|=%s   MPI=%s   t=%ss   %s\n" \
+       "${case3_rms:-?}" "${case3_h:-?}" "${case3_mpi:-?}" "${case3_t:-?}" "$case3_v"
+if [ "$case1_v" = "FAIL" ] || [ "$case2_v" = "FAIL" ] || [ "$case3_v" = "FAIL" ]; then
+    echo "WARNING: one or more cases FAILED correctness — fix before submitting."
+fi
+
 # ---------- 1. Layout ----------
 SUBM="$NFS_WORKDIR/submission/$ROOT"
 echo ">>> Building submission at: $SUBM"
@@ -67,128 +119,35 @@ cp "$RESULT_SRC/summary_out.txt" "$SUBM/AMSS-NCKU_result/"
 
 # ---------- 3. code_modification_readme ----------
 echo ">>> Installing code_modification_readme"
-if [ -f "$NFS_WORKDIR/code_modification_readme" ]; then
-    cp "$NFS_WORKDIR/code_modification_readme" "$SUBM/AMSS-NCKU_result/"
-    echo "    (using existing $NFS_WORKDIR/code_modification_readme)"
-elif [ -f "$RESULT_SRC/code_modification_readme" ]; then
-    cp "$RESULT_SRC/code_modification_readme" "$SUBM/AMSS-NCKU_result/"
-    echo "    (using existing $RESULT_SRC/code_modification_readme)"
+README_SRC="$NFS_WORKDIR/code_modification_readme"
+if [ ! -f "$README_SRC" ]; then
+    echo "ERROR: $README_SRC not found."
+    echo "  Author the readme at the workdir root before running package.sh."
+    exit 1
+fi
+README_DST="$SUBM/AMSS-NCKU_result/code_modification_readme"
+
+# Substitute {{ASC_ACCOUNT}} / {{UNIVERSITY}} / correctness placeholders into
+# the readme. Missing summary values become "N/A" so it's obvious in review.
+sed \
+    -e "s|{{ASC_ACCOUNT}}|${ACCOUNT}|g" \
+    -e "s|{{UNIVERSITY}}|${UNIV}|g" \
+    -e "s|{{CASE1_RMS_PCT}}|${case1_rms:-N/A}|g" \
+    -e "s|{{CASE2_RMS_PCT}}|${case2_rms:-N/A}|g" \
+    -e "s|{{CASE3_RMS_PCT}}|${case3_rms:-N/A}|g" \
+    -e "s|{{CASE1_H_MAX}}|${case1_h:-N/A}|g" \
+    -e "s|{{CASE2_H_MAX}}|${case2_h:-N/A}|g" \
+    -e "s|{{CASE3_H_MAX}}|${case3_h:-N/A}|g" \
+    -e "s|{{CASE1_VERDICT}}|${case1_v}|g" \
+    -e "s|{{CASE2_VERDICT}}|${case2_v}|g" \
+    -e "s|{{CASE3_VERDICT}}|${case3_v}|g" \
+    "$README_SRC" > "$README_DST"
+remaining=$(grep -cE '\{\{[A-Z0-9_]+\}\}' "$README_DST" 2>/dev/null || echo 0)
+if [ "${remaining:-0}" -gt 0 ]; then
+    echo "    Warning: $remaining unsubstituted placeholders remain in the readme:"
+    grep -nE '\{\{[A-Z0-9_]+\}\}' "$README_DST" | sed 's/^/      /'
 else
-    cat > "$SUBM/AMSS-NCKU_result/code_modification_readme" <<'TEMPLATE'
-# AMSS-NCKU Code Modification Readme  (TEMPLATE — EDIT BEFORE SUBMITTING)
-
-This document enumerates every modification we made to the upstream AMSS-NCKU
-code, with the rationale for each change. All modified files are in
-source_code_and_modified_code_and_executables/.
-
-Compliance notes: every change is mathematically equivalent to the original.
-No case-specific or parameter-specific optimizations were applied — each change
-is uniformly active across case1, case2, case3.
-
-
-## 1. Input parameter modifications
-
-Per ASC26 final rules: only MPI_processes (a parallelization parameter) is
-allowed to vary. We additionally treat `GPU_Calculation` as a parallelization
-parameter (it selects the ABEGPU executable, i.e., the device the code runs
-on), and motivate the change here.
-
-- AMSS_NCKU_Input.py-case{1,2,3}:
-  * MPI_processes: 64 / 256 / 256  →  2 (single-node dual-GPU layout).
-  * GPU_Calculation: "no" → "yes".  Selects ABEGPU code path; equivalent
-    floating-point algorithm with bit-for-bit reproducible RMS deviation well
-    below the 1% threshold (case1 0.00016%, case2 0.00017%, case3 0.00027%).
-
-The patches are applied at run-time by `run.sh` (function
-`prepare_case_input`), starting from the unmodified official case files in
-AMSS-NCKU-Final-Documents/.
-
-
-## 2. AMSS_NCKU_Program.py modifications
-
-- **Batch-mode bypass**  (lines ~52–93): the original prompts the operator
-  with `input()` "continue/stop" when the output directory exists, blocking
-  non-interactive submission. We comment out the prompt and replace
-  `os.mkdir` with `os.makedirs(exist_ok=True)`.
-- **Incremental build cache**  (lines ~194–219): the source-copy directory
-  is moved from per-case `File_directory/AMSS_NCKU_source_copy/` to a
-  workspace-root `AMSS_NCKU_source_copy/`, populated with `cp -rup` (which
-  preserves mtimes so `make` honors prior .o files). Original behavior is
-  a full source-tree copy + recompile per run.
-- **smart_copy_header**  (lines ~231–243): `macrodef.h` / `macrodef.fh`
-  are compared by content before copying; if unchanged the mtime is left
-  alone, preventing spurious `make` rebuilds.
-- **Parallel plotting**  (lines ~462–487): post-simulation plot generation
-  (trajectory, per-detector waveforms, per-grid-level constraints) is
-  dispatched through `concurrent.futures.ProcessPoolExecutor` with
-  workers controlled by `AMSS_PLOT_WORKERS` (defaults to `min(32, cpu_count())`).
-
-
-## 3. plot_xiaoqu.py modifications
-
-- **Parallel binary-file plotting**  (function `generate_binary_data_plot`):
-  the inner per-file loop is dispatched through `ProcessPoolExecutor`.
-  Each worker invokes the original `plot_binary_data.plot_binary_data()`
-  unchanged; the only difference is concurrent execution.
-
-
-## 4. AMSS_NCKU_source/* (GPU + MPI performance)
-
-The changes here are summarized by git commit; full diffs are in the
-committed source files of this bundle.
-
-- **GPU↔GPU communication**:
-  * Comm-buffer pool backed by `cudaMalloc` (single allocation reused across
-    Sync_GPU calls), enabling GPU Direct RDMA.
-  * CUDA IPC restored on single-node dual-GPU paths; per-host UCX TLS
-    selection auto-strips `cuda_ipc` when P2P is `NS`.
-  * Sync_GPU transfer-plan concatenation, per-peer events, per-stream sync
-    barriers replacing host-wide synchronizations.
-  * Sync_GPU(MyList) ghost + buffer transfers pipelined into a single
-    two-phase plan.
-  * OutBdLow2Hi MyList fusion.
-  * `synchronize_memory` retained (revert of `fence_pool_after_memory`
-    experiment that introduced correctness drift).
-
-- **MPI optimization**:
-  * Monitor-only Allreduces replaced with point-to-point gather, with NaN
-    guard batched into the existing exchange.
-  * BH-tracking Allreduce host-staged (gather + bcast) and fused with the
-    shellf+weight payload into a single allreduce.
-  * Per-monitor Allreduces replaced with reduce-to-root.
-
-- **GPU correctness / perf**:
-  * Drop synchronous err_flag check in `PatList_Interp_Points_GPU` — guard
-    is host-side after kernel completion, no race.
-  * Reduce unnecessary host-side memset on the staging path.
-
-- **Build flags** (makefile / makefile_and_run.py): target architecture
-  pinned to `-march=znver5`, deprecation warnings suppressed
-  (`-Wno-deprecated`), `-DMPI_CUDA_AWARE=1` when CUDA MPI backend is used.
-
-
-## 5. run.sh (driver, auxiliary)
-
-`run.sh` is our orchestration script (not part of the upstream tree); it
-glues together input patching, per-case incremental build cache, simulation
-launch, output staging into `AMSS-NCKU_result/`, and post-processing via
-`AMSS-NCKU-Final-Documents/output-results.py`. It does NOT modify any
-physical parameter beyond §1 above.
-
-It is included in the bundle for reproducibility:
-    ./run.sh cuda all
-
-
-## 6. Reproduction
-
-    cd source_code_and_modified_code_and_executables
-    cp -r AMSS_NCKU_source /path/to/AMSS-NCKU/
-    cp run.sh AMSS_NCKU_Program.py plot_xiaoqu.py /path/to/AMSS-NCKU/
-    cd /path/to/AMSS-NCKU
-    ./run.sh cuda all
-
-TEMPLATE
-    echo "    (INSTALLED TEMPLATE — please edit before final submission)"
+    echo "    Substituted ASC account + correctness placeholders"
 fi
 
 # ---------- 4. source_code_and_modified_code_and_executables ----------
@@ -244,14 +203,19 @@ This bundle is the input to **code_modification_readme** (one directory up).
   FD), case2 differs (6th-order FD).
 EOF
 
-# ---------- 5. Performance Report Card stub ----------
-echo ">>> Generating Performance Report Card stub"
+# ---------- 5. Performance Report Card ----------
+echo ">>> Generating Performance Report Card (auto-filled from summary + logs)"
 
-extract_cost() { grep -E "This Program Cost" "$1" 2>/dev/null | tail -1 \
-                 | sed -E 's/.*= *([0-9.]+) *Seconds.*/\1/'; }
-case1_t=$(extract_cost "$RESULT_SRC/case1/case1.log")
-case2_t=$(extract_cost "$RESULT_SRC/case2/case2.log")
-case3_t=$(extract_cost "$RESULT_SRC/case3/case3.log")
+# Translate PASS/FAIL/UNKNOWN into the wording the rubric uses.
+report_status() {
+    case "$1" in
+        PASS)    echo "passed";;
+        FAIL)    echo "FAILED";;
+        UNKNOWN) echo "unknown (verify manually)";;
+        *)       echo "$1";;
+    esac
+}
+NPROC_HOST=$(nproc 2>/dev/null || echo "?")
 
 cat > "$SUBM/Performance_Report_Card.md" <<EOF
 # ASC26 Performance Report Card
@@ -260,32 +224,37 @@ cat > "$SUBM/Performance_Report_Card.md" <<EOF
 **University:** ${UNIV}
 **Application:** AMSS-NCKU (18 Points)
 
-> Cores/MPI ranks recorded as <total_cores>/<mpi_processes>. Currently
-> single-node dual-GPU runs: cores = \$(nproc) on the host, MPI ranks = 2.
+> Cores/MPI ranks recorded as <total_cores>/<mpi_processes>. MPI ranks below
+> are read from each case's recorded mpirun command in the log; total cores
+> is host-dependent (nproc on \`$(hostname 2>/dev/null || echo unknown)\` = ${NPROC_HOST}).
+> The "Cores" half of each cell is left as \`_\` — fill in based on the actual
+> physical / SMT core count you intend to claim.
 
 | Workload Name | Case1 | Points | 4 |
 |---|---|---|---|
-| Cores/MPI ranks used  | _/2 | | |
+| Cores/MPI ranks used | _/${case1_mpi:-?} | | |
 | Performance (units: s) | ${case1_t:-???} | | |
-| Constraint Violation Check | passed | | |
-| RMS Results | (from summary_out.txt) | | |
+| Constraint Violation Check | $(report_status "$case1_v") | | |
+| Max RMS Results | ${case1_rms:-?}% | | |
 | Workload Name | Case2 | Points | 5 |
-| Cores/MPI ranks used  | _/2 | | |
+| Cores/MPI ranks used | _/${case2_mpi:-?} | | |
 | Performance (units: s) | ${case2_t:-???} | | |
-| Constraint Violation Check | passed | | |
-| RMS Results | (from summary_out.txt) | | |
+| Constraint Violation Check | $(report_status "$case2_v") | | |
+| Max RMS Results | ${case2_rms:-?}% | | |
 | Workload Name | Case3 | Points | 9 |
-| Cores/MPI ranks used  | _/2 | | |
+| Cores/MPI ranks used | _/${case3_mpi:-?} | | |
 | Performance (units: s) | ${case3_t:-???} | | |
-| Constraint Violation Check | passed | | |
-| RMS Results | (from summary_out.txt) | | |
+| Constraint Violation Check | $(report_status "$case3_v") | | |
+| Max RMS Results | ${case3_rms:-?}% | | |
 
-## How to verify the auto-filled numbers
+## How the auto-filled numbers were derived
 
 - **Performance**: \`grep "This Program Cost" AMSS-NCKU_result/case<N>/case<N>.log\`
-- **RMS / Constraint**: \`cat AMSS-NCKU_result/summary_out.txt\`  (max RMS < 1%, |constraint| < 2)
-- **Cores**: \`nproc\` on the run host
-- **MPI ranks**: value of \`MPI_processes\` in the case input file at run time
+- **MPI ranks**:  \`grep -oE 'mpirun -np [0-9]+' AMSS-NCKU_result/case<N>/case<N>.log\`
+- **RMS / Constraint**: parsed from AMSS-NCKU_result/summary_out.txt
+  (verdict: passed iff Max RMS < 1% AND |Ham constraint| < 2)
+- **Cores**: \`nproc\` on the run host; fill in the cell based on the
+  cores you intend to claim (physical vs logical vs claimed-pinned).
 EOF
 
 # ---------- 6. Tarball ----------
@@ -303,14 +272,17 @@ echo "=============================================="
 echo " Directory: $SUBM"
 echo " Tarball:   $NFS_WORKDIR/submission/${ROOT}.tar.gz  ($TARSZ)"
 echo
-echo " Auto-detected timings:"
-echo "   case1: ${case1_t:-???} s"
-echo "   case2: ${case2_t:-???} s"
-echo "   case3: ${case3_t:-???} s"
+echo " Auto-filled per-case (from summary_out.txt + case<N>.log):"
+printf "   case1: RMS=%s%%  |H|=%s  MPI=%s  t=%ss  %s\n" \
+       "${case1_rms:-?}" "${case1_h:-?}" "${case1_mpi:-?}" "${case1_t:-?}" "$case1_v"
+printf "   case2: RMS=%s%%  |H|=%s  MPI=%s  t=%ss  %s\n" \
+       "${case2_rms:-?}" "${case2_h:-?}" "${case2_mpi:-?}" "${case2_t:-?}" "$case2_v"
+printf "   case3: RMS=%s%%  |H|=%s  MPI=%s  t=%ss  %s\n" \
+       "${case3_rms:-?}" "${case3_h:-?}" "${case3_mpi:-?}" "${case3_t:-?}" "$case3_v"
 echo
 echo " >>> ACTION REQUIRED BEFORE SUBMITTING <<<"
-echo "   1. Edit:  $SUBM/AMSS-NCKU_result/code_modification_readme"
-echo "             (expand the source-modification enumeration in §4)"
-echo "   2. Edit:  $SUBM/Performance_Report_Card.md"
-echo "             (fill in Cores, RMS columns; verify timings)"
+echo "   1. Review: $SUBM/AMSS-NCKU_result/code_modification_readme"
+echo "              (placeholders substituted; verify §8 source-mod accuracy)"
+echo "   2. Edit:   $SUBM/Performance_Report_Card.md"
+echo "              (fill in the Cores half of each Cores/MPI cell)"
 echo
