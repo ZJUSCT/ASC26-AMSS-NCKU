@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <complex>
 #include <omp.h>
+#include <chrono>
 using namespace std;
 #else
 #include <assert.h>
@@ -28,6 +29,31 @@ using namespace std;
 #endif
 
 #include "TwoPunctures.h"
+
+/* Per-phase accumulated timing for tuning the TwoPuncture solver.
+ * Wrapped in a namespace-less anonymous struct so each phase records into
+ * its own slot; Solve() prints the breakdown at exit. */
+namespace {
+  using TPClock = std::chrono::steady_clock;
+  struct TPTimers {
+    double t_F_of_v       = 0;
+    double t_SetMatrix    = 0;
+    double t_J_times_dv   = 0;
+    double t_relax        = 0;
+    double t_Derivatives  = 0;
+    double t_bicgstab_oth = 0;
+    long   n_F_of_v       = 0;
+    long   n_SetMatrix    = 0;
+    long   n_J_times_dv   = 0;
+    long   n_relax_sweeps = 0;
+    long   n_Derivatives  = 0;
+  };
+  TPTimers tp_timers;
+  inline double tp_sec(std::chrono::time_point<TPClock> t0,
+                       std::chrono::time_point<TPClock> t1) {
+    return std::chrono::duration<double>(t1 - t0).count();
+  }
+}
 
 TwoPunctures::TwoPunctures(double mp, double mm, double b,
                            double P_plusx, double P_plusy, double P_plusz,
@@ -60,6 +86,13 @@ TwoPunctures::TwoPunctures(double mp, double mm, double b,
   F = dvector(0, ntotal - 1);
   allocate_derivs(&u, ntotal);
   allocate_derivs(&v, ntotal);
+
+  /* Read NRELAX override from env (default to the compile-time #define). */
+  nrelax_runtime = NRELAX;
+  if (const char *e = getenv("AMSS_TP_NRELAX")) {
+    int v = atoi(e);
+    if (v > 0) nrelax_runtime = v;
+  }
 }
 
 TwoPunctures::~TwoPunctures()
@@ -177,6 +210,19 @@ void TwoPunctures::Solve()
 
   target_M_plus = Mp_adm;
   target_M_minus = Mm_adm;
+
+  printf("  [Profile] phase                seconds   calls\n");
+  printf("  [Profile] F_of_v             %8.3f  %6ld\n",
+         tp_timers.t_F_of_v, tp_timers.n_F_of_v);
+  printf("  [Profile] SetMatrix_JFD      %8.3f  %6ld\n",
+         tp_timers.t_SetMatrix, tp_timers.n_SetMatrix);
+  printf("  [Profile] J_times_dv         %8.3f  %6ld\n",
+         tp_timers.t_J_times_dv, tp_timers.n_J_times_dv);
+  printf("  [Profile] Derivatives_AB3    %8.3f  %6ld   (subset of J_times_dv)\n",
+         tp_timers.t_Derivatives, tp_timers.n_Derivatives);
+  printf("  [Profile] relax (sweeps)     %8.3f  %6ld\n",
+         tp_timers.t_relax, tp_timers.n_relax_sweeps);
+  fflush(stdout);
 }
 void TwoPunctures::Save(char *fname)
 {
@@ -1119,6 +1165,7 @@ void TwoPunctures::rx3_To_xyz(int nvar, double x, double r, double phi,
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
 {
+  auto tp_t0 = TPClock::now();
   /* OpenMP parallelized spectral derivative computation.
    *
    * Thread-local buffers are pre-allocated once per call (one set per thread),
@@ -1259,6 +1306,8 @@ void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
   delete[] r_tb;
   delete[] dr_tb;
   delete[] indx_tb;
+  tp_timers.t_Derivatives += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_Derivatives += 1;
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::Newton(int const nvar, int const n1, int const n2, int const n3,
@@ -1323,6 +1372,7 @@ void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, double *F,
   /*      and the function u (u.d0[]) as well as its derivatives*/
   /*      (u.d1[], u.d2[], u.d3[], u.d11[], u.d12[], u.d13[], u.d22[], u.d23[], u.d33[])*/
   /*      at interior points and at the boundaries "+/-"*/
+  auto tp_t0 = TPClock::now();
 
   int i, j, k, ivar, indx;
   double al, be, A, B, X, R, x, r, phi, y, z, Am1, *values;
@@ -1407,6 +1457,8 @@ void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, double *F,
   free(sources);
   free_dvector(values, 0, nvar - 1);
   free_derivs(&U, nvar);
+  tp_timers.t_F_of_v += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_F_of_v += 1;
 }
 /* --------------------------------------------------------------------------*/
 double TwoPunctures::norm_inf(double const *F, int const ntotal)
@@ -1507,7 +1559,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
 #pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
       ph.d0[j] = 0;
-    for (int j = 0; j < NRELAX; j++) /* solves JFD*ph = p by relaxation*/
+    for (int j = 0; j < nrelax_runtime; j++) /* solves JFD*ph = p by relaxation*/
       relax(ph.d0, nvar, n1, n2, n3, p, ncols, cols, JFD);
 
     J_times_dv(nvar, n1, n2, n3, ph, vv, u); /* vv=J*ph*/
@@ -1536,7 +1588,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
 #pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
       sh.d0[j] = 0;
-    for (int j = 0; j < NRELAX; j++) /* solves JFD*sh = s by relaxation*/
+    for (int j = 0; j < nrelax_runtime; j++) /* solves JFD*sh = s by relaxation*/
       relax(sh.d0, nvar, n1, n2, n3, s, ncols, cols, JFD);
 
     J_times_dv(nvar, n1, n2, n3, sh, t, u); /* t=J*sh*/
@@ -1723,6 +1775,7 @@ double TwoPunctures::BY_KKofxyz(double x, double y, double z)
 void TwoPunctures::SetMatrix_JFD(int nvar, int n1, int n2, int n3, derivs u,
                                  int *ncols, int **cols, double **Matrix)
 {
+  auto tp_t0 = TPClock::now();
   /* Parallel build of the JFD sparse matrix.
    *
    * Each (i,j,k,ivar) source cell sets dv = e_{column} and queries
@@ -1812,12 +1865,15 @@ void TwoPunctures::SetMatrix_JFD(int nvar, int n1, int n2, int n3, derivs u,
   }
   delete[] dv_buf;
   delete[] values_buf;
+  tp_timers.t_SetMatrix += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_SetMatrix += 1;
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::J_times_dv(int nvar, int n1, int n2, int n3, derivs dv, double *Jdv, derivs u)
 { /*      Calculates the left hand sides of the non-linear equations F_m(v_n)=0*/
   /*      and the function u (u.d0[]) as well as its derivatives*/
   /*      at interior points and at the boundaries "+/-"*/
+  auto tp_t0 = TPClock::now();
 
   Derivatives_AB3(nvar, n1, n2, n3, dv);
 
@@ -1890,11 +1946,14 @@ void TwoPunctures::J_times_dv(int nvar, int n1, int n2, int n3, derivs dv, doubl
       }
     }
   } /* end omp parallel */
+  tp_timers.t_J_times_dv += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_J_times_dv += 1;
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::relax(double *dv, int const nvar, int const n1, int const n2, int const n3,
                          double const *rhs, int const *ncols, int **cols, double **JFD)
 {
+  auto tp_t0 = TPClock::now();
   /* OpenMP parallelized Gauss-Seidel relaxation.
    *
    * Original order: for each k (even then odd), do passes:
@@ -1915,76 +1974,71 @@ void TwoPunctures::relax(double *dv, int const nvar, int const n1, int const n2,
    */
   const int n_even_k = (n3 + 1) / 2;  /* count of even k: 0,2,4,...   */
   const int n_odd_k  =  n3 / 2;        /* count of odd  k: 1,3,5,...   */
+  const int n_ei_be_e = (n1 - 1) / 2; /* even-k Pass 1: i=2,4,...    */
+  const int n_oi_be   = n1 / 2;        /* Pass 2: i=1,3,...           */
+  const int n_oj_al   = n2 / 2;        /* Pass 3: j=1,3,...           */
+  const int n_ej_al   = (n2 + 1) / 2;  /* Pass 4: j=0,2,...           */
+  const int n_ei_be_o = (n1 + 1) / 2; /* odd-k Pass 1: i=0,2,...     */
 
-  /* ============ Even k planes (k=0,2,4,...) ============ */
-
-  /* Pass 1: even-i LineRelax_be (i=2,4,...) × all even-k — fully independent */
+  /* Single fork-join for the entire sweep. With NRELAX as low as 10, the
+   * outer relax-block runs ~33k times per Solve(); collapsing the previous
+   * 8 fork-joins per sweep into 1 saves a lot of parallel-region launch
+   * overhead at 256 threads on a 50x50x26 grid. The barriers between
+   * #pragma omp for blocks preserve the required pass ordering. */
+#pragma omp parallel
   {
-    const int n_ei = (n1 - 1) / 2;  /* i = (ii+1)*2, ii=0..n_ei-1: gives i=2,4,... */
-#pragma omp parallel for collapse(2) schedule(static)
+    /* ===== Even k planes (k=0,2,4,...) ===== */
+    /* Pass 1: even-i LineRelax_be (i=2,4,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_even_k; ik++)
-      for (int ii = 0; ii < n_ei; ii++)
+      for (int ii = 0; ii < n_ei_be_e; ii++)
         LineRelax_be(dv, (ii + 1) * 2, ik * 2, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 2: odd-i LineRelax_be (i=1,3,...) × all even-k */
-  {
-    const int n_oi = n1 / 2;  /* i = ii*2+1, ii=0..n_oi-1: gives i=1,3,... */
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 2: odd-i LineRelax_be (i=1,3,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_even_k; ik++)
-      for (int ii = 0; ii < n_oi; ii++)
+      for (int ii = 0; ii < n_oi_be; ii++)
         LineRelax_be(dv, ii * 2 + 1, ik * 2, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 3: odd-j LineRelax_al (j=1,3,...) × all even-k */
-  {
-    const int n_oj = n2 / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 3: odd-j LineRelax_al (j=1,3,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_even_k; ik++)
-      for (int jj = 0; jj < n_oj; jj++)
+      for (int jj = 0; jj < n_oj_al; jj++)
         LineRelax_al(dv, jj * 2 + 1, ik * 2, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 4: even-j LineRelax_al (j=0,2,...) × all even-k */
-  {
-    const int n_ej = (n2 + 1) / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 4: even-j LineRelax_al (j=0,2,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_even_k; ik++)
-      for (int jj = 0; jj < n_ej; jj++)
+      for (int jj = 0; jj < n_ej_al; jj++)
         LineRelax_al(dv, jj * 2, ik * 2, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
 
-  /* ============ Odd k planes (k=1,3,5,...) ============ */
-
-  /* Pass 1: even-i (i=0,2,...) × all odd-k */
-  {
-    const int n_ei = (n1 + 1) / 2;  /* i = ii*2, ii=0..n_ei-1: gives i=0,2,... */
-#pragma omp parallel for collapse(2) schedule(static)
+    /* ===== Odd k planes (k=1,3,5,...) ===== */
+    /* Pass 1: even-i (i=0,2,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_odd_k; ik++)
-      for (int ii = 0; ii < n_ei; ii++)
+      for (int ii = 0; ii < n_ei_be_o; ii++)
         LineRelax_be(dv, ii * 2, ik * 2 + 1, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 2: odd-i × all odd-k */
-  {
-    const int n_oi = n1 / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 2: odd-i */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_odd_k; ik++)
-      for (int ii = 0; ii < n_oi; ii++)
+      for (int ii = 0; ii < n_oi_be; ii++)
         LineRelax_be(dv, ii * 2 + 1, ik * 2 + 1, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 3: odd-j × all odd-k */
-  {
-    const int n_oj = n2 / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 3: odd-j */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_odd_k; ik++)
-      for (int jj = 0; jj < n_oj; jj++)
+      for (int jj = 0; jj < n_oj_al; jj++)
         LineRelax_al(dv, jj * 2 + 1, ik * 2 + 1, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 4: even-j × all odd-k */
-  {
-    const int n_ej = (n2 + 1) / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 4: even-j */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_odd_k; ik++)
-      for (int jj = 0; jj < n_ej; jj++)
+      for (int jj = 0; jj < n_ej_al; jj++)
         LineRelax_al(dv, jj * 2, ik * 2 + 1, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
   }
+  tp_timers.t_relax += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_relax_sweeps += 1;
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::LineRelax_be(double *dv,
