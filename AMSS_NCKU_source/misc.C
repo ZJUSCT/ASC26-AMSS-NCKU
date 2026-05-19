@@ -226,7 +226,7 @@ int misc::parse_parts(string str, string &sgrp, string &skey, string &sval, int 
 void misc::gaulegf(float x1, float x2, float *x, float *w, int n)
 {
   int i, j, m;
-  float eps = 1.2E-16f;
+  float eps = 1.2E-7f;
   float p1, p2, p3, pp, xl, xm, z, z1;
 
   m = (n + 1) / 2;
@@ -1141,7 +1141,7 @@ complex<float> misc::Gauss_Int(const float xmin, const float xmax, complex<float
 complex<float> misc::gaulegf(float x1, float x2, int n, complex<float> fun(float x))
 {
   int i, j, m;
-  float eps = 1.2E-16f;
+  float eps = 1.2E-7f;
   float p1, p2, p3, pp, xl, xm, z, z1;
   float w;
 

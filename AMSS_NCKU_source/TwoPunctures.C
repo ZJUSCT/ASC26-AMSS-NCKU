@@ -29,13 +29,13 @@ using namespace std;
 
 #include "TwoPunctures.h"
 
-TwoPunctures::TwoPunctures(float mp, float mm, float b,
-                           float P_plusx, float P_plusy, float P_plusz,
-                           float S_plusx, float S_plusy, float S_plusz,
-                           float P_minusx, float P_minusy, float P_minusz,
-                           float S_minusx, float S_minusy, float S_minusz,
+TwoPunctures::TwoPunctures(double mp, double mm, double b,
+                           double P_plusx, double P_plusy, double P_plusz,
+                           double S_plusx, double S_plusy, double S_plusz,
+                           double P_minusx, double P_minusy, double P_minusz,
+                           double S_minusx, double S_minusy, double S_minusz,
                            int nA, int nB, int nphi,
-                           float Mp, float Mm, float admtol, float Newtontol,
+                           double Mp, double Mm, double admtol, double Newtontol,
                            int Newtonmaxit) : par_m_plus(mp), par_m_minus(mm), par_b(b), npoints_A(nA),
                                               npoints_B(nB), npoints_phi(nphi), target_M_plus(Mp), target_M_minus(Mm),
                                               adm_tol(admtol), Newton_tol(Newtontol), Newton_maxit(Newtonmaxit)
@@ -72,8 +72,8 @@ TwoPunctures::~TwoPunctures()
 void TwoPunctures::Solve()
 {
 
-  float mp = par_m_plus;
-  float mm = par_m_minus;
+  double mp = par_m_plus;
+  double mm = par_m_minus;
 
   enum GRID_SETUP_METHOD
   {
@@ -89,7 +89,7 @@ void TwoPunctures::Solve()
   int imin[3], imax[3];
   int const ntotal = n1 * n2 * n3 * nvar;
 
-  // float admMass;
+  // double admMass;
 
   /* initialise to 0 */
   for (int j = 0; j < ntotal; j++)
@@ -106,10 +106,10 @@ void TwoPunctures::Solve()
     v.d33[j] = 0.0;
   }
 
-  float tmp, Mp_adm, Mm_adm, Mp_adm_err, Mm_adm_err, up, um;
+  double tmp, Mp_adm, Mm_adm, Mp_adm_err, Mm_adm_err, up, um;
 
-  float M_p = target_M_plus;
-  float M_m = target_M_minus;
+  double M_p = target_M_plus;
+  double M_m = target_M_minus;
   /* If bare masses are not given, iteratively solve for them given the
      target ADM masses target_M_plus and target_M_minus and with initial
      guesses given by par_m_plus and par_m_minus. */
@@ -190,7 +190,7 @@ void TwoPunctures::Save(char *fname)
   outfile << "#Newton_tol = " << Newton_tol << endl;
   outfile << "#Mp         = " << target_M_plus << endl;
   outfile << "#Mm         = " << target_M_minus << endl;
-  float D = 2 * par_b, x1, x2;
+  double D = 2 * par_b, x1, x2;
   x1 = D * target_M_minus / (target_M_plus + target_M_minus);
   x2 = -D * target_M_plus / (target_M_plus + target_M_minus);
   // in order to relate Brugmann's convention, rotate xy
@@ -263,15 +263,15 @@ void TwoPunctures::set_initial_guess(derivs v)
 
   int nvar = 1, n1 = npoints_A, n2 = npoints_B, n3 = npoints_phi;
 
-  float *s_x, *s_y, *s_z; // Cartesian x,y,z
-  float al, A, Am1, be, B, phi, R, r, X;
+  double *s_x, *s_y, *s_z; // Cartesian x,y,z
+  double al, A, Am1, be, B, phi, R, r, X;
   int ivar, i, j, k, i3D, indx;
   derivs U;
   FILE *debug_file;
 
-  s_x = (float *)calloc(n1 * n2 * n3, sizeof(float));
-  s_y = (float *)calloc(n1 * n2 * n3, sizeof(float));
-  s_z = (float *)calloc(n1 * n2 * n3, sizeof(float));
+  s_x = (double *)calloc(n1 * n2 * n3, sizeof(double));
+  s_y = (double *)calloc(n1 * n2 * n3, sizeof(double));
+  s_z = (double *)calloc(n1 * n2 * n3, sizeof(double));
   allocate_derivs(&U, nvar);
   for (ivar = 0; ivar < nvar; ivar++)
     for (i = 0; i < n1; i++)
@@ -338,38 +338,38 @@ void TwoPunctures::set_initial_guess(derivs v)
           fprintf(debug_file,
                   "%.16g %.16g %.16g %.16g %.16g %.16g %.16g %.16g %.16g %.16g "
                   "%.16g %.16g %.16g %.16g %.16g %.16g %.16g %.16g %.16g\n",
-                  (float)s_x[indx], (float)s_y[indx],
-                  (float)A, (float)B,
-                  (float)U.d0[0],
-                  (float)(-cos(Pih * (2 * i + 1) / n1) - 1.0),
-                  (float)U.d1[0],
-                  (float)U.d2[0],
-                  (float)U.d3[0],
-                  (float)U.d11[0],
-                  (float)U.d22[0],
-                  (float)U.d33[0],
-                  (float)v.d0[indx],
-                  (float)v.d1[indx],
-                  (float)v.d2[indx],
-                  (float)v.d3[indx],
-                  (float)v.d11[indx],
-                  (float)v.d22[indx],
-                  (float)v.d33[indx]);
+                  (double)s_x[indx], (double)s_y[indx],
+                  (double)A, (double)B,
+                  (double)U.d0[0],
+                  (double)(-cos(Pih * (2 * i + 1) / n1) - 1.0),
+                  (double)U.d1[0],
+                  (double)U.d2[0],
+                  (double)U.d3[0],
+                  (double)U.d11[0],
+                  (double)U.d22[0],
+                  (double)U.d33[0],
+                  (double)v.d0[indx],
+                  (double)v.d1[indx],
+                  (double)v.d2[indx],
+                  (double)v.d3[indx],
+                  (double)v.d11[indx],
+                  (double)v.d22[indx],
+                  (double)v.d33[indx]);
         }
     fprintf(debug_file, "\n\n");
     for (i = n2 - 10; i < n2; i++)
     {
-      float d;
+      double d;
       indx = Index(0, 0, i, 0, 1, n1, n2, n3);
       d = PunctIntPolAtArbitPosition(0, nvar, n1, n2, n3, v,
                                      s_x[indx], 0.0, 0.0);
       fprintf(debug_file, "%.16g %.16g\n",
-              (float)s_x[indx], (float)d);
+              (double)s_x[indx], (double)d);
     }
     fprintf(debug_file, "\n\n");
     for (i = n2 - 10; i < n2 - 1; i++)
     {
-      float d;
+      double d;
       int ip = Index(0, 0, i + 1, 0, 1, n1, n2, n3);
       indx = Index(0, 0, i, 0, 1, n1, n2, n3);
       for (j = -10; j < 10; j++)
@@ -378,7 +378,7 @@ void TwoPunctures::set_initial_guess(derivs v)
                                        s_x[indx] + (s_x[ip] - s_x[indx]) * j / 10,
                                        0.0, 0.0);
         fprintf(debug_file, "%.16g %.16g\n",
-                (float)(s_x[indx] + (s_x[ip] - s_x[indx]) * j / 10), (float)d);
+                (double)(s_x[indx] + (s_x[ip] - s_x[indx]) * j / 10), (double)d);
       }
     }
     fprintf(debug_file, "\n\n");
@@ -401,13 +401,13 @@ void TwoPunctures::set_initial_guess(derivs v)
           C_To_c(nvar, X, R, &(s_x[indx]), &r, U);
           fprintf(debug_file,
                   "%.16g %.16g %.16g %.16g %.16g %.16g %.16g %.16g %.16g %.16g %.16g\n",
-                  (float)s_x[indx], (float)r, (float)X, (float)R, (float)U.d0[0],
-                  (float)U.d1[0],
-                  (float)U.d2[0],
-                  (float)U.d3[0],
-                  (float)U.d11[0],
-                  (float)U.d22[0],
-                  (float)U.d33[0]);
+                  (double)s_x[indx], (double)r, (double)X, (double)R, (double)U.d0[0],
+                  (double)U.d1[0],
+                  (double)U.d2[0],
+                  (double)U.d3[0],
+                  (double)U.d11[0],
+                  (double)U.d22[0],
+                  (double)U.d33[0]);
         }
       }
     fclose(debug_file);
@@ -440,12 +440,12 @@ int *TwoPunctures::ivector(long nl, long nh)
 }
 
 /*---------------------------------------------------------------------------*/
-float *TwoPunctures::dvector(long nl, long nh)
-/* allocate a float vector with subscript range v[nl..nh] */
+double *TwoPunctures::dvector(long nl, long nh)
+/* allocate a double vector with subscript range v[nl..nh] */
 {
-  float *retval;
+  double *retval;
 
-  retval = (float *)malloc(sizeof(float) * (nh - nl + 1));
+  retval = (double *)malloc(sizeof(double) * (nh - nl + 1));
   if (retval == NULL)
     cout << "allocation failure in dvector()" << endl;
 
@@ -481,17 +481,17 @@ int **TwoPunctures::imatrix(long nrl, long nrh, long ncl, long nch)
 }
 
 /*---------------------------------------------------------------------------*/
-float **TwoPunctures::dmatrix(long nrl, long nrh, long ncl, long nch)
-/* allocate a float matrix with subscript range m[nrl..nrh][ncl..nch] */
+double **TwoPunctures::dmatrix(long nrl, long nrh, long ncl, long nch)
+/* allocate a double matrix with subscript range m[nrl..nrh][ncl..nch] */
 {
-  float **retval;
+  double **retval;
 
-  retval = (float **)malloc(sizeof(float *) * (nrh - nrl + 1));
+  retval = (double **)malloc(sizeof(double *) * (nrh - nrl + 1));
   if (retval == NULL)
     cout << "allocation failure (1) in dmatrix()" << endl;
 
   /* get all memory for the matrix in on chunk */
-  retval[0] = (float *)malloc(sizeof(float) * (nrh - nrl + 1) * (nch - ncl + 1));
+  retval[0] = (double *)malloc(sizeof(double) * (nrh - nrl + 1) * (nch - ncl + 1));
   if (retval[0] == NULL)
     cout << "allocation failure (2) in dmatrix()" << endl;
 
@@ -509,22 +509,22 @@ float **TwoPunctures::dmatrix(long nrl, long nrh, long ncl, long nch)
 }
 
 /*---------------------------------------------------------------------------*/
-float ***TwoPunctures::d3tensor(long nrl, long nrh, long ncl, long nch, long ndl, long ndh)
-/* allocate a float 3tensor with range t[nrl..nrh][ncl..nch][ndl..ndh] */
+double ***TwoPunctures::d3tensor(long nrl, long nrh, long ncl, long nch, long ndl, long ndh)
+/* allocate a double 3tensor with range t[nrl..nrh][ncl..nch][ndl..ndh] */
 {
-  float ***retval;
+  double ***retval;
 
   /* get memory for index structures */
-  retval = (float ***)malloc(sizeof(float **) * (nrh - nrl + 1));
+  retval = (double ***)malloc(sizeof(double **) * (nrh - nrl + 1));
   if (retval == NULL)
     cout << "allocation failure (1) in dmatrix()" << endl;
 
-  retval[0] = (float **)malloc(sizeof(float *) * (nrh - nrl + 1) * (nch - ncl + 1));
+  retval[0] = (double **)malloc(sizeof(double *) * (nrh - nrl + 1) * (nch - ncl + 1));
   if (retval[0] == NULL)
     cout << "allocation failure (2) in dmatrix()" << endl;
 
   /* get all memory for the tensor in on chunk */
-  retval[0][0] = (float *)malloc(sizeof(float) * (nrh - nrl + 1) * (nch - ncl + 1) * (nrh - nrl + 1));
+  retval[0][0] = (double *)malloc(sizeof(double) * (nrh - nrl + 1) * (nch - ncl + 1) * (nrh - nrl + 1));
   if (retval[0][0] == NULL)
     cout << "allocation failure (3) in dmatrix()" << endl;
 
@@ -565,8 +565,8 @@ void TwoPunctures::free_ivector(int *v, long nl, long nh)
 }
 
 /*--------------------------------------------------------------------------*/
-void TwoPunctures::free_dvector(float *v, long nl, long nh)
-/* free an float vector allocated with dvector() */
+void TwoPunctures::free_dvector(double *v, long nl, long nh)
+/* free an double vector allocated with dvector() */
 {
   free(v + nl);
 }
@@ -580,17 +580,17 @@ void TwoPunctures::free_imatrix(int **m, long nrl, long nrh, long ncl, long nch)
 }
 
 /*--------------------------------------------------------------------------*/
-void TwoPunctures::free_dmatrix(float **m, long nrl, long nrh, long ncl, long nch)
-/* free a float matrix allocated by dmatrix() */
+void TwoPunctures::free_dmatrix(double **m, long nrl, long nrh, long ncl, long nch)
+/* free a double matrix allocated by dmatrix() */
 {
   free(m[nrl] + ncl);
   free(m + nrl);
 }
 
 /*--------------------------------------------------------------------------*/
-void TwoPunctures::free_d3tensor(float ***t, long nrl, long nrh, long ncl, long nch,
+void TwoPunctures::free_d3tensor(double ***t, long nrl, long nrh, long ncl, long nch,
                                  long ndl, long ndh)
-/* free a float f3tensor allocated by f3tensor() */
+/* free a double f3tensor allocated by f3tensor() */
 {
   free(t[nrl][ncl] + ndl);
   free(t[nrl] + ncl);
@@ -649,11 +649,11 @@ int TwoPunctures::pow_int(int mantisse, int exponent)
 }
 
 /*--------------------------------------------------------------------------*/
-void TwoPunctures::chebft_Zeros(float u[], int n, int inv)
+void TwoPunctures::chebft_Zeros(double u[], int n, int inv)
 /* eq. 5.8.7 and 5.8.8 at x = (5.8.4) of 2nd edition C++ NR */
 {
   int k, j, isignum;
-  float fac, sum, Pion, *c;
+  double fac, sum, Pion, *c;
 
   c = dvector(0, n);
   Pion = Pi / n;
@@ -690,11 +690,11 @@ void TwoPunctures::chebft_Zeros(float u[], int n, int inv)
 }
 
 /* --------------------------------------------------------------------------*/
-void TwoPunctures::chebft_Extremes(float u[], int n, int inv)
+void TwoPunctures::chebft_Extremes(double u[], int n, int inv)
 /* eq. 5.8.7 and 5.8.8 at x = (5.8.5) of 2nd edition C++ NR */
 {
   int k, j, isignum, N = n - 1;
-  float fac, sum, PioN, *c;
+  double fac, sum, PioN, *c;
 
   c = dvector(0, N);
   PioN = Pi / N;
@@ -733,7 +733,7 @@ void TwoPunctures::chebft_Extremes(float u[], int n, int inv)
 
 /* --------------------------------------------------------------------------*/
 
-void TwoPunctures::chder(float *c, float *cder, int n)
+void TwoPunctures::chder(double *c, double *cder, int n)
 {
   int j;
 
@@ -744,12 +744,12 @@ void TwoPunctures::chder(float *c, float *cder, int n)
 }
 
 /* --------------------------------------------------------------------------*/
-float TwoPunctures::chebev(float a, float b, float c[], int m, float x)
+double TwoPunctures::chebev(double a, double b, double c[], int m, double x)
 /* eq. 5.8.11 of C++ NR (2nd ed) */
 {
   int j;
-  float djp2, djp1, dj; /* d_{j+2}, d_{j+1} and d_j */
-  float y;
+  double djp2, djp1, dj; /* d_{j+2}, d_{j+1} and d_j */
+  double y;
 
   /* rescale input to lie within [-1,1] */
   y = 2 * (x - 0.5 * (b + a)) / (b - a);
@@ -767,11 +767,11 @@ float TwoPunctures::chebev(float a, float b, float c[], int m, float x)
 }
 
 /* --------------------------------------------------------------------------*/
-void TwoPunctures::fourft(float *u, int N, int inv)
+void TwoPunctures::fourft(double *u, int N, int inv)
 /* a (slow) Fourier transform, seems to be just eq. 12.1.6 and 12.1.9 of C++ NR (2nd ed) */
 {
   int l, k, iy, M;
-  float x, x1, fac, Pi_fac, *a, *b;
+  double x, x1, fac, Pi_fac, *a, *b;
 
   M = N / 2;
   a = dvector(0, M);
@@ -829,7 +829,7 @@ void TwoPunctures::fourft(float *u, int N, int inv)
 }
 
 /* -----------------------------------------*/
-void TwoPunctures::fourder(float u[], float du[], int N)
+void TwoPunctures::fourder(double u[], double du[], int N)
 {
   int l, M, lpM;
 
@@ -845,7 +845,7 @@ void TwoPunctures::fourder(float u[], float du[], int N)
 }
 
 /* -----------------------------------------*/
-void TwoPunctures::fourder2(float u[], float d2u[], int N)
+void TwoPunctures::fourder2(double u[], double d2u[], int N)
 {
   int l, l2, M, lpM;
 
@@ -862,10 +862,10 @@ void TwoPunctures::fourder2(float u[], float d2u[], int N)
 }
 
 /* ----------------------------------------- */
-float TwoPunctures::fourev(float *u, int N, float x)
+double TwoPunctures::fourev(double *u, int N, double x)
 {
   int l, M = N / 2;
-  float xl, result;
+  double xl, result;
 
   result = 0.5 * (u[0] + u[M] * cos(x * M));
   for (l = 1; l < M; l++)
@@ -877,10 +877,10 @@ float TwoPunctures::fourev(float *u, int N, float x)
 }
 
 /* ------------------------------------------------------------------------*/
-float TwoPunctures::norm1(float *v, int n)
+double TwoPunctures::norm1(double *v, int n)
 {
   int i;
-  float result = -1;
+  double result = -1;
 
   for (i = 0; i < n; i++)
     if (fabs(v[i]) > result)
@@ -890,9 +890,9 @@ float TwoPunctures::norm1(float *v, int n)
 }
 
 /* -------------------------------------------------------------------------*/
-float TwoPunctures::norm2(float *v, int n)
+double TwoPunctures::norm2(double *v, int n)
 {
-  float result = 0;
+  double result = 0;
 #pragma omp parallel for reduction(+:result) schedule(static)
   for (int i = 0; i < n; i++)
     result += v[i] * v[i];
@@ -900,9 +900,9 @@ float TwoPunctures::norm2(float *v, int n)
 }
 
 /* -------------------------------------------------------------------------*/
-float TwoPunctures::scalarproduct(float *v, float *w, int n)
+double TwoPunctures::scalarproduct(double *v, double *w, int n)
 {
-  float result = 0;
+  double result = 0;
 #pragma omp parallel for reduction(+:result) schedule(static)
   for (int i = 0; i < n; i++)
     result += v[i] * w[i];
@@ -911,11 +911,11 @@ float TwoPunctures::scalarproduct(float *v, float *w, int n)
 
 /* -------------------------------------------------------------------------*/
 /* Calculates the value of v at an arbitrary position (x,y,z)*/
-float TwoPunctures::PunctIntPolAtArbitPosition(int ivar, int nvar, int n1,
-                                                int n2, int n3, derivs v, float x, float y,
-                                                float z)
+double TwoPunctures::PunctIntPolAtArbitPosition(int ivar, int nvar, int n1,
+                                                int n2, int n3, derivs v, double x, double y,
+                                                double z)
 {
-  float xs, ys, zs, rs2, phi, X, R, A, B, aux1, aux2, result, Ui;
+  double xs, ys, zs, rs2, phi, X, R, A, B, aux1, aux2, result, Ui;
 
   xs = x / par_b;
   ys = y / par_b;
@@ -942,11 +942,11 @@ float TwoPunctures::PunctIntPolAtArbitPosition(int ivar, int nvar, int n1,
   return Ui;
 }
 /* Calculates the value of v at an arbitrary position (A,B,phi)*/
-float TwoPunctures::PunctEvalAtArbitPosition(float *v, int ivar, float A, float B, float phi,
+double TwoPunctures::PunctEvalAtArbitPosition(double *v, int ivar, double A, double B, double phi,
                                               int nvar, int n1, int n2, int n3)
 {
   int i, j, k, N;
-  float *p, *values1, **values2, result;
+  double *p, *values1, **values2, result;
 
   N = maximum3(n1, n2, n3);
   p = dvector(0, N);
@@ -982,7 +982,7 @@ float TwoPunctures::PunctEvalAtArbitPosition(float *v, int ivar, float A, float 
   return result;
 }
 /*-----------------------------------------------------------*/
-void TwoPunctures::AB_To_XR(int nvar, float A, float B, float *X, float *R,
+void TwoPunctures::AB_To_XR(int nvar, double A, double B, double *X, double *R,
                             derivs U)
 /* On Entrance: U.d0[]=U[]; U.d1[] =U[]_A;  U.d2[] =U[]_B;  U.d3[] =U[]_3;  */
 /*                          U.d11[]=U[]_AA; U.d12[]=U[]_AB; U.d13[]=U[]_A3; */
@@ -991,7 +991,7 @@ void TwoPunctures::AB_To_XR(int nvar, float A, float B, float *X, float *R,
 /*                          U.d11[]=U[]_XX; U.d12[]=U[]_XR; U.d13[]=U[]_X3; */
 /*                          U.d22[]=U[]_RR; U.d23[]=U[]_R3; U.d33[]=U[]_33; */
 {
-  float At = 0.5 * (A + 1), A_X, A_XX, B_R, B_RR;
+  double At = 0.5 * (A + 1), A_X, A_XX, B_R, B_RR;
   int ivar;
 
   *X = 2 * atanh(At);
@@ -1014,7 +1014,7 @@ void TwoPunctures::AB_To_XR(int nvar, float A, float B, float *X, float *R,
   }
 }
 /*-----------------------------------------------------------*/
-void TwoPunctures::C_To_c(int nvar, float X, float R, float *x, float *r,
+void TwoPunctures::C_To_c(int nvar, double X, double R, double *x, double *r,
                           derivs U)
 /* On Entrance: U.d0[]=U[]; U.d1[] =U[]_X;  U.d2[] =U[]_R;  U.d3[] =U[]_3;  */
 /*                          U.d11[]=U[]_XX; U.d12[]=U[]_XR; U.d13[]=U[]_X3; */
@@ -1023,17 +1023,17 @@ void TwoPunctures::C_To_c(int nvar, float X, float R, float *x, float *r,
 /*                          U.d11[]=U[]_xx; U.d12[]=U[]_xr; U.d13[]=U[]_x3; */
 /*                          U.d22[]=U[]_rr; U.d23[]=U[]_r3; U.d33[]=U[]_33; */
 {
-  float C_c2, U_cb, U_CB;
-  complex<float> C, C_c, C_cc, c, c_C, c_CC, U_c, U_cc, U_C, U_CC;
+  double C_c2, U_cb, U_CB;
+  complex<double> C, C_c, C_cc, c, c_C, c_CC, U_c, U_cc, U_C, U_CC;
   int ivar;
 
-  C = complex<float>(X, R);
+  C = complex<double>(X, R);
 
   c = cosh(C) * par_b; /* c=b*cosh(C)*/
   c_C = sinh(C) * par_b;
   c_CC = c;
 
-  C_c = complex<float>(1, 0) / c_C;
+  C_c = complex<double>(1, 0) / c_C;
   C_cc = -C_c * C_c * C_c * c_CC;
   C_c2 = abs(C_c);
   C_c2 = C_c2 * C_c2;
@@ -1042,21 +1042,21 @@ void TwoPunctures::C_To_c(int nvar, float X, float R, float *x, float *r,
   {
     /* U_C = 0.5*(U_X3-i*U_R3)*/
     /* U_c = U_C*C_c = 0.5*(U_x3-i*U_r3)*/
-    U_C = complex<float>(0.5 * U.d13[ivar], -0.5 * U.d23[ivar]);
+    U_C = complex<double>(0.5 * U.d13[ivar], -0.5 * U.d23[ivar]);
     U_c = U_C * C_c;
     U.d13[ivar] = 2. * real(U_c);
     U.d23[ivar] = -2. * imag(U_c);
 
     /* U_C = 0.5*(U_X-i*U_R)*/
     /* U_c = U_C*C_c = 0.5*(U_x-i*U_r)*/
-    U_C = complex<float>(0.5 * U.d1[ivar], -0.5 * U.d2[ivar]);
+    U_C = complex<double>(0.5 * U.d1[ivar], -0.5 * U.d2[ivar]);
     U_c = U_C * C_c;
     U.d1[ivar] = 2. * real(U_c);
     U.d2[ivar] = -2. * imag(U_c);
 
     /* U_CC = 0.25*(U_XX-U_RR-2*i*U_XR)*/
     /* U_CB = d^2(U)/(dC*d\bar{C}) = 0.25*(U_XX+U_RR)*/
-    U_CC = complex<float>(0.25 * (U.d11[ivar] - U.d22[ivar]), -0.5 * U.d12[ivar]);
+    U_CC = complex<double>(0.25 * (U.d11[ivar] - U.d22[ivar]), -0.5 * U.d12[ivar]);
     U_CB = 0.25 * (U.d11[ivar] + U.d22[ivar]);
 
     /* U_cc = C_cc*U_C+(C_c)^2*U_CC*/
@@ -1075,8 +1075,8 @@ void TwoPunctures::C_To_c(int nvar, float X, float R, float *x, float *r,
   *r = imag(c);
 }
 /*-----------------------------------------------------------*/
-void TwoPunctures::rx3_To_xyz(int nvar, float x, float r, float phi,
-                              float *y, float *z, derivs U)
+void TwoPunctures::rx3_To_xyz(int nvar, double x, double r, double phi,
+                              double *y, double *z, derivs U)
 /* On Entrance: U.d0[]=U[]; U.d1[] =U[]_x;  U.d2[] =U[]_r;  U.d3[] =U[]_3;  */
 /*                          U.d11[]=U[]_xx; U.d12[]=U[]_xr; U.d13[]=U[]_x3; */
 /*                          U.d22[]=U[]_rr; U.d23[]=U[]_r3; U.d33[]=U[]_33; */
@@ -1085,7 +1085,7 @@ void TwoPunctures::rx3_To_xyz(int nvar, float x, float r, float phi,
 /*                          U.d22[]=U[]_yy; U.d2z[]=U[]_yz; U.dzz[]=U[]_zz; */
 {
   int jvar;
-  float
+  double
       sin_phi = sin(phi),
       cos_phi = cos(phi),
       sin2_phi = sin_phi * sin_phi,
@@ -1098,7 +1098,7 @@ void TwoPunctures::rx3_To_xyz(int nvar, float x, float r, float phi,
 
   for (jvar = 0; jvar < nvar; jvar++)
   {
-    float U_x = U.d1[jvar], U_r = U.d2[jvar], U_3 = U.d3[jvar],
+    double U_x = U.d1[jvar], U_r = U.d2[jvar], U_3 = U.d3[jvar],
            U_xx = U.d11[jvar], U_xr = U.d12[jvar], U_x3 = U.d13[jvar],
            U_rr = U.d22[jvar], U_r3 = U.d23[jvar], U_33 = U.d33[jvar];
     U.d1[jvar] = U_x;                                                    /* U_x*/
@@ -1129,13 +1129,13 @@ void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
   int nthreads = omp_get_max_threads();
 
   /* Allocate one buffer set per thread */
-  float **p_tb   = new float*[nthreads];
-  float **dp_tb  = new float*[nthreads];
-  float **d2p_tb = new float*[nthreads];
-  float **q_tb   = new float*[nthreads];
-  float **dq_tb  = new float*[nthreads];
-  float **r_tb   = new float*[nthreads];
-  float **dr_tb  = new float*[nthreads];
+  double **p_tb   = new double*[nthreads];
+  double **dp_tb  = new double*[nthreads];
+  double **d2p_tb = new double*[nthreads];
+  double **q_tb   = new double*[nthreads];
+  double **dq_tb  = new double*[nthreads];
+  double **r_tb   = new double*[nthreads];
+  double **dr_tb  = new double*[nthreads];
   int   **indx_tb = new int*[nthreads];
 
   for (int t = 0; t < nthreads; t++) {
@@ -1157,7 +1157,7 @@ void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
       for (int j = 0; j < n2; j++)
       {
         int tid = omp_get_thread_num();
-        float *p = p_tb[tid], *dp = dp_tb[tid], *d2p = d2p_tb[tid];
+        double *p = p_tb[tid], *dp = dp_tb[tid], *d2p = d2p_tb[tid];
         int    *indx = indx_tb[tid];
         for (int i = 0; i < n1; i++) {
           indx[i] = Index(ivar, i, j, k, nvar, n1, n2, n3);
@@ -1180,8 +1180,8 @@ void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
       for (int i = 0; i < n1; i++)
       {
         int tid = omp_get_thread_num();
-        float *p = p_tb[tid], *dp = dp_tb[tid], *d2p = d2p_tb[tid];
-        float *q = q_tb[tid], *dq = dq_tb[tid];
+        double *p = p_tb[tid], *dp = dp_tb[tid], *d2p = d2p_tb[tid];
+        double *q = q_tb[tid], *dq = dq_tb[tid];
         int    *indx = indx_tb[tid];
         for (int j = 0; j < n2; j++) {
           indx[j] = Index(ivar, i, j, k, nvar, n1, n2, n3);
@@ -1209,9 +1209,9 @@ void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
       for (int j = 0; j < n2; j++)
       {
         int tid = omp_get_thread_num();
-        float *p = p_tb[tid], *dp = dp_tb[tid], *d2p = d2p_tb[tid];
-        float *q = q_tb[tid], *dq = dq_tb[tid];
-        float *r = r_tb[tid], *dr = dr_tb[tid];
+        double *p = p_tb[tid], *dp = dp_tb[tid], *d2p = d2p_tb[tid];
+        double *q = q_tb[tid], *dq = dq_tb[tid];
+        double *r = r_tb[tid], *dr = dr_tb[tid];
         int    *indx = indx_tb[tid];
         for (int k = 0; k < n3; k++) {
           indx[k] = Index(ivar, i, j, k, nvar, n1, n2, n3);
@@ -1261,10 +1261,10 @@ void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::Newton(int const nvar, int const n1, int const n2, int const n3,
-                          derivs v, float const tol, int const itmax)
+                          derivs v, double const tol, int const itmax)
 {
   int ntotal = n1 * n2 * n3 * nvar, ii, it;
-  float *F, dmax, normres;
+  double *F, dmax, normres;
   derivs u, dv;
 
   F = dvector(0, ntotal - 1);
@@ -1284,8 +1284,8 @@ void TwoPunctures::Newton(int const nvar, int const n1, int const n2, int const 
       dv.d0[j] = 0;
 
     {
-      printf("Newton: it=%d \t |F|=%e\n", it, (float)dmax);
-      printf("bare mass: mp=%g \t mm=%g\n", (float)par_m_plus, (float)par_m_minus);
+      printf("Newton: it=%d \t |F|=%e\n", it, (double)dmax);
+      printf("bare mass: mp=%g \t mm=%g\n", (double)par_m_plus, (double)par_m_minus);
     }
 
     fflush(stdout);
@@ -1303,7 +1303,7 @@ void TwoPunctures::Newton(int const nvar, int const n1, int const n2, int const 
     dmax = norm_inf(F, ntotal);
   }
 
-  printf("Newton: it=%d \t |F|=%e \n", it, (float)dmax);
+  printf("Newton: it=%d \t |F|=%e \n", it, (double)dmax);
 
   fflush(stdout);
 
@@ -1313,7 +1313,7 @@ void TwoPunctures::Newton(int const nvar, int const n1, int const n2, int const 
 }
 #define FAC sin(al) * sin(be) * sin(al) * sin(be) * sin(al) * sin(be)
 /* --------------------------------------------------------------------------*/
-void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, float *F,
+void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, double *F,
                           derivs u)
 {
   /*      Calculates the left hand sides of the non-linear equations F_m(v_n)=0*/
@@ -1322,14 +1322,14 @@ void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, float *F,
   /*      at interior points and at the boundaries "+/-"*/
 
   int i, j, k, ivar, indx;
-  float al, be, A, B, X, R, x, r, phi, y, z, Am1, *values;
+  double al, be, A, B, X, R, x, r, phi, y, z, Am1, *values;
   derivs U;
-  float *sources;
+  double *sources;
 
   values = dvector(0, nvar - 1);
   allocate_derivs(&U, nvar);
 
-  sources = (float *)calloc(n1 * n2 * n3, sizeof(float));
+  sources = (double *)calloc(n1 * n2 * n3, sizeof(double));
 
   Derivatives_AB3(nvar, n1, n2, n3, v);
   /* Parallel main loop: F[indx] and u.*[indx] writes are to disjoint indices
@@ -1337,7 +1337,7 @@ void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, float *F,
 #pragma omp parallel                                              \
   private(i, j, k, ivar, indx, al, be, A, B, X, R, x, r, phi, y, z, Am1)
   {
-    float *values_p = dvector(0, nvar - 1);
+    double *values_p = dvector(0, nvar - 1);
     derivs  U_p;
     allocate_derivs(&U_p, nvar);
 #pragma omp for collapse(2) schedule(static)
@@ -1406,31 +1406,31 @@ void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, float *F,
   free_derivs(&U, nvar);
 }
 /* --------------------------------------------------------------------------*/
-float TwoPunctures::norm_inf(float const *F, int const ntotal)
+double TwoPunctures::norm_inf(double const *F, int const ntotal)
 {
-  float dmax = -1;
+  double dmax = -1;
 #pragma omp parallel for reduction(max:dmax) schedule(static)
   for (int j = 0; j < ntotal; j++)
   {
-    float v = fabs(F[j]);
+    double v = fabs(F[j]);
     if (v > dmax) dmax = v;
   }
   return dmax;
 }
 /* --------------------------------------------------------------------------*/
 int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const n3,
-                           derivs v, derivs dv, int const itmax, float const tol,
-                           float *normres)
+                           derivs v, derivs dv, int const itmax, double const tol,
+                           double *normres)
 {
   int const output = 1;
   int ntotal = n1 * n2 * n3 * nvar, ii;
-  float alpha = 0, beta = 0;
-  float rho = 0, rho1 = 1, rhotol = 1e-50;
-  float omega = 0, omegatol = 1e-50;
-  float *p, *rt, *s, *t, *r, *vv;
-  float **JFD;
+  double alpha = 0, beta = 0;
+  double rho = 0, rho1 = 1, rhotol = 1e-50;
+  double omega = 0, omegatol = 1e-50;
+  double *p, *rt, *s, *t, *r, *vv;
+  double **JFD;
   int **cols, *ncols, maxcol = StencilSize * nvar;
-  float *F;
+  double *F;
   derivs u, ph, sh;
 
   F = dvector(0, ntotal - 1);
@@ -1458,7 +1458,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
   /* check */
   if (output == 1)
   {
-    printf("bicgstab:  itmax %d, tol %e\n", itmax, (float)tol);
+    printf("bicgstab:  itmax %d, tol %e\n", itmax, (double)tol);
     fflush(stdout);
   }
 
@@ -1470,7 +1470,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
   *normres = norm2(r, ntotal);
   if (output == 1)
   {
-    printf("bicgstab: %5d  %10.3e\n", 0, (float)*normres);
+    printf("bicgstab: %5d  %10.3e\n", 0, (double)*normres);
     fflush(stdout);
   }
 
@@ -1517,7 +1517,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
       if (output == 1)
       {
         printf("bicgstab: %5d  %10.3e  %10.3e  %10.3e  %10.3e\n",
-               ii + 1, (float)*normres, (float)alpha, (float)beta, (float)omega);
+               ii + 1, (double)*normres, (double)alpha, (double)beta, (double)omega);
         fflush(stdout);
       }
       break;
@@ -1543,7 +1543,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
     if (output == 1)
     {
       printf("bicgstab: %5d  %10.3e  %10.3e  %10.3e  %10.3e\n",
-             ii + 1, (float)*normres, (float)alpha, (float)beta, (float)omega);
+             ii + 1, (double)*normres, (double)alpha, (double)beta, (double)omega);
       fflush(stdout);
     }
     if (*normres <= tol)
@@ -1641,13 +1641,13 @@ int TwoPunctures::Index(int ivar, int i, int j, int k, int nvar, int n1, int n2,
 /*-----------------------------------------------------------*/
 /********           Nonlinear Equations                ***********/
 /*-----------------------------------------------------------*/
-void TwoPunctures::NonLinEquations(float rho_adm,
-                                   float A, float B, float X, float R,
-                                   float x, float r, float phi,
-                                   float y, float z, derivs U, float *values)
+void TwoPunctures::NonLinEquations(double rho_adm,
+                                   double A, double B, double X, double R,
+                                   double x, double r, double phi,
+                                   double y, double z, derivs U, double *values)
 {
-  float r_plus, r_minus, psi, psi2, psi4, psi7;
-  float mu;
+  double r_plus, r_minus, psi, psi2, psi4, psi7;
+  double mu;
 
   r_plus = sqrt((x - par_b) * (x - par_b) + y * y + z * z);
   r_minus = sqrt((x + par_b) * (x + par_b) + y * y + z * z);
@@ -1659,10 +1659,10 @@ void TwoPunctures::NonLinEquations(float rho_adm,
 
   values[0] = U.d11[0] + U.d22[0] + U.d33[0] + 0.125 * BY_KKofxyz(x, y, z) / psi7 + 2.0 * Pi / psi2 / psi * rho_adm;
 }
-float TwoPunctures::BY_KKofxyz(float x, float y, float z)
+double TwoPunctures::BY_KKofxyz(double x, double y, double z)
 {
   int i, j;
-  float r_plus, r2_plus, r3_plus, r_minus, r2_minus, r3_minus, np_Pp, nm_Pm,
+  double r_plus, r2_plus, r3_plus, r_minus, r2_minus, r3_minus, np_Pp, nm_Pm,
       Aij, AijAij, n_plus[3], n_minus[3], np_Sp[3], nm_Sm[3];
 
   r2_plus = (x - par_b) * (x - par_b) + y * y + z * z;
@@ -1710,12 +1710,12 @@ float TwoPunctures::BY_KKofxyz(float x, float y, float z)
   return AijAij;
 }
 void TwoPunctures::SetMatrix_JFD(int nvar, int n1, int n2, int n3, derivs u,
-                                 int *ncols, int **cols, float **Matrix)
+                                 int *ncols, int **cols, double **Matrix)
 {
   int column, row, mcol;
   int i, i1, i_0, i_1, j, j1, j_0, j_1, k, k1, k_0, k_1, N1, N2, N3,
       ivar, ivar1, ntotal = nvar * n1 * n2 * n3;
-  float *values;
+  double *values;
   derivs dv;
 
   values = dvector(0, nvar - 1);
@@ -1796,12 +1796,12 @@ void TwoPunctures::SetMatrix_JFD(int nvar, int n1, int n2, int n3, derivs u,
   free_dvector(values, 0, nvar - 1);
 }
 /* --------------------------------------------------------------------------*/
-void TwoPunctures::J_times_dv(int nvar, int n1, int n2, int n3, derivs dv, float *Jdv, derivs u)
+void TwoPunctures::J_times_dv(int nvar, int n1, int n2, int n3, derivs dv, double *Jdv, derivs u)
 { /*      Calculates the left hand sides of the non-linear equations F_m(v_n)=0*/
   /*      and the function u (u.d0[]) as well as its derivatives*/
   /*      at interior points and at the boundaries "+/-"*/
   int i, j, k, ivar, indx;
-  float al, be, A, B, X, R, x, r, phi, y, z, Am1, *values;
+  double al, be, A, B, X, R, x, r, phi, y, z, Am1, *values;
   derivs dU, U;
 
   Derivatives_AB3(nvar, n1, n2, n3, dv);
@@ -1874,8 +1874,8 @@ void TwoPunctures::J_times_dv(int nvar, int n1, int n2, int n3, derivs dv, float
   }
 }
 /* --------------------------------------------------------------------------*/
-void TwoPunctures::relax(float *dv, int const nvar, int const n1, int const n2, int const n3,
-                         float const *rhs, int const *ncols, int **cols, float **JFD)
+void TwoPunctures::relax(double *dv, int const nvar, int const n1, int const n2, int const n3,
+                         double const *rhs, int const *ncols, int **cols, double **JFD)
 {
   /* OpenMP parallelized Gauss-Seidel relaxation.
    *
@@ -1969,25 +1969,25 @@ void TwoPunctures::relax(float *dv, int const nvar, int const n1, int const n2, 
   }
 }
 /* --------------------------------------------------------------------------*/
-void TwoPunctures::LineRelax_be(float *dv,
+void TwoPunctures::LineRelax_be(double *dv,
                                 int const i, int const k, int const nvar,
                                 int const n1, int const n2, int const n3,
-                                float const *rhs, int const *ncols, int **cols,
-                                float **JFD)
+                                double const *rhs, int const *ncols, int **cols,
+                                double **JFD)
 {
   int j, m, Ic, Ip, Im, col, ivar;
 
   static const int MAX_N = 512;
-  thread_local static float tl_be_diag[MAX_N];
-  thread_local static float tl_be_e[MAX_N];
-  thread_local static float tl_be_f[MAX_N];
-  thread_local static float tl_be_b[MAX_N];
-  thread_local static float tl_be_x[MAX_N];
-  float *diag = tl_be_diag;
-  float *e    = tl_be_e;
-  float *f    = tl_be_f;
-  float *b    = tl_be_b;
-  float *x    = tl_be_x;
+  thread_local static double tl_be_diag[MAX_N];
+  thread_local static double tl_be_e[MAX_N];
+  thread_local static double tl_be_f[MAX_N];
+  thread_local static double tl_be_b[MAX_N];
+  thread_local static double tl_be_x[MAX_N];
+  double *diag = tl_be_diag;
+  double *e    = tl_be_e;
+  double *f    = tl_be_f;
+  double *b    = tl_be_b;
+  double *x    = tl_be_x;
 
   for (ivar = 0; ivar < nvar; ivar++)
   {
@@ -2047,16 +2047,16 @@ void TwoPunctures::LineRelax_be(float *dv,
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::JFD_times_dv(int i, int j, int k, int nvar, int n1, int n2,
-                                int n3, derivs dv, derivs u, float *values)
+                                int n3, derivs dv, derivs u, double *values)
 { /* Calculates rows of the vector 'J(FD)*dv'.*/
   /* First row to be calculated: row = Index(0,      i, j, k; nvar, n1, n2, n3)*/
   /* Last  row to be calculated: row = Index(nvar-1, i, j, k; nvar, n1, n2, n3)*/
   /* These rows are stored in the vector JFDdv[0] ... JFDdv[nvar-1].*/
   int ivar, indx;
-  float al, be, A, B, X, R, x, r, phi, y, z, Am1;
-  float sin_al, sin_al_i1, sin_al_i2, sin_al_i3, cos_al;
-  float sin_be, sin_be_i1, sin_be_i2, sin_be_i3, cos_be;
-  float dV0, dV1, dV2, dV3, dV11, dV12, dV13, dV22, dV23, dV33,
+  double al, be, A, B, X, R, x, r, phi, y, z, Am1;
+  double sin_al, sin_al_i1, sin_al_i2, sin_al_i3, cos_al;
+  double sin_be, sin_be_i1, sin_be_i2, sin_be_i3, cos_be;
+  double dV0, dV1, dV2, dV3, dV11, dV12, dV13, dV22, dV23, dV33,
       ha, ga, ga2, hb, gb, gb2, hp, gp, gp2, gagb, gagp, gbgp;
   derivs dU, U;
 
@@ -2187,11 +2187,11 @@ void TwoPunctures::JFD_times_dv(int i, int j, int k, int nvar, int n1, int n2,
 /*-----------------------------------------------------------*/
 /********               Linear Equations                ***********/
 /*-----------------------------------------------------------*/
-void TwoPunctures::LinEquations(float A, float B, float X, float R,
-                                float x, float r, float phi,
-                                float y, float z, derivs dU, derivs U, float *values)
+void TwoPunctures::LinEquations(double A, double B, double X, double R,
+                                double x, double r, double phi,
+                                double y, double z, derivs dU, derivs U, double *values)
 {
-  float r_plus, r_minus, psi, psi2, psi4, psi8;
+  double r_plus, r_minus, psi, psi2, psi4, psi8;
 
   r_plus = sqrt((x - par_b) * (x - par_b) + y * y + z * z);
   r_minus = sqrt((x + par_b) * (x + par_b) + y * y + z * z);
@@ -2205,25 +2205,25 @@ void TwoPunctures::LinEquations(float A, float B, float X, float R,
   values[0] = dU.d11[0] + dU.d22[0] + dU.d33[0] - 0.875 * BY_KKofxyz(x, y, z) / psi8 * dU.d0[0];
 }
 /* -------------------------------------------------------------------------*/
-void TwoPunctures::LineRelax_al(float *dv,
+void TwoPunctures::LineRelax_al(double *dv,
                                 int const j, int const k, int const nvar,
                                 int const n1, int const n2, int const n3,
-                                float const *rhs, int const *ncols,
-                                int **cols, float **JFD)
+                                double const *rhs, int const *ncols,
+                                int **cols, double **JFD)
 {
   int i, m, Ic, Ip, Im, col, ivar;
 
   static const int MAX_N = 512;
-  thread_local static float tl_al_diag[MAX_N];
-  thread_local static float tl_al_e[MAX_N];
-  thread_local static float tl_al_f[MAX_N];
-  thread_local static float tl_al_b[MAX_N];
-  thread_local static float tl_al_x[MAX_N];
-  float *diag = tl_al_diag;
-  float *e    = tl_al_e;
-  float *f    = tl_al_f;
-  float *b    = tl_al_b;
-  float *x    = tl_al_x;
+  thread_local static double tl_al_diag[MAX_N];
+  thread_local static double tl_al_e[MAX_N];
+  thread_local static double tl_al_f[MAX_N];
+  thread_local static double tl_al_b[MAX_N];
+  thread_local static double tl_al_x[MAX_N];
+  double *diag = tl_al_diag;
+  double *e    = tl_al_e;
+  double *f    = tl_al_f;
+  double *b    = tl_al_b;
+  double *x    = tl_al_x;
 
   for (ivar = 0; ivar < nvar; ivar++)
   {
@@ -2283,17 +2283,17 @@ void TwoPunctures::LineRelax_al(float *dv,
 //              (  0  b_1 a_2 c_2 )
 //              (  0   0  b_2 a_3 )
 //"Parallel Scientific Computing in C++ and MPI" P361
-void TwoPunctures::ThomasAlgorithm(int N, float *b, float *a, float *c, float *x, float *q)
+void TwoPunctures::ThomasAlgorithm(int N, double *b, double *a, double *c, double *x, double *q)
 {
   /* thread_local static buffers: allocated once per thread, never freed.
    * Safe because ThomasAlgorithm is not re-entrant from the same thread.
    * MAX_N=512 covers all practical TwoPunctures resolutions.             */
   static const int MAX_N = 512;
-  thread_local static float tl_l[MAX_N];
-  thread_local static float tl_u[MAX_N];
-  thread_local static float tl_d[MAX_N];
-  thread_local static float tl_y[MAX_N];
-  float *l = tl_l, *u = tl_u, *d = tl_d, *y = tl_y;
+  thread_local static double tl_l[MAX_N];
+  thread_local static double tl_u[MAX_N];
+  thread_local static double tl_d[MAX_N];
+  thread_local static double tl_y[MAX_N];
+  double *l = tl_l, *u = tl_u, *d = tl_d, *y = tl_y;
   int i;
 
   /* LU Decomposition */
@@ -2328,10 +2328,10 @@ void TwoPunctures::ThomasAlgorithm(int N, float *b, float *a, float *c, float *x
 // Calculates the value of v at an arbitrary position (x,y,z) if the spectral coefficients are know*/*/
 /* --------------------------------------------------------------------------*/
 /* Calculates the value of v at an arbitrary position (A,B,phi)*/
-float TwoPunctures::Spec_IntPolABphiFast(parameters par, float *v, int ivar, float A, float B, float phi)
+double TwoPunctures::Spec_IntPolABphiFast(parameters par, double *v, int ivar, double A, double B, double phi)
 {
   int i, j, k, N;
-  float *p, *values1, **values2, result;
+  double *p, *values1, **values2, result;
 
   int nvar = par.nvar;
   int n1 = par.n1;
@@ -2375,15 +2375,15 @@ float TwoPunctures::Spec_IntPolABphiFast(parameters par, float *v, int ivar, flo
 }
 
 /* Calculates the value of v at an arbitrary position (x,y,z) given the spectral coefficients*/
-float TwoPunctures::Spec_IntPolFast(parameters par, int ivar, float *v, float x, float y, float z)
+double TwoPunctures::Spec_IntPolFast(parameters par, int ivar, double *v, double x, double y, double z)
 {
-  float xs, ys, zs, rs2, phi, X, R, A, B, aux1, aux2, result, Ui;
+  double xs, ys, zs, rs2, phi, X, R, A, B, aux1, aux2, result, Ui;
 
   int nvar = par.nvar;
   int n1 = par.n1;
   int n2 = par.n2;
   int n3 = par.n3;
-  float par_b = par.b;
+  double par_b = par.b;
 
   xs = x / par.b;
   ys = y / par.b;
@@ -2401,7 +2401,7 @@ float TwoPunctures::Spec_IntPolFast(parameters par, int ivar, float *v, float x,
   // R NAN! I also worry that aux2-aux1 and aux1+axu2 may become negative due to
   // truncation error, which gives rise to NAN for X and R.
   // The following few lines attempt to fix these.
-  float aux2_plus_aux1, aux2_minus_aux1;
+  double aux2_plus_aux1, aux2_minus_aux1;
   if (aux1 < 0)
   {
     aux2_plus_aux1 = rs2 / (aux2 - aux1);
@@ -2417,7 +2417,7 @@ float TwoPunctures::Spec_IntPolFast(parameters par, int ivar, float *v, float x,
     aux2_plus_aux1 = 0.0;
     aux2_minus_aux1 = 0.0;
   }
-  float sqrt_aux2_minus_aux1 = sqrt(fabs(aux2_minus_aux1));
+  double sqrt_aux2_minus_aux1 = sqrt(fabs(aux2_minus_aux1));
 
   // Note from YT: The following two lines have replaced by the 6 lines belows.
   //      X = asinhd(sqrt(aux1+aux2));
@@ -2447,11 +2447,11 @@ float TwoPunctures::Spec_IntPolFast(parameters par, int ivar, float *v, float x,
 }
 
 // Evaluates the spectral expansion coefficients of v
-void TwoPunctures::SpecCoef(parameters par, int ivar, float *v, float *cf)
+void TwoPunctures::SpecCoef(parameters par, int ivar, double *v, double *cf)
 {
   // Here v is a pointer to the values of the variable v at the collocation points
   int i, j, k, N, n, l, m;
-  float *p, ***values3, ***values4;
+  double *p, ***values3, ***values4;
 
   int nvar = par.nvar;
   int n1 = par.n1;

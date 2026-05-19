@@ -9,7 +9,7 @@ HPCX_MPI_BIN  = $(HPCX_MPI_DIR)/bin
 filein  =
 LDLIBS  = -lgfortran -L$(CUDA_DIR)/lib64 -L$(HPCX_MPI_LIB) -Wl,-rpath,$(HPCX_MPI_LIB) -L/home/shouss/miniconda3/envs/amss/lib -Wl,-rpath,/home/shouss/miniconda3/envs/amss/lib -lcudart
 
-f90appflags  = -O3 -cpp -fopenmp
+f90appflags  = -O3 -cpp -fopenmp -fPIC
 
 # Use hpcx OpenMPI compilers (OPAL_PREFIX must be set when invoking make)
 f90          = $(HPCX_MPI_BIN)/mpif90

@@ -179,19 +179,16 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # ============== 1. Environment Loading ================
-. /home/jjsnam/spack/share/spack/setup-env.sh
-spack load intel-oneapi-vtune
-spack load intel-oneapi-compilers@2025.3.2
+. ~/spack/share/spack/setup-env.sh
+spack load intel-oneapi-compilers@2025.3.2/h35psaa
 spack load cuda
-
-source /home/jjsnam/anaconda3/etc/profile.d/conda.sh
-conda activate AMSS
 
 # ============== 2. MPI Backend Setup ==================
 if [ "$USE_CUDA_MPI" == "1" ]; then
-    source /home/jjsnam/hpcx/hpcx-init.sh
-    hpcx_load
-
+    HPCX_DIR=$(readlink -f ~/hpcx/hpcx-v2.25.1-gcc-doca_ofed-debian13-cuda13-x86_64)
+    export OPAL_PREFIX=$HPCX_DIR
+    export PATH=$HPCX_DIR/ompi/bin:$PATH
+    export LD_LIBRARY_PATH=$HPCX_DIR/ompi/lib:$HPCX_DIR/ucx/lib:$HPCX_DIR/nccl/lib:$LD_LIBRARY_PATH
     export OMPI_MCA_opal_cuda_support=1
     export UCX_LOG_LEVEL=error
 
@@ -222,7 +219,7 @@ else
 fi
 
 ulimit -s unlimited
-export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
+export LD_LIBRARY_PATH=~/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
 
 cd "$WORKDIR"
 

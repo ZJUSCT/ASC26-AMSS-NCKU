@@ -52,22 +52,22 @@ Ansorg::Ansorg(char *filename, int orderi) : pu_ps(0), coordA(0), coordB(0), coo
   {
     t = strstr(s, "bhx1 ");
     if (t == s)
-      sscanf(s + 15, "%lf", &x1);
+      sscanf(s + 15, "%f", &x1);
     t = strstr(s, "bhy1 ");
     if (t == s)
-      sscanf(s + 15, "%lf", &y1);
+      sscanf(s + 15, "%f", &y1);
     t = strstr(s, "bhz1 ");
     if (t == s)
-      sscanf(s + 15, "%lf", &z1);
+      sscanf(s + 15, "%f", &z1);
     t = strstr(s, "bhx2 ");
     if (t == s)
-      sscanf(s + 15, "%lf", &x2);
+      sscanf(s + 15, "%f", &x2);
     t = strstr(s, "bhy2 ");
     if (t == s)
-      sscanf(s + 15, "%lf", &y2);
+      sscanf(s + 15, "%f", &y2);
     t = strstr(s, "bhz2 ");
     if (t == s)
-      sscanf(s + 15, "%lf", &z2);
+      sscanf(s + 15, "%f", &z2);
 
     t = strstr(s, "data ");
     if (t != s)

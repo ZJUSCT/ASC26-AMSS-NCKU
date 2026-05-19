@@ -28,6 +28,9 @@ def makefile_ABE():
     print(                                                        )
 
     ## Build command
+    env = os.environ.copy()
+    env["OPAL_PREFIX"] = "/home/shouss/hpcx/hpcx-v2.25.1-gcc-doca_ofed-debian13-cuda13-x86_64"
+
     if (input_data.GPU_Calculation == "no"):
         makefile_command  = "make -j16" + " ABE"
     elif (input_data.GPU_Calculation == "yes"):
@@ -37,7 +40,7 @@ def makefile_ABE():
         print(                                                    )
  
     ## Execute the command with subprocess.Popen and stream output
-    makefile_process = subprocess.Popen(makefile_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    makefile_process = subprocess.Popen(makefile_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
 
     ## Read and print output lines as they arrive
     for line in makefile_process.stdout:
@@ -47,7 +50,7 @@ def makefile_ABE():
     makefile_return_code = makefile_process.wait()
     if makefile_return_code != 0:
         raise subprocess.CalledProcessError(makefile_return_code, makefile_command)
-        
+
     print(                                                                  )
     print( " Compilation of the AMSS-NCKU executable file ABE is finished " ) 
     print(                                                                  )
@@ -69,10 +72,13 @@ def makefile_TwoPunctureABE():
     print(                                                            )
     
     ## Build command
+    env = os.environ.copy()
+    env["OPAL_PREFIX"] = "/home/shouss/hpcx/hpcx-v2.25.1-gcc-doca_ofed-debian13-cuda13-x86_64"
+    env["LD_LIBRARY_PATH"] = env["OPAL_PREFIX"] + "/ompi/lib:" + env.get("LD_LIBRARY_PATH", "")
     makefile_command = "make" + " TwoPunctureABE"
 
     ## Execute the command with subprocess.Popen and stream output
-    makefile_process = subprocess.Popen(makefile_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) 
+    makefile_process = subprocess.Popen(makefile_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env) 
     
     ## Read and print output lines as they arrive
     for line in makefile_process.stdout:
@@ -112,8 +118,11 @@ def run_ABE():
         mpi_command         = "mpirun -np " + str(input_data.MPI_processes) + " ./ABEGPU"
         mpi_command_outfile = "ABEGPU_out.log"
  
+    run_env = os.environ.copy()
+    run_env["LD_LIBRARY_PATH"] = "/home/shouss/hpcx/hpcx-v2.25.1-gcc-doca_ofed-debian13-cuda13-x86_64/ompi/lib:" + run_env.get("LD_LIBRARY_PATH", "")
+
     ## Execute the MPI command and stream output
-    mpi_process = subprocess.Popen(mpi_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    mpi_process = subprocess.Popen(mpi_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=run_env)
 
     ## Write ABE run output to file while printing to stdout
     with open(mpi_command_outfile, 'w') as file0:  
@@ -158,6 +167,7 @@ def run_TwoPunctureABE():
     tp_env = os.environ.copy()
     tp_omp_threads = int(tp_env.get("OMP_NUM_THREADS", 48))
     tp_env["OMP_NUM_THREADS"]  = str(tp_omp_threads)
+    tp_env["LD_LIBRARY_PATH"] = "/home/shouss/hpcx/hpcx-v2.25.1-gcc-doca_ofed-debian13-cuda13-x86_64/ompi/lib:" + tp_env.get("LD_LIBRARY_PATH", "")
     tp_env["KMP_AFFINITY"]     = "granularity=fine,scatter"
     print( f" [OpenMP] TwoPunctureABE will use {tp_omp_threads} OpenMP thread(s)" )
 

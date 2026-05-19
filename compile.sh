@@ -38,18 +38,16 @@ else
 fi
 
 # ================= 1. 环境加载 =================
-. /home/jjsnam/spack/share/spack/setup-env.sh
-spack load intel-oneapi-vtune
-spack load intel-oneapi-compilers@2025.3.2
+. ~/spack/share/spack/setup-env.sh
+spack load intel-oneapi-compilers@2025.3.2/h35psaa
 spack load cuda
-
-source /home/jjsnam/anaconda3/etc/profile.d/conda.sh
-conda activate AMSS
 
 if [ "$USE_CUDA_MPI" == "1" ]; then
     echo -e "\n>>> Building with [\033[33mCUDA-Aware MPI (HPC-X)\033[0m]"
-    source /home/jjsnam/hpcx/hpcx-init.sh
-    hpcx_load
+    HPCX_DIR=~/hpcx/hpcx-v2.25.1-gcc-doca_ofed-debian13-cuda13-x86_64
+    export PATH=$HPCX_DIR/ompi/bin:$PATH
+    export LD_LIBRARY_PATH=$HPCX_DIR/ompi/lib:$HPCX_DIR/ucx/lib:$HPCX_DIR/nccl/lib:$LD_LIBRARY_PATH
+    export OPAL_PREFIX=$HPCX_DIR
     export OMPI_CXX=icpx
     export OMPI_CC=icx
     export OMPI_FC=ifx
@@ -60,7 +58,7 @@ else
     spack load intel-oneapi-mpi
     export I_MPI_FABRICS=shm
     export I_MPI_PIN_DOMAIN=core
-    export I_MPI_DEBUG=5 
+    export I_MPI_DEBUG=5
 fi
 
 ulimit -s unlimited

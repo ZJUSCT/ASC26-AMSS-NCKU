@@ -97,7 +97,7 @@ fi
 export LD_LIBRARY_PATH=/home/jjsnam/spack/opt/spack/linux-icelake/cuda-13.0.2-nxiq75wz7g54wiu5ublimzvgspxrweit/lib64:${LD_LIBRARY_PATH}
 
 ulimit -s unlimited
-export OMP_NUM_THREADS=52
+export OMP_NUM_THREADS=48
 export OMP_PROC_BIND=true
 export OMP_PLACES=cores
 
