@@ -4,6 +4,12 @@
 
 #define StencilSize 19
 #define N_PlaneRelax 1
+/* NRELAX is the number of inner Gauss-Seidel sweeps used as the bicgstab
+ * preconditioner. Default 200 matches the historical setting; set the env
+ * variable AMSS_TP_NRELAX at runtime to tune. The actual value is read
+ * once in Solve() into TwoPunctures::nrelax_runtime and consumed by
+ * bicgstab. The #define is kept as the fallback so any other compilation
+ * unit that references NRELAX still builds. */
 #define NRELAX 200
 #define Step_Relax 1
 
@@ -41,6 +47,7 @@ private:
        int Newton_maxit;
 
        int ntotal;
+       int nrelax_runtime;  /* env-override of NRELAX; bicgstab reads this */
 
        struct parameters
        {
