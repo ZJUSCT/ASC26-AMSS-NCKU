@@ -1,21 +1,57 @@
 #!/bin/bash
 #
-# Usage:  ./run.sh [intel|cuda]
+# Usage:  ./run.sh [intel|cuda] [case1|case2|case3|all]
 #
-# Heterogeneous-GPU weighted partition (optional, env-overridable):
-#   AMSS_RANK_WEIGHTS="w0,w1,..."     per-rank weights (e.g. "1.5,1.0" for H100+A100)
-#                                     priority: env > input.par > GPU hw probe > 1.0
-#   AMSS_WEIGHTED_PARTITION=0/1       master switch (default 1)
-#   AMSS_FORCE_1D=0/1                 force nxyz=(cpusize,1,1) along longest axis (default 1)
+# Environment overrides:
+#   AMSS_MPI_PROCS=N      Override MPI_processes in the case input file.
+#                         (Default: 2 = single-node dual-GPU.
+#                          Only permitted input mod per ASC26 rules.)
+#   AMSS_RANK_WEIGHTS, AMSS_WEIGHTED_PARTITION, AMSS_FORCE_1D
+#                         Heterogeneous-GPU weighted partition (opt-in).
+#   AMSS_PLOT_WORKERS=N   Parallel post-simulation plotting workers.
+#                         (Default: min(32, cpu_count); set 1 to serialize.)
 #
-# These are exported to mpirun children via -x in makefile_and_run.py.
+# Multi-node CUDA-MPI:
+#   AMSS_HOSTFILE=/path   OpenMPI-format hostfile ("host slots=N" per line).
+#                         Triggers multi-node mode: workspace moves to NFS
+#                         (shared across ranks), AMSS_MPI_PROCS is auto-derived
+#                         from total slots, and makefile_and_run.py emits the
+#                         full --hostfile/--prefix/--wdir/-x mpirun command.
+#   AMSS_HOSTS=h1:n1,h2:n2[,h3:n3...]
+#                         Convenience: run.sh writes a hostfile from this and
+#                         sets AMSS_HOSTFILE for you. Example:
+#                           AMSS_HOSTS="a800:2,a801:2,a803:2" ./run.sh cuda all
+#
+# Behavior:
+#   - Reads AMSS-NCKU-Final-Documents/AMSS_NCKU_Input.py-case<N> as the
+#     source-of-truth for each case; the only patches applied are
+#     (a) MPI_processes (when AMSS_MPI_PROCS is set) and
+#     (b) GPU_Calculation -> "yes"  (treated as a parallelization parameter
+#         per user decision 2026-05-19; document in code_modification_readme).
+#   - Keeps the local AMSS_NCKU_Program.py (which contains the incremental
+#     build-cache optimization). Final-Documents' version is NOT copied over.
+#     This modification must also be documented in code_modification_readme.
+#   - Per-case output lands in AMSS-NCKU_result/case<N>/{AMSS_NCKU_output, figure, case<N>.log}.
+#   - After all requested cases finish, output-results.py runs from the NFS
+#     workdir (its hard-coded relative paths require it) and writes
+#     AMSS-NCKU_result/summary_out.txt.
 
 echo "Job start at $(date)"
 echo "Node: $(hostname)"
 echo "Process ID: $$"
 
-# ================= 0. 参数解析 =================
+# ================= 0. Args =================
 BACKEND=${1:-intel}
+CASE=${2:-case1}
+
+case "$CASE" in
+    case1|case2|case3) CASES=("$CASE");;
+    all)               CASES=(case1 case2 case3);;
+    *)
+        echo "Usage: $0 [intel|cuda] [case1|case2|case3|all]"
+        exit 1
+        ;;
+esac
 
 # Re-export weighted-partition env so children (makefile_and_run.py → mpirun) see them.
 [ -n "${AMSS_RANK_WEIGHTS:-}" ]       && export AMSS_RANK_WEIGHTS
@@ -43,6 +79,7 @@ else
     export USE_CUDA_MPI=0
     echo -e "[\033[34m>>> Target Backend: Intel MPI\033[0m]"
 fi
+echo -e "[\033[36m>>> Cases: ${CASES[*]}\033[0m]"
 # ===============================================
 
 load_python_env() {
@@ -123,57 +160,129 @@ setup_mpi_backend() {
 }
 
 NFS_WORKDIR=$PWD
-NEMP_WORKDIR="/dev/shm/$USER/amss_job_$$"
+FINAL_DOCS="$NFS_WORKDIR/AMSS-NCKU-Final-Documents"
+RESULT_DIR="$NFS_WORKDIR/AMSS-NCKU_result"
 
-# Per-backend build cache on NFS (Intel and CUDA MPI use different compilers/flags)
-if [ "$USE_CUDA_MPI" == "1" ]; then
-    BUILD_CACHE="$NFS_WORKDIR/.build_cache_cuda"
-else
-    BUILD_CACHE="$NFS_WORKDIR/.build_cache_intel"
+# ----- Multi-node hostfile resolution -----
+# Generate a hostfile from AMSS_HOSTS (convenience), or honor AMSS_HOSTFILE
+# directly. If neither is set, run single-node from /dev/shm.
+HOSTFILE_AUTOGEN=""
+if [ -z "${AMSS_HOSTFILE:-}" ] && [ -n "${AMSS_HOSTS:-}" ]; then
+    AMSS_HOSTFILE="$NFS_WORKDIR/.amss_hostfile_$$"
+    : > "$AMSS_HOSTFILE"
+    IFS=',' read -ra _H_ENTRIES <<< "$AMSS_HOSTS"
+    for _ent in "${_H_ENTRIES[@]}"; do
+        _h="${_ent%%:*}"
+        _s="${_ent##*:}"
+        # If no ":n" suffix, default to 1 slot.
+        [ "$_h" = "$_s" ] && _s=1
+        printf '%s slots=%s\n' "$_h" "$_s" >> "$AMSS_HOSTFILE"
+    done
+    HOSTFILE_AUTOGEN="$AMSS_HOSTFILE"
+    echo -e "[\033[33m>>> Auto-generated hostfile:\033[0m $AMSS_HOSTFILE"
+    cat "$AMSS_HOSTFILE" | sed 's/^/    /'
 fi
-export BUILD_CACHE
 
-EVENT_NAME=$(grep -P '^\s*File_directory\s*=' AMSS_NCKU_Input.py | sed "s/.*['\"]\\([^'\"]*\\)['\"].*/\\1/")
-echo "Event: $EVENT_NAME (from AMSS_NCKU_Input.py)"
+if [ -n "${AMSS_HOSTFILE:-}" ] && [ -f "$AMSS_HOSTFILE" ]; then
+    export AMSS_HOSTFILE
+    MULTINODE=1
+    # Total ranks = sum of slots= in hostfile (OpenMPI 'host slots=N' format).
+    # Falls back to 'host:N' (Intel format). Bare 'host' counts as 1.
+    AMSS_MPI_PROCS=$(awk '
+        /^[[:space:]]*#/ || NF==0 { next }
+        {
+            n = 0
+            if ($0 ~ /slots=[0-9]+/) {
+                s = $0; sub(/.*slots=/, "", s); sub(/[^0-9].*/, "", s); n = s + 0
+            } else if ($0 ~ /:[0-9]+$/) {
+                s = $0; sub(/.*:/, "", s); n = s + 0
+            } else {
+                n = 1
+            }
+            sum += n
+        }
+        END { print sum+0 }
+    ' "$AMSS_HOSTFILE")
+    export AMSS_MPI_PROCS
+    # Workspace must be visible to every host → NFS, not /dev/shm.
+    NEMP_WORKDIR="$NFS_WORKDIR/.amss_runspace_$$"
+    echo -e "[\033[33m>>> Multi-node CUDA-MPI:\033[0m hostfile=$AMSS_HOSTFILE  total ranks=$AMSS_MPI_PROCS  workspace=$NEMP_WORKDIR"
+else
+    MULTINODE=0
+    NEMP_WORKDIR="/dev/shm/$USER/amss_job_$$"
+fi
+export MULTINODE
 
-echo "Cleaning old output in NFS..."
-rm -rf "$NFS_WORKDIR/$EVENT_NAME"
+if [ ! -d "$FINAL_DOCS" ]; then
+    echo "Error: $FINAL_DOCS not found (final-competition document bundle)"
+    exit 1
+fi
+for c in "${CASES[@]}"; do
+    if [ ! -f "$FINAL_DOCS/AMSS_NCKU_Input.py-${c}" ]; then
+        echo "Error: $FINAL_DOCS/AMSS_NCKU_Input.py-${c} not found"
+        exit 1
+    fi
+done
 
-echo "Creating RAM disk workspace at: $NEMP_WORKDIR"
+# Per-backend, per-case build cache on NFS. macrodef.fh differs across cases
+# (ghost_width depends on Finite_Diffenence_Method), so case1↔case2↔case3 each
+# get their own .o tree. Sibling bootstrap (see prep_build_cache_for_case) lets
+# a missing cache seed from any existing one so make only rebuilds the deltas.
+if [ "$USE_CUDA_MPI" == "1" ]; then
+    BACKEND_TAG="cuda"
+else
+    BACKEND_TAG="intel"
+fi
+BUILD_CACHE_PREFIX="$NFS_WORKDIR/.build_cache_${BACKEND_TAG}"
+export BUILD_CACHE_PREFIX
+
+if [ "$MULTINODE" = "1" ]; then
+    echo "Creating NFS workspace (multi-node, shared) at: $NEMP_WORKDIR"
+else
+    echo "Creating RAM-disk workspace (single-node) at: $NEMP_WORKDIR"
+fi
 mkdir -p "$NEMP_WORKDIR"
+mkdir -p "$RESULT_DIR"
 
-echo "Copying required source files to RAM disk..."
+echo "Copying required source files to workspace..."
 cp "$NFS_WORKDIR"/*.py "$NEMP_WORKDIR/"
 cp -a "$NFS_WORKDIR/AMSS_NCKU_source" "$NEMP_WORKDIR/"
 
-# Restore build cache from NFS for incremental compilation
-if [ -d "$BUILD_CACHE" ]; then
-    echo "Restoring build cache from NFS for incremental compilation..."
-    mkdir -p "$NEMP_WORKDIR/AMSS_NCKU_source_copy"
-    rsync -a "$BUILD_CACHE/" "$NEMP_WORKDIR/AMSS_NCKU_source_copy/"
-else
-    echo "No build cache found. Full compilation required."
-fi
+# Symlink Final-Documents into NEMP so the case input lookup also works there.
+ln -sfn "$FINAL_DOCS" "$NEMP_WORKDIR/AMSS-NCKU-Final-Documents"
+
+# (Build cache restore is now per-case; see prep_build_cache_for_case.)
+
+CURRENT_CASE=""
 
 cleanup() {
     echo "Caught exit signal or job finished. Performing final data sync..."
     trap '' EXIT INT TERM
 
-    if [ -d "$NEMP_WORKDIR/$EVENT_NAME" ]; then
-        rsync -a --update "$NEMP_WORKDIR/$EVENT_NAME/" "$NFS_WORKDIR/$EVENT_NAME/"
-        echo "Successfully synced $EVENT_NAME to NFS."
-    else
-        echo -e "[\033[31mWarning: $EVENT_NAME directory not found in RAM disk. Did the program fail early?\033[0m]"
-    fi
+    # Emergency sync: any case<N>/ left in NEMP that the normal flow didn't ship.
+    for d in "$NEMP_WORKDIR"/case1 "$NEMP_WORKDIR"/case2 "$NEMP_WORKDIR"/case3; do
+        [ -d "$d" ] || continue
+        cname=$(basename "$d")
+        target="$RESULT_DIR/${cname}"
+        mkdir -p "$target"
+        [ -d "$d/AMSS_NCKU_output" ] && rsync -a --update "$d/AMSS_NCKU_output/" "$target/AMSS_NCKU_output/"
+        [ -d "$d/figure" ]           && rsync -a --update "$d/figure/"           "$target/figure/"
+        [ -f "$NEMP_WORKDIR/${cname}.log" ] && cp "$NEMP_WORKDIR/${cname}.log" "$target/${cname}.log"
+    done
 
-    # Save build artifacts to NFS cache
-    if [ -d "$NEMP_WORKDIR/AMSS_NCKU_source_copy" ]; then
-        mkdir -p "$BUILD_CACHE"
-        rsync -a --update "$NEMP_WORKDIR/AMSS_NCKU_source_copy/" "$BUILD_CACHE/"
-        echo "Build cache synced to NFS."
+    # Safety net: save the in-flight case's build cache if we were interrupted mid-run.
+    if [ -n "$CURRENT_CASE" ] && [ -d "$NEMP_WORKDIR/AMSS_NCKU_source_copy" ]; then
+        cache="${BUILD_CACHE_PREFIX}_${CURRENT_CASE}"
+        mkdir -p "$cache"
+        rsync -a --update "$NEMP_WORKDIR/AMSS_NCKU_source_copy/" "$cache/"
+        echo "Build cache (mid-flight, ${CURRENT_CASE}) synced to NFS."
     fi
 
     rm -rf "$NEMP_WORKDIR"
+    # Drop the run-scoped auto-generated hostfile (if we made one).
+    if [ -n "${HOSTFILE_AUTOGEN:-}" ] && [ -f "$HOSTFILE_AUTOGEN" ]; then
+        rm -f "$HOSTFILE_AUTOGEN"
+    fi
     echo "Job exit at $(date)"
 }
 
@@ -188,11 +297,127 @@ setup_mpi_backend
 # ====================================================
 
 ulimit -s unlimited
-export OMP_NUM_THREADS=52
+export OMP_NUM_THREADS=256
 export OMP_PROC_BIND=true
 export OMP_PLACES=cores
 
-cd "$NEMP_WORKDIR" || exit
+# Headless matplotlib so ProcessPoolExecutor workers don't try to open a display.
+export MPLBACKEND=Agg
+# Plot workers env — Program.py / plot_xiaoqu.py honor this.
+export AMSS_PLOT_WORKERS=${AMSS_PLOT_WORKERS:-$(python3 -c "import os; print(min(32, os.cpu_count() or 1))")}
+echo -e "[\033[36m>>> Plot workers: ${AMSS_PLOT_WORKERS} (AMSS_PLOT_WORKERS env)\033[0m]"
 
-echo "Starting full AMSS Python pipeline in RAM disk..."
-python -u AMSS_NCKU_Program.py
+prep_build_cache_for_case() {
+    case_name="$1"
+    cache="${BUILD_CACHE_PREFIX}_${case_name}"
+    src_dst="$NEMP_WORKDIR/AMSS_NCKU_source_copy"
+
+    # Always start the case with a clean source_copy tree (avoid cross-case .o contamination).
+    rm -rf "$src_dst"
+
+    if [ -d "$cache" ]; then
+        echo "  Restoring build cache for ${case_name} from $(basename "$cache")"
+        mkdir -p "$src_dst"
+        rsync -a "$cache/" "$src_dst/"
+        return
+    fi
+
+    # Sibling bootstrap: seed from any existing per-case cache so make only
+    # rebuilds the .o that depend on the (possibly) changed macrodef.fh.
+    for sibling in "${BUILD_CACHE_PREFIX}"_case*; do
+        [ -d "$sibling" ] || continue
+        echo "  Bootstrapping ${case_name} build cache from $(basename "$sibling")"
+        mkdir -p "$src_dst"
+        rsync -a "$sibling/" "$src_dst/"
+        return
+    done
+
+    echo "  No build cache available for ${case_name}; full compile."
+}
+
+save_build_cache_for_case() {
+    case_name="$1"
+    cache="${BUILD_CACHE_PREFIX}_${case_name}"
+    src_dst="$NEMP_WORKDIR/AMSS_NCKU_source_copy"
+    if [ -d "$src_dst" ]; then
+        mkdir -p "$cache"
+        rsync -a --update "$src_dst/" "$cache/"
+        echo "  Saved build cache for ${case_name} → $(basename "$cache")"
+    fi
+}
+
+prepare_case_input() {
+    case_name="$1"
+    src="$FINAL_DOCS/AMSS_NCKU_Input.py-${case_name}"
+    dst="$NEMP_WORKDIR/AMSS_NCKU_Input.py"
+    cp "$src" "$dst"
+
+    # Permitted modification (1): MPI_processes (default 2 for single-node dual-GPU; env override).
+    mpi_procs=${AMSS_MPI_PROCS:-2}
+    sed -i -E "s/^([[:space:]]*MPI_processes[[:space:]]*=[[:space:]]*)[0-9]+/\1${mpi_procs}/" "$dst"
+    # Permitted modification (2): GPU_Calculation -> yes (parallelization parameter).
+    sed -i -E 's/^([[:space:]]*GPU_Calculation[[:space:]]*=[[:space:]]*)"no"/\1"yes"/' "$dst"
+
+    eff_mpi=$(grep -E '^[[:space:]]*MPI_processes' "$dst" | head -1 | sed 's/[[:space:]]*##.*//')
+    eff_gpu=$(grep -E '^[[:space:]]*GPU_Calculation' "$dst" | head -1 | sed 's/[[:space:]]*##.*//')
+    echo "  Input ready: $eff_mpi | $eff_gpu"
+}
+
+run_one_case() {
+    case_name="$1"
+    echo -e "\n[\033[35m========== Running ${case_name} ==========\033[0m]"
+
+    CURRENT_CASE="$case_name"
+    prepare_case_input  "$case_name"
+    prep_build_cache_for_case "$case_name"
+
+    # Program.py refuses or prompts when File_directory exists; keep it fresh.
+    rm -rf "${NEMP_WORKDIR:?}/${case_name}"
+    # Also clear stale submission directory so we don't mix runs.
+    rm -rf "${RESULT_DIR:?}/${case_name}"
+
+    logfile="$NEMP_WORKDIR/${case_name}.log"
+
+    pushd "$NEMP_WORKDIR" > /dev/null
+    # `tee` so the run also streams to the terminal.
+    python -u AMSS_NCKU_Program.py 2>&1 | tee "$logfile"
+    rc=${PIPESTATUS[0]}
+    popd > /dev/null
+
+    if [ "$rc" != "0" ]; then
+        echo -e "[\033[31m>>> ${case_name} exited with $rc\033[0m]"
+    fi
+
+    # Save updated .o tree to this case's NFS cache before the next case mutates it.
+    save_build_cache_for_case "$case_name"
+    CURRENT_CASE=""
+
+    case_result="$RESULT_DIR/${case_name}"
+    mkdir -p "$case_result"
+    if [ -d "$NEMP_WORKDIR/${case_name}/AMSS_NCKU_output" ]; then
+        rsync -a "$NEMP_WORKDIR/${case_name}/AMSS_NCKU_output/" "$case_result/AMSS_NCKU_output/"
+    else
+        echo -e "[\033[31mWarning: $NEMP_WORKDIR/${case_name}/AMSS_NCKU_output not found\033[0m]"
+    fi
+    if [ -d "$NEMP_WORKDIR/${case_name}/figure" ]; then
+        rsync -a "$NEMP_WORKDIR/${case_name}/figure/" "$case_result/figure/"
+    fi
+    cp "$logfile" "$case_result/${case_name}.log"
+    echo "Synced ${case_name} → ${case_result}"
+}
+
+for c in "${CASES[@]}"; do
+    run_one_case "$c"
+done
+
+# Post-processing: output-results.py uses relative paths
+#   ./case<N>/AMSS_NCKU_output/...
+#   ./AMSS-NCKU-Final-Documents/baseline/case<N>/...
+# so we cwd into NFS_WORKDIR and symlink case<N> → AMSS-NCKU_result/case<N>.
+echo -e "\n[\033[36m>>> Running output-results.py\033[0m]"
+pushd "$NFS_WORKDIR" > /dev/null
+for c in "${CASES[@]}"; do
+    ln -sfn "AMSS-NCKU_result/${c}" "${c}"
+done
+python3 "$FINAL_DOCS/output-results.py" 2>&1 | tee "$RESULT_DIR/summary_out.txt"
+popd > /dev/null

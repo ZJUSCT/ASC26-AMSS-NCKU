@@ -12,9 +12,14 @@ import matplotlib.pyplot    as     plt     ## matplotlib for plotting
 from   mpl_toolkits.mplot3d import Axes3D  ## needed for 3D plots
 import glob
 import os                                  ## operating system utilities
+from   concurrent.futures import ProcessPoolExecutor, as_completed
 
 import plot_binary_data
 import AMSS_NCKU_Input as input_data
+
+
+def _plot_worker_count():
+    return int(os.environ.get("AMSS_PLOT_WORKERS", min(32, os.cpu_count() or 1)))
 
 # plt.rcParams['text.usetex'] = True  ## enable LaTeX fonts in plots
 
@@ -50,10 +55,16 @@ def generate_binary_data_plot( binary_outdir, figure_outdir ):
         file_list.append(x)
         print(x)
 
-    ## Plot each file in the list
-    for filename in file_list:
-        print(filename)
-        plot_binary_data.plot_binary_data(filename, binary_outdir, figure_outdir)
+    ## Plot each file in the list (parallel — workers via AMSS_PLOT_WORKERS env)
+    n_workers = _plot_worker_count()
+    print(f" [parallel-binary-plot] {n_workers} workers × {len(file_list)} binary files")
+    with ProcessPoolExecutor(max_workers=n_workers) as pool:
+        futures = {
+            pool.submit(plot_binary_data.plot_binary_data, fn, binary_outdir, figure_outdir): fn
+            for fn in file_list
+        }
+        for fut in as_completed(futures):
+            fut.result()
 
     print(                        )
     print( " Binary Data Plot Has been Finished " )
