@@ -244,12 +244,13 @@ void Parallel::gpu_transfer(
         }
     }
 
-    // Phase 1.5: device-side fence — make every pool stream wait for memory_stream's
-    // outstanding work (the cudaMemsetAsync from the comm-buffer pool acquires) before
-    // any new kernel they launch. host_wait is not required: the PACK kernels we're
-    // about to launch on Block streams will see the buffers as fully memset because
-    // the waitEvent we just enqueued precedes them.
-    GPUManager::getInstance().fence_pool_after_memory();
+    // Phase 1.5: Ensure all async memsets complete on memory_stream before PACK
+    // kernels start. The device-side fence (fence_pool_after_memory) introduced
+    // by be0769a caused an RMS regression — likely event-pool re-use letting a
+    // subsequent cudaEventRecord overwrite the wait edge before it was honoured.
+    // Host-blocking sync is only ~1us and the perf delta vs the fence variant
+    // is in the noise floor.
+    GPUManager::getInstance().synchronize_memory();
 
     // Phase 2: PACK on each src Block stream. Track which Block streams were
     // touched so we can host_wait only those streams below — not the whole device.
@@ -380,9 +381,11 @@ void Parallel::gpu_transfer_pipelined(
             MPI_Irecv((void*)recv_d_b[node], recv_len_b[node], MPI_DOUBLE, node, 101, MPI_COMM_WORLD, reqs + req_no++);
     }
 
-    // Phase 3: device-side fence so PACK kernels on Block streams also wait
-    // for the pool's cudaMemsetAsync to settle (memory_stream → Block streams).
-    GPUManager::getInstance().fence_pool_after_memory();
+    // Phase 3: host-block until memory_stream is drained, ensuring the pool's
+    // cudaMemsetAsync ops are visible to subsequent PACK kernels on Block streams.
+    // Replaces the device-side fence_pool_after_memory variant, which races via
+    // event-pool re-use (see be0769a fix in non-pipelined gpu_transfer).
+    GPUManager::getInstance().synchronize_memory();
 
     // Phase 4: PACK A then PACK B; sharing pack_streams gives free cross-phase dedup.
     std::vector<cudaStream_t> pack_streams;
