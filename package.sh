@@ -73,10 +73,14 @@ verdict() {
     awk -v r="$rms" -v h="$h" 'BEGIN { exit !(r+0 < 1.0 && h+0 < 2.0) }' \
         && echo PASS || echo FAIL
 }
-# MPI ranks: grep the mpirun command line from the case log
+# MPI ranks: parse from Program.py's "The number of MPI processes ... = N" line
+# in each case log. The mpirun command itself is launched via subprocess.Popen
+# (shell=True) and is not echoed, so we use the Python-side print instead.
+# Trailing `|| true` keeps the function set-e-safe when the pattern is missing.
 get_mpi() {
-    grep -oE 'mpirun -np [0-9]+' "$RESULT_SRC/case$1/case$1.log" 2>/dev/null \
-        | head -1 | grep -oE '[0-9]+$'
+    grep -oE "number of MPI processes[^=]*=[[:space:]]*[0-9]+" \
+        "$RESULT_SRC/case$1/case$1.log" 2>/dev/null \
+        | head -1 | grep -oE '[0-9]+$' || true
 }
 extract_cost() {
     grep -E "This Program Cost" "$1" 2>/dev/null | tail -1 \
@@ -150,7 +154,7 @@ sed \
     -e "s|{{CASE2_VERDICT}}|${case2_v}|g" \
     -e "s|{{CASE3_VERDICT}}|${case3_v}|g" \
     "$README_SRC" > "$README_DST"
-remaining=$(grep -cE '\{\{[A-Z0-9_]+\}\}' "$README_DST" 2>/dev/null || echo 0)
+remaining=$(grep -cE '\{\{[A-Z0-9_]+\}\}' "$README_DST" 2>/dev/null) || remaining=0
 if [ "${remaining:-0}" -gt 0 ]; then
     echo "    Warning: $remaining unsubstituted placeholders remain in the readme:"
     grep -nE '\{\{[A-Z0-9_]+\}\}' "$README_DST" | sed 's/^/      /'
@@ -258,7 +262,7 @@ cat > "$SUBM/Performance_Report_Card.md" <<EOF
 ## How the auto-filled numbers were derived
 
 - **Performance**: \`grep "This Program Cost" AMSS-NCKU_result/case<N>/case<N>.log\`
-- **MPI ranks**:  \`grep -oE 'mpirun -np [0-9]+' AMSS-NCKU_result/case<N>/case<N>.log\`
+- **MPI ranks**:  \`grep "number of MPI processes" AMSS-NCKU_result/case<N>/case<N>.log\`
 - **RMS / Constraint**: parsed from AMSS-NCKU_result/summary_out.txt
   (verdict: passed iff Max RMS < 1% AND |Ham constraint| < 2)
 - **Cores**: \`nproc\` on the run host; fill in the cell based on the
