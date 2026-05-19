@@ -386,50 +386,181 @@ nsys-light tracing.
 
 ## §8. `AMSS_NCKU_source/`
 
-All changes here preserve bit-equivalent floating-point semantics: BSSN/Z4c RHS,
-finite-difference stencils, Runge-Kutta steps, prolongation/restriction operators,
-and ADM constraint formulas are untouched. We only re-organize how data is moved
-between GPUs / MPI ranks and how reductions are scheduled.
+### §8.0 Scope and compliance
 
-### §8.1 GPU↔GPU communication and `Sync_GPU`
+The upstream AMSS-NCKU source tree (commit `ddc2c30`, "init") shipped a CPU-only
+solver plus a small stub GPU directory of eight files: `bssn_gpu.cu`,
+`bssn_gpu.h`, `bssn_gpu_class.{C,h}`, `bssn_gpu_rhs_ss.cu`, `bssn_step_gpu.C`,
+`gpu_mem.h`, `gpu_rhsSS_mem.h`. The stub was a partial BSSN RHS kernel with no
+working communication, no GPU event/stream management, no GPU-aware MPI, and no
+GPU kernels for constraints, Z4c, scalar field, EM field, surface integrals,
+prolongation/restriction, finite-difference operators, boundary conditions, or
+time integration. The competition GPU executable `ABEGPU` is the result of our
+end-to-end implementation of the GPU code path. Of the eight stub files: four
+(`bssn_gpu.cu`, `bssn_gpu.h`, `bssn_gpu_rhs_ss.cu`, `gpu_mem.h`) were superseded
+and deleted; the other four (`bssn_gpu_class.{C,h}`, `bssn_step_gpu.C`,
+`gpu_rhsSS_mem.h`) were extensively rewritten to become the dispatcher and
+RK4-driver layer of the new GPU runtime.
 
-**Files:**
+Net change against `ddc2c30`:
 
-- `Parallel_GPU.cpp` — `gpu_transfer` / `gpu_data_packer` / `gpu_transfer_pipelined`
-- `gpu_manager.cu`/`.h` — memory pool, per-stream sync, event pool
-- `ShellPatch_GPU.cpp` — shell-patch halo sync
+| Category   | Count | Notes                                                  |
+| ---------- | ----: | ------------------------------------------------------ |
+| Added      | 60    | Mostly new `*_gpu.cu` / `*_gpu.cuh` and infrastructure |
+| Modified   | 58    | CPU-side glue, refactors to admit GPU paths            |
+| Deleted    | 4     | Upstream's stub `bssn_gpu*` and `gpu_mem.h`            |
 
-**Changes:**
+**Math equivalence.** Every GPU kernel computes the same finite-difference
+expression as the corresponding CPU routine in `bssn_class.C`, `Z4c_class.C`,
+`scalar_class.C`, `bssnEScalar_class.C`, `bssnEM_class.C`, `surface_integral.C`,
+etc. — same stencil weights (4th/6th-order from `Finite_Diffenence_Method`), same
+Sommerfeld outgoing-wave boundary, same Kreiss–Oliger dissipation coefficients,
+same lop-sided derivative variants, same RK4 substep structure. All FP arithmetic
+is double precision (FP64); no FP32 or mixed-precision substitution is used.
+
+**No case-specific paths.** None of the GPU files contain conditional compilation
+on physics parameters (puncture count, mass ratio, momenta) or runtime branches
+that change behavior per case. The same compiled `ABEGPU` runs all three cases
+unchanged; only `macrodef.fh` differs between 4th-order (case1, case3) and
+6th-order (case2) builds, identical to the upstream CPU compile-time switch.
+
+### §8.1 New GPU kernel files
+
+Each file below implements the GPU equivalent of a specific CPU routine and is
+called from `bssn_gpu_class.C`, `Z4c_class.C`, etc. via dispatchers that pick
+between the CPU and GPU code paths based on `input_data.GPU_Calculation`.
+
+**BSSN evolution.**
+
+- `bssn_rhs_gpu.cu` / `.cuh` — BSSN right-hand-side on cell-centered grids
+- `bssn_rhs_ss_gpu.cu` — same on shell-patch grids
+- `bssn_step_gpu.C` — RK4 substep driver (calls RHS, applies algebra constraint,
+  prolongation/restriction)
+
+**BSSN with matter.**
+
+- `bssnEScalar_rhs_gpu.cu` / `.cuh` — Einstein + scalar-field RHS
+- `enforce_algebra_gpu.cu` — det(γ̃) = 1 and tr(Ã) = 0 algebraic constraints
+
+**Z4c evolution.**
+
+- `Z4c_rhs_gpu.cu` / `.cuh` — Z4c RHS on cell-centered grids
+- `Z4c_rhs_ss_gpu.cu` / `.cuh` — Z4c RHS on shell-patch grids
+- `Z4c_rhs.h` — header for the GPU Z4c entry points
+
+**Maxwell / EM.**
+
+- `empart_gpu.cu` — EM "part" GPU kernel
+- `getnpem2_gpu.cu` / `.cuh` — EM Newman–Penrose extractor
+
+**Constraints and diagnostics.**
+
+- `bssn_constraint_gpu.cu` / `.cuh` — Hamiltonian + momentum constraints (BSSN)
+- `bssn_constraint.h` — GPU dispatch header
+- `adm_constraint_gpu.cu` — ADM constraints
+- `adm_ricci_gamma_gpu.cu` / `.cuh` — ADM 3-Ricci and Γ̃ᵢ rebuild
+- `ricci_gamma_gpu.cu` — BSSN 3-Ricci and Γ̃ᵢ
+- `bssn2adm_gpu.cuh` — BSSN→ADM variable conversion
+- `fadmquantites_bssn_gpu.cu` — bulk ADM mass/Px/Py/Pz/Jx/Jy/Jz integrands
+- `Set_Rho_ADM_gpu.cu` — initial ADM mass density on the grid
+- `getnp4_gpu.cu` / `.cuh` — Newman–Penrose ψ₄ extractor (vacuum)
+- `getnp4EScalar_gpu.cu` — ψ₄ with scalar-field background
+- `surface_integral_gpu.cu` — sphere-integration of ψ₄ / ADM observables
+- `fourdcurvature_gpu.cu` — 4-dimensional curvature scalars
+
+**Boundary / outer:**
+
+- `sommerfeld_rout_gpu.cu` — Sommerfeld outgoing-wave outer boundary
+- `cpbc_gpu.cu` / `.cuh` — cubic-puncture boundary condition
+
+**Time integration:**
+
+- `rungekutta4_rout_gpu.cu` — RK4 update kernel (a single substep linear combination)
+
+**Multi-grid / multi-patch:**
+
+- `MPatch_gpu.cu` — multi-Patch ghost / inter-Patch boundary glue
+- `prolongrestrict_cell_gpu.cu` — cell-centered prolongation / restriction
+  between refinement levels
+- `prolongrestrict_vertex_gpu.cu` — vertex-centered prolongation / restriction
+- `prolongrestrict.h` — GPU dispatch header
+
+**Finite-difference stencils (header-only).**
+
+- `diff_new_gpu.cuh` / `diff_newwb_gpu.cuh` — bulk centered FD operators
+- `diff_new_sh_gpu.cu` / `.cuh`, `point_diff_new_sh_gpu.cuh` — shell-patch FD operators
+- `kodiss_gpu.cuh`, `kodiss_sh_gpu.cuh` — Kreiss–Oliger dissipation
+- `lopsidediff_gpu.cuh` — lop-sided one-sided derivatives at boundaries
+- `shellfunctions_gpu.cuh` — shell-patch coordinate Jacobians and basis vectors
+
+**Common utilities:**
+
+- `fmisc_gpu.cu` / `.cuh` — generic GPU helper kernels (norms, copies, fills)
+- `misc_gpu.cuh` — small inline GPU helpers
+- `gpu_common.cuh` — shared CUDA constants and inline functions
+- `gpu_fusion.h` — descriptor types used by kernel fusion paths
+
+### §8.2 New GPU runtime infrastructure
+
+These files have no CPU upstream counterpart; they are the runtime that
+schedules every kernel, allocates every device buffer, and moves every byte
+between GPUs and across MPI ranks.
+
+- `gpu_info.h` — compile-time GPU capability descriptors.
+- `gpu_manager.cu` / `gpu_manager.h` — a singleton `GPUManager` that owns:
+  - the **device memory pool** (general-purpose pool plus the dedicated
+    `comm_buffer` pool used by `Sync_GPU`, see §8.3);
+  - a **per-peer CUDA event pool** so independent transfers can wait on
+    independent events instead of contending on a single global event;
+  - per-Patch and per-Block **CUDA streams**;
+  - synchronization primitives (`event_acquire` / `event_record` /
+    `synchronize_stream` / `synchronize_memory`).
+- `gpu_rhs_mem.h`, `gpu_rhsSS_mem.h` — RHS scratch buffer descriptors.
+- `Parallel_GPU.cpp` — the GPU communication layer:
+  - `gpu_transfer` / `gpu_data_packer` — GPU↔GPU and GPU↔MPI staging;
+  - `gpu_transfer_pipelined` — two-phase pipelined ghost + buffer transfer (§8.3);
+  - `Sync_GPU(MyList)` — multi-Patch fused ghost-zone halo exchange;
+  - `PatList_Interp_Points_GPU` — interpolation accumulator for BH tracking
+    with packed `shellf+weight` reductions (§8.4);
+  - `L2Norm_GPU` — global L² norm with host-staged reduction.
+- `ShellPatch_GPU.cpp` — shell-patch (NullShellPatch) GPU halo synchronization.
+- `helper.cpp` / `helper.h` — small dispatch helpers shared between CPU and GPU
+  call sites.
+- `mpi_error_batch.h` — deferred NaN-guard `MPI_Allreduce` batching (§8.4).
+- `reduce_helper.h` — `gather_sum_to_root` and `allreduce_sum_inplace`
+  collective wrappers used to swap upstream `MPI_Allreduce` calls for cheaper
+  patterns where appropriate (§8.4).
+
+### §8.3 GPU↔GPU communication design (`Sync_GPU` and `gpu_transfer`)
+
+The communication paths in `Parallel_GPU.cpp` and `gpu_manager.cu` apply several
+design choices that materially affect bandwidth, latency, and correctness on
+multi-node InfiniBand fabrics. Each is implemented uniformly across cases.
 
 **(a) Comm-buffer pool backed by synchronous `cudaMalloc`.**
-Upstream allocates `Sync_GPU` staging buffers through `allocate_device_memory()`
-(`cudaMallocAsync`). On HCAs that cache GPU virtual addresses for IB MR
-registration, this causes a registration miss on every step because the async
-allocator may reuse virtual addresses across allocations.
+`Sync_GPU` staging buffers are obtained from a dedicated `comm_buffer` pool
+allocated with synchronous `cudaMalloc` (rather than the general-purpose
+`allocate_device_memory()` pool, which uses `cudaMallocAsync`). The async
+allocator may recycle virtual addresses across allocations, which causes
+InfiniBand HCAs that cache GPU VA→PA mappings for MR registration to miss the
+cache on every step. The dedicated pool gives a stable per-slot VA so the HCA
+keeps the registration warm.
 
 ```cpp
-// Upstream:
-send_data_d[node] = allocate_device_memory<double>(send_len[node]);
+// General-purpose path:
+buf = allocate_device_memory<double>(n);
 
-// Modified:
-send_data_d[node] = allocate_comm_buffer<double>(send_len[node]);
+// Comm path (Sync_GPU / gpu_transfer):
+buf = allocate_comm_buffer<double>(n);
 ```
 
-`allocate_comm_buffer<T>` is a new method on `GPUManager` that uses synchronous
-`cudaMalloc` to give a stable virtual address per logical buffer slot, and pools
-the allocations so repeat calls reuse the same VA. This is required for GPU Direct
-RDMA correctness on InfiniBand fabrics.
-
-**(b) Per-stream sync replacing legacy stream-0 fences.**
-Upstream events were recorded on stream 0 (`cudaEventRecord(e, 0)`), which on CUDA
-forces a device-wide synchronization. We record on the actual block streams used
-by the kernels, and host-wait only those:
+**(b) Per-stream synchronization.**
+Cross-stream dependencies record on the actual Patch / Block streams that own
+the work, never on the legacy null stream (`cudaEventRecord(e, 0)`) which would
+force a device-wide synchronization. Host waits only on the streams actually
+involved in the current `Sync_GPU` plan:
 
 ```cpp
-// Upstream:
-cudaEventRecord(pack_done, 0);   // legacy stream → device-wide
-
-// Modified:
 auto track_stream = [&](cudaStream_t kstream) {
     if (!out_streams) return;
     for (auto s : *out_streams) if (s == kstream) return;
@@ -441,120 +572,98 @@ track_stream((dir == PACK) ? src->data->Bg->stream
 for (auto s : pack_streams) cudaStreamSynchronize(s);
 ```
 
-**(c) Pipelined `Sync_GPU(MyListOfPatches)`.**
-Per-Patch fanout was replaced by a single concatenated transfer plan: ghost-zone
-halos and inter-Patch buffer transfers are issued in one two-phase plan, removing
-the N-1 redundant `gpu_transfer` setup overhead on multi-Patch levels:
+**(c) Pipelined `Sync_GPU(MyListOfAllPatches)`.**
+Halo exchange across all Patches on a level is issued as a single concatenated
+two-phase plan (`gpu_transfer_pipelined`): pack all ghost zones into the
+comm-buffer pool, fire all `MPI_Isend`/`MPI_Irecv` together, then unpack — no
+per-Patch fanout, no N−1 redundant `gpu_transfer` setup.
 
 ```cpp
-// Upstream:
-for each Patch in level:
-    Sync_GPU(Patch->GhostList);
-
-// Modified:
-Sync_GPU(MyListOfAllPatches);    // one fused plan
+// Naive:
+for (auto* p : level.patches) Sync_GPU(p->GhostList);
+// Pipelined:
+Sync_GPU(MyListOfAllPatches);   // one fused plan
 ```
 
-**(d) Device-side fence for Phase 1.5 (event-based, no `host_wait`).**
-Cross-stream dependencies that previously required a host synchronization between
-`Sync_GPU` phases are now expressed as `cudaEventRecord` / `cudaStreamWaitEvent` on
-the issuing/consuming streams — eliminating a host stall per phase boundary.
+**(d) Event-based Phase-1.5 fence.**
+The dependency between the unpack phase and the next kernel is expressed as
+`cudaEventRecord` / `cudaStreamWaitEvent` on the issuing/consuming streams
+rather than a `cudaStreamSynchronize` on the host — no host stall between
+`Sync_GPU` phases.
 
-**(e) Bug fix: revert `fence_pool_after_memory` → `synchronize_memory`.**
-An earlier experiment used `fence_pool_after_memory()` to elide a memory fence on
-the comm-buffer pool, which introduced a subtle ordering issue on dual-stream
-paths. Reverted to `synchronize_memory()` to keep correctness (commit `bdddd92`).
+**(e) `synchronize_memory` (not `fence_pool_after_memory`).**
+An earlier in-development variant used `fence_pool_after_memory()` to elide a
+memory fence on the comm-buffer pool. This introduced a subtle ordering issue
+on dual-stream paths (a kernel could observe a partially-fenced pool slot).
+The current code uses `synchronize_memory()`, which is correct for the
+dual-stream layout.
 
-**Commits:** `80f240b`, `83cd991`, `5c5f1a8`, `be0769a`, `bdddd92`, `b787b3d`.
+**Commit reference:** `80f240b`, `83cd991`, `5c5f1a8`, `be0769a`, `bdddd92`,
+`b787b3d`.
 
-### §8.2 MPI optimization
+### §8.4 MPI / reduction patterns
 
-**Files:**
+The reduction patterns are implemented in `reduce_helper.h`,
+`mpi_error_batch.h`, `Parallel_GPU.cpp`, `surface_integral_gpu.cu`, and the
+`perf.C` observable.
 
-- `Parallel_GPU.cpp` — `PatList_Interp_Points_GPU`, `L2Norm_GPU`, host-staged BH-tracking reductions
-- `surface_integral_gpu.cu` — Wave / MassPAng surface observables
-- `reduce_helper.h` — `gather_sum_to_root`, `allreduce_sum_inplace`
-- `perf.C` — `MemoryUsage` observable
-
-**Changes:**
-
-**(a) Monitor-only `Allreduce` → reduce-to-root / gather-to-root.**
-Observables consumed only by rank 0 (file output, NaN guards, MassPAng / Wave
-surface integrals, memory usage) no longer pay the cost of an `Allreduce` protocol.
-The same numeric value is produced via a `Reduce` or a gather + local sum at rank 0:
+**(a) Monitor observables: reduce-to-root / gather-to-root, not `MPI_Allreduce`.**
+Observables consumed only by rank 0 (file output, memory usage, MassPAng / Wave
+surface integrals) use a one-way reduction instead of the full `MPI_Allreduce`
+protocol. Same FP64 result, half the protocol cost on small messages.
 
 ```cpp
-// Upstream:
-MPI_Allreduce(h_local, h_global, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-
-// Modified:
-amss_reduce::gather_sum_to_root(h_global, 7, 0, MPI_COMM_WORLD);
-if (myrank == 0) { /* use h_global[0..6] for file output */ }
+// One-way pattern used throughout monitor paths:
+amss_reduce::gather_sum_to_root(h_global, 7, /*root=*/0, MPI_COMM_WORLD);
+if (myrank == 0) { /* write h_global[0..6] to file */ }
 ```
 
-**(b) BH-tracking interp: host-staged gather + bcast.**
-`PatList_Interp_Points_GPU` used to issue `cudaMallocAsync` staging on the
-device-side and then an `Allreduce` on registered GPU memory. We host-stage the
-reduction payload and use a gather-on-root + bcast (with NaN guard fused into the
-same exchange), avoiding cuda-aware MPI registration / rendezvous on the same
-buffer every step.
+**(b) BH-tracking interpolation: host-staged gather + bcast.**
+`PatList_Interp_Points_GPU` performs its reduction on a host-staged buffer
+rather than registered GPU memory, avoiding cuda-aware MPI registration /
+rendezvous per call. The NaN-guard exchange is fused into the same `Allreduce`
+payload (no separate Allreduce for the error flag).
 
-**(c) Pack `shellf` + per-node weight into a single `Allreduce`.**
-BH-tracking did two reductions per call (interpolation accumulator plus per-node
-sample-count weight). We pack the int weights as trailing doubles in the same
-buffer:
+**(c) Packed `shellf` + weight `Allreduce`.**
+BH-tracking previously needed two reductions per call (the interpolation
+accumulator and the per-node sample-count weight). The weights are packed as
+trailing doubles in the same `Allreduce` buffer; on the receiving side the
+trailing slots are cast back to `int`:
 
 ```cpp
-// Upstream:
-allreduce_sum_inplace(h_shellf,  NN * num_var, MPI_COMM_WORLD);
-allreduce_sum_inplace(h_weight,  NN,           MPI_COMM_WORLD);
-
-// Modified:
 int packed_n = NN * num_var + NN;
 std::vector<double> h_packed(packed_n);
-// copy shellf into [0 .. NN*num_var) and weight (as double)
-// into [NN*num_var .. packed_n)
+// h_packed[0 .. NN*num_var)    = shellf
+// h_packed[NN*num_var .. end)  = weight (as double)
 allreduce_sum_inplace(h_packed.data(), packed_n, MPI_COMM_WORLD);
 for (int i = 0; i < NN; i++)
     h_weight[i] = static_cast<int>(h_packed[NN * num_var + i]);
 ```
 
-Two MPI protocol traversals collapse to one.
+Two MPI protocol traversals collapse to one. The reconstructed `int` weights
+are bit-exact: any `Allreduce` of integer counts (each ≤ rank count, ≤ 2⁵³)
+is representable exactly in FP64.
 
 **(d) NaN-guard batching.**
 Pointwise NaN checks (each previously a 4-byte `MPI_Allreduce`) are batched in
-`mpi_error_batch.h` and flushed every 8 steps. Correctness preserved: a NaN aborts
-the run before any state is committed for the next checkpoint.
+`mpi_error_batch.h` and flushed at most every 8 steps. Correctness is
+preserved: a NaN aborts the run before any state is committed for the next
+checkpoint or output snapshot, because the flush sits inside the RK4 step
+barrier on both ranks.
 
-**Commits:** `3e0de67`, `0cecf37`, `e2e3ecd`, `f311a93`, `b787b3d`.
+**Commit reference:** `3e0de67`, `0cecf37`, `e2e3ecd`, `f311a93`, `b787b3d`.
 
-### §8.3 GPU kernel scheduling
+### §8.5 GPU kernel scheduling design
 
-**Files:**
+These are scheduling choices in code we wrote, applied uniformly to every
+kernel that the runtime dispatches.
 
-- `Parallel_GPU.cpp` — `PatList_Interp_Points_GPU`, `Sync_GPU`
-- `gpu_manager.cu`/`.h` — per-peer event pool
-- `mpi_error_batch.h` — deferred NaN guard flush
-
-**Changes:**
-
-**(a) Drop synchronous `err_flag` D2H read in `PatList_Interp_Points_GPU`.**
-Upstream launched a GPU kernel to normalize the `shellf` accumulator by the
-per-node weight, wrote an `err_flag` to device memory, and then issued a
-synchronous D2H copy to read it — forcing a host stall at every BH-tracking step.
-Moving the normalize to the already host-staged buffer (from §8.2) lets us drop
-the D2H entirely and chain the next kernel via `cudaStreamWaitEvent`:
+**(a) Synchronous `err_flag` D2H elided in BH tracking.**
+The normalize-by-weight step that previously required a GPU kernel + D2H copy +
+host wait now runs on the already host-staged buffer (from §8.4(b)). Cross-stream
+dependency on the produced data is expressed by an event:
 
 ```cpp
-// Upstream:
-gpu_normalize_shellf_launch(stream, NN, num_var, d_Shellf,
-                            d_global_weight, d_err_flag);
-int h_err_flag = 0;
-sync_to_cpu(&h_err_flag, d_err_flag, 1, stream);
-cudaStreamSynchronize(stream);       // <-- host stall
-if (h_err_flag > 0) success = false;
-
-// Modified:
 bool success = true;
 for (int i = 0; i < NN; i++) {
     int w = (int)h_packed[NN * num_var + i];
@@ -568,23 +677,56 @@ cudaStreamWaitEvent(memory_stream(), e, 0);
 ```
 
 **(b) Per-peer event pool.**
-Replaces a single global event used for cross-stream waits with a per-peer event
-pool, so independent transfer pairs can proceed without serializing on a shared
-event.
+A single global event was a serialization point when multiple independent
+transfer pairs ran concurrently. The per-peer pool in `gpu_manager.cu` gives
+each (src, dst) pair its own event so they advance independently.
 
-**(c) Reduce redundant host-side `memset` on `OutBdLow2Hi` staging.**
-In the `OutBdLow2Hi` (high → low refinement-level outer boundary) packing path,
-host-side staging buffers were `memset` to zero before filling them in full —
-wasted bandwidth, since the kernel writes every element. `memset` removed where
-safe.
+**(c) No redundant host-side `memset` on `OutBdLow2Hi` staging.**
+The high→low refinement-level outer-boundary packing path previously
+`memset(0)`-cleared the host staging buffer before fully overwriting it. The
+zero-fill is redundant because the kernel writes every element; it was removed.
 
-**Commits:** `719257a`, `b787b3d`, `02aeed6`.
+**Commit reference:** `719257a`, `b787b3d`, `02aeed6`.
 
-### §8.4 Build configuration
+### §8.6 CPU-side modifications
 
-**Files:** `makefile`, `makefile.inc`.
+The CPU files below were modified to add the GPU dispatch sites, refactor a few
+hot routines to match the new RHS / observable interfaces, and integrate the
+new reduction helpers. None of these modifications change CPU-only output.
 
-**(a) Zen 5 (AMD EPYC 9755) architecture flag, opt-in via `ARCHFLAGS`.**
+| File                                   | Modification scope                                       |
+| -------------------------------------- | -------------------------------------------------------- |
+| `ABE.C`                                | top-level main: GPU init, exception handling             |
+| `Block.C` / `Block.h`                  | per-Block stream / GPU-buffer state                      |
+| `MPatch.C` / `MPatch.h`                | inter-Patch glue, GPU dispatch                           |
+| `Parallel.C` / `Parallel.h`            | MPI scaffolding shared with `Parallel_GPU.cpp`           |
+| `ShellPatch.C`                         | shell-patch glue (CPU-side counterpart to `ShellPatch_GPU.cpp`) |
+| `NullShellPatch.C`, `NullShellPatch2_Evo.C` | refactor for the new RHS signatures                 |
+| `bssn_class.C`, `bssn_gpu_class.C`     | dispatcher selects CPU or GPU kernel                     |
+| `Z4c_class.C`                          | dispatcher selects CPU or GPU Z4c RHS                    |
+| `bssnEM_class.C`, `bssnEScalar_class.C`, `scalar_class.C` | matter-sector dispatchers           |
+| `bssn_step_gpu.C`                      | full GPU RK4 driver (rewritten from upstream stub)       |
+| `cgh.C`                                | composite-grid hierarchy: GPU buffer lifecycle           |
+| `surface_integral.C` / `.h`            | dispatcher into `surface_integral_gpu.cu`                |
+| `scalar_rhs.h`                         | header updated for GPU kernel signature                  |
+| `TwoPunctures.C`                       | minor patches for new constraint/observable hooks        |
+| `perf.C`                               | `MemoryUsage` uses reduce-to-root (§8.4(a))              |
+| `initial_maxwell.f90`, `initial_null.f90`, `initial_null2.f90`, `initial_puncture.f90`, `initial_scalar.f90`, `prolongrestrict_vertex.f90` | Fortran-side initial data and prolongation: signature alignment for the new GPU paths |
+| `bssn_macro.h`, `macrodef.h`, `macrodef.fh`, `var.h` | macro definitions reflecting the new GPU build |
+| `Ansorg.psid`                          | TwoPunctures pseudo-spectral initial-data tables (regenerated) |
+
+Files **deleted** (replaced by the new tree):
+`bssn_gpu.cu`, `bssn_gpu.h`, `bssn_gpu_rhs_ss.cu`, `gpu_mem.h`.
+
+Files **emptied / replaced**: `prolongrestrict.f90` (its content is now in
+`prolongrestrict_cell_gpu.cu` / `prolongrestrict_vertex_gpu.cu`; the Fortran
+source no longer carries the prolongation logic).
+
+### §8.7 Build configuration
+
+Files: `makefile`, `makefile.inc`.
+
+**(a) Architecture flag via `ARCHFLAGS`.**
 
 ```makefile
 # Upstream:
@@ -597,20 +739,21 @@ f90appflags  = -O3 -fpp -qopenmp $(ARCHFLAGS)
 CXXAPPFLAGS  = -O3 -qopenmp $(ARCHFLAGS) -Wno-deprecated -Dfortran3 -Dnewc
 ```
 
-`ARCHFLAGS` is environment-overridable, so portability to other CPUs is preserved
-by setting `ARCHFLAGS=` or `ARCHFLAGS=-march=native`.
+`ARCHFLAGS` is environment-overridable (`?=`), so portability is preserved by
+setting `ARCHFLAGS=` or `ARCHFLAGS=-march=native`.
 
 **(b) `MPI_CUDA_AWARE` define.**
-`-DMPI_CUDA_AWARE=1` is added when `USE_CUDA_MPI=1`, enabling the cuda-aware MPI
-code path inside `Parallel_GPU.cpp` (direct GPU pointers passed to MPI calls when
-the underlying transport supports it).
+`-DMPI_CUDA_AWARE=1` is added when `USE_CUDA_MPI=1`, enabling the cuda-aware
+MPI code path inside `Parallel_GPU.cpp` (direct GPU pointers passed to MPI
+calls when the underlying transport supports it).
 
-**(c) Header dependency declarations.**
-`make` rules updated to declare `macrodef.h` / `macrodef.fh` / `gpu_info.h` as
-explicit prerequisites for the .o targets that include them, so the §2.2
-`smart_copy_header` optimization actually short-circuits rebuilds.
+**(c) New target `ABEGPU` and per-GPU-file rules.**
+The makefile gained the `ABEGPU` link target, an `nvcc` rule for `*.cu`, and
+header-prerequisite declarations so the §2.2 `smart_copy_header` optimization
+actually short-circuits rebuilds when `macrodef.h` / `macrodef.fh` /
+`gpu_info.h` are byte-identical to the cached copy.
 
-**Commits:** `02aeed6`.
+**Commit reference:** `02aeed6`.
 
 ---
 
