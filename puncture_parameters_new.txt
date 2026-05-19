@@ -1,0 +1,8 @@
+      0.4891122467               0.5       0.985698431 # bare mass 1   mass 1   ADM mass
+                 0                 6                 0 # position 1
+             -0.06             -0.01                 0 # momentum 1
+                 0                 0                 0 # angular mumentum 1
+      0.4891122467               0.5       0.985698431 # bare mass 2   mass 2   ADM mass
+                 0                -6                 0 # position 2
+              0.06              0.01                 0 # momentum 2
+                 0                 0                 0 # angular mumentum 2

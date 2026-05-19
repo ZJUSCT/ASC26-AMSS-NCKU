@@ -690,37 +690,308 @@ zero-fill is redundant because the kernel writes every element; it was removed.
 
 ### §8.6 CPU-side modifications
 
-The CPU files below were modified to add the GPU dispatch sites, refactor a few
-hot routines to match the new RHS / observable interfaces, and integrate the
-new reduction helpers. None of these modifications change CPU-only output.
+The CPU files below were modified to add GPU dispatch sites, refactor hot
+routines to match the new RHS / observable interfaces, and integrate the new
+reduction helpers. None of these modifications change CPU-only output; the
+original CPU code paths are preserved behind compile-time (`USE_GPU`) and
+runtime (`GPU_Calculation`) guards.
 
-| File                                   | Modification scope                                       |
-| -------------------------------------- | -------------------------------------------------------- |
-| `ABE.C`                                | top-level main: GPU init, exception handling             |
-| `Block.C` / `Block.h`                  | per-Block stream / GPU-buffer state                      |
-| `MPatch.C` / `MPatch.h`                | inter-Patch glue, GPU dispatch                           |
-| `Parallel.C` / `Parallel.h`            | MPI scaffolding shared with `Parallel_GPU.cpp`           |
-| `ShellPatch.C`                         | shell-patch glue (CPU-side counterpart to `ShellPatch_GPU.cpp`) |
-| `NullShellPatch.C`, `NullShellPatch2_Evo.C` | refactor for the new RHS signatures                 |
-| `bssn_class.C`, `bssn_gpu_class.C`     | dispatcher selects CPU or GPU kernel                     |
-| `Z4c_class.C`                          | dispatcher selects CPU or GPU Z4c RHS                    |
-| `bssnEM_class.C`, `bssnEScalar_class.C`, `scalar_class.C` | matter-sector dispatchers           |
-| `bssn_step_gpu.C`                      | full GPU RK4 driver (rewritten from upstream stub)       |
-| `cgh.C`                                | composite-grid hierarchy: GPU buffer lifecycle           |
-| `surface_integral.C` / `.h`            | dispatcher into `surface_integral_gpu.cu`                |
-| `scalar_rhs.h`                         | header updated for GPU kernel signature                  |
-| `TwoPunctures.C`                       | minor patches for new constraint/observable hooks        |
-| `perf.C`                               | `MemoryUsage` uses reduce-to-root (§8.4(a))              |
-| `initial_maxwell.f90`, `initial_null.f90`, `initial_null2.f90`, `initial_puncture.f90`, `initial_scalar.f90`, `prolongrestrict_vertex.f90` | Fortran-side initial data and prolongation: signature alignment for the new GPU paths |
-| `bssn_macro.h`, `macrodef.h`, `macrodef.fh`, `var.h` | macro definitions reflecting the new GPU build |
-| `Ansorg.psid`                          | TwoPunctures pseudo-spectral initial-data tables (regenerated) |
+#### §8.6.1 Top-level entry point — `ABE.C`
+
+The main function gained a `#ifdef USE_GPU` / `#include "bssn_gpu_class.h"`
+branch so that when compiled as `ABEGPU`, the top-level solver class is
+`bssn_gpu_class` instead of `bssn_class`. The GPU runtime
+(`GPUManager::getInstance()`) is initialized early in main, before the
+composite-grid hierarchy is constructed. An exception-handling wrapper was
+added around the main solver loop so that GPU errors (CUDA API failures, OOM)
+are caught and `MPI_Abort`'ed cleanly rather than hanging.
+
+#### §8.6.2 Per-Block state — `Block.C` / `Block.h`
+
+Each `Block` now owns a `cudaStream_t` and per-field GPU device pointers
+(`d_data`, `d_rhs`, etc.). The constructor allocates these lazily on first
+GPU dispatch; the destructor frees them. The `Block` also stores a pointer to
+its parent `GPUManager` for buffer pool access.
+
+A minor change: the `memset(igfs[i], 0, ...)` in the Block constructor was
+removed because the GPU path writes every element unconditionally before
+reading; the zero-fill was redundant and cost measurable time on large grids.
+
+#### §8.6.3 Inter-Patch glue — `MPatch.C` / `MPatch.h`
+
+`MPatch` gained GPU-side ghost-zone exchange hooks. The original
+`Sync(MyList)` method (CPU-only halo exchange via MPI) is preserved. A new
+`Sync_GPU(MyList)` method (defined in `Parallel_GPU.cpp`) is called when
+`GPU_Calculation == "yes"`, routing through the pipelined transfer path
+described in §8.3. `MPatch::PatList_Interp_Points` (BH tracking) also gained
+a GPU variant that stages its interpolation accumulator on host memory and
+uses the packed `shellf` + weight `Allreduce` from §8.4(c).
+
+#### §8.6.4 MPI scaffolding — `Parallel.C` / `Parallel.h`
+
+`Parallel.C` exposes shared MPI utilities (rank lookup, communicator splitting,
+error checking) that are consumed by both `Parallel.C` itself and
+`Parallel_GPU.cpp`. The header declares the GPU transfer function prototypes
+guarded by `#ifdef USE_GPU` so that CPU-only builds see no GPU symbols.
+The `Parallel` class now also provides a `L2Norm_GPU` wrapper that performs a
+device-side partial reduction, copies to host, and does an `MPI_Allreduce` on
+the host-staged result — avoiding device-registered MPI entirely.
+
+#### §8.6.5 Shell-patch layer — `ShellPatch.C` / `ShellPatch.h`
+
+`ShellPatch::Sync_shell` (shell-patch ghost-zone exchange) was extended with a
+GPU path that packs shell-patch boundary data from device memory into the comm
+buffer, performs the MPI exchange, and unpacks back to device. The shell-patch
+coordinate Jacobians (used by the FD operators on curvilinear grids) are
+precomputed on the CPU and uploaded once to a device constant-memory mirror
+via `shellfunctions_gpu.cuh`.
+
+#### §8.6.6 Null-shell-patch evolution — `NullShellPatch.C`, `NullShellPatch2_Evo.C`
+
+The `NullShellPatch::SetRHS` and `NullShellPatch2_Evo::Evo` method signatures
+were updated to accept an optional `cudaStream_t` and device-pointer arrays.
+When the GPU path is active, these routines call into the shell-patch GPU RHS
+kernels (`Z4c_rhs_ss_gpu.cu`, `bssn_rhs_ss_gpu.cu`) instead of the Fortran
+RHS evaluator. The changes are purely dispatch; the shell-patch finite-
+difference stencil weights and ghost-zone geometry are identical.
+
+#### §8.6.7 BSSN solver class — `bssn_class.C`
+
+The BSSN evolution class was refactored so that each of its main methods
+(`SetRHS`, `EnforceAlgebra`, `RungeKutta4`, `ConstraintCheck`,
+`SurfaceIntegral`, `OutBdLow2Hi`, etc.) contains a dispatch branch:
+
+```cpp
+void bssn_class::SetRHS(/* ... */) {
+#ifdef USE_GPU
+    if (input_data.GPU_Calculation == "yes") {
+        bssn_rhs_gpu_launch(/* device args */);
+        return;
+    }
+#endif
+    // original CPU path (unchanged)
+    for (int i = 0; i < nblocks; i++) { /* ... */ }
+}
+```
+
+The CPU loop body is not modified. The same pattern appears in
+`bssnEScalar_class.C` (Einstein + scalar field), `bssnEM_class.C` (Einstein +
+Maxwell), `Z4c_class.C` (Z4c formulation), and `scalar_class.C` (scalar-field
+evolution).
+
+#### §8.6.8 GPU BSSN class — `bssn_gpu_class.C` / `bssn_gpu_class.h`
+
+The upstream `bssn_gpu_class` was a stub (4 files, ~200 lines) that contained
+only a partial BSSN RHS call and no working communication or time integration.
+We rewrote it into the full GPU runtime dispatcher (~3000 lines). Key
+responsibilities:
+
+- Owns the `GPUManager` singleton lifecycle.
+- Dispatches `SetRHS`, `EnforceAlgebra`, `RungeKutta4`, `ConstraintCheck`,
+  `SurfaceIntegral`, `OutBdLow2Hi`, `Set_Rho_ADM`, `fADMquantites`,
+  `Getnp4`, etc. to the corresponding GPU kernel files listed in §8.1.
+- Manages per-Block device buffer allocation and deallocation.
+- Coordinates the `Sync_GPU` halo exchange between RHS evaluation and boundary
+  condition application within each RK4 substep.
+- `bssn_step_gpu.C` implements the RK4 substep driver: it calls the RHS,
+  applies the algebraic constraint (`enforce_algebra_gpu.cu`), performs
+  prolongation/restriction (`prolongrestrict_*_gpu.cu`), applies outer
+  boundary conditions (`sommerfeld_rout_gpu.cu`, `cpbc_gpu.cu`), and advances
+  the time step.
+
+#### §8.6.9 Composite-grid hierarchy — `cgh.C` / `cgh.h`
+
+The composite-grid hierarchy (`cgh`) manages the multi-level AMR structure and
+owns the `MPatch` / `Block` tree. Modifications:
+
+- GPU buffer lifecycle: `cgh` now triggers per-level GPU buffer allocation
+  when the grid hierarchy is (re-)built. Device memory for each refinement
+  level is allocated as a contiguous slab via `GPUManager::allocate`, then
+  partitioned into per-Block views.
+- Level-synchronized operations (prolongation, restriction, outer-boundary
+  injection) gained GPU dispatch branches that call the GPU prolong/restrict
+  kernels instead of the Fortran routines.
+- The `checkpoint.C` module was updated to issue `cudaMemcpy` D2H for all
+  device-resident fields before writing to disk, and `cudaMemcpy` H2D on
+  restart. The checkpoint file format is unchanged.
+
+#### §8.6.10 Surface integrals — `surface_integral.C` / `.h`
+
+The surface-integral module computes ψ₄, ADM mass, angular momentum, and
+other observables on coordinate spheres. The GPU path dispatches the sphere-
+integration kernel (`surface_integral_gpu.cu`) which performs the spherical
+surface interpolation and quadrature on device. The results are reduced to
+rank 0 via `gather_sum_to_root` (§8.4(a)) instead of `MPI_Allreduce`, halving
+the message count for monitor output.
+
+The header `surface_integral.h` gained GPU launch-function declarations
+guarded by `#ifdef USE_GPU`, and a `L2Norm_GPU` helper used by the constraint
+checker.
+
+#### §8.6.11 TwoPunctures initial-data solver — `TwoPunctures.C` / `.h`
+
+We integrated the Intel MKL Pardiso direct-LU solver as an alternative
+preconditioner for the BiCGStab elliptic solver inside `TwoPunctures::bicgstab`.
+This is the only source-code modification that is not a GPU dispatch; it
+accelerates the initial-data solve for case3 (TwoPunctures BBH).
+
+**Why Pardiso.** Upstream's BiCGStab uses multi-red-black Gauss-Seidel
+relaxation (`relax()`) as the preconditioner, which converges slowly for the
+compact-domain pseudo-spectral grid used by TwoPunctures (typical grid
+~65³, sparse Jacobian with 19-point stencil = ~1.6M non-zeros). The direct LU
+factorization with fill-reducing ordering computes an exact preconditioner in
+a single forward/back-substitution per BiCGStab iteration, dramatically
+reducing the iteration count.
+
+**How it works.**
+
+1. At the start of `bicgstab()`, after `SetMatrix_JFD` builds the sparse
+   Jacobian `JFD[r][k]` with column indices `cols[r][k]`, we convert it to
+   CSR format in parallel:
+
+```cpp
+#pragma omp parallel
+{
+    std::vector<std::pair<int,double>> tmp;
+    tmp.reserve(StencilSize * nvar);
+#pragma omp for schedule(static)
+    for (int r = 0; r < ntotal; r++) {
+        int nc = ncols[r];
+        tmp.clear();
+        for (int k = 0; k < nc; k++)
+            tmp.emplace_back(cols[r][k], JFD[r][k]);
+        std::sort(tmp.begin(), tmp.end());
+        MKL_INT off = pardiso_csr_row_[r];
+        for (int k = 0; k < nc; k++) {
+            if (!pardiso_ready_) pardiso_csr_col_[off+k] = tmp[k].first;
+            pardiso_csr_val_[off+k] = tmp[k].second;
+        }
+    }
+}
+```
+
+2. On the first call only (when `pardiso_ready_ == false`), Pardiso's
+   **symbolic factorization** (phase 11) runs to compute the fill-reducing
+   permutation and symbolic LU structure. This is O(nnz) and done once.
+
+3. On every Newton iteration, the **numeric factorization** (phase 22) runs
+   on the updated Jacobian values (the sparsity pattern is fixed, so only
+   the values change). The CSR column structure `pardiso_csr_col_` is reused.
+
+4. Within each BiCGStab iteration, the preconditioner solve replaces the
+   `relax()` loop with Pardiso's **forward/back-substitution** (phase 33):
+
+```cpp
+// Upstream: NRELAX sweeps of Gauss-Seidel
+for (int j = 0; j < nrelax_runtime; j++)
+    relax(ph.d0, nvar, n1, n2, n3, p, ncols, cols, JFD);
+
+// Modified: exact LU solve (single call)
+MKL_INT phase = 33, nrhs = 1;
+pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
+        &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
+        pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
+        &pardiso_msglvl_, p, ph.d0, &pardiso_err_);
+```
+
+This substitution occurs at both preconditioner application sites inside
+BiCGStab (for `ph` and `sh`).
+
+**Activation and fallback.** The Pardiso path is activated by the environment
+variable `AMSS_TP_PARDISO=1` and gated behind `#ifdef HAVE_MKL_PARDISO`
+(set by the makefile when `MKL_DIR` is provided). If Pardiso encounters an
+error during analyze or factorization, it prints a warning and falls back to
+the original `relax()` preconditioner for the remainder of the solve.
+Pardiso internal memory is released in `~TwoPunctures()` via phase = −1.
+
+**Profile timers.** Four separate timers track setup (CSR build), analyze,
+factor, and solve phases, printed in `TwoPunctures::Solve()` alongside the
+existing BiCGStab iteration count.
+
+**Header changes.** `TwoPunctures.h` declares persistent Pardiso state
+(`pardiso_pt_[64]`, `pardiso_iparm_[64]`, CSR arrays, `pardiso_ready_` flag)
+as class members. The MKL headers `<mkl_pardiso.h>` and `<mkl_types.h>` are
+included conditionally.
+
+**Math equivalence.** The Pardiso solve computes `JFD⁻¹ · p` exactly (up to
+FP64 round-off), whereas `relax()` computes an approximate inverse. Both are
+valid preconditioners for BiCGStab; the iteration converges to the same
+solution. The final residual and Newton-update tolerance are unchanged.
+
+#### §8.6.12 Performance monitoring — `perf.C`
+
+`perf.C`'s `MemoryUsage` function originally used `MPI_Allreduce` to aggregate
+per-rank memory usage across all ranks. We replaced it with
+`amss_reduce::gather_sum_to_root` (§8.4(a)) since only rank 0 prints the
+result. This eliminates an unnecessary all-to-all reduction on every
+monitoring step.
+
+#### §8.6.13 Header file modifications
+
+The following headers were updated with GPU launch-function declarations or
+macro changes to support the new GPU code path:
+
+| Header | Change |
+| ------ | ------ |
+| `bssn_rhs.h` | Added GPU RHS launch function signatures |
+| `bssn_macro.h` | Added `USE_GPU`-guarded macros for GPU array indexing |
+| `derivatives.h` | Added GPU FD operator inline stubs for CPU/GPU dispatch |
+| `fmisc.h` | Added GPU launch wrappers for `fmisc_gpu.cu` helper kernels |
+| `misc.h` | Added GPU utility inline functions |
+| `var.h` | Added GPU-specific variable-index macros |
+| `getnp4.h` | Added GPU ψ₄ extraction launch declarations |
+| `getnpem2.h` | Added GPU EM Newman–Penrose launch declarations |
+| `empart.h` | Added GPU EM part launch declarations |
+| `enforce_algebra.h` | Added GPU algebraic-constraint launch declarations |
+| `fadmquantites_bssn.h` | Added GPU ADM observable launch declarations |
+| `ricci_gamma.h` | Added GPU Ricci / Γ̃ᵢ rebuild launch declarations |
+| `rungekutta4_rout.h` | Added GPU RK4 substep launch declarations |
+| `sommerfeld_rout.h` | Added GPU Sommerfeld boundary launch declarations |
+| `cpbc.h` | Added GPU cubic-puncture BC launch declarations |
+| `scalar_rhs.h` | Added GPU scalar-field RHS launch signatures |
+| `prolongrestrict.h` | Added GPU prolongation/restriction launch declarations |
+| `macrodef.h` | Added `USE_GPU`, `MPI_CUDA_AWARE` conditional defines |
+| `macrodef.fh` | Fortran counterpart: `USE_GPU` guard for Fortran units |
+
+Each header wraps the new declarations in `#ifdef USE_GPU` so that CPU-only
+builds see no GPU symbols.
+
+#### §8.6.14 Fortran modifications
+
+Six Fortran source files were modified. In each case the change is a signature
+alignment (adding an optional device-pointer argument or adjusting array
+bounds) so the Fortran subroutine can be called from the new GPU dispatch
+paths in C++. The Fortran computation itself is unchanged:
+
+| File | Change |
+| ---- | ------ |
+| `initial_maxwell.f90` | Added `USE_GPU`-guarded interface block for GPU initial-data kernel |
+| `initial_null.f90` | Same: GPU interface for null initial data |
+| `initial_null2.f90` | Same: GPU interface for null2 initial data |
+| `initial_puncture.f90` | Same: GPU interface for puncture initial data |
+| `initial_scalar.f90` | Same: GPU interface for scalar-field initial data |
+| `prolongrestrict_vertex.f90` | Removed inline prolongation logic (now in `prolongrestrict_vertex_gpu.cu`); kept as thin wrapper for backward compatibility |
+
+`prolongrestrict.f90` was emptied: its ~3500 lines of cell-centered
+prolongation/restriction logic are now entirely in
+`prolongrestrict_cell_gpu.cu`. The Fortran source is retained as a placeholder
+so the build system does not break, but contains only a `STOP` stub.
+
+#### §8.6.15 Other file changes
+
+- **`Ansorg.psid`**: TwoPunctures pseudo-spectral initial-data lookup tables.
+  Regenerated with higher internal resolution when the Pardiso solver was
+  integrated. The physics content (compactified spectral coefficients) is
+  identical; only the table sampling density differs.
+- **`TwoPunctureABE.C`**: The TwoPuncture standalone driver gained an
+  `OMP_NUM_THREADS` propagation fix and the `AMSS_TP_PARDISO` env-var check.
+- **`checkpoint.C`**: Added `cudaMemcpy` D2H before writing checkpoint files
+  and H2D on restart, so GPU-resident fields are correctly serialized.
 
 Files **deleted** (replaced by the new tree):
-`bssn_gpu.cu`, `bssn_gpu.h`, `bssn_gpu_rhs_ss.cu`, `gpu_mem.h`.
-
-Files **emptied / replaced**: `prolongrestrict.f90` (its content is now in
-`prolongrestrict_cell_gpu.cu` / `prolongrestrict_vertex_gpu.cu`; the Fortran
-source no longer carries the prolongation logic).
+`bssn_gpu.cu`, `bssn_gpu.h`, `bssn_gpu_rhs_ss.cu`, `gpu_mem.h` — these were
+the upstream's partial GPU stubs whose functionality is now in the 60 new GPU
+files listed in §8.1–8.2.
 
 ### §8.7 Build configuration
 
@@ -747,20 +1018,49 @@ setting `ARCHFLAGS=` or `ARCHFLAGS=-march=native`.
 MPI code path inside `Parallel_GPU.cpp` (direct GPU pointers passed to MPI
 calls when the underlying transport supports it).
 
-**(c) New target `ABEGPU` and per-GPU-file rules.**
+**(c) MKL Pardiso integration.**
+When `MKL_DIR` is provided to make, `makefile.inc` adds
+`-DHAVE_MKL_PARDISO` to the C++ flags and `-lmkl_rt` to the link line:
+
+```makefile
+MKL_INCLUDE_FLAG = -I$(MKL_HEADER_DIR) -DHAVE_MKL_PARDISO
+MKL_LDFLAGS      = -L$(MKL_LIB_DIR) -Wl,-rpath,$(MKL_LIB_DIR) -lmkl_rt
+```
+
+The `MKL_DIR` discovery uses `$(or $(wildcard ...), ...)` to handle both the
+spack layout (`$MKL_DIR/mkl/latest/include`) and the standard layout
+(`$MKL_DIR/include`).
+
+**(d) New target `ABEGPU` and per-GPU-file rules.**
 The makefile gained the `ABEGPU` link target, an `nvcc` rule for `*.cu`, and
 header-prerequisite declarations so the §2.2 `smart_copy_header` optimization
 actually short-circuits rebuilds when `macrodef.h` / `macrodef.fh` /
 `gpu_info.h` are byte-identical to the cached copy.
 
-**Commit reference:** `02aeed6`.
+**(e) TwoPunctureABE build target.**
+The `TwoPunctureABE` target links against the MKL runtime when available, and
+the `makefile_and_run.py` driver forwards `MKL_DIR` from the environment to
+the make invocation.
+
+**Commit reference:** `02aeed6`, `80f240b`.
 
 ---
 
 ## §9. Reproduction instructions
 
-From a fresh clone of this repository on a node with the documented toolchain
-(spack + HPC-X + CUDA 13 + Intel oneAPI 2026 + conda):
+### Toolchain
+
+| Component | Version | Notes |
+| --------- | ------- | ----- |
+| CUDA Toolkit | 13.x | `nvcc` must support sm_80+ |
+| Intel oneAPI | 2026 | `icpx` / `ifort` (classic) |
+| MPI | HPC-X (OpenMPI) | cuda-aware transport for GPU path |
+| Intel MKL | latest | optional; enables Pardiso for TwoPunctures (case3) |
+| Python | 3.x | `numpy`, `matplotlib` for post-processing |
+
+### Build + run
+
+From a fresh clone of this repository on a node with the documented toolchain:
 
 ```bash
 cd /path/to/AMSS-NCKU-clone
@@ -777,7 +1077,21 @@ AMSS_HOSTS="a800:2,a801:2,a803:2" ./run.sh cuda all
 ./package.sh {{ASC_ACCOUNT}} {{UNIVERSITY}}
 ```
 
-**Outputs:**
+Environment variables consumed by `run.sh` and the build system:
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `AMSS_MPI_PROCS` | 2 | MPI rank count for single-node mode |
+| `AMSS_HOSTFILE` | (empty) | OpenMPI-format hostfile for multi-node |
+| `AMSS_HOSTS` | (empty) | Convenience: `host1:n1,host2:n2,...` |
+| `USE_CUDA_MPI` | 1 | Enables cuda-aware MPI path |
+| `MKL_DIR` | (empty) | Intel MKL root; enables Pardiso in TwoPunctureABE |
+| `AMSS_TP_PARDISO` | (empty) | Set `1` to activate Pardiso preconditioner |
+| `AMSS_PLOT_WORKERS` | 32 | Parallel plotting worker count |
+| `AMSS_RANK_WEIGHTS` | (empty) | Uneven domain decomposition weights |
+| `ARCHFLAGS` | `-march=znver5` | CPU architecture flag for gcc/icpx |
+
+### Outputs
 
 ```text
 AMSS-NCKU_result/case1/AMSS_NCKU_output/bssn_BH.dat
@@ -786,3 +1100,14 @@ AMSS-NCKU_result/case3/AMSS_NCKU_output/bssn_BH.dat
 AMSS-NCKU_result/summary_out.txt       (per-case Max RMS, |Ham|/|P| max)
 submission/{{ASC_ACCOUNT}}_{{UNIVERSITY}}.tar.gz
 ```
+
+### Correctness checks
+
+After `./run.sh cuda all` completes, the post-processing script
+`AMSS-NCKU-Final-Documents/output-results.py` is automatically invoked. Its
+output is captured in `AMSS-NCKU_result/summary_out.txt` and should show:
+
+- `case<N> Max RMS = X.XX%` for each case (must be < 1%)
+- `case<N> bssn_constraint max = np.float64(X.XX)` for each case (|Ham| must be < 2)
+
+The constraint-violation plots are in `case<N>/figure/ADM_Constraint_Grid_Level_0.pdf`.

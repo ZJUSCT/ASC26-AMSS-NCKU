@@ -10,6 +10,7 @@ HPCX_ROOT=${HPCX_ROOT:-${AMSS_STACK_ROOT}/hpcx-v2.26-gcc-doca_ofed-debian13-cuda
 AMSS_COMPILER_SPEC=${AMSS_COMPILER_SPEC:-intel-oneapi-compilers@2026.0.0}
 AMSS_MPI_SPEC=${AMSS_MPI_SPEC:-intel-oneapi-mpi@2021.18.0}
 AMSS_CUDA_SPEC=${AMSS_CUDA_SPEC:-cuda@13.0.2}
+AMSS_MKL_SPEC=${AMSS_MKL_SPEC:-intel-oneapi-mkl@2025.3.1}
 AMSS_PYTHON_VENV=${AMSS_PYTHON_VENV:-${AMSS_STACK_ROOT}/AMSS/.venv}
 
 load_python_env() {
@@ -41,6 +42,15 @@ load_base_env() {
         CUDA_LIB_DIR="${CUDA_DIR}/lib64"
     fi
     export LD_LIBRARY_PATH="${CUDA_LIB_DIR}:${LD_LIBRARY_PATH:-}"
+
+    # MKL is optional: only used by TwoPunctureABE's Pardiso preconditioner.
+    if MKL_LOC=$(spack location -i "${AMSS_MKL_SPEC}" 2>/dev/null); then
+        export MKL_DIR="${MKL_DIR:-${MKL_LOC}}"
+        MKL_LIB_DIR="${MKL_DIR}/mkl/latest/lib/intel64"
+        [ ! -d "${MKL_LIB_DIR}" ] && MKL_LIB_DIR="${MKL_DIR}/mkl/latest/lib"
+        export LD_LIBRARY_PATH="${MKL_LIB_DIR}:${LD_LIBRARY_PATH}"
+        echo "  MKL_DIR=${MKL_DIR}"
+    fi
 }
 
 setup_mpi_backend() {

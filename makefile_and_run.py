@@ -79,6 +79,7 @@ def makefile_TwoPunctureABE():
         f"USE_CUDA_MPI={os.environ.get('USE_CUDA_MPI', '0')}",
         f"CUDA_DIR={os.environ.get('CUDA_DIR', '')}",
         f"MPI_DIR={os.environ.get('MPI_DIR', '')}",
+        f"MKL_DIR={os.environ.get('MKL_DIR', '')}",
     ]
 
     ## Build command

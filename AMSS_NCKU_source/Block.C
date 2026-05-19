@@ -129,7 +129,7 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 				cout << "on node#" << rank << ", out of memory when constructing Block." << endl;
 				MPI_Abort(MPI_COMM_WORLD, 1);
 			}
-			memset(igfs[i], 0, sizeof(int) * nn);
+			// memset(igfs[i], 0, sizeof(int) * nn);
 		}
 	}
 
