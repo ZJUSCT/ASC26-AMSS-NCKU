@@ -33,6 +33,8 @@ AMSS_COMPILER_SPEC=${AMSS_COMPILER_SPEC:-intel-oneapi-compilers@2026.0.0}
 AMSS_MPI_SPEC=${AMSS_MPI_SPEC:-intel-oneapi-mpi@2021.18.0}
 AMSS_CUDA_SPEC=${AMSS_CUDA_SPEC:-cuda@13.0.2}
 AMSS_PYTHON_VENV=${AMSS_PYTHON_VENV:-${AMSS_STACK_ROOT}/AMSS/.venv}
+AMSS_CONDA_SH=${AMSS_CONDA_SH:-/opt/conda/etc/profile.d/conda.sh}
+AMSS_CONDA_ENV=${AMSS_CONDA_ENV:-base}
 
 if [ "$BACKEND" == "cuda" ]; then
     export USE_CUDA_MPI=1
@@ -44,13 +46,14 @@ fi
 # ===============================================
 
 load_python_env() {
-    if [ -f "${AMSS_PYTHON_VENV}/bin/activate" ]; then
-        source "${AMSS_PYTHON_VENV}/bin/activate"
-    elif [ -n "${AMSS_CONDA_SH:-}" ] && [ -f "${AMSS_CONDA_SH}" ]; then
+    if [ -f "${AMSS_CONDA_SH}" ]; then
         source "${AMSS_CONDA_SH}"
-        conda activate "${AMSS_CONDA_ENV:-AMSS}"
+        conda activate "${AMSS_CONDA_ENV}"
+        echo "Activated conda env: ${AMSS_CONDA_ENV} ($(which python))"
+    elif [ -f "${AMSS_PYTHON_VENV}/bin/activate" ]; then
+        source "${AMSS_PYTHON_VENV}/bin/activate"
     else
-        echo "Warning: Python virtualenv/Conda setup not found; using current python."
+        echo "Warning: Conda/Python virtualenv setup not found; using current python."
     fi
 }
 
