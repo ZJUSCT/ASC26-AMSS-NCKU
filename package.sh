@@ -118,10 +118,18 @@ done
 cp "$RESULT_SRC/summary_out.txt" "$SUBM/AMSS-NCKU_result/"
 
 # ---------- 3. code_modification_readme ----------
+# Source: workdir/code_modification_readme.md  (markdown, locally editable)
+# Output: submission/.../AMSS-NCKU_result/code_modification_readme
+#         (no .md extension per ASC26 README §7 — content is still markdown)
 echo ">>> Installing code_modification_readme"
-README_SRC="$NFS_WORKDIR/code_modification_readme"
+README_SRC="$NFS_WORKDIR/code_modification_readme.md"
+# Back-compat: accept the legacy no-extension source name if the .md is absent
+if [ ! -f "$README_SRC" ] && [ -f "$NFS_WORKDIR/code_modification_readme" ]; then
+    README_SRC="$NFS_WORKDIR/code_modification_readme"
+fi
 if [ ! -f "$README_SRC" ]; then
-    echo "ERROR: $README_SRC not found."
+    echo "ERROR: neither $NFS_WORKDIR/code_modification_readme.md nor"
+    echo "       $NFS_WORKDIR/code_modification_readme found."
     echo "  Author the readme at the workdir root before running package.sh."
     exit 1
 fi
