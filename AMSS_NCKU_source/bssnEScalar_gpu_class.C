@@ -68,46 +68,14 @@ bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double 
   MPI_Comm_size(MPI_COMM_WORLD, &nprocs);
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
-  // setup Monitors
+  // setup the EScalar-specific monitor only.
+  // ErrorMonitor / Psi4Monitor / BHMonitor / MAPMonitor / ConVMonitor are already
+  // created by the base bssn_class GPU constructor. Re-creating them here makes
+  // monitor() version-suffix the filenames (bssn_BH.dat -> 1_bssn_BH.dat, ...), so
+  // the standard diagnostics never reach the expected bssn_*.dat outputs.
   {
     stringstream a_stream;
     a_stream.setf(ios::left);
-    a_stream << "# Error log information";
-    ErrorMonitor = new monitor("Error.log", myrank, a_stream.str());
-    ErrorMonitor->print_message("Warning: we always assume intput parameter in cell center style.");
-
-    a_stream.clear();
-    a_stream.str("");
-    a_stream << setw(15) << "# time";
-    char str[50];
-    for (int pl = 2; pl < maxl + 1; pl++)
-      for (int pm = -pl; pm < pl + 1; pm++)
-      {
-        sprintf(str, "R%02dm%03d", pl, pm);
-        a_stream << setw(16) << str;
-        sprintf(str, "I%02dm%03d", pl, pm);
-        a_stream << setw(16) << str;
-      }
-    Psi4Monitor = new monitor("bssn_psi4.dat", myrank, a_stream.str());
-
-    a_stream.clear();
-    a_stream.str("");
-    a_stream << setw(15) << "# time";
-    BHMonitor = new monitor("bssn_BH.dat", myrank, a_stream.str());
-
-    a_stream.clear();
-    a_stream.str("");
-    a_stream << setw(15) << "# time ADMmass ADMPx ADMPy ADMPz ADMSx ADMSy ADMSz";
-    MAPMonitor = new monitor("bssn_ADMQs.dat", myrank, a_stream.str());
-
-    a_stream.clear();
-    a_stream.str("");
-    a_stream << setw(15) << "# time Ham Px Py Pz Gx Gy Gz";
-    ConVMonitor = new monitor("bssn_constraint.dat", myrank, a_stream.str());
-
-    // EScalar-specific monitor
-    a_stream.clear();
-    a_stream.str("");
     a_stream << setw(15) << "# time x y z maxs";
     MaxScalar_Monitor = new monitor("bssn_maxs.dat", myrank, a_stream.str());
   }
