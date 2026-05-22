@@ -61,7 +61,7 @@ TwoPunctureFILES = TwoPunctureABE.o TwoPunctures.o
 CUDAFILES = fmisc_gpu.o bssn_rhs_gpu.o bssn_rhs_ss_gpu.o bssnEScalar_rhs_gpu.o Z4c_rhs_gpu.o Z4c_rhs_ss_gpu.o bssn_constraint_gpu.o prolongrestrict_cell_gpu.o prolongrestrict_vertex_gpu.o gpu_manager.o enforce_algebra_gpu.o sommerfeld_rout_gpu.o rungekutta4_rout_gpu.o fadmquantites_bssn_gpu.o MPatch_gpu.o surface_integral_gpu.o getnp4_gpu.o diff_new_sh_gpu.o cpbc_gpu.o ricci_gamma_gpu.o getnp4EScalar_gpu.o getnpem2_gpu.o empart_gpu.o adm_ricci_gamma_gpu.o adm_constraint_gpu.o fourdcurvature_gpu.o Set_Rho_ADM_gpu.o
 
 # file dependences
-$(C++FILES) $(C++FILESGPU) $(F90FILES) $(AHFDOBJS) $(CUDAFILES): macrodef.fh
+$(C++FILES) $(C++FILES_GPU) $(F90FILES) $(AHFDOBJS) $(CUDAFILES): macrodef.fh
 
 $(C++FILES): Block.h enforce_algebra.h fmisc.h initial_puncture.h macrodef.h\
 	     misc.h monitor.h MyList.h Parallel.h MPatch.h prolongrestrict.h\

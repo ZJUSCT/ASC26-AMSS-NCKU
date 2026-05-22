@@ -43,9 +43,9 @@ __device__ __forceinline__ double d_extroplate_cg(int N, const double* f) {
 // Extended Lagrange extrapolation — modifies f array in-place for outer
 // CPBC_ghost_width points using inner points (cpbc.f90:3343-3458).
 // Fortran f(1..N) maps to C f[0..N-1], so f(NI+i) -> f[NI+i-1].
-__device__ __forceinline__ void d_extroplate_lag2(int N, double* f, int ghost_width) {
-    int NI = N - ghost_width;
-    for (int i = 1; i <= ghost_width; i++) {
+__device__ __forceinline__ void d_extroplate_lag2(int N, double* f, int gw) {
+    int NI = N - gw;
+    for (int i = 1; i <= gw; i++) {
         switch (NI) {
         // NI=3: 2nd order (cpbc.f90:3358-3359)
         case 3:

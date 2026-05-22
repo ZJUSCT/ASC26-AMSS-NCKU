@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "fadmquantites_bssn.h"
 
 #include <cuda_runtime.h>

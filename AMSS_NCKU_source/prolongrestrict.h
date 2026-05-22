@@ -52,6 +52,7 @@ extern "C"
 					   double *, double *, double *, int &);
 }
 
+#ifdef USE_GPU
 #include "gpu_fusion.h"
 
 void gpu_prolong3_launch(
@@ -109,5 +110,6 @@ void gpu_prolongmix3_launch(
     const double* illb, const double* iuub,
     const double* SoA, int Symmetry
 );
+#endif /* USE_GPU */
 
 #endif /* PROLONGRESTRICT_H */

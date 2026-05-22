@@ -1,3 +1,4 @@
+#include "macrodef.h"
 // ============================================================
 // diff_new_sh_gpu.cu
 // CUDA kernels and host launch functions for shell coordinate

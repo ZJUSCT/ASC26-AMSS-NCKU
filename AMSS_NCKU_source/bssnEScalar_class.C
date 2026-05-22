@@ -18,6 +18,7 @@ using namespace std;
 #include "Parallel.h"
 #include "bssnEScalar_class.h"
 #include "bssn_rhs.h"
+#include "mpi_error_batch.h"
 #include "initial_puncture.h"
 #include "enforce_algebra.h"
 #include "rungekutta4_rout.h"
@@ -42,7 +43,7 @@ using namespace std;
 //================================================================================================
 
 #ifndef USE_GPU
-bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double TotalTimei, 
+bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double TotalTimei,
                                      double DumpTimei, double d2DumpTimei,
                                      double CheckTimei, double AnasTimei,
                                      int Symmetryi, int checkruni, char *checkfilenamei, 
@@ -838,7 +839,7 @@ void bssnEScalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_ESCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -985,7 +986,7 @@ void bssnEScalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_ESCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -1184,7 +1185,7 @@ void bssnEScalar_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_ESCALAR_NAN, erh);
     }
     if (ERROR)
     {
@@ -1340,7 +1341,7 @@ void bssnEScalar_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_ESCALAR_NAN, erh);
     }
     if (ERROR)
     {

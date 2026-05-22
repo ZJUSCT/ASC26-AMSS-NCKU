@@ -2,9 +2,10 @@
 #define BSSN_STEP_H
 //1---------------------FLAGS---------------------
 
-#define USE_GPU
+#ifdef USE_GPU
 #define MAX_GPU_PROCESS_NUM 1
 #define COUNT_CPU_RHS_TIME
+#endif
 
 
 //2---------------------TIMER---------------------

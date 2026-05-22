@@ -401,6 +401,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
         }
     }
 
+#ifdef USE_GPU
     // ================== GPU 批量传输部分 开始 ==================
 
     // 1. 分配 GPU 内存并将所有插值点坐标一次性拷贝至 GPU
@@ -455,6 +456,9 @@ void Patch::Interp_Points(MyList<var> *VarList,
             double llb_0 = llb[0], llb_1 = (dim > 1) ? llb[1] : 0.0, llb_2 = (dim > 2) ? llb[2] : 0.0;
             double uub_0 = uub[0], uub_1 = (dim > 1) ? uub[1] : 0.0, uub_2 = (dim > 2) ? uub[2] : 0.0;
 
+            double DH_0 = DH[0];
+            double DH_1 = (dim > 1) ? DH[1] : 0.0;
+            double DH_2 = (dim > 2) ? DH[2] : 0.0;
             varl = VarList;
             int k = 0;
             while (varl)
@@ -469,6 +473,7 @@ void Patch::Interp_Points(MyList<var> *VarList,
                     BP->d_fgfs[varl->data->sgfn],
                     llb_0, llb_1, llb_2,
                     uub_0, uub_1, uub_2,
+                    DH_0, DH_1, DH_2,
                     ordn, varl->data->SoA[0], varl->data->SoA[1], varl->data->SoA[2],
                     Symmetry, k, num_var, d_shellf, d_weight
                 );
@@ -492,6 +497,69 @@ void Patch::Interp_Points(MyList<var> *VarList,
     GPUManager::getInstance().free_device_memory(d_shellf, NN * num_var);
     GPUManager::getInstance().free_device_memory(d_weight, NN);
     // ================== GPU 批量传输部分 结束 ==================
+#else
+    // ================== CPU 逐点插值 ==================
+    for (int j = 0; j < NN; j++)
+    {
+        double pox[dim];
+        for (int i = 0; i < dim; i++)
+        {
+            pox[i] = XX[i][j];
+        }
+
+        MyList<Block> *Bp = blb;
+        bool notfind = true;
+        while (notfind && Bp)
+        {
+            Block *BP = Bp->data;
+            bool flag = true;
+            for (int i = 0; i < dim; i++)
+            {
+#ifdef Vertex
+#ifdef Cell
+#error Both Cell and Vertex are defined
+#endif
+                llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + (ghost_width - 0.5) * DH[i];
+                uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - (ghost_width - 0.5) * DH[i];
+#else
+#ifdef Cell
+                llb[i] = (feq(BP->bbox[i], bbox[i], DH[i] / 2)) ? BP->bbox[i] + lli[i] * DH[i] : BP->bbox[i] + ghost_width * DH[i];
+                uub[i] = (feq(BP->bbox[dim + i], bbox[dim + i], DH[i] / 2)) ? BP->bbox[dim + i] - uui[i] * DH[i] : BP->bbox[dim + i] - ghost_width * DH[i];
+#else
+#error Neither Vertex nor Cell is defined
+#endif
+#endif
+                if (XX[i][j] - llb[i] < -DH[i] / 2 || XX[i][j] - uub[i] > DH[i] / 2)
+                {
+                    flag = false;
+                    break;
+                }
+            }
+
+            if (flag)
+            {
+                notfind = false;
+                if (myrank == BP->rank)
+                {
+                    varl = VarList;
+                    int k = 0;
+                    while (varl)
+                    {
+                        f_global_interp(BP->shape, BP->X[0], BP->X[1], BP->X[2], BP->fgfs[varl->data->sgfn], shellf[j * num_var + k],
+                                        pox[0], pox[1], pox[2], ordn, varl->data->SoA, Symmetry);
+                        varl = varl->next;
+                        k++;
+                    }
+                    weight[j] = 1;
+                }
+            }
+            if (Bp == ble)
+                break;
+            Bp = Bp->next;
+        }
+    }
+    // ================== CPU 逐点插值 结束 ==================
+#endif
 
     MPI_Allreduce(shellf, Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
     int *Weight;

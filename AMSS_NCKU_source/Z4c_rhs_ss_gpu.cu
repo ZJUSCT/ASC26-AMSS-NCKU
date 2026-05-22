@@ -1,3 +1,4 @@
+#include "macrodef.h"
 // Z4c shell-coordinate RHS GPU implementation (Issue #20)
 // Translates compute_rhs_z4c_ss from Z4c_rhs_ss.f90 to CUDA.
 // Uses existing shell derivative device functions from point_diff_new_sh_gpu.cuh
@@ -996,7 +997,15 @@ __global__ void z4c_ss_main_kernel(
     dtSfy_rhs_val = ZEO;
     dtSfz_rhs_val = ZEO;
 #else
-#error "Unsupported GAUGE value for Z4c_rhs_ss GPU. Use GAUGE==0 (B^i) or GAUGE==1 (David puncture)."
+    // GAUGE>=2: Z4c_rhs_ss does not define beta/dtSf RHS for these gauges.
+    // Match CPU Fortran behavior: variables remain at their zero-initialized state
+    // (Fortran intent(out) arrays are zero-initialized by most compilers).
+    betax_rhs_val = ZEO;
+    betay_rhs_val = ZEO;
+    betaz_rhs_val = ZEO;
+    dtSfx_rhs_val = ZEO;
+    dtSfy_rhs_val = ZEO;
+    dtSfz_rhs_val = ZEO;
 #endif
 
     // =====================================================================

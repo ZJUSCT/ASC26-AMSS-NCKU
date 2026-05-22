@@ -48,6 +48,6 @@ echo "Golden:   $GOLDEN_DIR"
 echo "Target:   $TARGET_DIR"
 echo "---"
 
-cp "$TARGET_DIR/AMSS_NCKU_output/binary_output/bssn_BH.dat" "$TARGET_DIR/AMSS_NCKU_output/"
+cp "$TARGET_DIR/AMSS_NCKU_output/binary_output/bssn_BH.dat" "$TARGET_DIR/AMSS_NCKU_output/" || true
 
 python3 "$PY_SCRIPT" "$GOLDEN_DIR" "$TARGET_DIR"

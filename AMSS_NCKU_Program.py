@@ -192,7 +192,7 @@ print(                                                         )
 #print()
 
 AMSS_NCKU_source_path = "AMSS_NCKU_source"
-AMSS_NCKU_source_copy = os.path.join(File_directory, "AMSS_NCKU_source_copy")
+AMSS_NCKU_source_copy = "AMSS_NCKU_source_copy"
 
 ###############################
 
@@ -264,8 +264,7 @@ if (input_data.Initial_Data_Method == "Ansorg-TwoPuncture" ):
     
 ###########################
 
-## Change current working directory back up two levels
-os.chdir('..')
+## Change current working directory back up to RAM disk root
 os.chdir('..')
 
 print()
@@ -450,36 +449,42 @@ elif (input_data.Equation_Class == "BSSN-EScalar"):
 
 ## Plot the AMSS-NCKU program results
 
-print(                                                                          )
-print( " Plotting the txt and binary results data from the AMSS-NCKU simulation " ) 
-print(                                                                          )
+# if os.environ.get("AMSS_SKIP_PLOTS", "1") == "1":
+if False:
+    print()
+    print(" Skipping plot generation because AMSS_SKIP_PLOTS=1 ")
+    print()
+else:
+    print(                                                                          )
+    print( " Plotting the txt and binary results data from the AMSS-NCKU simulation " )
+    print(                                                                          )
 
+    import plot_xiaoqu
+    import plot_GW_strain_amplitude_xiaoqu
+    from concurrent.futures import ProcessPoolExecutor, as_completed
 
-import plot_xiaoqu
-import plot_GW_strain_amplitude_xiaoqu
+    _n_plot_workers = int(os.environ.get("AMSS_PLOT_WORKERS", min(32, os.cpu_count() or 1)))
+    print(f" [parallel-plot] using {_n_plot_workers} workers for trajectory / detector / grid-level plots")
 
-## Plot black hole trajectory
-plot_xiaoqu.generate_puncture_orbit_plot(   binary_results_directory, figure_directory )
-plot_xiaoqu.generate_puncture_orbit_plot3D( binary_results_directory, figure_directory )
+    ## Trajectory, distance, per-detector waveforms, and per-grid-level constraints
+    ## are all independent — dispatch through one ProcessPoolExecutor.
+    with ProcessPoolExecutor(max_workers=_n_plot_workers) as _plot_pool:
+        _futs = [
+            _plot_pool.submit(plot_xiaoqu.generate_puncture_orbit_plot,    binary_results_directory, figure_directory),
+            _plot_pool.submit(plot_xiaoqu.generate_puncture_orbit_plot3D,  binary_results_directory, figure_directory),
+            _plot_pool.submit(plot_xiaoqu.generate_puncture_distence_plot, binary_results_directory, figure_directory),
+        ]
+        for _i in range(input_data.Detector_Number):
+            _futs.append(_plot_pool.submit(plot_xiaoqu.generate_gravitational_wave_psi4_plot,                  binary_results_directory, figure_directory, _i))
+            _futs.append(_plot_pool.submit(plot_GW_strain_amplitude_xiaoqu.generate_gravitational_wave_amplitude_plot, binary_results_directory, figure_directory, _i))
+            _futs.append(_plot_pool.submit(plot_xiaoqu.generate_ADMmass_plot,                                  binary_results_directory, figure_directory, _i))
+        for _i in range(input_data.grid_level):
+            _futs.append(_plot_pool.submit(plot_xiaoqu.generate_constraint_check_plot,                         binary_results_directory, figure_directory, _i))
+        for _f in as_completed(_futs):
+            _f.result()  # propagate exceptions from worker processes
 
-## Plot black hole separation vs. time
-plot_xiaoqu.generate_puncture_distence_plot( binary_results_directory, figure_directory )
-
-## Plot gravitational waveforms (psi4 and strain amplitude)
-for i in range(input_data.Detector_Number):
-    plot_xiaoqu.generate_gravitational_wave_psi4_plot( binary_results_directory, figure_directory, i )
-    plot_GW_strain_amplitude_xiaoqu.generate_gravitational_wave_amplitude_plot( binary_results_directory, figure_directory, i )
-
-## Plot ADM mass evolution
-for i in range(input_data.Detector_Number):
-    plot_xiaoqu.generate_ADMmass_plot( binary_results_directory, figure_directory, i )
-
-## Plot Hamiltonian constraint violation over time
-for i in range(input_data.grid_level):
-    plot_xiaoqu.generate_constraint_check_plot( binary_results_directory, figure_directory, i )
-
-## Plot stored binary data
-plot_xiaoqu.generate_binary_data_plot( binary_results_directory, figure_directory )
+    ## Plot stored binary data (uses its own internal pool to fan out per-file work)
+    plot_xiaoqu.generate_binary_data_plot( binary_results_directory, figure_directory )
 
 print(                                                 )
 print( f" This Program Cost = {elapsed_time} Seconds " )

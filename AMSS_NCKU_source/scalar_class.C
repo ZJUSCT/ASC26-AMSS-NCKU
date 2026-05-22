@@ -17,6 +17,7 @@ using namespace std;
 #include "fmisc.h"
 #include "Parallel.h"
 #include "scalar_class.h"
+#include "mpi_error_batch.h"
 #include "scalar_rhs.h"
 #include "initial_scalar.h"
 #include "rungekutta4_rout.h"
@@ -35,6 +36,7 @@ static bool scalar_rhs_has_nonfinite(Block *cg, int gfn)
   return false;
 }
 
+#ifdef USE_GPU
 static int gpu_compute_scalar_rhs_block(Block *cg, double T,
                                         int sphi_gfn, int spi_gfn,
                                         int sphi_rhs_gfn, int spi_rhs_gfn,
@@ -61,7 +63,9 @@ static int gpu_compute_scalar_rhs_block(Block *cg, double T,
 
   return scalar_rhs_has_nonfinite(cg, sphi_rhs_gfn) || scalar_rhs_has_nonfinite(cg, spi_rhs_gfn);
 }
+#endif
 
+#ifdef USE_GPU
 static int gpu_compute_scalar_rhs_shell_block(Block *cg, double T, int fngfs,
                                               int sphi_gfn, int spi_gfn,
                                               int sphi_rhs_gfn, int spi_rhs_gfn,
@@ -134,6 +138,7 @@ static int gpu_compute_scalar_rhs_shell_block(Block *cg, double T, int fngfs,
 
   return scalar_rhs_has_nonfinite(cg, sphi_rhs_gfn) || scalar_rhs_has_nonfinite(cg, spi_rhs_gfn);
 }
+#endif
 
 scalar_class::scalar_class(double Couranti, double StartTimei, double TotalTimei, double DumpTimei, double CheckTimei, double AnasTimei,
                            int Symmetryi, int checkruni, char *checkfilenamei, double numepssi, double numepsbi,
@@ -514,9 +519,16 @@ void scalar_class::Step(int lev, int YN)
       Block *cg = BP->data;
       if (myrank == cg->rank)
       {
+#ifdef USE_GPU
         if (gpu_compute_scalar_rhs_block(cg, TRK4, Sphi0->sgfn, Spi0->sgfn,
                                          Sphi_rhs->sgfn, Spi_rhs->sgfn,
                                          Symmetry, lev, ndeps))
+#else
+        if (f_compute_rhs_scalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
+                                 cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
+                                 cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
+                                 Symmetry, lev, ndeps))
+#endif
         {
           cout << "find NaN in domain: (" << cg->bbox[0] << ":" << cg->bbox[3] << "," << cg->bbox[1] << ":" << cg->bbox[4] << ","
                << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -565,7 +577,7 @@ void scalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -591,9 +603,26 @@ void scalar_class::Step(int lev, int YN)
         Block *cg = BP->data;
         if (myrank == cg->rank)
         {
+#ifdef USE_GPU
           if (gpu_compute_scalar_rhs_shell_block(cg, TRK4, fngfs, Sphi0->sgfn, Spi0->sgfn,
                                                  Sphi_rhs->sgfn, Spi_rhs->sgfn,
                                                  Symmetry, lev, ndeps, sPp->data->sst))
+#else
+          if (f_compute_rhs_scalar_ss(cg->shape, TRK4, cg->fgfs[fngfs + ShellPatch::gx], cg->fgfs[fngfs + ShellPatch::gy], cg->fgfs[fngfs + ShellPatch::gz],
+                                       cg->X[0], cg->X[1], cg->X[2],
+                                       cg->fgfs[fngfs + ShellPatch::drhodx], cg->fgfs[fngfs + ShellPatch::drhody], cg->fgfs[fngfs + ShellPatch::drhodz],
+                                       cg->fgfs[fngfs + ShellPatch::dsigmadx], cg->fgfs[fngfs + ShellPatch::dsigmady], cg->fgfs[fngfs + ShellPatch::dsigmadz],
+                                       cg->fgfs[fngfs + ShellPatch::dRdx], cg->fgfs[fngfs + ShellPatch::dRdy], cg->fgfs[fngfs + ShellPatch::dRdz],
+                                       cg->fgfs[fngfs + ShellPatch::drhodxx], cg->fgfs[fngfs + ShellPatch::drhodxy], cg->fgfs[fngfs + ShellPatch::drhodxz],
+                                       cg->fgfs[fngfs + ShellPatch::drhodyy], cg->fgfs[fngfs + ShellPatch::drhodyz], cg->fgfs[fngfs + ShellPatch::drhodzz],
+                                       cg->fgfs[fngfs + ShellPatch::dsigmadxx], cg->fgfs[fngfs + ShellPatch::dsigmadxy], cg->fgfs[fngfs + ShellPatch::dsigmadxz],
+                                       cg->fgfs[fngfs + ShellPatch::dsigmadyy], cg->fgfs[fngfs + ShellPatch::dsigmadyz], cg->fgfs[fngfs + ShellPatch::dsigmadzz],
+                                       cg->fgfs[fngfs + ShellPatch::dRdxx], cg->fgfs[fngfs + ShellPatch::dRdxy], cg->fgfs[fngfs + ShellPatch::dRdxz],
+                                       cg->fgfs[fngfs + ShellPatch::dRdyy], cg->fgfs[fngfs + ShellPatch::dRdyz], cg->fgfs[fngfs + ShellPatch::dRdzz],
+                                       cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
+                                       cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
+                                       Symmetry, lev, ndeps, sPp->data->sst))
+#endif
           {
             cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
                  << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -631,7 +660,7 @@ void scalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -687,9 +716,16 @@ void scalar_class::Step(int lev, int YN)
         Block *cg = BP->data;
         if (myrank == cg->rank)
         {
+#ifdef USE_GPU
           if (gpu_compute_scalar_rhs_block(cg, TRK4, Sphi->sgfn, Spi->sgfn,
                                            Sphi1->sgfn, Spi1->sgfn,
                                            Symmetry, lev, ndeps))
+#else
+          if (f_compute_rhs_scalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
+                                   cg->fgfs[Sphi->sgfn], cg->fgfs[Spi->sgfn],
+                                   cg->fgfs[Sphi1->sgfn], cg->fgfs[Spi1->sgfn],
+                                   Symmetry, lev, ndeps))
+#endif
           {
             cout << "find NaN in domain: (" << cg->bbox[0] << ":" << cg->bbox[3] << "," << cg->bbox[1] << ":" << cg->bbox[4] << ","
                  << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -737,7 +773,7 @@ void scalar_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
     }
     if (ERROR)
     {
@@ -763,9 +799,26 @@ void scalar_class::Step(int lev, int YN)
           Block *cg = BP->data;
           if (myrank == cg->rank)
           {
+#ifdef USE_GPU
             if (gpu_compute_scalar_rhs_shell_block(cg, TRK4, fngfs, Sphi->sgfn, Spi->sgfn,
                                                    Sphi1->sgfn, Spi1->sgfn,
                                                    Symmetry, lev, ndeps, sPp->data->sst))
+#else
+            if (f_compute_rhs_scalar_ss(cg->shape, TRK4, cg->fgfs[fngfs + ShellPatch::gx], cg->fgfs[fngfs + ShellPatch::gy], cg->fgfs[fngfs + ShellPatch::gz],
+                                         cg->X[0], cg->X[1], cg->X[2],
+                                         cg->fgfs[fngfs + ShellPatch::drhodx], cg->fgfs[fngfs + ShellPatch::drhody], cg->fgfs[fngfs + ShellPatch::drhodz],
+                                         cg->fgfs[fngfs + ShellPatch::dsigmadx], cg->fgfs[fngfs + ShellPatch::dsigmady], cg->fgfs[fngfs + ShellPatch::dsigmadz],
+                                         cg->fgfs[fngfs + ShellPatch::dRdx], cg->fgfs[fngfs + ShellPatch::dRdy], cg->fgfs[fngfs + ShellPatch::dRdz],
+                                         cg->fgfs[fngfs + ShellPatch::drhodxx], cg->fgfs[fngfs + ShellPatch::drhodxy], cg->fgfs[fngfs + ShellPatch::drhodxz],
+                                         cg->fgfs[fngfs + ShellPatch::drhodyy], cg->fgfs[fngfs + ShellPatch::drhodyz], cg->fgfs[fngfs + ShellPatch::drhodzz],
+                                         cg->fgfs[fngfs + ShellPatch::dsigmadxx], cg->fgfs[fngfs + ShellPatch::dsigmadxy], cg->fgfs[fngfs + ShellPatch::dsigmadxz],
+                                         cg->fgfs[fngfs + ShellPatch::dsigmadyy], cg->fgfs[fngfs + ShellPatch::dsigmadyz], cg->fgfs[fngfs + ShellPatch::dsigmadzz],
+                                         cg->fgfs[fngfs + ShellPatch::dRdxx], cg->fgfs[fngfs + ShellPatch::dRdxy], cg->fgfs[fngfs + ShellPatch::dRdxz],
+                                         cg->fgfs[fngfs + ShellPatch::dRdyy], cg->fgfs[fngfs + ShellPatch::dRdyz], cg->fgfs[fngfs + ShellPatch::dRdzz],
+                                         cg->fgfs[Sphi->sgfn], cg->fgfs[Spi->sgfn],
+                                         cg->fgfs[Sphi1->sgfn], cg->fgfs[Spi1->sgfn],
+                                         Symmetry, lev, ndeps, sPp->data->sst))
+#endif
             {
               cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
                    << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -802,7 +855,7 @@ void scalar_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
     }
     if (ERROR)
     {
@@ -954,9 +1007,16 @@ void scalar_class::Step(int lev, int YN)
       Block *cg = BP->data;
       if (myrank == cg->rank)
       {
+#ifdef USE_GPU
         if (gpu_compute_scalar_rhs_block(cg, TRK4, Sphi0->sgfn, Spi0->sgfn,
                                          Sphi_rhs->sgfn, Spi_rhs->sgfn,
                                          Symmetry, lev, ndeps))
+#else
+        if (f_compute_rhs_scalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
+                                 cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
+                                 cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
+                                 Symmetry, lev, ndeps))
+#endif
         {
           cout << "find NaN in domain: (" << cg->bbox[0] << ":" << cg->bbox[3] << "," << cg->bbox[1] << ":" << cg->bbox[4] << ","
                << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -1004,7 +1064,7 @@ void scalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -1030,9 +1090,26 @@ void scalar_class::Step(int lev, int YN)
         Block *cg = BP->data;
         if (myrank == cg->rank)
         {
+#ifdef USE_GPU
           if (gpu_compute_scalar_rhs_shell_block(cg, TRK4, fngfs, Sphi0->sgfn, Spi0->sgfn,
                                                  Sphi_rhs->sgfn, Spi_rhs->sgfn,
                                                  Symmetry, lev, ndeps, sPp->data->sst))
+#else
+          if (f_compute_rhs_scalar_ss(cg->shape, TRK4, cg->fgfs[fngfs + ShellPatch::gx], cg->fgfs[fngfs + ShellPatch::gy], cg->fgfs[fngfs + ShellPatch::gz],
+                                       cg->X[0], cg->X[1], cg->X[2],
+                                       cg->fgfs[fngfs + ShellPatch::drhodx], cg->fgfs[fngfs + ShellPatch::drhody], cg->fgfs[fngfs + ShellPatch::drhodz],
+                                       cg->fgfs[fngfs + ShellPatch::dsigmadx], cg->fgfs[fngfs + ShellPatch::dsigmady], cg->fgfs[fngfs + ShellPatch::dsigmadz],
+                                       cg->fgfs[fngfs + ShellPatch::dRdx], cg->fgfs[fngfs + ShellPatch::dRdy], cg->fgfs[fngfs + ShellPatch::dRdz],
+                                       cg->fgfs[fngfs + ShellPatch::drhodxx], cg->fgfs[fngfs + ShellPatch::drhodxy], cg->fgfs[fngfs + ShellPatch::drhodxz],
+                                       cg->fgfs[fngfs + ShellPatch::drhodyy], cg->fgfs[fngfs + ShellPatch::drhodyz], cg->fgfs[fngfs + ShellPatch::drhodzz],
+                                       cg->fgfs[fngfs + ShellPatch::dsigmadxx], cg->fgfs[fngfs + ShellPatch::dsigmadxy], cg->fgfs[fngfs + ShellPatch::dsigmadxz],
+                                       cg->fgfs[fngfs + ShellPatch::dsigmadyy], cg->fgfs[fngfs + ShellPatch::dsigmadyz], cg->fgfs[fngfs + ShellPatch::dsigmadzz],
+                                       cg->fgfs[fngfs + ShellPatch::dRdxx], cg->fgfs[fngfs + ShellPatch::dRdxy], cg->fgfs[fngfs + ShellPatch::dRdxz],
+                                       cg->fgfs[fngfs + ShellPatch::dRdyy], cg->fgfs[fngfs + ShellPatch::dRdyz], cg->fgfs[fngfs + ShellPatch::dRdzz],
+                                       cg->fgfs[Sphi0->sgfn], cg->fgfs[Spi0->sgfn],
+                                       cg->fgfs[Sphi_rhs->sgfn], cg->fgfs[Spi_rhs->sgfn],
+                                       Symmetry, lev, ndeps, sPp->data->sst))
+#endif
           {
             cout << "find NaN in Shell domain: sst = " << sPp->data->sst << ", (" << cg->bbox[0] << ":" << cg->bbox[3] << ","
                  << cg->bbox[1] << ":" << cg->bbox[4] << "," << cg->bbox[2] << ":" << cg->bbox[5] << ")" << endl;
@@ -1068,7 +1145,7 @@ void scalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
   }
   if (ERROR)
   {

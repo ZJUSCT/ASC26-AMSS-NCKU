@@ -1285,8 +1285,12 @@ void cgh::recompose_cgh_Onelevel(
     Parallel::distribute(tmPat, nprocs, ingfs, fngfs, false);
     //    checkPatchList(tmPat,true);
     bool CC = (lev > trfls);
+#ifdef USE_GPU
     // Parallel::fill_level_data(tmPat, PatL[lev], PatL[lev - 1], OldList, StateList, FutureList, tmList, Symmetry, BB, CC);
     Parallel::gpu_fill_level_data(tmPat, PatL[lev], PatL[lev - 1], OldList, StateList, FutureList, tmList, Symmetry, BB, CC);
+#else
+    Parallel::fill_level_data(tmPat, PatL[lev], PatL[lev - 1], OldList, StateList, FutureList, tmList, Symmetry, BB, CC);
+#endif
 
     Parallel::KillBlocks(PatL[lev]);
     PatL[lev]->destroyList();
@@ -1299,6 +1303,7 @@ void cgh::settrfls(const int lev)
     trfls = lev;
 }
 
+#ifdef USE_GPU
 bool cgh::Interp_N_Points_GPU(
     MyList<var> *VarList,
     int NN, double *d_XX_0, double *d_XX_1, double *d_XX_2,
@@ -1316,3 +1321,4 @@ bool cgh::Interp_N_Points_GPU(
     }
     return success;
 }
+#endif

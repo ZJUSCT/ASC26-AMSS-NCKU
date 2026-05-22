@@ -2,7 +2,7 @@ __pycache__/
 GW*/
 profile/
 .vscode/
-baseline/
+*baseline*/
 log*
 build/
 *.nsys-rep
@@ -12,3 +12,24 @@ golden/
 *test*/
 CLAUDE.md
 *.o
+*golden*
+*.log
+AMSS_NCKU_source/ABEGPU
+AMSS_NCKU_source/ABE
+AMSS_NCKU_source/TwoPunctureABE
+*BSSN*/
+*Z4C*/
+*xiaoqu*/
+.build_cache*/
+*hostfile*
+.claude/
+
+# ASC26 final-competition runtime artifacts
+AMSS-NCKU_result/
+AMSS-NCKU-Final-Documents/
+submission/
+.amss_runspace_*/
+# Top-level case symlinks that run.sh creates so output-results.py can find outputs
+/case1
+/case2
+/case3

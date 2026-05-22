@@ -1,3 +1,4 @@
+#include "macrodef.h"
 #include "enforce_algebra.h"
 
 #include <cuda_runtime.h>

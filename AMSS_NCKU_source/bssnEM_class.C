@@ -18,6 +18,7 @@ using namespace std;
 #include "Parallel.h"
 #include "bssnEM_class.h"
 #include "bssn_rhs.h"
+#include "mpi_error_batch.h"
 #include "empart.h"
 #include "initial_puncture.h"
 #include "initial_maxwell.h"
@@ -967,7 +968,7 @@ void bssnEM_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_EM_NAN, erh);
   }
   if (ERROR)
   {
@@ -1207,7 +1208,7 @@ void bssnEM_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_EM_NAN, erh);
   }
   if (ERROR)
   {
@@ -1423,7 +1424,7 @@ void bssnEM_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_EM_NAN, erh);
     }
     if (ERROR)
     {
@@ -1668,7 +1669,7 @@ void bssnEM_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_EM_NAN, erh);
     }
     if (ERROR)
     {
