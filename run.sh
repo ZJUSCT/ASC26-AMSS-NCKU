@@ -2,9 +2,16 @@
 #
 # Usage:  ./run.sh [intel|cuda] [case1|case2|case3|all]
 #
+# Two modes, auto-detected:
+#   * Competition mode — when AMSS-NCKU-Final-Documents/ is present: runs the
+#     bundled per-case inputs and compares against baselines.
+#   * Normal mode      — when that bundle is absent: runs the repo-root
+#     AMSS_NCKU_Input.py directly (like the pre-merge main branch). The case
+#     argument is ignored and no baseline comparison is done.
+#
 # Environment overrides:
 #   AMSS_MPI_PROCS=N      Override MPI_processes in the case input file.
-#                         (Default: 2 = single-node dual-GPU.
+#                         (Default: 1 = single A100 on host m701.
 #                          Only permitted input mod per ASC26 rules.)
 #   AMSS_RANK_WEIGHTS, AMSS_WEIGHTED_PARTITION, AMSS_FORCE_1D
 #                         Heterogeneous-GPU weighted partition (opt-in).
@@ -42,16 +49,44 @@ echo "Process ID: $$"
 
 # ================= 0. Args =================
 BACKEND=${1:-intel}
-CASE=${2:-case1}
+CASE_ARG=${2:-}
 
-case "$CASE" in
-    case1|case2|case3) CASES=("$CASE");;
-    all)               CASES=(case1 case2 case3);;
-    *)
-        echo "Usage: $0 [intel|cuda] [case1|case2|case3|all]"
+NFS_WORKDIR=$PWD
+FINAL_DOCS="$NFS_WORKDIR/AMSS-NCKU-Final-Documents"
+RESULT_DIR="$NFS_WORKDIR/AMSS-NCKU_result"
+
+# Mode detection. Competition mode needs the AMSS-NCKU-Final-Documents bundle
+# (per-case inputs + baselines). Without it, fall back to "normal mode": run the
+# repo-root AMSS_NCKU_Input.py directly, as the pre-merge main branch's run.sh did.
+if [ -d "$FINAL_DOCS" ]; then
+    COMPETITION_MODE=1
+    CASE=${CASE_ARG:-case1}
+    case "$CASE" in
+        case1|case2|case3) CASES=("$CASE");;
+        all)               CASES=(case1 case2 case3);;
+        *)
+            echo "Usage: $0 [intel|cuda] [case1|case2|case3|all]"
+            exit 1
+            ;;
+    esac
+else
+    COMPETITION_MODE=0
+    if [ -n "$CASE_ARG" ]; then
+        echo "Note: AMSS-NCKU-Final-Documents/ absent; ignoring case arg '$CASE_ARG' (normal mode)."
+    fi
+    if [ ! -f "$NFS_WORKDIR/AMSS_NCKU_Input.py" ]; then
+        echo "Error: neither AMSS-NCKU-Final-Documents/ nor AMSS_NCKU_Input.py is present."
         exit 1
-        ;;
-esac
+    fi
+    # Normal-mode "case name" = File_directory in the repo-root input file, so the
+    # output directory Program.py creates matches what run_one_case looks for.
+    NORMAL_CASE=$(grep -P '^\s*File_directory\s*=' "$NFS_WORKDIR/AMSS_NCKU_Input.py" \
+                  | head -1 | sed "s/.*['\"]\\([^'\"]*\\)['\"].*/\\1/")
+    [ -z "$NORMAL_CASE" ] && NORMAL_CASE="AMSS_NCKU_run"
+    CASES=("$NORMAL_CASE")
+    echo -e "[\033[33m>>> AMSS-NCKU-Final-Documents/ not found -> NORMAL MODE\033[0m]"
+    echo -e "[\033[33m>>> Driving repo-root AMSS_NCKU_Input.py (File_directory='${NORMAL_CASE}')\033[0m]"
+fi
 
 # Re-export weighted-partition env so children (makefile_and_run.py → mpirun) see them.
 [ -n "${AMSS_RANK_WEIGHTS:-}" ]       && export AMSS_RANK_WEIGHTS
@@ -62,16 +97,20 @@ if [ -n "${AMSS_RANK_WEIGHTS:-}" ]; then
 WEIGHTED_PARTITION='${AMSS_WEIGHTED_PARTITION:-default}' FORCE_1D='${AMSS_FORCE_1D:-default}']"
 fi
 
-AMSS_STACK_ROOT=${AMSS_STACK_ROOT:-/nfs/asc26/AMSS-NCKU}
+# --- Environment retargeted to host m701.clusters.zjusct.io (single A100) ---
+AMSS_STACK_ROOT=${AMSS_STACK_ROOT:-/home/jjsnam}
 SPACK_ROOT=${SPACK_ROOT:-${AMSS_STACK_ROOT}/spack}
-HPCX_ROOT=${HPCX_ROOT:-${AMSS_STACK_ROOT}/hpcx-v2.26-gcc-doca_ofed-debian13-cuda13-x86_64}
-AMSS_COMPILER_SPEC=${AMSS_COMPILER_SPEC:-intel-oneapi-compilers@2026.0.0}
-AMSS_MPI_SPEC=${AMSS_MPI_SPEC:-intel-oneapi-mpi@2021.18.0}
+HPCX_ROOT=${HPCX_ROOT:-${AMSS_STACK_ROOT}/hpcx}
+AMSS_COMPILER_SPEC=${AMSS_COMPILER_SPEC:-intel-oneapi-compilers@2025.3.2}
+AMSS_MPI_SPEC=${AMSS_MPI_SPEC:-intel-oneapi-mpi@2021.17.2}
 AMSS_CUDA_SPEC=${AMSS_CUDA_SPEC:-cuda@13.0.2}
 AMSS_MKL_SPEC=${AMSS_MKL_SPEC:-intel-oneapi-mkl@2025.3.1}
 AMSS_PYTHON_VENV=${AMSS_PYTHON_VENV:-${AMSS_STACK_ROOT}/AMSS/.venv}
-AMSS_CONDA_SH=${AMSS_CONDA_SH:-/opt/conda/etc/profile.d/conda.sh}
-AMSS_CONDA_ENV=${AMSS_CONDA_ENV:-base}
+AMSS_CONDA_SH=${AMSS_CONDA_SH:-/home/jjsnam/anaconda3/etc/profile.d/conda.sh}
+AMSS_CONDA_ENV=${AMSS_CONDA_ENV:-AMSS}
+# makefile.inc defaults ARCHFLAGS to AMD znver5 (competition box); this host
+# is an Intel Xeon (Sapphire Rapids), so override via the build environment.
+AMSS_ARCHFLAGS=${AMSS_ARCHFLAGS:--march=native}
 
 if [ "$BACKEND" == "cuda" ]; then
     export USE_CUDA_MPI=1
@@ -122,6 +161,10 @@ load_base_env() {
         export LD_LIBRARY_PATH="${MKL_LIB_DIR}:${LD_LIBRARY_PATH}"
         echo "  MKL_DIR=${MKL_DIR}"
     fi
+
+    # Override makefile.inc's AMD znver5 default for this Intel host. make's
+    # `ARCHFLAGS ?=` honors the environment unless overridden on the cmdline.
+    export ARCHFLAGS="${AMSS_ARCHFLAGS}"
 }
 
 setup_mpi_backend() {
@@ -161,7 +204,7 @@ setup_mpi_backend() {
         fi
     else
         spack load "${AMSS_MPI_SPEC}" || exit 1
-        export MPI_DIR="${MPI_DIR:-$(spack location -i "${AMSS_MPI_SPEC}")/mpi/2021.18}"
+        export MPI_DIR="${MPI_DIR:-$(spack location -i "${AMSS_MPI_SPEC}")/mpi/latest}"
         export I_MPI_FABRICS=shm
         export I_MPI_PIN_DOMAIN=core
         export I_MPI_DEBUG=0
@@ -169,9 +212,7 @@ setup_mpi_backend() {
     fi
 }
 
-NFS_WORKDIR=$PWD
-FINAL_DOCS="$NFS_WORKDIR/AMSS-NCKU-Final-Documents"
-RESULT_DIR="$NFS_WORKDIR/AMSS-NCKU_result"
+# (NFS_WORKDIR / FINAL_DOCS / RESULT_DIR / mode are resolved in section 0 above.)
 
 # ----- Multi-node hostfile resolution -----
 # Generate a hostfile from AMSS_HOSTS (convenience), or honor AMSS_HOSTFILE
@@ -223,16 +264,14 @@ else
 fi
 export MULTINODE
 
-if [ ! -d "$FINAL_DOCS" ]; then
-    echo "Error: $FINAL_DOCS not found (final-competition document bundle)"
-    exit 1
+if [ "$COMPETITION_MODE" = "1" ]; then
+    for c in "${CASES[@]}"; do
+        if [ ! -f "$FINAL_DOCS/AMSS_NCKU_Input.py-${c}" ]; then
+            echo "Error: $FINAL_DOCS/AMSS_NCKU_Input.py-${c} not found"
+            exit 1
+        fi
+    done
 fi
-for c in "${CASES[@]}"; do
-    if [ ! -f "$FINAL_DOCS/AMSS_NCKU_Input.py-${c}" ]; then
-        echo "Error: $FINAL_DOCS/AMSS_NCKU_Input.py-${c} not found"
-        exit 1
-    fi
-done
 
 # Per-backend, per-case build cache on NFS. macrodef.fh differs across cases
 # (ghost_width depends on Finite_Diffenence_Method), so case1↔case2↔case3 each
@@ -259,7 +298,9 @@ cp "$NFS_WORKDIR"/*.py "$NEMP_WORKDIR/"
 cp -a "$NFS_WORKDIR/AMSS_NCKU_source" "$NEMP_WORKDIR/"
 
 # Symlink Final-Documents into NEMP so the case input lookup also works there.
-ln -sfn "$FINAL_DOCS" "$NEMP_WORKDIR/AMSS-NCKU-Final-Documents"
+if [ "$COMPETITION_MODE" = "1" ]; then
+    ln -sfn "$FINAL_DOCS" "$NEMP_WORKDIR/AMSS-NCKU-Final-Documents"
+fi
 
 # (Build cache restore is now per-case; see prep_build_cache_for_case.)
 
@@ -269,10 +310,10 @@ cleanup() {
     echo "Caught exit signal or job finished. Performing final data sync..."
     trap '' EXIT INT TERM
 
-    # Emergency sync: any case<N>/ left in NEMP that the normal flow didn't ship.
-    for d in "$NEMP_WORKDIR"/case1 "$NEMP_WORKDIR"/case2 "$NEMP_WORKDIR"/case3; do
+    # Emergency sync: any case dir left in NEMP that the normal flow didn't ship.
+    for cname in "${CASES[@]}"; do
+        d="$NEMP_WORKDIR/${cname}"
         [ -d "$d" ] || continue
-        cname=$(basename "$d")
         target="$RESULT_DIR/${cname}"
         mkdir -p "$target"
         [ -d "$d/AMSS_NCKU_output" ] && rsync -a --update "$d/AMSS_NCKU_output/" "$target/AMSS_NCKU_output/"
@@ -307,7 +348,8 @@ setup_mpi_backend
 # ====================================================
 
 ulimit -s unlimited
-export OMP_NUM_THREADS=256
+# Host has 48 physical cores (2x24 Xeon Gold 5418Y).
+export OMP_NUM_THREADS=${OMP_NUM_THREADS:-48}
 export OMP_PROC_BIND=true
 export OMP_PLACES=cores
 
@@ -358,12 +400,16 @@ save_build_cache_for_case() {
 
 prepare_case_input() {
     case_name="$1"
-    src="$FINAL_DOCS/AMSS_NCKU_Input.py-${case_name}"
+    if [ "$COMPETITION_MODE" = "1" ]; then
+        src="$FINAL_DOCS/AMSS_NCKU_Input.py-${case_name}"
+    else
+        src="$NFS_WORKDIR/AMSS_NCKU_Input.py"
+    fi
     dst="$NEMP_WORKDIR/AMSS_NCKU_Input.py"
     cp "$src" "$dst"
 
-    # Permitted modification (1): MPI_processes (default 2 for single-node dual-GPU; env override).
-    mpi_procs=${AMSS_MPI_PROCS:-2}
+    # Permitted modification (1): MPI_processes (default 1 for this single-GPU host; env override).
+    mpi_procs=${AMSS_MPI_PROCS:-1}
     sed -i -E "s/^([[:space:]]*MPI_processes[[:space:]]*=[[:space:]]*)[0-9]+/\1${mpi_procs}/" "$dst"
     # Permitted modification (2): GPU_Calculation -> yes (parallelization parameter).
     sed -i -E 's/^([[:space:]]*GPU_Calculation[[:space:]]*=[[:space:]]*)"no"/\1"yes"/' "$dst"
@@ -420,14 +466,20 @@ for c in "${CASES[@]}"; do
     run_one_case "$c"
 done
 
-# Post-processing: output-results.py uses relative paths
+# Post-processing: output-results.py compares against the Final-Documents
+# baselines, so it only runs in competition mode. It uses relative paths
 #   ./case<N>/AMSS_NCKU_output/...
 #   ./AMSS-NCKU-Final-Documents/baseline/case<N>/...
 # so we cwd into NFS_WORKDIR and symlink case<N> → AMSS-NCKU_result/case<N>.
-echo -e "\n[\033[36m>>> Running output-results.py\033[0m]"
-pushd "$NFS_WORKDIR" > /dev/null
-for c in "${CASES[@]}"; do
-    ln -sfn "AMSS-NCKU_result/${c}" "${c}"
-done
-python3 "$FINAL_DOCS/output-results.py" 2>&1 | tee "$RESULT_DIR/summary_out.txt"
-popd > /dev/null
+if [ "$COMPETITION_MODE" = "1" ] && [ -f "$FINAL_DOCS/output-results.py" ]; then
+    echo -e "\n[\033[36m>>> Running output-results.py\033[0m]"
+    pushd "$NFS_WORKDIR" > /dev/null
+    for c in "${CASES[@]}"; do
+        ln -sfn "AMSS-NCKU_result/${c}" "${c}"
+    done
+    python3 "$FINAL_DOCS/output-results.py" 2>&1 | tee "$RESULT_DIR/summary_out.txt"
+    popd > /dev/null
+else
+    echo -e "\n[\033[36m>>> Normal mode: skipping baseline comparison (output-results.py).\033[0m]"
+    echo -e "[\033[36m>>> Results are in: $RESULT_DIR/${CASES[0]}\033[0m]"
+fi

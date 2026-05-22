@@ -4,14 +4,19 @@
 BACKEND=${1:-intel} # or cuda
 MODE=${2:-incremental} # or full
 
-AMSS_STACK_ROOT=${AMSS_STACK_ROOT:-/nfs/asc26/AMSS-NCKU}
+# --- Environment retargeted to host m701.clusters.zjusct.io (single A100) ---
+AMSS_STACK_ROOT=${AMSS_STACK_ROOT:-/home/jjsnam}
 SPACK_ROOT=${SPACK_ROOT:-${AMSS_STACK_ROOT}/spack}
-HPCX_ROOT=${HPCX_ROOT:-${AMSS_STACK_ROOT}/hpcx-v2.26-gcc-doca_ofed-debian13-cuda13-x86_64}
-AMSS_COMPILER_SPEC=${AMSS_COMPILER_SPEC:-intel-oneapi-compilers@2026.0.0}
-AMSS_MPI_SPEC=${AMSS_MPI_SPEC:-intel-oneapi-mpi@2021.18.0}
+HPCX_ROOT=${HPCX_ROOT:-${AMSS_STACK_ROOT}/hpcx}
+AMSS_COMPILER_SPEC=${AMSS_COMPILER_SPEC:-intel-oneapi-compilers@2025.3.2}
+AMSS_MPI_SPEC=${AMSS_MPI_SPEC:-intel-oneapi-mpi@2021.17.2}
 AMSS_CUDA_SPEC=${AMSS_CUDA_SPEC:-cuda@13.0.2}
 AMSS_MKL_SPEC=${AMSS_MKL_SPEC:-intel-oneapi-mkl@2025.3.1}
 AMSS_PYTHON_VENV=${AMSS_PYTHON_VENV:-${AMSS_STACK_ROOT}/AMSS/.venv}
+AMSS_CONDA_SH=${AMSS_CONDA_SH:-/home/jjsnam/anaconda3/etc/profile.d/conda.sh}
+AMSS_CONDA_ENV=${AMSS_CONDA_ENV:-AMSS}
+# makefile.inc defaults ARCHFLAGS to AMD znver5; this host is Intel Xeon.
+AMSS_ARCHFLAGS=${AMSS_ARCHFLAGS:--march=native}
 
 load_python_env() {
     if [ -f "${AMSS_PYTHON_VENV}/bin/activate" ]; then
@@ -51,6 +56,9 @@ load_base_env() {
         export LD_LIBRARY_PATH="${MKL_LIB_DIR}:${LD_LIBRARY_PATH}"
         echo "  MKL_DIR=${MKL_DIR}"
     fi
+
+    # Override makefile.inc's AMD znver5 default for this Intel host.
+    export ARCHFLAGS="${AMSS_ARCHFLAGS}"
 }
 
 setup_mpi_backend() {
@@ -72,7 +80,7 @@ setup_mpi_backend() {
     else
         echo -e "\n>>> Building with [\033[33mIntel MPI (CPU Staging)\033[0m]"
         spack load "${AMSS_MPI_SPEC}" || exit 1
-        export MPI_DIR="${MPI_DIR:-$(spack location -i "${AMSS_MPI_SPEC}")/mpi/2021.18}"
+        export MPI_DIR="${MPI_DIR:-$(spack location -i "${AMSS_MPI_SPEC}")/mpi/latest}"
         export I_MPI_FABRICS=shm
         export I_MPI_PIN_DOMAIN=core
         export I_MPI_DEBUG=5
