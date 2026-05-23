@@ -171,6 +171,102 @@ int Parallel::partition3(int *nxyz, int split_size, int *min_width, int cpusize,
   return nx * ny * nz;
 }
 #endif
+
+// --- Heterogeneous-GPU weighted partition helpers ---
+//
+// Resolve per-rank weights for Block geometry. Priority (lowest → highest):
+//   1. 1.0 (uniform fallback)
+//   2. __hw_rank_weight[i]  — auto-probed (multiProcessorCount × clockRate) in ABE.C
+//   3. rank weight[i]       — input.par "ABE::rank weight[i] = ..." OR env AMSS_RANK_WEIGHTS
+//
+// Also reads ABE::weighted partition enable (default 1) and force 1d (default 1)
+// from parameters::int_par (populated by ABE.C from input.par or env).
+void Parallel::read_rank_weights(int cpusize, double *w, bool *enable, bool *force_1d)
+{
+  {
+    // Default OFF — opt-in via input.par or env AMSS_WEIGHTED_PARTITION=1.
+    // Measured neutral-to-slower on a800 (H100+A100 P2P=NS host-staged).
+    auto it = parameters::int_par.find("weighted partition enable");
+    *enable = (it == parameters::int_par.end()) ? false : (it->second != 0);
+  }
+  {
+    auto it = parameters::int_par.find("weighted partition force 1d");
+    *force_1d = (it == parameters::int_par.end()) ? true : (it->second != 0);
+  }
+
+  int myrank = 0;
+  MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
+  char key[64];
+  for (int i = 0; i < cpusize; i++)
+  {
+    snprintf(key, sizeof(key), "rank weight[%d]", i);
+    auto it = parameters::dou_par.find(key);
+    if (it != parameters::dou_par.end())
+    {
+      w[i] = it->second;
+    }
+    else
+    {
+      snprintf(key, sizeof(key), "__hw_rank_weight[%d]", i);
+      auto ith = parameters::dou_par.find(key);
+      w[i] = (ith != parameters::dou_par.end()) ? ith->second : 1.0;
+    }
+    if (!(w[i] > 0.1) || !std::isfinite(w[i]))
+    {
+      if (myrank == 0)
+        std::cerr << "Parallel: invalid rank weight[" << i << "]=" << w[i]
+                  << " → reset to 1.0" << std::endl;
+      w[i] = 1.0;
+    }
+  }
+}
+
+// Returns the unique axis a where nxyz[a] == cpusize and the other axes are 1.
+// This is the only topology where per-rank weighted slabs map one-to-one to
+// ranks via the round-robin Block→rank assignment. Returns -1 otherwise.
+int Parallel::find_weight_axis(const int *nxyz, int cpusize)
+{
+  for (int a = 0; a < 3; a++)
+  {
+    if (nxyz[a] != cpusize) continue;
+    bool others_one = true;
+    for (int b = 0; b < 3; b++)
+      if (b != a && nxyz[b] != 1) { others_one = false; break; }
+    if (others_one) return a;
+  }
+  return -1;
+}
+
+// Compute integer-rounded prefix sum: prefix[0]=0, prefix[n]=shape, slab i has
+// shape * w[i] / sum(w) cells (rounded). Guarantees prefix[i+1] > prefix[i].
+void Parallel::compute_weight_prefix(int *prefix, int shape, const double *w, int n)
+{
+  double sum = 0.0;
+  for (int i = 0; i < n; i++) sum += w[i];
+  if (!(sum > 0.0)) sum = 1.0;
+
+  prefix[0] = 0;
+  double cum = 0.0;
+  for (int i = 0; i < n - 1; i++)
+  {
+    cum += w[i];
+    int p = (int)floor(shape * cum / sum + 0.5);
+    if (p <= prefix[i]) p = prefix[i] + 1;
+    if (p >= shape)     p = shape - 1;
+    prefix[i + 1] = p;
+  }
+  prefix[n] = shape;
+}
+
+// True iff every slab is at least min_w cells wide. Caller falls back to equal
+// split when this fails (Patch shape too small for the current weight ratio).
+bool Parallel::weighted_partition_check(const int *prefix, int n, int min_w)
+{
+  for (int i = 0; i < n; i++)
+    if (prefix[i + 1] - prefix[i] < min_w) return false;
+  return true;
+}
+
 // distribute the data to cprocessors
 #if (PSTR == 0)
 MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int ingfsi, int fngfsi,
@@ -352,6 +448,43 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
   split_size = Mymax(min_size, block_size / nodes);
   split_size = Mymax(1, split_size);
 
+  // --- Heterogeneous-GPU weighted partition setup ---
+  // When weights are non-uniform AND enabled, slabs along one axis are sized
+  // by rank_w[]. When force_1d is on (default), override partition3 to
+  // (cpusize,1,1) along the longest Patch axis so each rank gets exactly one
+  // slab. Falls back to equal split if any slab < min_width.
+  int myrank_for_warn = 0;
+  MPI_Comm_rank(MPI_COMM_WORLD, &myrank_for_warn);
+  std::vector<double> rank_w(cpusize, 1.0);
+  bool wp_enable = true, wp_force_1d = true;
+  read_rank_weights(cpusize, rank_w.data(), &wp_enable, &wp_force_1d);
+  bool wp_uniform = true;
+  {
+    double mn = rank_w[0], mx = rank_w[0];
+    for (int i = 1; i < cpusize; i++) { mn = Mymin(mn, rank_w[i]); mx = Mymax(mx, rank_w[i]); }
+    wp_uniform = (mn > 0.0) && (mx / mn - 1.0 < 1e-6);
+  }
+  bool wp_active = wp_enable && !wp_uniform;
+  int wp_warn_count = 0;
+
+  // One-shot diagnostic at rank 0 the first time distribute() runs.
+  static bool wp_announced = false;
+  if (myrank_for_warn == 0 && !wp_announced)
+  {
+    wp_announced = true;
+    std::cerr << "Parallel::distribute: weighted partition ";
+    if (!wp_enable)        std::cerr << "disabled (enable=0)";
+    else if (wp_uniform)   std::cerr << "uniform (no-op)";
+    else
+    {
+      std::cerr << "active (force_1d=" << (wp_force_1d ? 1 : 0) << "), weights = [";
+      for (int i = 0; i < cpusize; i++)
+        std::cerr << rank_w[i] << (i + 1 < cpusize ? ", " : "");
+      std::cerr << "]";
+    }
+    std::cerr << std::endl;
+  }
+
   int n_rank = 0;
   PLi = PatchLIST;
   int reacpu = 0;
@@ -359,7 +492,54 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
   {
     Patch *PP = PLi->data;
 
-    reacpu += partition3(nxyz, split_size, mmin_width, nodes, PP->shape);
+    int p3_count = partition3(nxyz, split_size, mmin_width, nodes, PP->shape);
+
+    int weight_axis = -1;
+    std::vector<int> wp_prefix;
+    if (wp_active)
+    {
+      int candidate_axis = -1;
+      if (wp_force_1d)
+      {
+        int longest = 0;
+        for (int a = 1; a < dim; a++)
+          if (PP->shape[a] > PP->shape[longest]) longest = a;
+        if (PP->shape[longest] / mmin_width[longest] >= cpusize)
+        {
+          for (int a = 0; a < dim; a++) nxyz[a] = (a == longest) ? cpusize : 1;
+          p3_count = cpusize;
+          candidate_axis = longest;
+        }
+        else
+        {
+          candidate_axis = find_weight_axis(nxyz, cpusize);
+        }
+      }
+      else
+      {
+        candidate_axis = find_weight_axis(nxyz, cpusize);
+      }
+      if (candidate_axis >= 0)
+      {
+        wp_prefix.assign(cpusize + 1, 0);
+        compute_weight_prefix(wp_prefix.data(), PP->shape[candidate_axis], rank_w.data(), cpusize);
+        if (weighted_partition_check(wp_prefix.data(), cpusize, mmin_width[candidate_axis]))
+          weight_axis = candidate_axis;
+        else if (myrank_for_warn == 0 && wp_warn_count < 1)
+        {
+          std::cerr << "Parallel::distribute: weighted slab too thin on level "
+                    << PP->lev << " — falling back to equal split" << std::endl;
+          wp_warn_count++;
+        }
+      }
+      else if (myrank_for_warn == 0 && wp_warn_count < 1)
+      {
+        std::cerr << "Parallel::distribute: no unique split axis — weighted disabled" << std::endl;
+        wp_warn_count++;
+      }
+    }
+
+    reacpu += p3_count;
 
     Block *ng0, *ng;
     int shape_here[dim], ibbox_here[2 * dim];
@@ -370,12 +550,20 @@ MyList<Block> *Parallel::distribute(MyList<Patch> *PatchLIST, int cpusize, int i
       for (int j = 0; j < nxyz[1]; j++)
         for (int k = 0; k < nxyz[2]; k++)
         {
-          ibbox_here[0] = (PP->shape[0] * i) / nxyz[0];
-          ibbox_here[3] = (PP->shape[0] * (i + 1)) / nxyz[0] - 1;
-          ibbox_here[1] = (PP->shape[1] * j) / nxyz[1];
-          ibbox_here[4] = (PP->shape[1] * (j + 1)) / nxyz[1] - 1;
-          ibbox_here[2] = (PP->shape[2] * k) / nxyz[2];
-          ibbox_here[5] = (PP->shape[2] * (k + 1)) / nxyz[2] - 1;
+          int idx_xyz[3] = {i, j, k};
+          for (int a = 0; a < dim; a++)
+          {
+            if (a == weight_axis)
+            {
+              ibbox_here[a]       = wp_prefix[idx_xyz[a]];
+              ibbox_here[a + dim] = wp_prefix[idx_xyz[a] + 1] - 1;
+            }
+            else
+            {
+              ibbox_here[a]       = (PP->shape[a] * idx_xyz[a]) / nxyz[a];
+              ibbox_here[a + dim] = (PP->shape[a] * (idx_xyz[a] + 1)) / nxyz[a] - 1;
+            }
+          }
 
           if (periodic)
           {

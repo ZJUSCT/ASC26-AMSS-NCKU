@@ -182,12 +182,12 @@ void Patch::Interp_Points_GPU(
     double *llb = new double[dim];
     double *uub = new double[dim];
 
-    double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
-    int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
+    double *d_local_shellf = GPUManager::getInstance().allocate_comm_buffer<double>(NN * num_var);
+    int *d_local_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN);
     GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var);
     GPUManager::getInstance().memset_device_memory(d_local_weight, NN);
 
-    int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+    int *d_global_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN, stream);
     GPUManager::getInstance().memset_device_memory(d_global_weight, NN, stream);
     GPUManager::getInstance().synchronize_memory();
 
@@ -317,9 +317,9 @@ void Patch::Interp_Points_GPU(
     }
 
     delete[] DH; delete[] llb; delete[] uub;
-    GPUManager::getInstance().free_device_memory(d_local_shellf, NN * num_var);
-    GPUManager::getInstance().free_device_memory(d_local_weight, NN);
-    GPUManager::getInstance().free_device_memory(d_global_weight, NN, stream);
+    GPUManager::getInstance().free_comm_buffer(d_local_shellf, NN * num_var);
+    GPUManager::getInstance().free_comm_buffer(d_local_weight, NN);
+    GPUManager::getInstance().free_comm_buffer(d_global_weight, NN, stream);
     GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
 }
 
@@ -467,8 +467,8 @@ bool Patch::Interp_ONE_Point_GPU(
     double *uub = new double[dim];
 
     int NN = 1;
-    double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
-    int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
+    double *d_local_shellf = GPUManager::getInstance().allocate_comm_buffer<double>(NN * num_var);
+    int *d_local_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN);
     GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var);
     GPUManager::getInstance().memset_device_memory(d_local_weight, NN);
     GPUManager::getInstance().synchronize_memory();
@@ -538,7 +538,7 @@ bool Patch::Interp_ONE_Point_GPU(
     // MPI reduction for single point
 #if MPI_CUDA_AWARE
     MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, Comm_here);
-    int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+    int *d_global_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN, stream);
     MPI_Allreduce(d_local_weight, d_global_weight, NN, MPI_INT, MPI_SUM, Comm_here);
 #else
     double *h_local_shellf = new double[NN * num_var];
@@ -555,7 +555,7 @@ bool Patch::Interp_ONE_Point_GPU(
     MPI_Allreduce(h_local_weight, h_global_weight, NN, MPI_INT, MPI_SUM, Comm_here);
 
     GPUManager::getInstance().sync_to_gpu(h_global_shellf, d_Shellf, NN * num_var, stream);
-    int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+    int *d_global_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN, stream);
     GPUManager::getInstance().sync_to_gpu(h_global_weight, d_global_weight, NN, stream);
 
     delete[] h_local_shellf; delete[] h_local_weight;
@@ -606,9 +606,9 @@ bool Patch::Interp_ONE_Point_GPU(
     }
 
     delete[] DH; delete[] llb; delete[] uub;
-    GPUManager::getInstance().free_device_memory(d_local_shellf, NN * num_var);
-    GPUManager::getInstance().free_device_memory(d_local_weight, NN);
-    GPUManager::getInstance().free_device_memory(d_global_weight, NN, stream);
+    GPUManager::getInstance().free_comm_buffer(d_local_shellf, NN * num_var);
+    GPUManager::getInstance().free_comm_buffer(d_local_weight, NN);
+    GPUManager::getInstance().free_comm_buffer(d_global_weight, NN, stream);
     GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
 
     return (h_global_weight_val > 0);

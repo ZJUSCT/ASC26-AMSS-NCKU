@@ -24,14 +24,21 @@ import os
 def makefile_ABE():
 
     print(                                                        )
-    print( " Compiling the AMSS-NCKU executable file ABE/ABEGPU " ) 
+    print( " Compiling the AMSS-NCKU executable file ABE/ABEGPU " )
     print(                                                        )
+
+    make_args = [
+        f"USE_CUDA_MPI={os.environ.get('USE_CUDA_MPI', '0')}",
+        f"CUDA_DIR={os.environ.get('CUDA_DIR', '')}",
+        f"MPI_DIR={os.environ.get('MPI_DIR', '')}",
+    ]
+    make_prefix = "make " + " ".join(make_args) + " -j16"
 
     ## Build command
     if (input_data.GPU_Calculation == "no"):
-        makefile_command  = "make -j16" + " ABE"
+        makefile_command  = make_prefix + " ABE"
     elif (input_data.GPU_Calculation == "yes"):
-        makefile_command  = "make -j16" + " ABEGPU"
+        makefile_command  = make_prefix + " ABEGPU"
     else:
         print( " CPU/GPU numerical calculation setting is wrong " )
         print(                                                    )
@@ -68,8 +75,15 @@ def makefile_TwoPunctureABE():
     print( " Compiling the AMSS-NCKU executable file TwoPunctureABE " )
     print(                                                            )
     
+    make_args = [
+        f"USE_CUDA_MPI={os.environ.get('USE_CUDA_MPI', '0')}",
+        f"CUDA_DIR={os.environ.get('CUDA_DIR', '')}",
+        f"MPI_DIR={os.environ.get('MPI_DIR', '')}",
+        f"MKL_DIR={os.environ.get('MKL_DIR', '')}",
+    ]
+
     ## Build command
-    makefile_command = "make" + " TwoPunctureABE"
+    makefile_command = "make " + " ".join(make_args) + " TwoPunctureABE"
 
     ## Execute the command with subprocess.Popen and stream output
     makefile_process = subprocess.Popen(makefile_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) 
@@ -97,19 +111,74 @@ def makefile_TwoPunctureABE():
 
 ## Run the AMSS-NCKU main program ABE
 
+def _read_hostfile_total_slots(path):
+    """Parse OpenMPI ('host slots=N') or Intel MPI ('host:N') hostfile.
+    Returns total rank count. Lines without explicit slot count count as 1."""
+    total = 0
+    with open(path) as f:
+        for ln in f:
+            ln = ln.strip()
+            if not ln or ln.startswith("#"):
+                continue
+            if "slots=" in ln:
+                total += int(ln.split("slots=", 1)[1].split()[0])
+            elif ":" in ln:
+                total += int(ln.rsplit(":", 1)[1])
+            else:
+                total += 1
+    return total
+
+
 def run_ABE():
 
     print(                                                      )
-    print( " Running the AMSS-NCKU executable file ABE/ABEGPU " ) 
+    print( " Running the AMSS-NCKU executable file ABE/ABEGPU " )
     print(                                                      )
 
-    ## Define the command to run; cast other values to strings as needed
-    
+    ## Multi-node branch: AMSS_HOSTFILE (OpenMPI format) triggers --hostfile/--prefix/--wdir.
+    ## Without it, single-node behavior is preserved.
+    hostfile     = os.environ.get("AMSS_HOSTFILE", "").strip()
+    is_multinode = bool(hostfile) and os.path.isfile(hostfile)
+    is_cuda_mpi  = os.environ.get("USE_CUDA_MPI", "0") == "1"
+
+    ## Env vars to forward into MPI ranks. Multi-node ranks cross an ssh boundary
+    ## and need explicit -x exports. Single-node CUDA-MPI (Open MPI) also
+    ## benefits from -x, especially for UCX/CUDA settings. Single-node Intel MPI
+    ## (the legacy CPU-only path) keeps the original minimal set to avoid
+    ## introducing unknown-flag warnings from Hydra.
+    weighted_vars = ("AMSS_RANK_WEIGHTS", "AMSS_WEIGHTED_PARTITION", "AMSS_FORCE_1D")
+    if is_multinode or is_cuda_mpi:
+        fwd_vars = weighted_vars + (
+            "LD_LIBRARY_PATH", "PATH",
+            "CUDA_HOME", "CUDA_DIR",
+            "OMPI_MCA_opal_cuda_support",
+            "UCX_TLS", "UCX_LOG_LEVEL",
+            "AMSS_NO_IPC", "AMSS_SYNC_PIPELINED",
+            "OMP_NUM_THREADS", "OMP_PROC_BIND", "OMP_PLACES",
+            "MPLBACKEND", "AMSS_PLOT_WORKERS",
+            "USE_CUDA_MPI",
+        )
+    else:
+        fwd_vars = weighted_vars
+    fwd_flags = " ".join("-x " + v for v in fwd_vars if v in os.environ)
+
+    if is_multinode:
+        total_procs = _read_hostfile_total_slots(hostfile)
+        mpi_dir     = os.environ.get("MPI_DIR", "")
+        prefix_flag = f"--prefix {mpi_dir} " if mpi_dir else ""
+        cwd         = os.getcwd()
+        mpi_base    = (f"mpirun -np {total_procs} --hostfile {hostfile} "
+                       f"{prefix_flag}--wdir {cwd} {fwd_flags} ")
+        print( f" [multi-node] hostfile={hostfile}  total ranks={total_procs}" )
+        print( f" [multi-node] wdir={cwd}" )
+    else:
+        mpi_base    = f"mpirun -np {input_data.MPI_processes} {fwd_flags} "
+
     if (input_data.GPU_Calculation == "no"):
-        mpi_command         = "mpirun -np " + str(input_data.MPI_processes) + " ./ABE"
+        mpi_command         = mpi_base + "./ABE"
         mpi_command_outfile = "ABE_out.log"
     elif (input_data.GPU_Calculation == "yes"):
-        mpi_command         = "mpirun -np " + str(input_data.MPI_processes) + " ./ABEGPU"
+        mpi_command         = mpi_base + "./ABEGPU"
         mpi_command_outfile = "ABEGPU_out.log"
  
     ## Execute the MPI command and stream output

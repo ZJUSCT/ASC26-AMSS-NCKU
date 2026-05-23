@@ -16,6 +16,7 @@
 #include "bssn_gpu_class.h"
 #include "bssn_rhs.h"
 #include "enforce_algebra.h"
+#include "mpi_error_batch.h"
 #include "rungekutta4_rout.h"
 #include "sommerfeld_rout.h"
 
@@ -380,17 +381,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 		}
 
 		int erh = ERROR;
-		MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-		if (ERROR)
-		{
-			SH->Dump_Data(StateList, 0, PhysTime, dT_lev);
-			if (myrank == 0)
-			{
-				if (ErrorMonitor->outfile)
-					ErrorMonitor->outfile << "find NaN in state variables on Shell Patches at t = " << PhysTime << endl;
-				MPI_Abort(MPI_COMM_WORLD, 1);
-			}
-		}
+		MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
 	}
 #endif
 
@@ -760,17 +751,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 				sPp = sPp->next;
 			}
 			int erh = ERROR;
-			MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-			if (ERROR)
-			{
-				SH->Dump_Data(SynchList_pre, 0, PhysTime, dT_lev);
-				if (myrank == 0)
-				{
-					if (ErrorMonitor->outfile)
-						ErrorMonitor->outfile << "find NaN on Shell Patches in RK4 substep#" << iter_count << " variables at t = " << PhysTime << endl;
-					MPI_Abort(MPI_COMM_WORLD, 1);
-				}
-			}
+			MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
 		}
 #endif
 
@@ -949,6 +930,24 @@ void bssn_class::Step_GPU(int lev, int YN) {
 			Porg0[ithBH][0] = Porg1[ithBH][0];
 			Porg0[ithBH][1] = Porg1[ithBH][1];
 			Porg0[ithBH][2] = Porg1[ithBH][2];
+		}
+	}
+
+
+	// Deferred NaN check: flush accumulated error flags every N steps
+	{
+		static int steps_since_flush = 0;
+		if (++steps_since_flush >= MpiErrorBatch::check_every()) {
+			MpiErrorBatch::instance().flush(MPI_COMM_WORLD);
+			if (MpiErrorBatch::instance().any()) {
+				if (myrank == 0) {
+					if (ErrorMonitor->outfile)
+						ErrorMonitor->outfile << "Deferred NaN check triggered at t = " << PhysTime << endl;
+				}
+				MPI_Abort(MPI_COMM_WORLD, 1);
+			}
+			MpiErrorBatch::instance().reset();
+			steps_since_flush = 0;
 		}
 	}
 }
