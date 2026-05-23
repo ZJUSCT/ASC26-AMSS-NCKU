@@ -21,3 +21,15 @@ AMSS_NCKU_source/TwoPunctureABE
 *Z4C*/
 *xiaoqu*/
 .build_cache*/
+*hostfile*
+.claude/
+
+# ASC26 final-competition runtime artifacts
+AMSS-NCKU_result/
+AMSS-NCKU-Final-Documents/
+submission/
+.amss_runspace_*/
+# Top-level case symlinks that run.sh creates so output-results.py can find outputs
+/case1
+/case2
+/case3

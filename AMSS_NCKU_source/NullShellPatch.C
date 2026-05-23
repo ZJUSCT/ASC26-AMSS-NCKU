@@ -10,6 +10,7 @@
 using namespace std;
 
 #include "NullShellPatch.h"
+#include "mpi_error_batch.h"
 #include "Parallel.h"
 #include "fmisc.h"
 #include "misc.h"
@@ -3891,7 +3892,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -3988,7 +3989,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -4096,7 +4097,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -4317,7 +4318,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -4479,7 +4480,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -4666,7 +4667,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -4831,7 +4832,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -4941,7 +4942,7 @@ void NullShellPatch::HyperSlice(double dT, double PhysTime, monitor *ErrorMonito
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -5325,7 +5326,7 @@ double NullShellPatch::EqTheta_Check(double PhysTime, double dT, bool dp)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {

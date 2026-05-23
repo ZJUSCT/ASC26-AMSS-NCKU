@@ -17,6 +17,7 @@ using namespace std;
 #include "fmisc.h"
 #include "Parallel.h"
 #include "scalar_class.h"
+#include "mpi_error_batch.h"
 #include "scalar_rhs.h"
 #include "initial_scalar.h"
 #include "rungekutta4_rout.h"
@@ -576,7 +577,7 @@ void scalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -659,7 +660,7 @@ void scalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -772,7 +773,7 @@ void scalar_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
     }
     if (ERROR)
     {
@@ -854,7 +855,7 @@ void scalar_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
     }
     if (ERROR)
     {
@@ -1063,7 +1064,7 @@ void scalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -1144,7 +1145,7 @@ void scalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_SCALAR_NAN, erh);
   }
   if (ERROR)
   {

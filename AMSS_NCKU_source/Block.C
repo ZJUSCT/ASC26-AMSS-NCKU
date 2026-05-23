@@ -109,7 +109,7 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 				cout << "on node#" << rank << ", out of memory when constructing Block." << endl;
 				MPI_Abort(MPI_COMM_WORLD, 1);
 			}
-			memset(fgfs[i], 0, sizeof(double) * nn);
+			// memset(fgfs[i], 0, sizeof(double) * nn); // ?
 #ifdef USE_GPU
             d_fgfs_base[i] = GPUManager::getInstance().allocate_device_memory<double>(nn_pad, 0, false);
 			d_fgfs[i] = d_fgfs_base[i] + offset; // point to the start of the actual data region, skipping ghost zones
@@ -129,7 +129,7 @@ Block::Block(int DIM, int *shapei, double *bboxi, int ranki, int ingfsi, int fng
 				cout << "on node#" << rank << ", out of memory when constructing Block." << endl;
 				MPI_Abort(MPI_COMM_WORLD, 1);
 			}
-			memset(igfs[i], 0, sizeof(int) * nn);
+			// memset(igfs[i], 0, sizeof(int) * nn);
 		}
 	}
 

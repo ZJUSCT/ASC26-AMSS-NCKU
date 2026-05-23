@@ -10,6 +10,7 @@
 #include "misc_gpu.cuh"
 #include "getnpem2_gpu.cuh"
 #include "getnpem2.h"
+#include "reduce_helper.h"
 
 #define PI M_PI
 
@@ -276,7 +277,7 @@ void surface_integral::gpu_surf_MassPAng(
         Nmax = Nmin + mp - 1;
     }
 
-    double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    double* d_reductions = GPUManager::getInstance().allocate_comm_buffer<double>(7, this->stream);
     GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
@@ -284,22 +285,13 @@ void surface_integral::gpu_surf_MassPAng(
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
 
+    // 7-double reduction. Only rank 0 reads Rout (MAPMonitor->writefile is
+    // rank-0-only), so manual gather + local sum on root is fine and noticeably
+    // faster than MPI_Allreduce/Reduce on small N + small msg.
     double h_reductions[7] = {0};
-
-#if MPI_CUDA_AWARE
-    // 确保内核计算完成
-    GPUManager::synchronize_stream(this->stream);
-    // CUDA MPI：一次性完成长度为 7 的规约
-    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    // 拷贝结果回 CPU 进行后续系数相乘
     GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
-#else
-    double h_reductions_local[7] = {0};
-    GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-#endif
+    amss_reduce::gather_sum_to_root(h_reductions, 7, 0, MPI_COMM_WORLD);
 
     // 最后乘上积分面元权重及常数系数
 #ifdef GaussInt
@@ -310,19 +302,22 @@ void surface_integral::gpu_surf_MassPAng(
     double scale_ang  = scale_mass * (1.0 / PI);
 #endif
 
-    Rout[0] = h_reductions[0] * scale_mass; // mass
-    Rout[1] = h_reductions[1] * scale_ang;  // px
-    Rout[2] = h_reductions[2] * scale_ang;  // py
-    Rout[3] = h_reductions[3] * scale_ang;  // pz
-    Rout[4] = h_reductions[4] * scale_ang;  // sx
-    Rout[5] = h_reductions[5] * scale_ang;  // sy
-    Rout[6] = h_reductions[6] * scale_ang;  // sz
+    int myrank_; MPI_Comm_rank(MPI_COMM_WORLD, &myrank_);
+    if (myrank_ == 0) {
+        Rout[0] = h_reductions[0] * scale_mass; // mass
+        Rout[1] = h_reductions[1] * scale_ang;  // px
+        Rout[2] = h_reductions[2] * scale_ang;  // py
+        Rout[3] = h_reductions[3] * scale_ang;  // pz
+        Rout[4] = h_reductions[4] * scale_ang;  // sx
+        Rout[5] = h_reductions[5] * scale_ang;  // sy
+        Rout[6] = h_reductions[6] * scale_ang;  // sz
+    }
 
     GPUManager::getInstance().free_device_memory(d_pox[0], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_reductions, 7, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_reductions, 7, this->stream);
 
     DG_List->clearList();
     GPUManager::synchronize_stream(this->stream);
@@ -500,8 +495,8 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -518,30 +513,14 @@ void surface_integral::gpu_surf_Wave(
         d_RP_out, d_IP_out
     );
 
-#if MPI_CUDA_AWARE
-    GPUManager::synchronize_stream(this->stream);
-    
-    // 直接在 GPU 上做就地规约
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-
-    // 将最终规约后的结果拉回目标数组 RP/IP 中
+    // Manual gather to root: only rank 0 reads RP/IP (Psi4Monitor->writefile is
+    // rank-0-only), so a point-to-point gather + local sum is cheaper than
+    // either MPI_Allreduce or MPI_Reduce on small N + small NN.
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-#else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
-    GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
-    GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    
-    delete[] h_RP_local;
-    delete[] h_IP_local;
-#endif
+    amss_reduce::gather_sum_to_root(RP, NN, 0, MPI_COMM_WORLD);
+    amss_reduce::gather_sum_to_root(IP, NN, 0, MPI_COMM_WORLD);
 
     // 根据分配律，最后在目标 CPU 数组上统一乘上常数项即可，避免在规约前浪费 N 次运算开销
 #ifdef GaussInt
@@ -549,17 +528,20 @@ void surface_integral::gpu_surf_Wave(
 #else
     double scale = rex * dphi * dcostheta;
 #endif
-    for (int ii = 0; ii < NN; ii++) {
-        RP[ii] *= scale;
-        IP[ii] *= scale;
+    int myrank_; MPI_Comm_rank(MPI_COMM_WORLD, &myrank_);
+    if (myrank_ == 0) {
+        for (int ii = 0; ii < NN; ii++) {
+            RP[ii] *= scale;
+            IP[ii] *= scale;
+        }
     }
 
     GPUManager::getInstance().free_device_memory(d_pox[0], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -611,8 +593,8 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -662,8 +644,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -703,8 +685,8 @@ void surface_integral::gpu_surf_Wave(
         Nmax = Nmin + mp - 1;
     }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -721,24 +703,13 @@ void surface_integral::gpu_surf_Wave(
         d_RP_out, d_IP_out
     );
 
-#if MPI_CUDA_AWARE
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    // Manual gather to root: only rank 0 reads RP/IP (Psi4Monitor->writefile
+    // is rank-0-only). Cheaper than MPI_Allreduce/Reduce on small N+small NN.
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-#else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
-    GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
-    GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    delete[] h_RP_local;
-    delete[] h_IP_local;
-#endif
+    amss_reduce::gather_sum_to_root(RP, NN, 0, MPI_COMM_WORLD);
+    amss_reduce::gather_sum_to_root(IP, NN, 0, MPI_COMM_WORLD);
 
 #ifdef GaussInt
     double scale = rex * dphi;
@@ -754,8 +725,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -940,8 +911,8 @@ void surface_integral::gpu_surf_Wave(
     double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
     GPUManager::getInstance().sync_to_gpu(shellf, d_shellf, n_tot * InList, this->stream);
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -953,24 +924,13 @@ void surface_integral::gpu_surf_Wave(
         d_RP_out, d_IP_out
     );
 
-#if MPI_CUDA_AWARE
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    // Manual gather to root: only rank 0 reads RP/IP (Psi4Monitor->writefile
+    // is rank-0-only). Cheaper than MPI_Allreduce/Reduce on small N+small NN.
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-#else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
-    GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
-    GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    delete[] h_RP_local;
-    delete[] h_IP_local;
-#endif
+    amss_reduce::gather_sum_to_root(RP, NN, 0, MPI_COMM_WORLD);
+    amss_reduce::gather_sum_to_root(IP, NN, 0, MPI_COMM_WORLD);
 
     // No rex multiplication for null shell
 #ifdef GaussInt
@@ -984,8 +944,8 @@ void surface_integral::gpu_surf_Wave(
     }
 
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     delete[] pox[0]; delete[] pox[1]; delete[] pox[2];
     delete[] shellf;
@@ -1034,8 +994,8 @@ void surface_integral::gpu_surf_Wave(
     double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(n_tot * InList, this->stream);
     GPUManager::getInstance().sync_to_gpu(shellf, d_shellf, n_tot * InList, this->stream);
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1047,24 +1007,13 @@ void surface_integral::gpu_surf_Wave(
         d_RP_out, d_IP_out
     );
 
-#if MPI_CUDA_AWARE
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    // Manual gather to root: only rank 0 reads RP/IP (Psi4Monitor->writefile
+    // is rank-0-only). Cheaper than MPI_Allreduce/Reduce on small N+small NN.
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-#else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
-    GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
-    GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    delete[] h_RP_local;
-    delete[] h_IP_local;
-#endif
+    amss_reduce::gather_sum_to_root(RP, NN, 0, MPI_COMM_WORLD);
+    amss_reduce::gather_sum_to_root(IP, NN, 0, MPI_COMM_WORLD);
 
 #ifdef GaussInt
     double scale = dphi;
@@ -1077,8 +1026,8 @@ void surface_integral::gpu_surf_Wave(
     }
 
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     delete[] pox[0]; delete[] pox[1]; delete[] pox[2];
     delete[] shellf;
@@ -1164,7 +1113,7 @@ void surface_integral::gpu_surf_MassPAng(
         Nmax = Nmin + mp - 1;
     }
 
-    double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    double* d_reductions = GPUManager::getInstance().allocate_comm_buffer<double>(7, this->stream);
     GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
@@ -1172,19 +1121,14 @@ void surface_integral::gpu_surf_MassPAng(
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
 
+    // 7-double Allreduce — result is consumed on host (Rout scales below).
+    // Host-stage unconditionally; cuda-aware Allreduce here adds ~30 µs of
+    // rendezvous setup for what's a 56-byte payload.
     double h_reductions[7] = {0};
-
-#if MPI_CUDA_AWARE
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, Comm_here);
-    GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-#else
     double h_reductions_local[7] = {0};
     GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
     MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, Comm_here);
-#endif
 
 #ifdef GaussInt
     double scale_mass = rex * rex * dphi * factor;
@@ -1206,7 +1150,7 @@ void surface_integral::gpu_surf_MassPAng(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_reductions, 7, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_reductions, 7, this->stream);
 
     DG_List->clearList();
     GPUManager::synchronize_stream(this->stream);
@@ -1298,7 +1242,7 @@ void surface_integral::gpu_surf_MassPAng(
         Nmax = Nmin + mp - 1;
     }
 
-    double* d_reductions = GPUManager::getInstance().allocate_device_memory<double>(7, this->stream);
+    double* d_reductions = GPUManager::getInstance().allocate_comm_buffer<double>(7, this->stream);
     GPUManager::getInstance().memset_device_memory(d_reductions, 7, this->stream);
     gpu_surf_MassPAng_launch(
         this->stream,
@@ -1306,19 +1250,12 @@ void surface_integral::gpu_surf_MassPAng(
         d_shellf, d_pox[0], d_pox[1], d_pox[2], d_nx_g, d_ny_g, d_nz_g, d_wtcostheta, d_reductions
     );
 
+    // 7-double reduction — only rank 0 reads Rout (MAPMonitor->writefile is
+    // rank-0-only). Manual gather is cheaper than MPI_Allreduce on small N+msg.
     double h_reductions[7] = {0};
-
-#if MPI_CUDA_AWARE
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
     GPUManager::getInstance().sync_to_cpu(h_reductions, d_reductions, 7, this->stream);
     GPUManager::synchronize_stream(this->stream);
-#else
-    double h_reductions_local[7] = {0};
-    GPUManager::getInstance().sync_to_cpu(h_reductions_local, d_reductions, 7, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_reductions_local, h_reductions, 7, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-#endif
+    amss_reduce::gather_sum_to_root(h_reductions, 7, 0, MPI_COMM_WORLD);
 
 #ifdef GaussInt
     double scale_mass = rex * rex * dphi * factor;
@@ -1328,19 +1265,22 @@ void surface_integral::gpu_surf_MassPAng(
     double scale_ang  = scale_mass * (1.0 / PI);
 #endif
 
-    Rout[0] = h_reductions[0] * scale_mass;
-    Rout[1] = h_reductions[1] * scale_ang;
-    Rout[2] = h_reductions[2] * scale_ang;
-    Rout[3] = h_reductions[3] * scale_ang;
-    Rout[4] = h_reductions[4] * scale_ang;
-    Rout[5] = h_reductions[5] * scale_ang;
-    Rout[6] = h_reductions[6] * scale_ang;
+    int myrank_; MPI_Comm_rank(MPI_COMM_WORLD, &myrank_);
+    if (myrank_ == 0) {
+        Rout[0] = h_reductions[0] * scale_mass;
+        Rout[1] = h_reductions[1] * scale_ang;
+        Rout[2] = h_reductions[2] * scale_ang;
+        Rout[3] = h_reductions[3] * scale_ang;
+        Rout[4] = h_reductions[4] * scale_ang;
+        Rout[5] = h_reductions[5] * scale_ang;
+        Rout[6] = h_reductions[6] * scale_ang;
+    }
 
     GPUManager::getInstance().free_device_memory(d_pox[0], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_reductions, 7, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_reductions, 7, this->stream);
 
     DG_List->clearList();
     GPUManager::synchronize_stream(this->stream);
@@ -1757,8 +1697,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1775,8 +1715,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -1816,8 +1756,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1843,8 +1783,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -1891,8 +1831,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -1918,8 +1858,8 @@ void surface_integral::gpu_surf_Wave(
     GPUManager::getInstance().free_device_memory(d_pox[1], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_pox[2], n_tot, this->stream);
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     DG_List->clearList();
 }
@@ -2297,8 +2237,8 @@ void surface_integral::gpu_surf_Wave(
     if (Lp > myrank) { Nmin = myrank * mp + myrank; Nmax = Nmin + mp; }
     else { Nmin = myrank * mp + Lp; Nmax = Nmin + mp - 1; }
 
-    double *d_RP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
-    double *d_IP_out = GPUManager::getInstance().allocate_device_memory<double>(NN, this->stream);
+    double *d_RP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
+    double *d_IP_out = GPUManager::getInstance().allocate_comm_buffer<double>(NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_RP_out, NN, this->stream);
     GPUManager::getInstance().memset_device_memory(d_IP_out, NN, this->stream);
 
@@ -2311,24 +2251,13 @@ void surface_integral::gpu_surf_Wave(
         d_RP_out, d_IP_out
     );
 
-#if MPI_CUDA_AWARE
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(MPI_IN_PLACE, d_RP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(MPI_IN_PLACE, d_IP_out, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    // Manual gather to root: only rank 0 reads RP/IP (Psi4Monitor->writefile
+    // is rank-0-only). Cheaper than MPI_Allreduce/Reduce on small N+small NN.
     GPUManager::getInstance().sync_to_cpu(RP, d_RP_out, NN, this->stream);
     GPUManager::getInstance().sync_to_cpu(IP, d_IP_out, NN, this->stream);
     GPUManager::synchronize_stream(this->stream);
-#else
-    double *h_RP_local = new double[NN];
-    double *h_IP_local = new double[NN];
-    GPUManager::getInstance().sync_to_cpu(h_RP_local, d_RP_out, NN, this->stream);
-    GPUManager::getInstance().sync_to_cpu(h_IP_local, d_IP_out, NN, this->stream);
-    GPUManager::synchronize_stream(this->stream);
-    MPI_Allreduce(h_RP_local, RP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    MPI_Allreduce(h_IP_local, IP, NN, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    delete[] h_RP_local;
-    delete[] h_IP_local;
-#endif
+    amss_reduce::gather_sum_to_root(RP, NN, 0, MPI_COMM_WORLD);
+    amss_reduce::gather_sum_to_root(IP, NN, 0, MPI_COMM_WORLD);
 
 #ifdef GaussInt
     double scale = rex * dphi;
@@ -2341,8 +2270,8 @@ void surface_integral::gpu_surf_Wave(
     }
 
     GPUManager::getInstance().free_device_memory(d_shellf, n_tot * InList, this->stream);
-    GPUManager::getInstance().free_device_memory(d_RP_out, NN, this->stream);
-    GPUManager::getInstance().free_device_memory(d_IP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_RP_out, NN, this->stream);
+    GPUManager::getInstance().free_comm_buffer(d_IP_out, NN, this->stream);
 
     delete[] pox[0]; delete[] pox[1]; delete[] pox[2];
     delete[] shellf;
