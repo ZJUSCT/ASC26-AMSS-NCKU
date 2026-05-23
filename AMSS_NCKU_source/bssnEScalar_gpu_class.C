@@ -678,50 +678,10 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 
 	double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
-// new code 2013-2-15, zjcao
-#if (MAPBH == 1)
-	// for black hole position
-	if (BH_num > 0 && lev == GH->levels - 1) {
-		compute_Porg_rhs(Porg0, Porg_rhs, Sfx0, Sfy0, Sfz0, lev);
-
-		for (int ithBH = 0; ithBH < BH_num; ithBH++) {
-			for (int ith = 0; ith < 3; ith++)
-				Porg1[ithBH][ith] = Porg0[ithBH][ith] + Porg_rhs[ithBH][ith] * dT_lev;
-			if (Symmetry > 0)
-				Porg1[ithBH][2] = fabs(Porg1[ithBH][2]);
-			if (Symmetry == 2)
-			{
-				Porg1[ithBH][0] = fabs(Porg1[ithBH][0]);
-				Porg1[ithBH][1] = fabs(Porg1[ithBH][1]);
-			}
-			if (!finite(Porg1[ithBH][0]) || !finite(Porg1[ithBH][1]) || !finite(Porg1[ithBH][2]))
-			{
-				if (ErrorMonitor->outfile)
-					ErrorMonitor->outfile << "predictor step finds NaN for BH's position from ("
-																<< Porg0[ithBH][0] << "," << Porg0[ithBH][1] << "," << Porg0[ithBH][2] << ")" << endl;
-				cout << "predictor step finds NaN for BH's position from ("
-					 << Porg0[ithBH][0] << "," << Porg0[ithBH][1] << "," << Porg0[ithBH][2] << ")" << endl;
-				cout << "to ("
-					 << Porg1[ithBH][0] << "," << Porg1[ithBH][1] << "," << Porg1[ithBH][2] << ")" << endl;
-				cout << "with velocity ("
-					 << Porg_rhs[ithBH][0] << "," << Porg_rhs[ithBH][1] << "," << Porg_rhs[ithBH][2] << ")" << endl;
-				MPI_Abort(MPI_COMM_WORLD, 1);
-				MyList<var> *DG_List = new MyList<var>(Sfx0);
-				DG_List->insert(Sfx0);
-				DG_List->insert(Sfy0);
-				DG_List->insert(Sfz0);
-				Parallel::Dump_Data(GH->PatL[lev], DG_List, 0, PhysTime, dT_lev);
-				DG_List->clearList();
-			}
-		}
-	}
-
-	// data analysis part
-	if (lev == a_lev)
-	{
-		AnalysisStuff_EScalar(lev, dT_lev);
-	}
-#endif
+// Mirror CPU bssnEScalar_class::Step: BH-position update + AnalysisStuff_EScalar
+// are unconditional (run regardless of MAPBH). The base bssn_class' Euler
+// pre-predictor block (#if MAPBH==1) is intentionally REPLACED by EScalar's
+// RK4 path (see post-predictor block below), so we drop it here.
 
 #ifdef With_AHF
 	AH_Step_Find(lev, dT_lev);
@@ -1055,8 +1015,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 	}
 #endif
 
-#if (MAPBH == 0)
-	// for black hole position
+	// for black hole position — unconditional RK4 (matches CPU bssnEScalar_class::Step)
 	if (BH_num > 0 && lev == GH->levels - 1)
 	{
 		compute_Porg_rhs(Porg0, Porg_rhs, Sfx0, Sfy0, Sfz0, lev);
@@ -1091,7 +1050,6 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 	{
 		AnalysisStuff_EScalar(lev, dT_lev);
 	}
-#endif
 
 	// corrector
 	for (iter_count = 1; iter_count < 4; iter_count++) {
@@ -1443,8 +1401,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 		}
 #endif
 
-#if (MAPBH == 0)
-		// for black hole position
+		// for black hole position — unconditional RK4 (matches CPU bssnEScalar_class::Step corrector)
 		if (BH_num > 0 && lev == GH->levels - 1)
 		{
 			compute_Porg_rhs(Porg, Porg1, Sfx, Sfy, Sfz, lev);
@@ -1475,7 +1432,6 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 				}
 			}
 		}
-#endif
 
 		// swap time level
 		if (iter_count < 3) {
@@ -1512,8 +1468,7 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 			}
 #endif
 
-#if (MAPBH == 0)
-			// for black hole position
+			// for black hole position — unconditional (matches CPU bssnEScalar_class::Step swap)
 			if (BH_num > 0 && lev == GH->levels - 1)
 			{
 				for (int ithBH = 0; ithBH < BH_num; ithBH++)
@@ -1523,7 +1478,6 @@ void bssnEScalar_class::Step_GPU(int lev, int YN) {
 					Porg[ithBH][2] = Porg1[ithBH][2];
 				}
 			}
-#endif
 		}
 	}
 

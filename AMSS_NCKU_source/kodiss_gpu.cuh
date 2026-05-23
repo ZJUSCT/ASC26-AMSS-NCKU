@@ -20,7 +20,12 @@ __device__ __forceinline__ double d_kodis_point(
     int i, int j, int k
 ) {
     constexpr int NO_SYMM = 0, EQ_SYMM = 1;
-    constexpr int ORD = GW - 1;
+    // KO dissipation uses a (D+D-)^GW stencil with half-width = GW (e.g. GW=3 ⇒ 7-pt
+    // stencil reaching f(i±3)). At the equatorial symmetry boundary the Fortran
+    // reference allocates fh(-GW+1:ex) and call symmetry_bd(GW, ...) (ord=GW). For
+    // bit-exact match we must use ORD = GW here so d_symmetry_bd_0b_pad's range
+    // check (`i < -ord`) admits the deepest ghost index −GW.
+    constexpr int ORD = GW;
     // cof = 2^(2*GW), sign = (-1)^(GW-1)
     // GW=2: cof=16, sign=-1 | GW=3: cof=64, sign=+1
     // GW=4: cof=256, sign=-1 | GW=5: cof=1024, sign=+1

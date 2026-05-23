@@ -108,7 +108,7 @@ void bssnEScalar_class::Initialize()
   SynchList_cor->insert(Sphi1);
   SynchList_cor->insert(Spi1);
 
-  ConstraintList->insert(Cons_Gz);
+  ConstraintList->insert(Cons_fR);
 
   DumpList->insert(Sphi0);
   DumpList->insert(Spi0);
@@ -1761,6 +1761,29 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
     {
       MyList<Patch> *Pp = GH->PatL[levh];
 
+#ifdef USE_GPU
+      // The GPU evolution leaves Sphi0 on GPU only; the CPU mirror may be
+      // stale (or never populated for buffers acquired via swapList). Sync
+      // the current Sphi0 buffer back to host before doing the CPU-side
+      // Find_Maximum below. Without this, bssn_maxs.dat records zeros on
+      // alternating dumps (depending on which buffer Sphi0->sgfn points to).
+      if (use_gpu == 1) {
+        MyList<Patch> *Pp_sync = GH->PatL[levh];
+        while (Pp_sync) {
+          MyList<Block> *BP_sync = Pp_sync->data->blb;
+          while (BP_sync) {
+            Block *cg_sync = BP_sync->data;
+            if (myrank == cg_sync->rank) {
+              cg_sync->move_to_cpu(DG_List);
+            }
+            if (BP_sync == Pp_sync->data->ble) break;
+            BP_sync = BP_sync->next;
+          }
+          Pp_sync = Pp_sync->next;
+        }
+      }
+#endif
+
       maxsh[0] = -1; // for sure be rewriten
       while (Pp)
       {
@@ -2073,15 +2096,33 @@ void bssnEScalar_class::Interp_Constraint()
 
 void bssnEScalar_class::Constraint_Out()
 {
-  if (use_gpu == 1)
-  {
-    bssn_class::Constraint_Out();
-    return;
-  }
-
   // Use the same variables as in the parent class here
   // Otherwise the correct time will not be passed
   LastConsOut += dT * pow(0.5, Mymax(0, trfls));
+
+#ifdef USE_GPU
+  // For GPU runs we still produce the EScalar-specific 8-column output
+  // (with Cons_fR). The CPU evolution buffers are stale after Step_GPU's
+  // swapList; sync StateList back from GPU before f_compute_rhs_bssn_escalar
+  // and f_compute_constraint_fr re-fill the constraint variables on host.
+  if (use_gpu == 1 && LastConsOut >= AnasTime) {
+    for (int lev = 0; lev < GH->levels; lev++) {
+      MyList<Patch> *Pp_sync = GH->PatL[lev];
+      while (Pp_sync) {
+        MyList<Block> *BP_sync = Pp_sync->data->blb;
+        while (BP_sync) {
+          Block *cg_sync = BP_sync->data;
+          if (myrank == cg_sync->rank) {
+            cg_sync->move_to_cpu(StateList);
+          }
+          if (BP_sync == Pp_sync->data->ble) break;
+          BP_sync = BP_sync->next;
+        }
+        Pp_sync = Pp_sync->next;
+      }
+    }
+  }
+#endif
   
   if (LastConsOut >= AnasTime)
   // Constraint violation
@@ -2103,12 +2144,16 @@ void bssnEScalar_class::Constraint_Out()
             Block *cg = BP->data;
             if (myrank == cg->rank)
             {
-              if (lev > 0)
+              // In GPU mode, lev=0's CPU buffers (rho, Sxx, Rxx, Cons_*) are stale
+              // because the GPU evolution wrote results on device only.
+              // Re-running f_compute_rhs_bssn_escalar on CPU regenerates everything
+              // needed by f_compute_constraint_fr (Ricci, matter sources, constraints).
+              if (lev > 0 || use_gpu == 1)
                 f_compute_rhs_bssn_escalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
                                            cg->fgfs[phi0->sgfn], cg->fgfs[trK0->sgfn],
-                                           cg->fgfs[gxx0->sgfn], cg->fgfs[gxy0->sgfn], cg->fgfs[gxz0->sgfn], 
+                                           cg->fgfs[gxx0->sgfn], cg->fgfs[gxy0->sgfn], cg->fgfs[gxz0->sgfn],
                                            cg->fgfs[gyy0->sgfn], cg->fgfs[gyz0->sgfn], cg->fgfs[gzz0->sgfn],
-                                           cg->fgfs[Axx0->sgfn], cg->fgfs[Axy0->sgfn], cg->fgfs[Axz0->sgfn], 
+                                           cg->fgfs[Axx0->sgfn], cg->fgfs[Axy0->sgfn], cg->fgfs[Axz0->sgfn],
                                            cg->fgfs[Ayy0->sgfn], cg->fgfs[Ayz0->sgfn], cg->fgfs[Azz0->sgfn],
                                            cg->fgfs[Gmx0->sgfn], cg->fgfs[Gmy0->sgfn], cg->fgfs[Gmz0->sgfn],
                                            cg->fgfs[Lap0->sgfn], 
