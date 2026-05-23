@@ -852,7 +852,7 @@ void bssnEM_class::Step_GPU(int lev, int YN)
             }
         }
     }
-    if (lev == a_lev) { AnalysisStuff(lev, dT_lev); }
+    if (lev == a_lev) { AnalysisStuff_EM(lev, dT_lev); }
 
     // corrector
     for (iter_count = 1; iter_count < 4; iter_count++) {
