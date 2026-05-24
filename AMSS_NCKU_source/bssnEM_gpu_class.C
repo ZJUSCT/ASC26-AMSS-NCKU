@@ -442,7 +442,20 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                 );
 #endif
 
-                // [REMOVED] EM symmetry boundary - not in CPU version
+                // Pre-fill EM field ghost zones with the symmetry-mirrored
+                // values that the upcoming SMEM-based EM RHS kernel will read
+                // directly from global memory. The original per-point kernel
+                // applied the mirror on-the-fly via d_symmetry_bd_0b_pad and
+                // so didn't need this step (matching CPU); the SMEM variant
+                // does coalesced ghost-included tile loads and therefore needs
+                // the ghost cells populated up front.
+                gpu_apply_symmetry_bd_empart_launch(
+                    cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
+                    cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+                    cg->d_fgfs[Ex0->sgfn], cg->d_fgfs[Ey0->sgfn], cg->d_fgfs[Ez0->sgfn],
+                    cg->d_fgfs[Bx0->sgfn], cg->d_fgfs[By0->sgfn], cg->d_fgfs[Bz0->sgfn],
+                    cg->d_fgfs[Kpsi0->sgfn], cg->d_fgfs[Kphi0->sgfn]
+                );
 
                 // EM RHS (predictor): EM state from StateList, RHS output to RHSList
                 // Also computes stress-energy tensor (rho, S_i, S_ij) into MiscList
@@ -878,7 +891,15 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                         );
 #endif
 
-                    // [REMOVED] EM symmetry boundary - not in CPU version
+                    // SMEM-based EM RHS needs EM ghost zones pre-mirrored.
+                    // See predictor for rationale.
+                    gpu_apply_symmetry_bd_empart_launch(
+                        cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
+                        cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+                        cg->d_fgfs[Ex->sgfn], cg->d_fgfs[Ey->sgfn], cg->d_fgfs[Ez->sgfn],
+                        cg->d_fgfs[Bx->sgfn], cg->d_fgfs[By->sgfn], cg->d_fgfs[Bz->sgfn],
+                        cg->d_fgfs[Kpsi->sgfn], cg->d_fgfs[Kphi->sgfn]
+                    );
 
                     // EM RHS (corrector): EM state from SynchList_pre, RHS output to SynchList_cor
                     gpu_compute_rhs_empart_launch(
@@ -1629,7 +1650,14 @@ void bssnEM_class::Interp_Constraint()
                     Block *cg = BP->data;
                     if (myrank == cg->rank)
                     {
-                        // [REMOVED] EM symmetry boundary - not in CPU version
+                        // SMEM-based EM RHS needs EM ghost zones pre-mirrored.
+                        gpu_apply_symmetry_bd_empart_launch(
+                            cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
+                            cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+                            cg->d_fgfs[Ex0->sgfn], cg->d_fgfs[Ey0->sgfn], cg->d_fgfs[Ez0->sgfn],
+                            cg->d_fgfs[Bx0->sgfn], cg->d_fgfs[By0->sgfn], cg->d_fgfs[Bz0->sgfn],
+                            cg->d_fgfs[Kpsi0->sgfn], cg->d_fgfs[Kphi0->sgfn]
+                        );
 
                         gpu_compute_rhs_empart_launch(
                             cg->stream,
