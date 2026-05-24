@@ -7,6 +7,7 @@
 #include "kodiss_sh_gpu.cuh"
 #include "gpu_manager.h"
 #include "gpu_common.cuh"
+#include "gpu_info.h"
 #include "macrodef.fh"
 #include <cuda_runtime.h>
 #include <math_constants.h>
@@ -1160,15 +1161,24 @@ __global__ void empart_apply_symmetry_bd_kernel(
     int i_pad, j_pad, k_pad;
     linear_to_ijk(tid, pextc0, pextc1, i_pad, j_pad, k_pad);
 
-    int i = i_pad - ghost_width;
+    // i_pad/j_pad/k_pad walk the full padded buffer; (i,j,k) are the logical
+    // coordinates the d_fgfs[..] pointers are aligned to (Block.C arranges
+    // d_fgfs[i] = d_fgfs_base + offset so the pointer sits at logical (0,0,0)
+    // and negative-index reads land in the ghost zone).
+    int i = i_pad - GPU_PAD_X_LEFT;
     int j = j_pad - ghost_width;
     int k = k_pad - ghost_width;
 
+    if (i < -ghost_width) return; // skip the x-axis alignment padding
     if (i >= 0 && j >= 0 && k >= 0) return;
     if (i >= extc0 || j >= extc1 || k >= extc2) return;
     if (i + extc0 <= 0 || j + extc1 <= 0 || k + extc2 <= 0) return;
 
-    int out_idx = (k_pad * pextc1 + j_pad) * pextc0 + i_pad;
+    // out_idx / src_idx are in LOGICAL coordinates (matching the
+    // apply_symmetry_bd_fused_kernel in fmisc_gpu.cu, line 1511) so that
+    // Ex[out_idx] addresses the correct cell relative to d_fgfs[i]'s
+    // logical-(0,0,0) origin.
+    int out_idx = (k * pextc1 + j) * pextc0 + i;
 
     bool i_neg = (i < 0);
     bool j_neg = (j < 0);
@@ -1182,10 +1192,7 @@ __global__ void empart_apply_symmetry_bd_kernel(
     int rj = j_neg ? (-j - 1) : j;
     int rk = k_neg ? (-k - 1) : k;
 #endif
-    int r_pad_i = ri + ghost_width;
-    int r_pad_j = rj + ghost_width;
-    int r_pad_k = rk + ghost_width;
-    int src_idx = (r_pad_k * pextc1 + r_pad_j) * pextc0 + r_pad_i;
+    int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
 
     double fi = i_neg ? -1.0 : 1.0;
     double fj = j_neg ? -1.0 : 1.0;
