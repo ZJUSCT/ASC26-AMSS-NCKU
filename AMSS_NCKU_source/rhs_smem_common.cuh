@@ -1,5 +1,10 @@
-#ifndef BSSN_RHS_GPU_CUH
-#define BSSN_RHS_GPU_CUH
+#ifndef RHS_SMEM_COMMON_CUH
+#define RHS_SMEM_COMMON_CUH
+
+// Shared-memory + stencil helpers shared by every RHS GPU kernel
+// (BSSN / BSSN-EM / BSSN-EScalar / Z4c).  Nothing here is BSSN-specific —
+// only TileParams<GW>, load_*_to_smem, compute_*_derivs_smem and the tile
+// block geometry constants.
 
 #include "fmisc_gpu.cuh"
 #include <cuda_pipeline.h>
@@ -663,4 +668,4 @@ __device__ __forceinline__ void compute_first_derivs_smem(
     }
 }
 
-#endif // BSSN_RHS_GPU_CUH
+#endif // RHS_SMEM_COMMON_CUH

@@ -90,7 +90,7 @@ $(C++FILES) $(C++FILES_GPU) $(AHFDOBJS) $(CUDAFILES): macrodef.h gpu_info.h
 TwoPunctureFILES: TwoPunctures.h
 
 $(CUDAFILES): kodiss.h derivatives.h gpu_manager.h fmisc.h rungekutta4_rout.h sommerfeld_rout.h derivatives.h \
-			  fmisc_gpu.cuh diff_new_gpu.cuh diff_new_sh_gpu.cuh kodiss_sh_gpu.cuh misc_gpu.cuh lopsidediff_gpu.cuh kodiss_gpu.cuh bssn_rhs_gpu.cuh bssnEScalar_rhs_gpu.cuh \
+			  fmisc_gpu.cuh diff_new_gpu.cuh diff_new_sh_gpu.cuh kodiss_sh_gpu.cuh misc_gpu.cuh lopsidediff_gpu.cuh kodiss_gpu.cuh rhs_smem_common.cuh bssnEScalar_rhs_gpu.cuh \
 			  bssn_constraint.h bssn_constraint_gpu.cuh adm_ricci_gamma_gpu.cuh bssn2adm_gpu.cuh gpu_common.cuh \
 			  gpu_fusion.h cpbc.h cpbc_gpu.cuh ricci_gamma.h Z4c_rhs.h Z4c_rhs_gpu.cuh Z4c_rhs_ss_gpu.cuh point_diff_new_sh_gpu.cuh getnpem2.h getnp4.h
 

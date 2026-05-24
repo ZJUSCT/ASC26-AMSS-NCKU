@@ -1,6 +1,6 @@
 #include "macrodef.h"
 #include "bssn_rhs.h"
-#include "bssn_rhs_gpu.cuh"
+#include "rhs_smem_common.cuh"
 #include <cstdio>
 
 #include "fmisc_gpu.cuh"
