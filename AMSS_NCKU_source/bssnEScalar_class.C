@@ -32,6 +32,11 @@ using namespace std;
 #include "myglobal.h"
 #endif
 
+#ifdef USE_GPU
+#include "gpu_manager.h"
+#include "helper.h"
+#endif
+
 //================================================================================================
 
 // Define bssnEScalar_class
@@ -1757,38 +1762,40 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
     double XX[3], maxs[1];
 
     double XXh[3], maxsh[1];
+
+#ifdef USE_GPU
+    // GPU path: use Patch::Find_Maximum_GPU which reads Sphi0 directly from
+    // device memory and does the per-rank reduction in a kernel + MPI_MAXLOC.
+    // This avoids the integral-field GPU→CPU copy (`move_to_cpu(DG_List)` on
+    // every block of every level) that previously fragmented GPU utilisation
+    // every coarse step (AnasTime=0.1 << dT). We only sync the scalar result
+    // (1 double + 3 doubles) back to host per patch for the cross-patch /
+    // cross-level comparison below — that's <40 bytes / patch.
+    cudaStream_t fm_stream = GPUManager::getInstance().get_stream();
+    double *d_XXh    = GPUManager::getInstance().allocate_device_memory<double>(3);
+    double *d_maxsh  = GPUManager::getInstance().allocate_device_memory<double>(1);
+#endif
+
     for (int levh = GH->levels - 1; levh >= 0; levh--)
     {
       MyList<Patch> *Pp = GH->PatL[levh];
-
-#ifdef USE_GPU
-      // The GPU evolution leaves Sphi0 on GPU only; the CPU mirror may be
-      // stale (or never populated for buffers acquired via swapList). Sync
-      // the current Sphi0 buffer back to host before doing the CPU-side
-      // Find_Maximum below. Without this, bssn_maxs.dat records zeros on
-      // alternating dumps (depending on which buffer Sphi0->sgfn points to).
-      if (use_gpu == 1) {
-        MyList<Patch> *Pp_sync = GH->PatL[levh];
-        while (Pp_sync) {
-          MyList<Block> *BP_sync = Pp_sync->data->blb;
-          while (BP_sync) {
-            Block *cg_sync = BP_sync->data;
-            if (myrank == cg_sync->rank) {
-              cg_sync->move_to_cpu(DG_List);
-            }
-            if (BP_sync == Pp_sync->data->ble) break;
-            BP_sync = BP_sync->next;
-          }
-          Pp_sync = Pp_sync->next;
-        }
-      }
-#endif
 
       maxsh[0] = -1; // for sure be rewriten
       while (Pp)
       {
         double XXhh[3], maxshh[1];
+#ifdef USE_GPU
+        if (use_gpu == 1) {
+          Pp->data->Find_Maximum_GPU(fm_stream, DG_List, d_XXh, d_maxsh);
+          GPUManager::getInstance().sync_to_cpu(maxshh, d_maxsh, 1, fm_stream);
+          GPUManager::getInstance().sync_to_cpu(XXhh,   d_XXh,   3, fm_stream);
+          GPUManager::synchronize_stream(fm_stream);
+        } else {
+          Pp->data->Find_Maximum(DG_List, XXhh, maxshh);
+        }
+#else
         Pp->data->Find_Maximum(DG_List, XXhh, maxshh);
+#endif
         if (maxsh[0] < maxshh[0])
         {
           for (int i = 0; i < 3; i++)
@@ -1823,6 +1830,11 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
         }
       }
     }
+
+#ifdef USE_GPU
+    GPUManager::getInstance().free_device_memory(d_XXh,   3);
+    GPUManager::getInstance().free_device_memory(d_maxsh, 1);
+#endif
 
 #ifdef WithShell
     SH->Find_Maximum(DG_List, XXh, maxsh);
@@ -2094,6 +2106,7 @@ void bssnEScalar_class::Interp_Constraint()
 
 //================================================================================================
 
+#ifndef USE_GPU
 void bssnEScalar_class::Constraint_Out()
 {
   // Use the same variables as in the parent class here
@@ -2284,6 +2297,10 @@ void bssnEScalar_class::Constraint_Out()
     LastConsOut = 0;
   }
 }
+#else
+// GPU implementation lives in bssnEScalar_gpu_class.C (mirrors the
+// bssn_class.C / bssn_gpu_class.C split for the base BSSN class).
+#endif
 
 //================================================================================================
 

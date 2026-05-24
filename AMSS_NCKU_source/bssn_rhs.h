@@ -433,6 +433,18 @@ void gpu_compute_constraints_only_launch(
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int co
 );
+
+// EScalar f(R)-constraint pipeline: get4ricciscalar -> frfprim -> finalize.
+// Caller provides a scratch device buffer of the block's padded extent for RR.
+// Cons_fR ends up holding `Sphi - sqrt(3/pi)/4 * log(f'(R))`.
+extern "C" void gpu_compute_constraint_fr_launch(
+    cudaStream_t stream, int ex[3], int pex[3],
+    double* chi, double* trK, double* rho, double* Sphi,
+    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
+    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
+    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
+    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
+    double* Cons_fR, double* d_scratch_RR);
 #endif /* USE_GPU */
 
 #endif /* BSSN_H */

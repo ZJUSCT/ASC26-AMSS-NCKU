@@ -666,890 +666,172 @@ void bssnEScalar_class::Initialize()
 
 
 
+// NOTE: bssnEScalar_class::Step_GPU was moved to bssnEScalar_step_gpu.C
+// to mirror the bssn_step_gpu.C / bssn_gpu_class.C split for the base class.
+
+
+//================================================================================================
+//
+// Constraint_Out — GPU implementation
+//
+// Mirrors bssn_gpu_class.C::Constraint_Out (base BSSN). The CPU counterpart
+// lives in bssnEScalar_class.C and is selected by `#ifndef USE_GPU`; this
+// GPU body is always compiled into bssnEScalar_gpu_class.o and only ABEGPU
+// links it (see makefile C++FILES_GPU).
+//
+// Strategy:
+//   * For lev>0 re-run the EScalar RHS kernel on device so Cons_*, rho/S*
+//     get refreshed on moved-grid ghost zones (mirrors what the CPU path did
+//     with f_compute_rhs_bssn_escalar).
+//   * For lev==0 trust the Cons_* the last Step_GPU RHS launch wrote.
+//   * On every level compute the EScalar-only Cons_fR via
+//     gpu_compute_constraint_fr_launch (4D Ricci -> f'(R) -> finalize).
+//   * Cross-rank L2 reductions use Parallel::L2Norm_GPU.
+//
+// No StateList GPU->CPU sync, no CPU f_compute_rhs_bssn_escalar call, no
+// CPU f_compute_constraint_fr. The previous fallback was the largest single
+// host/device round-trip in the EScalar pipeline and accounted for the ~8s
+// "Before Step" gap that fragmented GPU utilisation.
+//
 //================================================================================================
 
-// Step_GPU: GPU-accelerated time-step evolution for BSSN-EScalar
-// Mirrors bssn_step_gpu.C with EScalar-specific RHS and symmetry handling.
+void bssnEScalar_class::Constraint_Out()
+{
+    LastConsOut += dT * pow(0.5, Mymax(0, trfls));
 
-//================================================================================================
+    if (LastConsOut < AnasTime)
+        return;
 
-void bssnEScalar_class::Step_GPU(int lev, int YN) {
-	setpbh(BH_num, Porg0, Mass, BH_num_input);
+    if (use_gpu != 1) {
+        // Defensive fallback: a GPU-built binary asked to run a CPU-only case
+        // (use_gpu==0). The CPU bssnEScalar_class::Constraint_Out is excluded
+        // by `#ifndef USE_GPU` in bssnEScalar_class.C, so we cannot delegate
+        // — log and bail. ASC26 always runs use_gpu==1; if you hit this,
+        // either rebuild ABE or extend this branch.
+        if (myrank == 0 && ErrorMonitor && ErrorMonitor->outfile) {
+            ErrorMonitor->outfile << "bssnEScalar_class::Constraint_Out (GPU TU) "
+                                  << "called with use_gpu=0; CPU path not "
+                                  << "linked in this binary." << endl;
+        }
+        return;
+    }
 
-	double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
+    double TRK4 = PhysTime;
+    double ndeps = numepsb;
+    int pre = 0;
 
-// Mirror CPU bssnEScalar_class::Step: BH-position update + AnalysisStuff_EScalar
-// are unconditional (run regardless of MAPBH). The base bssn_class' Euler
-// pre-predictor block (#if MAPBH==1) is intentionally REPLACED by EScalar's
-// RK4 path (see post-predictor block below), so we drop it here.
-
-#ifdef With_AHF
-	AH_Step_Find(lev, dT_lev);
-#endif
-
-	bool BB = fgt(PhysTime, StartTime, dT_lev / 2);
-	double ndeps = numepss;
-	if (lev < GH->movls)
-		ndeps = numepsb;
-	double TRK4 = PhysTime;
-	int iter_count = 0; // count RK4 substeps
-	int pre = 0, cor = 1;
-
-	MyList<ss_patch> *sPp;
-	// Predictor
-	MyList<Patch> *Pp = GH->PatL[lev];
-	while (Pp) {
-		MyList<Block> *BP = Pp->data->blb;
-		while (BP) {
-			Block *cg = BP->data;
-			if (myrank == cg->rank) {
-#if (AGM == 0)
-				gpu_enforce_ga_launch(
-					cg->stream, cg->shape, cg->shape_pad,
-					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
-					cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn], cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn]
-				);
-#endif
-
-				gpu_apply_symmetry_bd_fused_launch(
-					cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-					cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
-					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
-					cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
-					cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
-					cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
-					cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
-					cg->d_fgfs[Lap0->sgfn],
-					cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
-					cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn]
-				);
-
-				// EScalar symmetry boundary for Sphi0, Spi0
-				gpu_apply_scalar_symmetry_launch(
-					cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
-					cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-					cg->d_fgfs[Sphi0->sgfn], cg->d_fgfs[Spi0->sgfn]
-				);
-
-				// EScalar RHS: calls escalar_matter_kernel + gpu_compute_rhs_bssn_launch + escalar_scalar_advect_ko_kernel
-				gpu_compute_rhs_bssn_escalar_launch(
-					cg->stream,
-					cg->shape, cg->shape_pad, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-					cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
-					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
-					cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
-					cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
-					cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
-					cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
-					cg->d_fgfs[Lap0->sgfn],
-					cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
-					cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],
-					cg->d_fgfs[Sphi0->sgfn], cg->d_fgfs[Spi0->sgfn],
-					cg->d_fgfs[phi_rhs->sgfn], cg->d_fgfs[trK_rhs->sgfn],
-					cg->d_fgfs[gxx_rhs->sgfn], cg->d_fgfs[gxy_rhs->sgfn], cg->d_fgfs[gxz_rhs->sgfn],
-					cg->d_fgfs[gyy_rhs->sgfn], cg->d_fgfs[gyz_rhs->sgfn], cg->d_fgfs[gzz_rhs->sgfn],
-					cg->d_fgfs[Axx_rhs->sgfn], cg->d_fgfs[Axy_rhs->sgfn], cg->d_fgfs[Axz_rhs->sgfn],
-					cg->d_fgfs[Ayy_rhs->sgfn], cg->d_fgfs[Ayz_rhs->sgfn], cg->d_fgfs[Azz_rhs->sgfn],
-					cg->d_fgfs[Gmx_rhs->sgfn], cg->d_fgfs[Gmy_rhs->sgfn], cg->d_fgfs[Gmz_rhs->sgfn],
-					cg->d_fgfs[Lap_rhs->sgfn],
-					cg->d_fgfs[Sfx_rhs->sgfn], cg->d_fgfs[Sfy_rhs->sgfn], cg->d_fgfs[Sfz_rhs->sgfn],
-					cg->d_fgfs[dtSfx_rhs->sgfn], cg->d_fgfs[dtSfy_rhs->sgfn], cg->d_fgfs[dtSfz_rhs->sgfn],
-					cg->d_fgfs[Sphi_rhs->sgfn], cg->d_fgfs[Spi_rhs->sgfn],
-					cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
-					cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
-					cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
-					cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
-					cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
-					cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
-					cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
-					cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
-					cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
-					cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
-					cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
-					cg->d_fgfs[Cons_Ham->sgfn],
-					cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
-					cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
-					Symmetry, lev, ndeps, pre
-				);
-
-				MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varlrhs = RHSList;
-				while (varl0) {
-                    FusedRK4Vars rk4_vars; rk4_vars.num_vars = 0;
-                    FusedSommerfeldVars somm_vars; somm_vars.num_vars = 0;
-#if (SommerType == 1)
-                    double *shib_f_out[MAX_FUSED_VARS];
-                    int shib_count = 0;
-#endif
-
-                    while (varl0 && rk4_vars.num_vars < MAX_FUSED_VARS) {
-                        rk4_vars.f0[rk4_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
-                        rk4_vars.f1[rk4_vars.num_vars] = cg->d_fgfs[varl->data->sgfn];
-                        rk4_vars.f_rhs[rk4_vars.num_vars] = cg->d_fgfs[varlrhs->data->sgfn];
-
-                        somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
-                        somm_vars.f_out[somm_vars.num_vars] = lev == 0 ? cg->d_fgfs[varlrhs->data->sgfn] : cg->d_fgfs[varl->data->sgfn];
-                        somm_vars.propspeed[somm_vars.num_vars] = varl0->data->propspeed;
-                        somm_vars.SoA0[somm_vars.num_vars] = varl0->data->SoA[0];
-                        somm_vars.SoA1[somm_vars.num_vars] = varl0->data->SoA[1];
-                        somm_vars.SoA2[somm_vars.num_vars] = varl0->data->SoA[2];
-#if (SommerType == 1)
-                        shib_f_out[shib_count++] = cg->d_fgfs[varl->data->sgfn];
-#endif
-
-                        rk4_vars.num_vars++;
-                        somm_vars.num_vars++;
-
-                        varl0 = varl0->next; varl = varl->next; varlrhs = varlrhs->next;
-                    }
-
-#if (SommerType == 0)
-#ifndef WithShell
-                    if (lev == 0) {
-                        gpu_fused_sommerfeld_routbam_launch(
-                            cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-                            Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-                            somm_vars, Symmetry
-                        );
-                    }
-#endif
-#endif
-
-                    gpu_fused_rungekutta4_rout_launch(cg->stream, cg->shape, cg->shape_pad, dT_lev, rk4_vars, iter_count);
-
-#ifndef WithShell
+    for (int lev = 0; lev < GH->levels; lev++) {
+        MyList<Patch> *Pp = GH->PatL[lev];
+        while (Pp) {
+            MyList<Block> *BP = Pp->data->blb;
+            while (BP) {
+                Block *cg = BP->data;
+                if (myrank == cg->rank) {
                     if (lev > 0) {
-#endif
-                        gpu_fused_sommerfeld_rout_launch(
-                            cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-                            Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-                            dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
-                            somm_vars, Symmetry, cor
+                        // Refresh BSSN constraints + matter source on moved grid.
+                        gpu_apply_symmetry_bd_fused_launch(
+                            cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
+                            cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+                            cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+                            cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+                            cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+                            cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+                            cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+                            cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
+                            cg->d_fgfs[Lap0->sgfn],
+                            cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
+                            cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn]
                         );
-#ifndef WithShell
+                        gpu_apply_scalar_symmetry_launch(
+                            cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
+                            cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+                            cg->d_fgfs[Sphi0->sgfn], cg->d_fgfs[Spi0->sgfn]
+                        );
+                        gpu_compute_rhs_bssn_escalar_launch(
+                            cg->stream,
+                            cg->shape, cg->shape_pad, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+                            cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+                            cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+                            cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+                            cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+                            cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+                            cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
+                            cg->d_fgfs[Lap0->sgfn],
+                            cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
+                            cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],
+                            cg->d_fgfs[Sphi0->sgfn], cg->d_fgfs[Spi0->sgfn],
+                            cg->d_fgfs[phi_rhs->sgfn], cg->d_fgfs[trK_rhs->sgfn],
+                            cg->d_fgfs[gxx_rhs->sgfn], cg->d_fgfs[gxy_rhs->sgfn], cg->d_fgfs[gxz_rhs->sgfn],
+                            cg->d_fgfs[gyy_rhs->sgfn], cg->d_fgfs[gyz_rhs->sgfn], cg->d_fgfs[gzz_rhs->sgfn],
+                            cg->d_fgfs[Axx_rhs->sgfn], cg->d_fgfs[Axy_rhs->sgfn], cg->d_fgfs[Axz_rhs->sgfn],
+                            cg->d_fgfs[Ayy_rhs->sgfn], cg->d_fgfs[Ayz_rhs->sgfn], cg->d_fgfs[Azz_rhs->sgfn],
+                            cg->d_fgfs[Gmx_rhs->sgfn], cg->d_fgfs[Gmy_rhs->sgfn], cg->d_fgfs[Gmz_rhs->sgfn],
+                            cg->d_fgfs[Lap_rhs->sgfn],
+                            cg->d_fgfs[Sfx_rhs->sgfn], cg->d_fgfs[Sfy_rhs->sgfn], cg->d_fgfs[Sfz_rhs->sgfn],
+                            cg->d_fgfs[dtSfx_rhs->sgfn], cg->d_fgfs[dtSfy_rhs->sgfn], cg->d_fgfs[dtSfz_rhs->sgfn],
+                            cg->d_fgfs[Sphi_rhs->sgfn], cg->d_fgfs[Spi_rhs->sgfn],
+                            cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
+                            cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
+                            cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
+                            cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
+                            cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
+                            cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
+                            cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
+                            cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
+                            cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
+                            cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
+                            cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
+                            cg->d_fgfs[Cons_Ham->sgfn],
+                            cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
+                            cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
+                            Symmetry, lev, ndeps, pre
+                        );
                     }
-#endif
 
-#if (SommerType == 1)
-                    if (lev == 0) {
-                        FusedSommerfeldVars somm_vars_shib;
-                        somm_vars_shib.num_vars = somm_vars.num_vars;
-                        for (int iv = 0; iv < somm_vars.num_vars; iv++) {
-                            somm_vars_shib.f0[iv] = somm_vars.f0[iv];
-                            somm_vars_shib.f_out[iv] = shib_f_out[iv];
-                            somm_vars_shib.propspeed[iv] = somm_vars.propspeed[iv];
-                            somm_vars_shib.SoA0[iv] = somm_vars.SoA0[iv];
-                            somm_vars_shib.SoA1[iv] = somm_vars.SoA1[iv];
-                            somm_vars_shib.SoA2[iv] = somm_vars.SoA2[iv];
-                        }
-                        gpu_fused_sommerfeld_rout_launch(
-                            cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-                            Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-                            dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
-                            somm_vars_shib, Symmetry, pre
-                        );
-                    }
-#endif
+                    // Cons_fR is EScalar-only — Step_GPU doesn't write it.
+                    // Recompute on every level. Pooled scratch alloc is reused
+                    // across patches (free-list shuffling, no actual cudaFree).
+                    const size_t pad_n = (size_t)cg->shape_pad[0]
+                                       * (size_t)cg->shape_pad[1]
+                                       * (size_t)cg->shape_pad[2];
+                    double *d_scratch_RR = GPUManager::getInstance()
+                        .allocate_device_memory<double>(pad_n, cg->stream);
+                    gpu_compute_constraint_fr_launch(
+                        cg->stream, cg->shape, cg->shape_pad,
+                        cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+                        cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sphi0->sgfn],
+                        cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+                        cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+                        cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+                        cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+                        cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
+                        cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
+                        cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
+                        cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
+                        cg->d_fgfs[Cons_fR->sgfn], d_scratch_RR
+                    );
+                    GPUManager::getInstance().free_device_memory(d_scratch_RR, pad_n, cg->stream);
                 }
+                if (BP == Pp->data->ble) break;
+                BP = BP->next;
+            }
+            Pp = Pp->next;
+        }
+        Parallel::Sync_GPU(GH->PatL[lev], ConstraintList, Symmetry);
+    }
 
-				gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi->sgfn], chitiny);
-			}
-			if (BP == Pp->data->ble)
-				break;
-			BP = BP->next;
-		}
-		Pp = Pp->next;
-	}
+    double ConV[8];
+    for (int levi = 0; levi < GH->levels; levi++) {
+        ConV[0] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_Ham);
+        ConV[1] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_Px);
+        ConV[2] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_Py);
+        ConV[3] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_Pz);
+        ConV[4] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_Gx);
+        ConV[5] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_Gy);
+        ConV[6] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_Gz);
+        ConV[7] = Parallel::L2Norm_GPU(GH->PatL[levi]->data, Cons_fR);
+        ConVMonitor->writefile(PhysTime, 8, ConV);
+    }
 
-#ifdef WithShell
-	// evolve Shell Patches (GPU)
-	if (lev == 0)
-	{
-		int ERROR = 0;
-		sPp = SH->PatL;
-		while (sPp)
-		{
-			MyList<Block> *BP = sPp->data->blb;
-			int fngfs = sPp->data->fngfs;
-			while (BP)
-			{
-				Block *cg = BP->data;
-				if (myrank == cg->rank)
-				{
-#if (AGM == 0)
-					gpu_enforce_ga_launch(
-						cg->stream, cg->shape, cg->shape_pad,
-						cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn], cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
-						cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn], cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn]
-					);
-#endif
-
-					// EScalar Shell RHS
-					gpu_compute_rhs_bssn_escalar_ss_launch(
-						cg->stream, cg->shape, cg->shape_pad, TRK4,
-						cg->d_fgfs[fngfs+ShellPatch::gx], cg->d_fgfs[fngfs+ShellPatch::gy], cg->d_fgfs[fngfs+ShellPatch::gz],
-						cg->d_fgfs[fngfs+ShellPatch::drhodx], cg->d_fgfs[fngfs+ShellPatch::drhody], cg->d_fgfs[fngfs+ShellPatch::drhodz],
-						cg->d_fgfs[fngfs+ShellPatch::dsigmadx], cg->d_fgfs[fngfs+ShellPatch::dsigmady], cg->d_fgfs[fngfs+ShellPatch::dsigmadz],
-						cg->d_fgfs[fngfs+ShellPatch::dRdx], cg->d_fgfs[fngfs+ShellPatch::dRdy], cg->d_fgfs[fngfs+ShellPatch::dRdz],
-						cg->d_fgfs[fngfs+ShellPatch::drhodxx], cg->d_fgfs[fngfs+ShellPatch::drhodxy], cg->d_fgfs[fngfs+ShellPatch::drhodxz],
-						cg->d_fgfs[fngfs+ShellPatch::drhodyy], cg->d_fgfs[fngfs+ShellPatch::drhodyz], cg->d_fgfs[fngfs+ShellPatch::drhodzz],
-						cg->d_fgfs[fngfs+ShellPatch::dsigmadxx], cg->d_fgfs[fngfs+ShellPatch::dsigmadxy], cg->d_fgfs[fngfs+ShellPatch::dsigmadxz],
-						cg->d_fgfs[fngfs+ShellPatch::dsigmadyy], cg->d_fgfs[fngfs+ShellPatch::dsigmadyz], cg->d_fgfs[fngfs+ShellPatch::dsigmadzz],
-						cg->d_fgfs[fngfs+ShellPatch::dRdxx], cg->d_fgfs[fngfs+ShellPatch::dRdxy], cg->d_fgfs[fngfs+ShellPatch::dRdxz],
-						cg->d_fgfs[fngfs+ShellPatch::dRdyy], cg->d_fgfs[fngfs+ShellPatch::dRdyz], cg->d_fgfs[fngfs+ShellPatch::dRdzz],
-						cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
-						cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
-						cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
-						cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
-						cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
-						cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
-						cg->d_fgfs[Lap0->sgfn],
-						cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
-						cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn],
-						cg->d_fgfs[Sphi0->sgfn], cg->d_fgfs[Spi0->sgfn],
-						cg->d_fgfs[phi_rhs->sgfn], cg->d_fgfs[trK_rhs->sgfn],
-						cg->d_fgfs[gxx_rhs->sgfn], cg->d_fgfs[gxy_rhs->sgfn], cg->d_fgfs[gxz_rhs->sgfn],
-						cg->d_fgfs[gyy_rhs->sgfn], cg->d_fgfs[gyz_rhs->sgfn], cg->d_fgfs[gzz_rhs->sgfn],
-						cg->d_fgfs[Axx_rhs->sgfn], cg->d_fgfs[Axy_rhs->sgfn], cg->d_fgfs[Axz_rhs->sgfn],
-						cg->d_fgfs[Ayy_rhs->sgfn], cg->d_fgfs[Ayz_rhs->sgfn], cg->d_fgfs[Azz_rhs->sgfn],
-						cg->d_fgfs[Gmx_rhs->sgfn], cg->d_fgfs[Gmy_rhs->sgfn], cg->d_fgfs[Gmz_rhs->sgfn],
-						cg->d_fgfs[Lap_rhs->sgfn],
-						cg->d_fgfs[Sfx_rhs->sgfn], cg->d_fgfs[Sfy_rhs->sgfn], cg->d_fgfs[Sfz_rhs->sgfn],
-						cg->d_fgfs[dtSfx_rhs->sgfn], cg->d_fgfs[dtSfy_rhs->sgfn], cg->d_fgfs[dtSfz_rhs->sgfn],
-						cg->d_fgfs[Sphi_rhs->sgfn], cg->d_fgfs[Spi_rhs->sgfn],
-						cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
-						cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
-						cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
-						cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
-						cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
-						cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
-						cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
-						cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
-						cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
-						cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
-						cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
-						cg->d_fgfs[Cons_Ham->sgfn], cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
-						cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
-						Symmetry, lev, numepsh, sPp->data->sst, pre
-					);
-					cudaError_t err = cudaGetLastError();
-					if (err != cudaSuccess) {
-						cout << "GPU SS RHS error: " << cudaGetErrorString(err) << " sst=" << sPp->data->sst << endl;
-						ERROR = 1;
-					}
-
-					// Fused GPU sommerfeld_routbam_ss + rungekutta4 for Shell patches (predictor)
-					{
-						MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varlrhs = RHSList;
-						while (varl0) {
-							FusedRK4Vars rk4_vars; rk4_vars.num_vars = 0;
-							FusedSommerfeldVars somm_vars; somm_vars.num_vars = 0;
-
-							while (varl0 && rk4_vars.num_vars < MAX_FUSED_VARS) {
-								rk4_vars.f0[rk4_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
-								rk4_vars.f1[rk4_vars.num_vars] = cg->d_fgfs[varl->data->sgfn];
-								rk4_vars.f_rhs[rk4_vars.num_vars] = cg->d_fgfs[varlrhs->data->sgfn];
-
-								somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
-								somm_vars.f_out[somm_vars.num_vars] = cg->d_fgfs[varlrhs->data->sgfn];
-								somm_vars.propspeed[somm_vars.num_vars] = varl0->data->propspeed;
-								somm_vars.SoA0[somm_vars.num_vars] = varl0->data->SoA[0];
-								somm_vars.SoA1[somm_vars.num_vars] = varl0->data->SoA[1];
-								somm_vars.SoA2[somm_vars.num_vars] = varl0->data->SoA[2];
-
-								rk4_vars.num_vars++;
-								somm_vars.num_vars++;
-
-								varl0 = varl0->next; varl = varl->next; varlrhs = varlrhs->next;
-							}
-
-#if (SommerType == 0)
-							gpu_fused_sommerfeld_routbam_ss_launch(
-								cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-								sPp->data->bbox[0], sPp->data->bbox[1], sPp->data->bbox[2], sPp->data->bbox[3], sPp->data->bbox[4], sPp->data->bbox[5],
-								somm_vars, Symmetry
-							);
-#endif
-
-							gpu_fused_rungekutta4_rout_launch(cg->stream, cg->shape, cg->shape_pad, dT_lev, rk4_vars, iter_count);
-						}
-					}
-					gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi->sgfn], chitiny);
-				}
-				if (BP == sPp->data->ble)
-					break;
-				BP = BP->next;
-			}
-			sPp = sPp->next;
-		}
-
-		int erh = ERROR;
-		MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-		if (ERROR)
-		{
-			SH->Dump_Data(StateList, 0, PhysTime, dT_lev);
-			if (myrank == 0)
-			{
-				if (ErrorMonitor->outfile)
-					ErrorMonitor->outfile << "find NaN in state variables on Shell Patches at t = " << PhysTime << endl;
-				MPI_Abort(MPI_COMM_WORLD, 1);
-			}
-		}
-	}
-#endif
-
-	Parallel::Sync_GPU(GH->PatL[lev], SynchList_pre, Symmetry);
-
-#ifdef WithShell
-	if (lev == 0)
-	{
-		clock_t prev_clock, curr_clock;
-		if (myrank == 0)
-			curr_clock = clock();
-		SH->Synch_GPU(SynchList_pre, Symmetry);
-		if (myrank == 0)
-		{
-			prev_clock = curr_clock;
-			curr_clock = clock();
-			cout << "Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
-		}
-	}
-#endif
-
-	// for black hole position — unconditional RK4 (matches CPU bssnEScalar_class::Step)
-	if (BH_num > 0 && lev == GH->levels - 1)
-	{
-		compute_Porg_rhs(Porg0, Porg_rhs, Sfx0, Sfy0, Sfz0, lev);
-		for (int ithBH = 0; ithBH < BH_num; ithBH++)
-		{
-			f_rungekutta4_scalar(dT_lev, Porg0[ithBH][0], Porg[ithBH][0], Porg_rhs[ithBH][0], iter_count);
-			f_rungekutta4_scalar(dT_lev, Porg0[ithBH][1], Porg[ithBH][1], Porg_rhs[ithBH][1], iter_count);
-			f_rungekutta4_scalar(dT_lev, Porg0[ithBH][2], Porg[ithBH][2], Porg_rhs[ithBH][2], iter_count);
-			if (Symmetry > 0)
-				Porg[ithBH][2] = fabs(Porg[ithBH][2]);
-			if (Symmetry == 2)
-			{
-				Porg[ithBH][0] = fabs(Porg[ithBH][0]);
-				Porg[ithBH][1] = fabs(Porg[ithBH][1]);
-			}
-			if (!finite(Porg[ithBH][0]) || !finite(Porg[ithBH][1]) || !finite(Porg[ithBH][2]))
-			{
-				if (ErrorMonitor->outfile)
-					ErrorMonitor->outfile << "predictor step finds NaN for BH's position from ("
-										  << Porg0[ithBH][0] << "," << Porg0[ithBH][1] << "," << Porg0[ithBH][2] << ")" << endl;
-
-				MyList<var> *DG_List = new MyList<var>(Sfx0);
-				DG_List->insert(Sfx0);
-				DG_List->insert(Sfy0);
-				DG_List->insert(Sfz0);
-				Parallel::Dump_Data(GH->PatL[lev], DG_List, 0, PhysTime, dT_lev);
-				DG_List->clearList();
-			}
-		}
-	}
-	if (lev == a_lev)
-	{
-		AnalysisStuff_EScalar(lev, dT_lev);
-	}
-
-	// corrector
-	for (iter_count = 1; iter_count < 4; iter_count++) {
-		// for RK4: t0, t0+dt/2, t0+dt/2, t0+dt;
-		if (iter_count == 1 || iter_count == 3) TRK4 += dT_lev / 2;
-		Pp = GH->PatL[lev];
-		while (Pp) {
-			MyList<Block> *BP = Pp->data->blb;
-			while (BP) {
-				Block *cg = BP->data;
-				if (myrank == cg->rank) {
-#if (AGM == 0)
-					gpu_enforce_ga_launch(
-						cg->stream, cg->shape, cg->shape_pad,
-						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
-						cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn]
-					);
-#elif (AGM == 1)
-					if (iter_count == 3)
-						gpu_enforce_ga_launch(
-							cg->stream, cg->shape, cg->shape_pad,
-							cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
-							cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn]
-						);
-#endif
-
-					gpu_apply_symmetry_bd_fused_launch(
-						cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-						cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
-						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
-						cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
-						cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn],
-						cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],
-						cg->d_fgfs[Gmx->sgfn], cg->d_fgfs[Gmy->sgfn], cg->d_fgfs[Gmz->sgfn],
-						cg->d_fgfs[Lap->sgfn],
-						cg->d_fgfs[Sfx->sgfn], cg->d_fgfs[Sfy->sgfn], cg->d_fgfs[Sfz->sgfn],
-						cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn]
-					);
-
-					// EScalar symmetry boundary for Sphi, Spi
-					gpu_apply_scalar_symmetry_launch(
-						cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
-						cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-						cg->d_fgfs[Sphi->sgfn], cg->d_fgfs[Spi->sgfn]
-					);
-
-					// EScalar RHS (corrector)
-					gpu_compute_rhs_bssn_escalar_launch(
-						cg->stream,
-						cg->shape, cg->shape_pad, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-						cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
-						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
-						cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
-						cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn],
-						cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],
-						cg->d_fgfs[Gmx->sgfn], cg->d_fgfs[Gmy->sgfn], cg->d_fgfs[Gmz->sgfn],
-						cg->d_fgfs[Lap->sgfn],
-						cg->d_fgfs[Sfx->sgfn], cg->d_fgfs[Sfy->sgfn], cg->d_fgfs[Sfz->sgfn],
-						cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn],
-						cg->d_fgfs[Sphi->sgfn], cg->d_fgfs[Spi->sgfn],
-						cg->d_fgfs[phi1->sgfn], cg->d_fgfs[trK1->sgfn],
-						cg->d_fgfs[gxx1->sgfn], cg->d_fgfs[gxy1->sgfn], cg->d_fgfs[gxz1->sgfn],
-						cg->d_fgfs[gyy1->sgfn], cg->d_fgfs[gyz1->sgfn], cg->d_fgfs[gzz1->sgfn],
-						cg->d_fgfs[Axx1->sgfn], cg->d_fgfs[Axy1->sgfn], cg->d_fgfs[Axz1->sgfn],
-						cg->d_fgfs[Ayy1->sgfn], cg->d_fgfs[Ayz1->sgfn], cg->d_fgfs[Azz1->sgfn],
-						cg->d_fgfs[Gmx1->sgfn], cg->d_fgfs[Gmy1->sgfn], cg->d_fgfs[Gmz1->sgfn],
-						cg->d_fgfs[Lap1->sgfn],
-						cg->d_fgfs[Sfx1->sgfn], cg->d_fgfs[Sfy1->sgfn], cg->d_fgfs[Sfz1->sgfn],
-						cg->d_fgfs[dtSfx1->sgfn], cg->d_fgfs[dtSfy1->sgfn], cg->d_fgfs[dtSfz1->sgfn],
-						cg->d_fgfs[Sphi1->sgfn], cg->d_fgfs[Spi1->sgfn],
-						cg->d_fgfs[rho->sgfn],
-						cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
-						cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
-						cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
-						cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
-						cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
-						cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
-						cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
-						cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
-						cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
-						cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
-						cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
-						cg->d_fgfs[Cons_Ham->sgfn],
-						cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
-						cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
-						Symmetry, lev, ndeps, cor
-					);
-
-					MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varl1 = SynchList_cor, *varlrhs = RHSList;
-					while (varl0) {
-                        FusedRK4Vars rk4_vars;
-                        rk4_vars.num_vars = 0;
-                        FusedSommerfeldVars somm_vars;
-                        somm_vars.num_vars = 0;
-#if (SommerType == 1)
-                        double *shib_f0[MAX_FUSED_VARS];
-                        int shib_count = 0;
-#endif
-
-                        while (varl0 && rk4_vars.num_vars < MAX_FUSED_VARS) {
-                            rk4_vars.f0[rk4_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
-                            rk4_vars.f1[rk4_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn];
-                            rk4_vars.f_rhs[rk4_vars.num_vars] = cg->d_fgfs[varlrhs->data->sgfn];
-
-                            if (lev == 0) {
-                                somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl->data->sgfn];
-                                somm_vars.f_out[somm_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn];
-                            } else {
-                                somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
-                                somm_vars.f_out[somm_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn];
-                            }
-
-                            somm_vars.propspeed[somm_vars.num_vars] = varl0->data->propspeed;
-                            somm_vars.SoA0[somm_vars.num_vars] = varl0->data->SoA[0];
-                            somm_vars.SoA1[somm_vars.num_vars] = varl0->data->SoA[1];
-                            somm_vars.SoA2[somm_vars.num_vars] = varl0->data->SoA[2];
-#if (SommerType == 1)
-                            shib_f0[shib_count++] = cg->d_fgfs[varl->data->sgfn];
-#endif
-
-                            rk4_vars.num_vars++;
-                            somm_vars.num_vars++;
-
-                            varl0 = varl0->next;
-                            varl = varl->next;
-                            varl1 = varl1->next;
-                            varlrhs = varlrhs->next;
-                        }
-
-#if (SommerType == 0)
-#ifndef WithShell
-                        if (lev == 0) {
-                            gpu_fused_sommerfeld_routbam_launch(
-                                cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-                                Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-                                somm_vars, Symmetry
-                            );
-                        }
-#endif
-#endif
-
-                        gpu_fused_rungekutta4_rout_launch(
-                            cg->stream, cg->shape, cg->shape_pad, dT_lev,
-                            rk4_vars, iter_count
-                        );
-
-#ifndef WithShell
-                        if (lev > 0) {
-#endif
-                            gpu_fused_sommerfeld_rout_launch(
-                                cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-                                Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-                                dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
-                                somm_vars, Symmetry, cor
-                            );
-#ifndef WithShell
-                        }
-#endif
-
-#if (SommerType == 1)
-                        if (lev == 1) {
-                            FusedSommerfeldVars somm_vars_shib;
-                            somm_vars_shib.num_vars = somm_vars.num_vars;
-                            for (int iv = 0; iv < somm_vars.num_vars; iv++) {
-                                somm_vars_shib.f0[iv] = shib_f0[iv];
-                                somm_vars_shib.f_out[iv] = somm_vars.f_out[iv];
-                                somm_vars_shib.propspeed[iv] = somm_vars.propspeed[iv];
-                                somm_vars_shib.SoA0[iv] = somm_vars.SoA0[iv];
-                                somm_vars_shib.SoA1[iv] = somm_vars.SoA1[iv];
-                                somm_vars_shib.SoA2[iv] = somm_vars.SoA2[iv];
-                            }
-                            gpu_fused_sommerfeld_rout_launch(
-                                cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-                                Pp->data->bbox[0], Pp->data->bbox[1], Pp->data->bbox[2], Pp->data->bbox[3], Pp->data->bbox[4], Pp->data->bbox[5],
-                                dT_lev, cg->d_fgfs[phi0->sgfn], cg->d_fgfs[Lap0->sgfn],
-                                somm_vars_shib, Symmetry, cor
-                            );
-                        }
-#endif
-                    }
-
-					gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi1->sgfn], chitiny);
-				}
-				if (BP == Pp->data->ble)
-					break;
-				BP = BP->next;
-			}
-			Pp = Pp->next;
-		}
-
-#ifdef WithShell
-		// evolve Shell Patches (GPU) - corrector
-		if (lev == 0)
-		{
-			int ERROR = 0;
-			sPp = SH->PatL;
-			while (sPp)
-			{
-				MyList<Block> *BP = sPp->data->blb;
-				int fngfs = sPp->data->fngfs;
-				while (BP)
-				{
-					Block *cg = BP->data;
-					if (myrank == cg->rank)
-					{
-#if (AGM == 0)
-						gpu_enforce_ga_launch(
-							cg->stream, cg->shape, cg->shape_pad,
-							cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
-							cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn]
-						);
-#elif (AGM == 1)
-						if (iter_count == 3)
-							gpu_enforce_ga_launch(
-								cg->stream, cg->shape, cg->shape_pad,
-								cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn], cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
-								cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn], cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn]
-							);
-#endif
-
-						// EScalar Shell RHS (corrector)
-						gpu_compute_rhs_bssn_escalar_ss_launch(
-							cg->stream, cg->shape, cg->shape_pad, TRK4,
-							cg->d_fgfs[fngfs+ShellPatch::gx], cg->d_fgfs[fngfs+ShellPatch::gy], cg->d_fgfs[fngfs+ShellPatch::gz],
-							cg->d_fgfs[fngfs+ShellPatch::drhodx], cg->d_fgfs[fngfs+ShellPatch::drhody], cg->d_fgfs[fngfs+ShellPatch::drhodz],
-							cg->d_fgfs[fngfs+ShellPatch::dsigmadx], cg->d_fgfs[fngfs+ShellPatch::dsigmady], cg->d_fgfs[fngfs+ShellPatch::dsigmadz],
-							cg->d_fgfs[fngfs+ShellPatch::dRdx], cg->d_fgfs[fngfs+ShellPatch::dRdy], cg->d_fgfs[fngfs+ShellPatch::dRdz],
-							cg->d_fgfs[fngfs+ShellPatch::drhodxx], cg->d_fgfs[fngfs+ShellPatch::drhodxy], cg->d_fgfs[fngfs+ShellPatch::drhodxz],
-							cg->d_fgfs[fngfs+ShellPatch::drhodyy], cg->d_fgfs[fngfs+ShellPatch::drhodyz], cg->d_fgfs[fngfs+ShellPatch::drhodzz],
-							cg->d_fgfs[fngfs+ShellPatch::dsigmadxx], cg->d_fgfs[fngfs+ShellPatch::dsigmadxy], cg->d_fgfs[fngfs+ShellPatch::dsigmadxz],
-							cg->d_fgfs[fngfs+ShellPatch::dsigmadyy], cg->d_fgfs[fngfs+ShellPatch::dsigmadyz], cg->d_fgfs[fngfs+ShellPatch::dsigmadzz],
-							cg->d_fgfs[fngfs+ShellPatch::dRdxx], cg->d_fgfs[fngfs+ShellPatch::dRdxy], cg->d_fgfs[fngfs+ShellPatch::dRdxz],
-							cg->d_fgfs[fngfs+ShellPatch::dRdyy], cg->d_fgfs[fngfs+ShellPatch::dRdyz], cg->d_fgfs[fngfs+ShellPatch::dRdzz],
-							cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
-							cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
-							cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
-							cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn],
-							cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],
-							cg->d_fgfs[Gmx->sgfn], cg->d_fgfs[Gmy->sgfn], cg->d_fgfs[Gmz->sgfn],
-							cg->d_fgfs[Lap->sgfn],
-							cg->d_fgfs[Sfx->sgfn], cg->d_fgfs[Sfy->sgfn], cg->d_fgfs[Sfz->sgfn],
-							cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn],
-							cg->d_fgfs[Sphi->sgfn], cg->d_fgfs[Spi->sgfn],
-							cg->d_fgfs[phi1->sgfn], cg->d_fgfs[trK1->sgfn],
-							cg->d_fgfs[gxx1->sgfn], cg->d_fgfs[gxy1->sgfn], cg->d_fgfs[gxz1->sgfn],
-							cg->d_fgfs[gyy1->sgfn], cg->d_fgfs[gyz1->sgfn], cg->d_fgfs[gzz1->sgfn],
-							cg->d_fgfs[Axx1->sgfn], cg->d_fgfs[Axy1->sgfn], cg->d_fgfs[Axz1->sgfn],
-							cg->d_fgfs[Ayy1->sgfn], cg->d_fgfs[Ayz1->sgfn], cg->d_fgfs[Azz1->sgfn],
-							cg->d_fgfs[Gmx1->sgfn], cg->d_fgfs[Gmy1->sgfn], cg->d_fgfs[Gmz1->sgfn],
-							cg->d_fgfs[Lap1->sgfn],
-							cg->d_fgfs[Sfx1->sgfn], cg->d_fgfs[Sfy1->sgfn], cg->d_fgfs[Sfz1->sgfn],
-							cg->d_fgfs[dtSfx1->sgfn], cg->d_fgfs[dtSfy1->sgfn], cg->d_fgfs[dtSfz1->sgfn],
-							cg->d_fgfs[Sphi1->sgfn], cg->d_fgfs[Spi1->sgfn],
-							cg->d_fgfs[rho->sgfn], cg->d_fgfs[Sx->sgfn], cg->d_fgfs[Sy->sgfn], cg->d_fgfs[Sz->sgfn],
-							cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
-							cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
-							cg->d_fgfs[Gamxxx->sgfn], cg->d_fgfs[Gamxxy->sgfn], cg->d_fgfs[Gamxxz->sgfn],
-							cg->d_fgfs[Gamxyy->sgfn], cg->d_fgfs[Gamxyz->sgfn], cg->d_fgfs[Gamxzz->sgfn],
-							cg->d_fgfs[Gamyxx->sgfn], cg->d_fgfs[Gamyxy->sgfn], cg->d_fgfs[Gamyxz->sgfn],
-							cg->d_fgfs[Gamyyy->sgfn], cg->d_fgfs[Gamyyz->sgfn], cg->d_fgfs[Gamyzz->sgfn],
-							cg->d_fgfs[Gamzxx->sgfn], cg->d_fgfs[Gamzxy->sgfn], cg->d_fgfs[Gamzxz->sgfn],
-							cg->d_fgfs[Gamzyy->sgfn], cg->d_fgfs[Gamzyz->sgfn], cg->d_fgfs[Gamzzz->sgfn],
-							cg->d_fgfs[Rxx->sgfn], cg->d_fgfs[Rxy->sgfn], cg->d_fgfs[Rxz->sgfn],
-							cg->d_fgfs[Ryy->sgfn], cg->d_fgfs[Ryz->sgfn], cg->d_fgfs[Rzz->sgfn],
-							cg->d_fgfs[Cons_Ham->sgfn], cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
-							cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
-							Symmetry, lev, numepsh, sPp->data->sst, cor
-						);
-						cudaError_t err = cudaGetLastError();
-						if (err != cudaSuccess) {
-							cout << "GPU SS RHS error: " << cudaGetErrorString(err) << " sst=" << sPp->data->sst << endl;
-							ERROR = 1;
-						}
-
-						// Fused GPU sommerfeld_routbam_ss + rungekutta4 for Shell patches (corrector)
-						{
-							MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varl1 = SynchList_cor, *varlrhs = RHSList;
-							while (varl0) {
-								FusedRK4Vars rk4_vars; rk4_vars.num_vars = 0;
-								FusedSommerfeldVars somm_vars; somm_vars.num_vars = 0;
-
-								while (varl0 && rk4_vars.num_vars < MAX_FUSED_VARS) {
-									rk4_vars.f0[rk4_vars.num_vars] = cg->d_fgfs[varl0->data->sgfn];
-									rk4_vars.f1[rk4_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn];
-									rk4_vars.f_rhs[rk4_vars.num_vars] = cg->d_fgfs[varlrhs->data->sgfn];
-
-									somm_vars.f0[somm_vars.num_vars] = cg->d_fgfs[varl->data->sgfn];
-									somm_vars.f_out[somm_vars.num_vars] = cg->d_fgfs[varl1->data->sgfn];
-									somm_vars.propspeed[somm_vars.num_vars] = varl0->data->propspeed;
-									somm_vars.SoA0[somm_vars.num_vars] = varl0->data->SoA[0];
-									somm_vars.SoA1[somm_vars.num_vars] = varl0->data->SoA[1];
-									somm_vars.SoA2[somm_vars.num_vars] = varl0->data->SoA[2];
-
-									rk4_vars.num_vars++;
-									somm_vars.num_vars++;
-
-									varl0 = varl0->next; varl = varl->next; varl1 = varl1->next; varlrhs = varlrhs->next;
-								}
-
-#if (SommerType == 0)
-								gpu_fused_sommerfeld_routbam_ss_launch(
-									cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-									sPp->data->bbox[0], sPp->data->bbox[1], sPp->data->bbox[2], sPp->data->bbox[3], sPp->data->bbox[4], sPp->data->bbox[5],
-									somm_vars, Symmetry
-								);
-#endif
-
-								gpu_fused_rungekutta4_rout_launch(cg->stream, cg->shape, cg->shape_pad, dT_lev, rk4_vars, iter_count);
-							}
-						}
-						gpu_lowerboundset_launch(cg->stream, cg->shape, cg->shape_pad, cg->d_fgfs[phi1->sgfn], chitiny);
-					}
-					if (BP == sPp->data->ble)
-						break;
-					BP = BP->next;
-				}
-				sPp = sPp->next;
-			}
-			int erh = ERROR;
-			MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-			if (ERROR)
-			{
-				SH->Dump_Data(SynchList_pre, 0, PhysTime, dT_lev);
-				if (myrank == 0)
-				{
-					if (ErrorMonitor->outfile)
-						ErrorMonitor->outfile << "find NaN on Shell Patches in RK4 substep#" << iter_count << " variables at t = " << PhysTime << endl;
-					MPI_Abort(MPI_COMM_WORLD, 1);
-				}
-			}
-		}
-#endif
-
-		Parallel::Sync_GPU(GH->PatL[lev], SynchList_cor, Symmetry);
-
-#ifdef WithShell
-		if (lev == 0)
-		{
-			clock_t prev_clock, curr_clock;
-			if (myrank == 0)
-				curr_clock = clock();
-			SH->Synch_GPU(SynchList_cor, Symmetry);
-			if (myrank == 0)
-			{
-				prev_clock = curr_clock;
-				curr_clock = clock();
-				cout << "Shell stuff synchronization used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
-			}
-		}
-#endif
-
-		// for black hole position — unconditional RK4 (matches CPU bssnEScalar_class::Step corrector)
-		if (BH_num > 0 && lev == GH->levels - 1)
-		{
-			compute_Porg_rhs(Porg, Porg1, Sfx, Sfy, Sfz, lev);
-			for (int ithBH = 0; ithBH < BH_num; ithBH++)
-			{
-				f_rungekutta4_scalar(dT_lev, Porg0[ithBH][0], Porg1[ithBH][0], Porg_rhs[ithBH][0], iter_count);
-				f_rungekutta4_scalar(dT_lev, Porg0[ithBH][1], Porg1[ithBH][1], Porg_rhs[ithBH][1], iter_count);
-				f_rungekutta4_scalar(dT_lev, Porg0[ithBH][2], Porg1[ithBH][2], Porg_rhs[ithBH][2], iter_count);
-				if (Symmetry > 0)
-					Porg1[ithBH][2] = fabs(Porg1[ithBH][2]);
-				if (Symmetry == 2)
-				{
-					Porg1[ithBH][0] = fabs(Porg1[ithBH][0]);
-					Porg1[ithBH][1] = fabs(Porg1[ithBH][1]);
-				}
-				if (!finite(Porg1[ithBH][0]) || !finite(Porg1[ithBH][1]) || !finite(Porg1[ithBH][2]))
-				{
-					if (ErrorMonitor->outfile)
-						ErrorMonitor->outfile << iter_count << " corrector step finds NaN for BH's position from ("
-											  << Porg[ithBH][0] << "," << Porg[ithBH][1] << "," << Porg[ithBH][2] << ")" << endl;
-
-					MyList<var> *DG_List = new MyList<var>(Sfx0);
-					DG_List->insert(Sfx0);
-					DG_List->insert(Sfy0);
-					DG_List->insert(Sfz0);
-					Parallel::Dump_Data(GH->PatL[lev], DG_List, 0, PhysTime, dT_lev);
-					DG_List->clearList();
-				}
-			}
-		}
-
-		// swap time level
-		if (iter_count < 3) {
-			Pp = GH->PatL[lev];
-			while (Pp) {
-				MyList<Block> *BP = Pp->data->blb;
-				while (BP) {
-					Block *cg = BP->data;
-					cg->swapList(SynchList_pre, SynchList_cor, myrank);
-					if (BP == Pp->data->ble)
-						break;
-					BP = BP->next;
-				}
-				Pp = Pp->next;
-			}
-
-#ifdef WithShell
-			if (lev == 0)
-			{
-				sPp = SH->PatL;
-				while (sPp)
-				{
-					MyList<Block> *BP = sPp->data->blb;
-					while (BP)
-					{
-						Block *cg = BP->data;
-						cg->swapList(SynchList_pre, SynchList_cor, myrank);
-						if (BP == sPp->data->ble)
-							break;
-						BP = BP->next;
-					}
-					sPp = sPp->next;
-				}
-			}
-#endif
-
-			// for black hole position — unconditional (matches CPU bssnEScalar_class::Step swap)
-			if (BH_num > 0 && lev == GH->levels - 1)
-			{
-				for (int ithBH = 0; ithBH < BH_num; ithBH++)
-				{
-					Porg[ithBH][0] = Porg1[ithBH][0];
-					Porg[ithBH][1] = Porg1[ithBH][1];
-					Porg[ithBH][2] = Porg1[ithBH][2];
-				}
-			}
-		}
-	}
-
-#if (RPS == 0)
-	// mesh refinement boundary part
-	RestrictProlong(lev, YN, BB);
-
-#ifdef WithShell
-	if (lev == 0)
-	{
-		clock_t prev_clock, curr_clock;
-		if (myrank == 0)
-			curr_clock = clock();
-		SH->CS_Inter_GPU(SynchList_cor, Symmetry);
-		if (myrank == 0)
-		{
-			prev_clock = curr_clock;
-			curr_clock = clock();
-			cout << "CS_Inter used " << (double)(curr_clock - prev_clock) / ((double)CLOCKS_PER_SEC) << " seconds!" << endl;
-		}
-	}
-#endif
-#endif
-
-	// update
-	Pp = GH->PatL[lev];
-	while (Pp)
-	{
-		MyList<Block> *BP = Pp->data->blb;
-		while (BP)
-		{
-			Block *cg = BP->data;
-			cg->swapList(StateList, SynchList_cor, myrank);
-			cg->swapList(OldStateList, SynchList_cor, myrank);
-			if (BP == Pp->data->ble)
-				break;
-			BP = BP->next;
-		}
-		Pp = Pp->next;
-	}
-
-#ifdef WithShell
-	if (lev == 0)
-	{
-		sPp = SH->PatL;
-		while (sPp)
-		{
-			MyList<Block> *BP = sPp->data->blb;
-			while (BP)
-			{
-				Block *cg = BP->data;
-				cg->swapList(StateList, SynchList_cor, myrank);
-				cg->swapList(OldStateList, SynchList_cor, myrank);
-				if (BP == sPp->data->ble)
-					break;
-				BP = BP->next;
-			}
-			sPp = sPp->next;
-		}
-	}
-#endif
-
-	// for black hole position
-	if (BH_num > 0 && lev == GH->levels - 1)
-	{
-		for (int ithBH = 0; ithBH < BH_num; ithBH++)
-		{
-			Porg0[ithBH][0] = Porg1[ithBH][0];
-			Porg0[ithBH][1] = Porg1[ithBH][1];
-			Porg0[ithBH][2] = Porg1[ithBH][2];
-		}
-	}
+    LastConsOut = 0;
 }
-
-//================================================================================================
