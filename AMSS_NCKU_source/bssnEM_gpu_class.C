@@ -442,19 +442,36 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                 );
 #endif
 
-                // Pre-fill EM field ghost zones with the symmetry-mirrored
-                // values that the upcoming SMEM-based EM RHS kernel will read
-                // directly from global memory. The original per-point kernel
-                // applied the mirror on-the-fly via d_symmetry_bd_0b_pad and
-                // so didn't need this step (matching CPU); the SMEM variant
-                // does coalesced ghost-included tile loads and therefore needs
-                // the ghost cells populated up front.
+                // Pre-fill EM and BSSN field ghost zones with symmetry-mirrored
+                // values before EM RHS so the SMEM-based empart_rhs_kernel can
+                // read all 19 input field ghost zones (Lap, chi, beta_i, dxx..dzz,
+                // Kpsi/Kphi, Ex..Bz) by direct global load. Ordered as:
+                //   sym_bd_empart  (8 EM fields)
+                //   sym_bd_fused   (12 BSSN fields the EM RHS reads)
+                //   empart_rhs     (consumes both)
+                //   bssn_rhs       (also consumes BSSN ghost — still valid)
+                // The original sequence had sym_bd_fused AFTER empart_rhs, which
+                // was safe only because the old per-point kernel mirrored on
+                // the fly inside d_fderivs_point_gw.
                 gpu_apply_symmetry_bd_empart_launch(
                     cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
                     cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
                     cg->d_fgfs[Ex0->sgfn], cg->d_fgfs[Ey0->sgfn], cg->d_fgfs[Ez0->sgfn],
                     cg->d_fgfs[Bx0->sgfn], cg->d_fgfs[By0->sgfn], cg->d_fgfs[Bz0->sgfn],
                     cg->d_fgfs[Kpsi0->sgfn], cg->d_fgfs[Kphi0->sgfn]
+                );
+
+                gpu_apply_symmetry_bd_fused_launch(
+                    cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+                    cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
+                    cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
+                    cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
+                    cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
+                    cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
+                    cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
+                    cg->d_fgfs[Lap0->sgfn],
+                    cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
+                    cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn]
                 );
 
                 // EM RHS (predictor): EM state from StateList, RHS output to RHSList
@@ -480,21 +497,6 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                     cg->d_fgfs[Sxx->sgfn], cg->d_fgfs[Sxy->sgfn], cg->d_fgfs[Sxz->sgfn],
                     cg->d_fgfs[Syy->sgfn], cg->d_fgfs[Syz->sgfn], cg->d_fgfs[Szz->sgfn],
                     Symmetry, lev, ndeps
-                );
-
-                // BSSN symmetry boundary (predictor: StateList vars)
-                // Needed for GPU: fills ghost zone values used by finite differences
-                gpu_apply_symmetry_bd_fused_launch(
-                    cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-                    cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
-                    cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
-                    cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
-                    cg->d_fgfs[Axx0->sgfn], cg->d_fgfs[Axy0->sgfn], cg->d_fgfs[Axz0->sgfn],
-                    cg->d_fgfs[Ayy0->sgfn], cg->d_fgfs[Ayz0->sgfn], cg->d_fgfs[Azz0->sgfn],
-                    cg->d_fgfs[Gmx0->sgfn], cg->d_fgfs[Gmy0->sgfn], cg->d_fgfs[Gmz0->sgfn],
-                    cg->d_fgfs[Lap0->sgfn],
-                    cg->d_fgfs[Sfx0->sgfn], cg->d_fgfs[Sfy0->sgfn], cg->d_fgfs[Sfz0->sgfn],
-                    cg->d_fgfs[dtSfx0->sgfn], cg->d_fgfs[dtSfy0->sgfn], cg->d_fgfs[dtSfz0->sgfn]
                 );
 
                 // BSSN RHS (predictor): state from StateList, RHS output to RHSList
@@ -891,14 +893,28 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                         );
 #endif
 
-                    // SMEM-based EM RHS needs EM ghost zones pre-mirrored.
-                    // See predictor for rationale.
+                    // Pre-mirror EM + BSSN ghost zones before EM RHS so the
+                    // SMEM-based empart_rhs_kernel can global-load both groups
+                    // of ghost cells. See predictor for full rationale.
                     gpu_apply_symmetry_bd_empart_launch(
                         cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
                         cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
                         cg->d_fgfs[Ex->sgfn], cg->d_fgfs[Ey->sgfn], cg->d_fgfs[Ez->sgfn],
                         cg->d_fgfs[Bx->sgfn], cg->d_fgfs[By->sgfn], cg->d_fgfs[Bz->sgfn],
                         cg->d_fgfs[Kpsi->sgfn], cg->d_fgfs[Kphi->sgfn]
+                    );
+
+                    gpu_apply_symmetry_bd_fused_launch(
+                        cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+                        cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
+                        cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
+                        cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
+                        cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn],
+                        cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],
+                        cg->d_fgfs[Gmx->sgfn], cg->d_fgfs[Gmy->sgfn], cg->d_fgfs[Gmz->sgfn],
+                        cg->d_fgfs[Lap->sgfn],
+                        cg->d_fgfs[Sfx->sgfn], cg->d_fgfs[Sfy->sgfn], cg->d_fgfs[Sfz->sgfn],
+                        cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn]
                     );
 
                     // EM RHS (corrector): EM state from SynchList_pre, RHS output to SynchList_cor
@@ -925,22 +941,8 @@ void bssnEM_class::Step_GPU(int lev, int YN)
                         Symmetry, lev, ndeps
                     );
 
-                    // BSSN symmetry boundary (corrector: SynchList_pre vars)
-                    // Needed for GPU: fills ghost zone values used by finite differences
-                    gpu_apply_symmetry_bd_fused_launch(
-                        cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
-                        cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
-                        cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
-                        cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
-                        cg->d_fgfs[Axx->sgfn], cg->d_fgfs[Axy->sgfn], cg->d_fgfs[Axz->sgfn],
-                        cg->d_fgfs[Ayy->sgfn], cg->d_fgfs[Ayz->sgfn], cg->d_fgfs[Azz->sgfn],
-                        cg->d_fgfs[Gmx->sgfn], cg->d_fgfs[Gmy->sgfn], cg->d_fgfs[Gmz->sgfn],
-                        cg->d_fgfs[Lap->sgfn],
-                        cg->d_fgfs[Sfx->sgfn], cg->d_fgfs[Sfy->sgfn], cg->d_fgfs[Sfz->sgfn],
-                        cg->d_fgfs[dtSfx->sgfn], cg->d_fgfs[dtSfy->sgfn], cg->d_fgfs[dtSfz->sgfn]
-                    );
-
                     // BSSN RHS (corrector): state from SynchList_pre, RHS output to SynchList_cor
+                    // (BSSN sym_bd already applied above, before EM RHS.)
                     gpu_compute_rhs_bssn_launch(
                         cg->stream,
                         cg->shape, cg->shape_pad, TRK4, cg->d_X[0], cg->d_X[1], cg->d_X[2],

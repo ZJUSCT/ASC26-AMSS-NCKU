@@ -5,6 +5,7 @@
 #include "lopsidediff_gpu.cuh"
 #include "kodiss_gpu.cuh"
 #include "kodiss_sh_gpu.cuh"
+#include "rhs_smem_common.cuh"
 #include "gpu_manager.h"
 #include "gpu_common.cuh"
 #include "gpu_info.h"
@@ -29,10 +30,16 @@ namespace {
 }
 
 // ============================================================================
-// Cartesian kernel: compute_rhs_empart per-point
+// Cartesian kernel: compute_rhs_empart
+// SMEM-tiled first-derivative load + per-point physics assembly.
+// Replaces the previous per-point d_fderivs_point_gw model — every derivative
+// is now reused from shared memory tiles loaded by the whole block in 7
+// batches (cf. bssn_ricci_kernel). Ghost zones must be pre-mirrored by
+// gpu_apply_symmetry_bd_empart_launch (see bssnEM_gpu_class::Step_GPU) so
+// that the smem load can read them directly.
 // ============================================================================
 template<int GW>
-__launch_bounds__(256, 2)
+__launch_bounds__(256, 1)
 __global__ void empart_rhs_kernel(
     const int ex0, const int ex1, const int ex2,
     const int pex0, const int pex1, const int pex2,
@@ -93,17 +100,35 @@ __global__ void empart_rhs_kernel(
     const int ex[3]  = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
-    // Match BSSN kernel bounds: compute on all domain points [0, ex0-1]
-    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+    // All threads in the block must participate in the cooperative SMEM
+    // loads below, so we *don't* early-return out-of-bounds threads yet —
+    // we only mark them invalid and skip the physics writes at the end.
+    const bool is_valid = (i < ex0 && j < ex1 && k < ex2);
+    const int idx = is_valid ? IDX3D_PAD(i, j, k, pex0, pex1) : 0;
 
-    const int idx = IDX3D_PAD(i, j, k, pex0, pex1);
+    // ---- Derivative bookkeeping (mirrors BSSN ricci kernel) ----
+    const int imax = ex0 - 1;
+    const int jmax = ex1 - 1;
+    const int kmax = ex2 - 1;
+    int imin = 0, jmin = 0, kmin = 0;
+    constexpr int ORD = GW - 1;
+    const double dX_d = X[1] - X[0];
+    const double dY_d = Y[1] - Y[0];
+    const double dZ_d = Z[1] - Z[0];
+    if (symmetry > 0 && fabs(Z[0]) < dZ_d) kmin = -ORD;
+    if (symmetry > 1 && fabs(X[0]) < dX_d) imin = -ORD;
+    if (symmetry > 1 && fabs(Y[0]) < dY_d) jmin = -ORD;
+
+    const int block_i = blockIdx.x * blockDim.x;
+    const int block_j = blockIdx.y * blockDim.y;
+    const int block_k = blockIdx.z * blockDim.z;
 
     // ---- Constants ----
     constexpr double PI = CUDART_PI;
     constexpr double FOUR_PI = 4.0 * CUDART_PI;
     constexpr double EIT = 8.0;
 
-    // ---- Load local field values ----
+    // ---- Load local field values (safe at idx=0 if invalid; result unused) ----
     const double val_chi  = chi[idx];
     const double val_Jx   = Jx[idx];
     const double val_Jy   = Jy[idx];
@@ -150,94 +175,88 @@ __global__ void empart_rhs_kernel(
     double gyz = val_dyz;
 
     // ======================================================================
-    // Stage 3: First derivatives of 19 fields
+    // Stage 3: First derivatives of the 19 fields — collaborative SMEM tile.
+    // Layout: 3 dynamic-smem tiles, reused across 7 load batches.
     // ======================================================================
+    extern __shared__ double smem_raw[];
+    double (*smem3)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X] =
+        reinterpret_cast<double(*)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X]>(smem_raw);
 
-    // --- Lapse ---
+    // ---- Batch 1: Lap, chi, betax ----
+    load_3_fields_to_smem<GW>(smem3, Lap, chi, betax, pex, block_i, block_j, block_k);
+    __syncthreads();
     double Lapx, Lapy, Lapz;
-    d_fderivs_point_gw<GW>(ex, pex, Lap, &Lapx, &Lapy, &Lapz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
-
-    // --- Shift vector ---
-    // Note: scalar betax/y/z values are not loaded here because
-    // lopsided advection uses the array pointers, and the RHS
-    // equations only need the shift derivatives (betaxx etc.).
-    double betaxx, betaxy, betaxz;
-    d_fderivs_point_gw<GW>(ex, pex, betax, &betaxx, &betaxy, &betaxz,
-        X, Y, Z, ANTI, SYM, SYM, symmetry, ONOFF, i, j, k);
-
-    double betayx, betayy, betayz;
-    d_fderivs_point_gw<GW>(ex, pex, betay, &betayx, &betayy, &betayz,
-        X, Y, Z, SYM, ANTI, SYM, symmetry, ONOFF, i, j, k);
-
-    double betazx, betazy, betazz;
-    d_fderivs_point_gw<GW>(ex, pex, betaz, &betazx, &betazy, &betazz,
-        X, Y, Z, SYM, SYM, ANTI, symmetry, ONOFF, i, j, k);
-
-    // --- Conformal factor ---
+    compute_first_derivs_smem<GW>(smem3[0], &Lapx, &Lapy, &Lapz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double chix, chiy, chiz;
-    d_fderivs_point_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[1], &chix, &chiy, &chiz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    double betaxx, betaxy, betaxz;
+    compute_first_derivs_smem<GW>(smem3[2], &betaxx, &betaxy, &betaxz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
-    // --- Conformal metric perturbation derivatives ---
+    // ---- Batch 2: betay, betaz, dxx ----
+    load_3_fields_to_smem<GW>(smem3, betay, betaz, dxx, pex, block_i, block_j, block_k);
+    __syncthreads();
+    double betayx, betayy, betayz;
+    compute_first_derivs_smem<GW>(smem3[0], &betayx, &betayy, &betayz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    double betazx, betazy, betazz;
+    compute_first_derivs_smem<GW>(smem3[1], &betazx, &betazy, &betazz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double gxxx, gxxy, gxxz;
-    d_fderivs_point_gw<GW>(ex, pex, dxx, &gxxx, &gxxy, &gxxz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &gxxx, &gxxy, &gxxz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 3: dxy, dxz, dyy ----
+    load_3_fields_to_smem<GW>(smem3, dxy, dxz, dyy, pex, block_i, block_j, block_k);
+    __syncthreads();
     double gxyx, gxyy, gxyz;
-    d_fderivs_point_gw<GW>(ex, pex, dxy, &gxyx, &gxyy, &gxyz,
-        X, Y, Z, ANTI, ANTI, SYM, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[0], &gxyx, &gxyy, &gxyz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double gxzx, gxzy, gxzz;
-    d_fderivs_point_gw<GW>(ex, pex, dxz, &gxzx, &gxzy, &gxzz,
-        X, Y, Z, ANTI, SYM, ANTI, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[1], &gxzx, &gxzy, &gxzz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double gyyx, gyyy, gyyz;
-    d_fderivs_point_gw<GW>(ex, pex, dyy, &gyyx, &gyyy, &gyyz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &gyyx, &gyyy, &gyyz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 4: dyz, dzz, Kpsi ----
+    load_3_fields_to_smem<GW>(smem3, dyz, dzz, Kpsi, pex, block_i, block_j, block_k);
+    __syncthreads();
     double gyzx, gyzy, gyzz;
-    d_fderivs_point_gw<GW>(ex, pex, dyz, &gyzx, &gyzy, &gyzz,
-        X, Y, Z, SYM, ANTI, ANTI, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[0], &gyzx, &gyzy, &gyzz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double gzzx, gzzy, gzzz;
-    d_fderivs_point_gw<GW>(ex, pex, dzz, &gzzx, &gzzy, &gzzz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
-
-    // --- Constraint damping scalars ---
+    compute_first_derivs_smem<GW>(smem3[1], &gzzx, &gzzy, &gzzz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Kpsix, Kpsiy, Kpsiz;
-    d_fderivs_point_gw<GW>(ex, pex, Kpsi, &Kpsix, &Kpsiy, &Kpsiz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &Kpsix, &Kpsiy, &Kpsiz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 5: Kphi, Ex, Ey ----
+    load_3_fields_to_smem<GW>(smem3, Kphi, Ex, Ey, pex, block_i, block_j, block_k);
+    __syncthreads();
     double Kphix, Kphiy, Kphiz;
-    d_fderivs_point_gw<GW>(ex, pex, Kphi, &Kphix, &Kphiy, &Kphiz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
-
-    // --- Electric field ---
+    compute_first_derivs_smem<GW>(smem3[0], &Kphix, &Kphiy, &Kphiz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Exx, Exy, Exz;
-    d_fderivs_point_gw<GW>(ex, pex, Ex, &Exx, &Exy, &Exz,
-        X, Y, Z, ANTI, SYM, SYM, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[1], &Exx, &Exy, &Exz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Eyx, Eyy, Eyz;
-    d_fderivs_point_gw<GW>(ex, pex, Ey, &Eyx, &Eyy, &Eyz,
-        X, Y, Z, SYM, ANTI, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &Eyx, &Eyy, &Eyz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 6: Ez, Bx, By ----
+    load_3_fields_to_smem<GW>(smem3, Ez, Bx, By, pex, block_i, block_j, block_k);
+    __syncthreads();
     double Ezx, Ezy, Ezz;
-    d_fderivs_point_gw<GW>(ex, pex, Ez, &Ezx, &Ezy, &Ezz,
-        X, Y, Z, SYM, SYM, ANTI, symmetry, ONOFF, i, j, k);
-
-    // --- Magnetic field ---
+    compute_first_derivs_smem<GW>(smem3[0], &Ezx, &Ezy, &Ezz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Bxx, Bxy, Bxz;
-    d_fderivs_point_gw<GW>(ex, pex, Bx, &Bxx, &Bxy, &Bxz,
-        X, Y, Z, SYM, ANTI, ANTI, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[1], &Bxx, &Bxy, &Bxz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Byx, Byy, Byz;
-    d_fderivs_point_gw<GW>(ex, pex, By, &Byx, &Byy, &Byz,
-        X, Y, Z, ANTI, SYM, ANTI, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &Byx, &Byy, &Byz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 7: Bz alone ----
+    load_field_to_smem<GW>(smem3[0], Bz, ex, pex, block_i, block_j, block_k, ANTI, ANTI, SYM);
+    __syncthreads();
     double Bzx, Bzy, Bzz;
-    d_fderivs_point_gw<GW>(ex, pex, Bz, &Bzx, &Bzy, &Bzz,
-        X, Y, Z, ANTI, ANTI, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[0], &Bzx, &Bzy, &Bzz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    // No __syncthreads() needed — smem is no longer touched.
+
+    // From this point on no thread re-reads the tile; bail out the OOB ones.
+    if (!is_valid) return;
 
     // ======================================================================
     // Stage 4: Physical metric reconstruction
@@ -1066,14 +1085,24 @@ void gpu_compute_rhs_empart_launch(
     double* Syy, double* Syz, double* Szz,
     int symmetry, int lev, double eps
 ) {
-    const dim3 block(8, 8, 4);
+    const dim3 block(DIMX, DIMY, DIMZ);
     const dim3 grid(
         (ex[0] + block.x - 1) / block.x,
         (ex[1] + block.y - 1) / block.y,
         (ex[2] + block.z - 1) / block.z
     );
 
-    empart_rhs_kernel<ghost_width><<<grid, block, 0, stream>>>(
+    // 3 SMEM tiles of TileParams<GW>::SIZE doubles each — exceeds the 48KB
+    // static smem limit for GW>=4, so we must opt in via cudaFuncSetAttribute.
+    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
+    static bool smem_attr_set = false;
+    if (!smem_attr_set) {
+        cudaFuncSetAttribute(empart_rhs_kernel<ghost_width>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        smem_attr_set = true;
+    }
+
+    empart_rhs_kernel<ghost_width><<<grid, block, smem_size, stream>>>(
         ex[0], ex[1], ex[2],
         pex[0], pex[1], pex[2],
         symmetry, lev, eps,
