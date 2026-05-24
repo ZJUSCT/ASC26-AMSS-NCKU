@@ -412,76 +412,10 @@ __global__ void empart_rhs_kernel(
         - alpn1 * (Bxx + Byy + Bzz
             - F3o2 * inv_chin1 * (chix * val_Bx + chiy * val_By + chiz * val_Bz));
 
-    // ======================================================================
-    // Stage 6: Advection (lopsided) + Kreiss-Oliger dissipation
-    // ======================================================================
-
-    // --- Kpsi ---
-    val_Kpsi_rhs += d_lopsided_point<GW>(ex, pex, Kpsi,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, SYM, SYM, i, j, k);
-
-    // --- Kphi ---
-    val_Kphi_rhs += d_lopsided_point<GW>(ex, pex, Kphi,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, SYM, SYM, i, j, k);
-
-    // --- Ex (ANTI,SYM,SYM) ---
-    val_Ex_rhs += d_lopsided_point<GW>(ex, pex, Ex,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, ANTI, SYM, SYM, i, j, k);
-
-    // --- Ey (SYM,ANTI,SYM) ---
-    val_Ey_rhs += d_lopsided_point<GW>(ex, pex, Ey,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, ANTI, SYM, i, j, k);
-
-    // --- Ez (SYM,SYM,ANTI) ---
-    val_Ez_rhs += d_lopsided_point<GW>(ex, pex, Ez,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, SYM, ANTI, i, j, k);
-
-    // --- Bx (SYM,ANTI,ANTI) ---
-    val_Bx_rhs += d_lopsided_point<GW>(ex, pex, Bx,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, ANTI, ANTI, i, j, k);
-
-    // --- By (ANTI,SYM,ANTI) ---
-    val_By_rhs += d_lopsided_point<GW>(ex, pex, By,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, ANTI, SYM, ANTI, i, j, k);
-
-    // --- Bz (ANTI,ANTI,SYM) ---
-    val_Bz_rhs += d_lopsided_point<GW>(ex, pex, Bz,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, ANTI, ANTI, SYM, i, j, k);
-
-    // --- Kreiss-Oliger dissipation ---
-    if (eps > 0.0) {
-        val_Kpsi_rhs += d_kodis_point<GW>(ex, pex, Kpsi,
-            X, Y, Z, SYM, SYM, SYM, symmetry, eps, i, j, k);
-
-        val_Kphi_rhs += d_kodis_point<GW>(ex, pex, Kphi,
-            X, Y, Z, SYM, SYM, SYM, symmetry, eps, i, j, k);
-
-        val_Ex_rhs += d_kodis_point<GW>(ex, pex, Ex,
-            X, Y, Z, ANTI, SYM, SYM, symmetry, eps, i, j, k);
-
-        val_Ey_rhs += d_kodis_point<GW>(ex, pex, Ey,
-            X, Y, Z, SYM, ANTI, SYM, symmetry, eps, i, j, k);
-
-        val_Ez_rhs += d_kodis_point<GW>(ex, pex, Ez,
-            X, Y, Z, SYM, SYM, ANTI, symmetry, eps, i, j, k);
-
-        val_Bx_rhs += d_kodis_point<GW>(ex, pex, Bx,
-            X, Y, Z, SYM, ANTI, ANTI, symmetry, eps, i, j, k);
-
-        val_By_rhs += d_kodis_point<GW>(ex, pex, By,
-            X, Y, Z, ANTI, SYM, ANTI, symmetry, eps, i, j, k);
-
-        val_Bz_rhs += d_kodis_point<GW>(ex, pex, Bz,
-            X, Y, Z, ANTI, ANTI, SYM, symmetry, eps, i, j, k);
-    }
+    // Stage 6 (lopsided advection + Kreiss-Oliger dissipation) has been
+    // split out into empart_advection_dissipation_kernel — see below. The
+    // current kernel only emits the "source" RHS for each field, the
+    // separate kernel finishes the sum with the upwind/KO contribution.
 
     // ======================================================================
     // Stage 7: Stress-energy tensor
@@ -545,6 +479,128 @@ __global__ void empart_rhs_kernel(
     Syz[idx] = val_Syz;
     Szz[idx] = val_Szz;
 
+    (void)lev;
+}
+
+// ============================================================================
+// Cartesian advection + Kreiss-Oliger dissipation kernel for EM fields
+// 8 fields (Kpsi, Kphi, Ex, Ey, Ez, Bx, By, Bz) over a fused 1D weight
+// stencil (lopsided upwind + KO). Mirrors bssn_advection_dissipation_kernel
+// in spirit but for the EM-only field set and without GAUGE skips.
+// Ghost zones for Kpsi..Bz must have been pre-mirrored (see Step_GPU).
+// ============================================================================
+#include "advection_dissipation_smem_gpu.cuh"
+
+template<int GW>
+__launch_bounds__(256, 2)
+__global__ void empart_advection_dissipation_kernel(
+    const int ex0, const int ex1, const int ex2,
+    const int pex0, const int pex1, const int pex2,
+    const int symmetry, const int lev, const double eps,
+    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
+    const double* __restrict__ betax, const double* __restrict__ betay, const double* __restrict__ betaz,
+    const double* __restrict__ Kpsi, const double* __restrict__ Kphi,
+    const double* __restrict__ Ex,   const double* __restrict__ Ey,   const double* __restrict__ Ez,
+    const double* __restrict__ Bx,   const double* __restrict__ By,   const double* __restrict__ Bz,
+    double* __restrict__ Kpsi_rhs, double* __restrict__ Kphi_rhs,
+    double* __restrict__ Ex_rhs,   double* __restrict__ Ey_rhs,   double* __restrict__ Ez_rhs,
+    double* __restrict__ Bx_rhs,   double* __restrict__ By_rhs,   double* __restrict__ Bz_rhs
+) {
+    constexpr int MAX_DIST = adv_diss::max_dist<GW>();
+    constexpr int WSIZE = 2 * MAX_DIST + 1;
+    constexpr int WCTR = MAX_DIST;
+
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    const int j = blockIdx.y * blockDim.y + threadIdx.y;
+    const int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    const int imax = ex0 - 1;
+    const int jmax = ex1 - 1;
+    const int kmax = ex2 - 1;
+    if (i > imax || j > jmax || k > kmax) return;
+
+    const int idx = i + pex0 * (j + pex1 * k);
+
+    const double dX = X[1] - X[0];
+    const double dY = Y[1] - Y[0];
+    const double dZ = Z[1] - Z[0];
+
+    // Note: imin = -GW (not -ORD = -(GW-1)) — the upwind+KO stencil reaches
+    // one cell further than the centered stencil, matching the BSSN base.
+    int imin = 0, jmin = 0, kmin = 0;
+    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -GW;
+    if (symmetry > 1 && fabs(X[0]) < dX) imin = -GW;
+    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -GW;
+
+    const double vx = __ldg(&betax[idx]);
+    const double vy = __ldg(&betay[idx]);
+    const double vz = __ldg(&betaz[idx]);
+
+    double Wx[WSIZE] = {0};
+    double Wy[WSIZE] = {0};
+    double Wz[WSIZE] = {0};
+
+    // Per-axis lopsided / centered upwind stencil weights (from helper).
+    adv_diss::assemble_advect_weights_1d<GW>(Wx, vx, dX, i, imin, imax);
+    adv_diss::assemble_advect_weights_1d<GW>(Wy, vy, dY, j, jmin, jmax);
+    adv_diss::assemble_advect_weights_1d<GW>(Wz, vz, dZ, k, kmin, kmax);
+
+    // Fuse Kreiss-Oliger dissipation into the same weight array — same gating
+    // as d_kodis_point (stencil must fit entirely inside [imin, imax]).
+    const bool do_dissipation = (eps > 0.0
+        && adv_diss::ko_fits<GW>(i, imin, imax)
+        && adv_diss::ko_fits<GW>(j, jmin, jmax)
+        && adv_diss::ko_fits<GW>(k, kmin, kmax));
+    if (do_dissipation) {
+        constexpr double cof  = adv_diss::ko_cof<GW>();
+        constexpr double sgn  = adv_diss::ko_sign<GW>();
+        const double edx = sgn * eps / (cof * dX);
+        const double edy = sgn * eps / (cof * dY);
+        const double edz = sgn * eps / (cof * dZ);
+        adv_diss::assemble_ko_weights_1d<GW>(Wx, edx);
+        adv_diss::assemble_ko_weights_1d<GW>(Wy, edy);
+        adv_diss::assemble_ko_weights_1d<GW>(Wz, edz);
+    }
+
+    // 8-field batched __ldg sweep (Kpsi, Kphi, Ex, Ey, Ez, Bx, By, Bz).
+    const int dx_s = 1;
+    const int dy_s = pex0;
+    const int dz_s = pex0 * pex1;
+    const double center_weight = Wx[WCTR] + Wy[WCTR] + Wz[WCTR];
+
+    const double *f;
+    double *f_rhs;
+
+    #define GET_EMPART_STEP_POINTERS(step_idx) \
+        f = nullptr; f_rhs = nullptr; \
+        switch (step_idx) { \
+            case 0: f = Kpsi; f_rhs = Kpsi_rhs; break; \
+            case 1: f = Kphi; f_rhs = Kphi_rhs; break; \
+            case 2: f = Ex;   f_rhs = Ex_rhs;   break; \
+            case 3: f = Ey;   f_rhs = Ey_rhs;   break; \
+            case 4: f = Ez;   f_rhs = Ez_rhs;   break; \
+            case 5: f = Bx;   f_rhs = Bx_rhs;   break; \
+            case 6: f = By;   f_rhs = By_rhs;   break; \
+            case 7: f = Bz;   f_rhs = Bz_rhs;   break; \
+        }
+
+    #pragma unroll 1
+    for (int step = 0; step < 8; ++step) {
+        GET_EMPART_STEP_POINTERS(step);
+        double center_val = __ldg(&f[idx]);
+        double res = center_weight * center_val;
+
+        #pragma unroll
+        for (int d = 1; d <= MAX_DIST; ++d) {
+            res += Wx[WCTR-d] * __ldg(&f[idx - d * dx_s]) + Wx[WCTR+d] * __ldg(&f[idx + d * dx_s]);
+            res += Wy[WCTR-d] * __ldg(&f[idx - d * dy_s]) + Wy[WCTR+d] * __ldg(&f[idx + d * dy_s]);
+            res += Wz[WCTR-d] * __ldg(&f[idx - d * dz_s]) + Wz[WCTR+d] * __ldg(&f[idx + d * dz_s]);
+        }
+
+        f_rhs[idx] += res;
+    }
+
+    #undef GET_EMPART_STEP_POINTERS
     (void)lev;
 }
 
@@ -1117,6 +1173,28 @@ void gpu_compute_rhs_empart_launch(
         rho, Sx, Sy, Sz,
         Sxx, Sxy, Sxz,
         Syy, Syz, Szz
+    );
+
+    // Second stage: fused lopsided advection + KO dissipation on the same
+    // stream. Block shape (32, 8, 1) keeps the x-warp coalesced for the
+    // ldg-heavy stencil sweep — different from the (8, 8, 4) SMEM-source
+    // RHS kernel above. Same stream → serial after RHS.
+    const dim3 block_adv(32, 8, 1);
+    const dim3 grid_adv(
+        (ex[0] + block_adv.x - 1) / block_adv.x,
+        (ex[1] + block_adv.y - 1) / block_adv.y,
+        (ex[2] + block_adv.z - 1) / block_adv.z
+    );
+    empart_advection_dissipation_kernel<ghost_width><<<grid_adv, block_adv, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+        symmetry, lev, eps,
+        X, Y, Z,
+        betax, betay, betaz,
+        Kpsi, Kphi,
+        Ex, Ey, Ez, Bx, By, Bz,
+        Kpsi_rhs, Kphi_rhs,
+        Ex_rhs, Ey_rhs, Ez_rhs,
+        Bx_rhs, By_rhs, Bz_rhs
     );
 
     CUDA_CHECK(cudaGetLastError());
