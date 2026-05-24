@@ -5171,9 +5171,20 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
     double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(InList);
     double h_shellf[3] = {0.0, 0.0, 0.0};
 
+    // Use ONE stream for the whole BH-tracking traversal so every write to
+    // d_shellf is in-order. A previous version called get_stream() inside the
+    // lev loop, which round-robins the stream pool — different lev iterations
+    // would enqueue async H2D into d_shellf on different streams; GPU commit
+    // order across streams is unspecified, so the final value of d_shellf was
+    // non-deterministic across runs. That shows up as ~1e-3 BH-position drift
+    // over ~150 RK4 steps in the chaotic BBH evolution (MPI=4 doesn't see this
+    // because per-rank lev loops are shorter and the per-rank stream pool
+    // happens to land on the same stream).
+    cudaStream_t bh_stream = GPUManager::getInstance().get_stream();
+
     for (int n = 0; n < BH_num; n++) {
         double h_pox[3] = { BH_PS[n][0], BH_PS[n][1], BH_PS[n][2] };
-        
+
         GPUManager::getInstance().sync_to_gpu(&h_pox[0], d_pox[0], 1);
         GPUManager::getInstance().sync_to_gpu(&h_pox[1], d_pox[1], 1);
         GPUManager::getInstance().sync_to_gpu(&h_pox[2], d_pox[2], 1);
@@ -5181,7 +5192,7 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
         int lev = ilev;
         GPUManager::getInstance().synchronize_memory();
         while (lev >= 0) {
-            bool found = Parallel::PatList_Interp_Points_GPU(GPUManager::getInstance().get_stream(), GH->PatL[lev], DG_List, 1, d_pox, d_shellf, Symmetry);
+            bool found = Parallel::PatList_Interp_Points_GPU(bh_stream, GH->PatL[lev], DG_List, 1, d_pox, d_shellf, Symmetry);
             if (found) {
                 break;
             }
@@ -5193,6 +5204,10 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
             ErrorMonitor->outfile << "(x,y,z) = (" << h_pox[0] << "," << h_pox[1] << "," << h_pox[2] << ")" << endl;
         }
         else {
+            // Drain the BH-tracking stream before the D2H read so the H2D into
+            // d_shellf from PatList_Interp_Points_GPU is guaranteed to land
+            // before sync_to_cpu kicks off on memory_stream.
+            GPUManager::synchronize_stream(bh_stream);
             GPUManager::getInstance().sync_to_cpu(h_shellf, d_shellf, InList);
             GPUManager::getInstance().synchronize_memory();
             BH_RHS[n][0] = -h_shellf[0];
