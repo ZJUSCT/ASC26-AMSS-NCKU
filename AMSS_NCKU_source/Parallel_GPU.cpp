@@ -13,6 +13,7 @@
 #include "reduce_helper.h"
 
 #include <vector>
+#include <cstdlib>
 
 int Parallel::gpu_data_packer(
     double *d_data, MyList<Parallel::gridseg> *src, MyList<Parallel::gridseg> *dst, int rank_in, int dir,
@@ -312,6 +313,156 @@ void Parallel::gpu_transfer(
     delete[] send_len;
     delete[] recv_len;
 }
+
+// Pipelined two-phase transfer. See header for rationale.
+void Parallel::gpu_transfer_pipelined(
+    MyList<gridseg> **src_a, MyList<gridseg> **dst_a,
+    MyList<gridseg> **src_b, MyList<gridseg> **dst_b,
+    MyList<var> *VarList, int Symmetry
+) {
+    int myrank, cpusize;
+    MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
+    MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
+
+    double **send_d_a = new double *[cpusize];
+    double **recv_d_a = new double *[cpusize];
+    double **send_d_b = new double *[cpusize];
+    double **recv_d_b = new double *[cpusize];
+    int *send_len_a = new int[cpusize];
+    int *recv_len_a = new int[cpusize];
+    int *send_len_b = new int[cpusize];
+    int *recv_len_b = new int[cpusize];
+
+    auto size_and_alloc = [&](MyList<gridseg> **src, MyList<gridseg> **dst,
+                              double **send_d, double **recv_d,
+                              int *send_len, int *recv_len) {
+        for (int node = 0; node < cpusize; node++) {
+            send_d[node] = recv_d[node] = nullptr;
+            send_len[node] = recv_len[node] = 0;
+            if (node == myrank) {
+                recv_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList, VarList, Symmetry);
+                if (recv_len[node] > 0)
+                    recv_d[node] = GPUManager::getInstance().allocate_comm_buffer<double>(recv_len[node]);
+            } else {
+                send_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList, VarList, Symmetry);
+                if (send_len[node] > 0)
+                    send_d[node] = GPUManager::getInstance().allocate_comm_buffer<double>(send_len[node]);
+                recv_len[node] = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList, VarList, Symmetry);
+                if (recv_len[node] > 0)
+                    recv_d[node] = GPUManager::getInstance().allocate_comm_buffer<double>(recv_len[node]);
+            }
+        }
+    };
+
+    // Phase 1: size calc + comm-pool alloc for both A and B (host-only)
+    size_and_alloc(src_a, dst_a, send_d_a, recv_d_a, send_len_a, recv_len_a);
+    size_and_alloc(src_b, dst_b, send_d_b, recv_d_b, send_len_b, recv_len_b);
+
+    // Phase 1.5: host-wait the pool's cudaMemsetAsync ops on memory_stream.
+    // Without this, the early Irecv posted in Phase 2 races with the pending
+    // memset: a non-GDR transport (cuda_copy) will cudaMemcpyAsync the incoming
+    // payload into recv_d_*, and the trailing memset can wipe it. Legacy path
+    // does not race because its Irecv happens after the PACK host_wait, which
+    // transitively waits for the memset via the Block-stream wait event.
+    GPUManager::getInstance().synchronize_memory();
+
+    // Phase 2: post Irecv A (tag=1) and Irecv B (tag=101) EARLY — UCX rendezvous
+    // for B starts during A's PACK/transfer. All recvs must be posted before any
+    // sends to avoid eager/rendezvous deadlock when both phases are in flight.
+    MPI_Request *reqs = new MPI_Request[4 * cpusize];
+    MPI_Status *stats = new MPI_Status[4 * cpusize];
+    int req_no = 0;
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && recv_len_a[node] > 0)
+            MPI_Irecv((void*)recv_d_a[node], recv_len_a[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+    }
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && recv_len_b[node] > 0)
+            MPI_Irecv((void*)recv_d_b[node], recv_len_b[node], MPI_DOUBLE, node, 101, MPI_COMM_WORLD, reqs + req_no++);
+    }
+
+    // Phase 3: host-block until memory_stream is drained, ensuring the pool's
+    // cudaMemsetAsync ops are visible to subsequent PACK kernels on Block streams.
+    // Replaces the device-side fence_pool_after_memory variant, which races via
+    // event-pool re-use (see be0769a fix in non-pipelined gpu_transfer).
+    GPUManager::getInstance().synchronize_memory();
+
+    // Phase 4: PACK A then PACK B; sharing pack_streams gives free cross-phase dedup.
+    std::vector<cudaStream_t> pack_streams;
+    pack_streams.reserve(16);
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank) {
+            if (recv_len_a[node] > 0)
+                gpu_data_packer(recv_d_a[node], src_a[myrank], dst_a[myrank], node, PACK,
+                                VarList, VarList, Symmetry, &pack_streams);
+        } else {
+            if (send_len_a[node] > 0)
+                gpu_data_packer(send_d_a[node], src_a[myrank], dst_a[myrank], node, PACK,
+                                VarList, VarList, Symmetry, &pack_streams);
+        }
+    }
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank) {
+            if (recv_len_b[node] > 0)
+                gpu_data_packer(recv_d_b[node], src_b[myrank], dst_b[myrank], node, PACK,
+                                VarList, VarList, Symmetry, &pack_streams);
+        } else {
+            if (send_len_b[node] > 0)
+                gpu_data_packer(send_d_b[node], src_b[myrank], dst_b[myrank], node, PACK,
+                                VarList, VarList, Symmetry, &pack_streams);
+        }
+    }
+
+    // Phase 5: host_wait merged pack stream set, then post Isend A + Isend B
+    for (auto s : pack_streams) cudaStreamSynchronize(s);
+
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && send_len_a[node] > 0)
+            MPI_Isend((void*)send_d_a[node], send_len_a[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+    }
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && send_len_b[node] > 0)
+            MPI_Isend((void*)send_d_b[node], send_len_b[node], MPI_DOUBLE, node, 101, MPI_COMM_WORLD, reqs + req_no++);
+    }
+
+    // Phase 6: single Waitall for all A + B requests
+    MPI_Waitall(req_no, reqs, stats);
+
+    // Phase 7: UNPACK A then UNPACK B
+    std::vector<cudaStream_t> unpack_streams;
+    unpack_streams.reserve(16);
+    for (int node = 0; node < cpusize; node++) {
+        if (recv_d_a[node])
+            gpu_data_packer(recv_d_a[node], src_a[node], dst_a[node], node, UNPACK,
+                            VarList, VarList, Symmetry, &unpack_streams);
+    }
+    for (int node = 0; node < cpusize; node++) {
+        if (recv_d_b[node])
+            gpu_data_packer(recv_d_b[node], src_b[node], dst_b[node], node, UNPACK,
+                            VarList, VarList, Symmetry, &unpack_streams);
+    }
+
+    // Phase 8: host_wait merged unpack streams, free all comm buffers
+    for (auto s : unpack_streams) cudaStreamSynchronize(s);
+
+    for (int node = 0; node < cpusize; node++) {
+        if (send_d_a[node]) GPUManager::getInstance().free_comm_buffer(send_d_a[node]);
+        if (recv_d_a[node]) GPUManager::getInstance().free_comm_buffer(recv_d_a[node]);
+        if (send_d_b[node]) GPUManager::getInstance().free_comm_buffer(send_d_b[node]);
+        if (recv_d_b[node]) GPUManager::getInstance().free_comm_buffer(recv_d_b[node]);
+    }
+
+    delete[] reqs;
+    delete[] stats;
+    delete[] send_d_a;
+    delete[] recv_d_a;
+    delete[] send_d_b;
+    delete[] recv_d_b;
+    delete[] send_len_a;
+    delete[] recv_len_a;
+    delete[] send_len_b;
+    delete[] recv_len_b;
+}
 #else
 void Parallel::gpu_transfer(
     MyList<gridseg> **src, MyList<gridseg> **dst,
@@ -434,6 +585,188 @@ void Parallel::gpu_transfer(
     delete[] send_len;
     delete[] recv_len;
 }
+
+// Pipelined two-phase transfer (host-staged variant). See header for rationale.
+void Parallel::gpu_transfer_pipelined(
+    MyList<gridseg> **src_a, MyList<gridseg> **dst_a,
+    MyList<gridseg> **src_b, MyList<gridseg> **dst_b,
+    MyList<var> *VarList, int Symmetry
+) {
+    int myrank, cpusize;
+    MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
+    MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
+
+    double **send_d_a = new double *[cpusize];
+    double **recv_d_a = new double *[cpusize];
+    double **send_h_a = new double *[cpusize];
+    double **recv_h_a = new double *[cpusize];
+    double **send_d_b = new double *[cpusize];
+    double **recv_d_b = new double *[cpusize];
+    double **send_h_b = new double *[cpusize];
+    double **recv_h_b = new double *[cpusize];
+    int *send_len_a = new int[cpusize];
+    int *recv_len_a = new int[cpusize];
+    int *send_len_b = new int[cpusize];
+    int *recv_len_b = new int[cpusize];
+
+    auto size_and_alloc = [&](MyList<gridseg> **src, MyList<gridseg> **dst,
+                              double **send_d, double **recv_d,
+                              double **send_h, double **recv_h,
+                              int *send_len, int *recv_len) {
+        for (int node = 0; node < cpusize; node++) {
+            send_d[node] = recv_d[node] = nullptr;
+            send_h[node] = recv_h[node] = nullptr;
+            send_len[node] = recv_len[node] = 0;
+            if (node == myrank) {
+                recv_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList, VarList, Symmetry);
+                if (recv_len[node] > 0)
+                    recv_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+            } else {
+                send_len[node] = gpu_data_packer(0, src[myrank], dst[myrank], node, PACK, VarList, VarList, Symmetry);
+                if (send_len[node] > 0) {
+                    send_d[node] = GPUManager::getInstance().allocate_device_memory<double>(send_len[node]);
+                    send_h[node] = new double[send_len[node]];
+                }
+                recv_len[node] = gpu_data_packer(0, src[node], dst[node], node, UNPACK, VarList, VarList, Symmetry);
+                if (recv_len[node] > 0) {
+                    recv_d[node] = GPUManager::getInstance().allocate_device_memory<double>(recv_len[node]);
+                    recv_h[node] = new double[recv_len[node]];
+                }
+            }
+        }
+    };
+
+    // Phase 1: size calc + alloc for both A and B
+    size_and_alloc(src_a, dst_a, send_d_a, recv_d_a, send_h_a, recv_h_a, send_len_a, recv_len_a);
+    size_and_alloc(src_b, dst_b, send_d_b, recv_d_b, send_h_b, recv_h_b, send_len_b, recv_len_b);
+
+    // Phase 2: post Irecv A (tag=1) + Irecv B (tag=101) early into host buffers.
+    MPI_Request *reqs = new MPI_Request[4 * cpusize];
+    MPI_Status *stats = new MPI_Status[4 * cpusize];
+    int req_no = 0;
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && recv_len_a[node] > 0)
+            MPI_Irecv((void*)recv_h_a[node], recv_len_a[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+    }
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && recv_len_b[node] > 0)
+            MPI_Irecv((void*)recv_h_b[node], recv_len_b[node], MPI_DOUBLE, node, 101, MPI_COMM_WORLD, reqs + req_no++);
+    }
+
+    // Phase 3: ensure async device allocations complete on memory_stream
+    GPUManager::getInstance().synchronize_memory();
+
+    // Phase 4: PACK A then PACK B (shared pack_streams set dedups across phases)
+    std::vector<cudaStream_t> pack_streams;
+    pack_streams.reserve(16);
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank) {
+            if (recv_len_a[node] > 0)
+                gpu_data_packer(recv_d_a[node], src_a[myrank], dst_a[myrank], node, PACK,
+                                VarList, VarList, Symmetry, &pack_streams);
+        } else {
+            if (send_len_a[node] > 0)
+                gpu_data_packer(send_d_a[node], src_a[myrank], dst_a[myrank], node, PACK,
+                                VarList, VarList, Symmetry, &pack_streams);
+        }
+    }
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank) {
+            if (recv_len_b[node] > 0)
+                gpu_data_packer(recv_d_b[node], src_b[myrank], dst_b[myrank], node, PACK,
+                                VarList, VarList, Symmetry, &pack_streams);
+        } else {
+            if (send_len_b[node] > 0)
+                gpu_data_packer(send_d_b[node], src_b[myrank], dst_b[myrank], node, PACK,
+                                VarList, VarList, Symmetry, &pack_streams);
+        }
+    }
+
+    // Phase 5: targeted per-stream sync, then D2H copies for both phases.
+    for (auto s : pack_streams) cudaStreamSynchronize(s);
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && send_len_a[node] > 0)
+            GPUManager::getInstance().sync_to_cpu(send_h_a[node], send_d_a[node], send_len_a[node]);
+        if (node != myrank && send_len_b[node] > 0)
+            GPUManager::getInstance().sync_to_cpu(send_h_b[node], send_d_b[node], send_len_b[node]);
+    }
+    GPUManager::getInstance().synchronize_memory();
+
+    // Phase 6: post Isend A + Isend B
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && send_len_a[node] > 0)
+            MPI_Isend((void*)send_h_a[node], send_len_a[node], MPI_DOUBLE, node, 1, MPI_COMM_WORLD, reqs + req_no++);
+    }
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && send_len_b[node] > 0)
+            MPI_Isend((void*)send_h_b[node], send_len_b[node], MPI_DOUBLE, node, 101, MPI_COMM_WORLD, reqs + req_no++);
+    }
+    MPI_Waitall(req_no, reqs, stats);
+
+    // Phase 7: H2D copies for both phases' recv data
+    for (int node = 0; node < cpusize; node++) {
+        if (node != myrank && recv_len_a[node] > 0)
+            GPUManager::getInstance().sync_to_gpu(recv_h_a[node], recv_d_a[node], recv_len_a[node]);
+        if (node != myrank && recv_len_b[node] > 0)
+            GPUManager::getInstance().sync_to_gpu(recv_h_b[node], recv_d_b[node], recv_len_b[node]);
+    }
+    GPUManager::getInstance().synchronize_memory();
+
+    // Phase 8: UNPACK A then UNPACK B
+    std::vector<cudaStream_t> unpack_streams;
+    unpack_streams.reserve(16);
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank) {
+            if (recv_d_a[node])
+                gpu_data_packer(recv_d_a[node], src_a[node], dst_a[node], node, UNPACK,
+                                VarList, VarList, Symmetry, &unpack_streams);
+        } else {
+            if (recv_h_a[node])
+                gpu_data_packer(recv_d_a[node], src_a[node], dst_a[node], node, UNPACK,
+                                VarList, VarList, Symmetry, &unpack_streams);
+        }
+    }
+    for (int node = 0; node < cpusize; node++) {
+        if (node == myrank) {
+            if (recv_d_b[node])
+                gpu_data_packer(recv_d_b[node], src_b[node], dst_b[node], node, UNPACK,
+                                VarList, VarList, Symmetry, &unpack_streams);
+        } else {
+            if (recv_h_b[node])
+                gpu_data_packer(recv_d_b[node], src_b[node], dst_b[node], node, UNPACK,
+                                VarList, VarList, Symmetry, &unpack_streams);
+        }
+    }
+
+    // Phase 9: host_wait merged unpack streams, free all buffers
+    for (auto s : unpack_streams) cudaStreamSynchronize(s);
+
+    for (int node = 0; node < cpusize; node++) {
+        if (send_d_a[node]) GPUManager::getInstance().free_device_memory(send_d_a[node]);
+        if (recv_d_a[node]) GPUManager::getInstance().free_device_memory(recv_d_a[node]);
+        if (send_d_b[node]) GPUManager::getInstance().free_device_memory(send_d_b[node]);
+        if (recv_d_b[node]) GPUManager::getInstance().free_device_memory(recv_d_b[node]);
+        if (send_h_a[node]) delete[] send_h_a[node];
+        if (recv_h_a[node]) delete[] recv_h_a[node];
+        if (send_h_b[node]) delete[] send_h_b[node];
+        if (recv_h_b[node]) delete[] recv_h_b[node];
+    }
+
+    delete[] reqs;
+    delete[] stats;
+    delete[] send_d_a;
+    delete[] recv_d_a;
+    delete[] send_d_b;
+    delete[] recv_d_b;
+    delete[] send_h_a;
+    delete[] recv_h_a;
+    delete[] send_h_b;
+    delete[] recv_h_b;
+    delete[] send_len_a;
+    delete[] recv_len_a;
+    delete[] send_len_b;
+    delete[] recv_len_b;
+}
 #endif
 
 void Parallel::Sync_GPU(Patch *Pat, MyList<var> *VarList, int Symmetry) {
@@ -470,8 +803,15 @@ void Parallel::Sync_GPU(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry)
     int cpusize;
     MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
 
-    // ---- Phase 1 (concat): each Patch builds its own transfer plan, then
-    //      concatenate into a single gpu_transfer call ----
+    // Kill switch: AMSS_SYNC_PIPELINED=0 forces the legacy two-call path.
+    // Cached after first check so the env lookup doesn't hit every Sync.
+    static int pipelined_enabled = -1;
+    if (pipelined_enabled < 0) {
+        const char *env = std::getenv("AMSS_SYNC_PIPELINED");
+        pipelined_enabled = (env && env[0] == '0') ? 0 : 1;
+    }
+
+    // ---- Build Phase A (ghost concat across patches) ----
     MyList<Parallel::gridseg> **all_xfer_src = new MyList<Parallel::gridseg>*[cpusize];
     MyList<Parallel::gridseg> **all_xfer_dst = new MyList<Parallel::gridseg>*[cpusize];
     for (int node = 0; node < cpusize; node++) {
@@ -496,8 +836,59 @@ void Parallel::Sync_GPU(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry)
         Pp = Pp->next;
     }
 
-    gpu_transfer(all_xfer_src, all_xfer_dst, VarList, VarList, Symmetry);
+    if (!pipelined_enabled) {
+        // Legacy fallback: two independent gpu_transfer calls
+        gpu_transfer(all_xfer_src, all_xfer_dst, VarList, VarList, Symmetry);
 
+        for (int node = 0; node < cpusize; node++) {
+            if (all_xfer_src[node]) all_xfer_src[node]->destroyList();
+            if (all_xfer_dst[node]) all_xfer_dst[node]->destroyList();
+        }
+        delete[] all_xfer_src;
+        delete[] all_xfer_dst;
+
+        MyList<Parallel::gridseg> *dst;
+        MyList<Parallel::gridseg> **src, **transfer_src, **transfer_dst;
+        src = new MyList<Parallel::gridseg> *[cpusize];
+        transfer_src = new MyList<Parallel::gridseg> *[cpusize];
+        transfer_dst = new MyList<Parallel::gridseg> *[cpusize];
+
+        dst = build_buffer_gsl(PatL);
+        for (int node = 0; node < cpusize; node++) {
+            src[node] = build_owned_gsl(PatL, node, 5, Symmetry);
+            build_gstl(src[node], dst, &transfer_src[node], &transfer_dst[node]);
+        }
+
+        gpu_transfer(transfer_src, transfer_dst, VarList, VarList, Symmetry);
+
+        if (dst) dst->destroyList();
+        for (int node = 0; node < cpusize; node++) {
+            if (src[node]) src[node]->destroyList();
+            if (transfer_src[node]) transfer_src[node]->destroyList();
+            if (transfer_dst[node]) transfer_dst[node]->destroyList();
+        }
+
+        delete[] src;
+        delete[] transfer_src;
+        delete[] transfer_dst;
+        return;
+    }
+
+    // ---- Build Phase B (inter-patch buffer) ----
+    MyList<Parallel::gridseg> *dst_buf = build_buffer_gsl(PatL);
+    MyList<Parallel::gridseg> **src_buf       = new MyList<Parallel::gridseg> *[cpusize];
+    MyList<Parallel::gridseg> **xfer_src_b    = new MyList<Parallel::gridseg> *[cpusize];
+    MyList<Parallel::gridseg> **xfer_dst_b    = new MyList<Parallel::gridseg> *[cpusize];
+    for (int node = 0; node < cpusize; node++) {
+        src_buf[node] = build_owned_gsl(PatL, node, 5, Symmetry);
+        build_gstl(src_buf[node], dst_buf, &xfer_src_b[node], &xfer_dst_b[node]);
+    }
+
+    // Single pipelined transfer: A's Irecv + B's Irecv both posted before any PACK
+    gpu_transfer_pipelined(all_xfer_src, all_xfer_dst,
+                           xfer_src_b, xfer_dst_b, VarList, Symmetry);
+
+    // Cleanup phase A
     for (int node = 0; node < cpusize; node++) {
         if (all_xfer_src[node]) all_xfer_src[node]->destroyList();
         if (all_xfer_dst[node]) all_xfer_dst[node]->destroyList();
@@ -505,31 +896,16 @@ void Parallel::Sync_GPU(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry)
     delete[] all_xfer_src;
     delete[] all_xfer_dst;
 
-    // ---- Phase 2: inter-patch buffer sync ----
-    MyList<Parallel::gridseg> *dst;
-    MyList<Parallel::gridseg> **src, **transfer_src, **transfer_dst;
-    src = new MyList<Parallel::gridseg> *[cpusize];
-    transfer_src = new MyList<Parallel::gridseg> *[cpusize];
-    transfer_dst = new MyList<Parallel::gridseg> *[cpusize];
-
-    dst = build_buffer_gsl(PatL);
+    // Cleanup phase B
+    if (dst_buf) dst_buf->destroyList();
     for (int node = 0; node < cpusize; node++) {
-        src[node] = build_owned_gsl(PatL, node, 5, Symmetry);
-        build_gstl(src[node], dst, &transfer_src[node], &transfer_dst[node]);
+        if (src_buf[node]) src_buf[node]->destroyList();
+        if (xfer_src_b[node]) xfer_src_b[node]->destroyList();
+        if (xfer_dst_b[node]) xfer_dst_b[node]->destroyList();
     }
-
-    gpu_transfer(transfer_src, transfer_dst, VarList, VarList, Symmetry);
-
-    if (dst) dst->destroyList();
-    for (int node = 0; node < cpusize; node++) {
-        if (src[node]) src[node]->destroyList();
-        if (transfer_src[node]) transfer_src[node]->destroyList();
-        if (transfer_dst[node]) transfer_dst[node]->destroyList();
-    }
-
-    delete[] src;
-    delete[] transfer_src;
-    delete[] transfer_dst;
+    delete[] src_buf;
+    delete[] xfer_src_b;
+    delete[] xfer_dst_b;
 }
 
 void Parallel::Restrict_GPU(
