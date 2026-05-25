@@ -108,9 +108,12 @@ AMSS_MKL_SPEC=${AMSS_MKL_SPEC:-intel-oneapi-mkl@2025.3.1}
 AMSS_PYTHON_VENV=${AMSS_PYTHON_VENV:-${AMSS_STACK_ROOT}/AMSS/.venv}
 AMSS_CONDA_SH=${AMSS_CONDA_SH:-/home/jjsnam/anaconda3/etc/profile.d/conda.sh}
 AMSS_CONDA_ENV=${AMSS_CONDA_ENV:-AMSS}
-# makefile.inc defaults ARCHFLAGS to AMD znver5 (competition box); this host
-# is an Intel Xeon (Sapphire Rapids), so override via the build environment.
-AMSS_ARCHFLAGS=${AMSS_ARCHFLAGS:--march=native}
+# makefile.inc defaults ARCHFLAGS to AMD znver5 (competition box). On every
+# other host (incl. this Intel Xeon Sapphire Rapids), znver5 produces a
+# different FP order vs the golden baseline (which was compiled with NO
+# -march). We default to empty here for bit-identical reproduction; set
+# AMSS_ARCHFLAGS=-march=native (or -march=znver5) to opt into host tuning.
+AMSS_ARCHFLAGS=${AMSS_ARCHFLAGS-}
 
 if [ "$BACKEND" == "cuda" ]; then
     export USE_CUDA_MPI=1
