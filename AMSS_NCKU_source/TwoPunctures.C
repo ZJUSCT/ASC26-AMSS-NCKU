@@ -14,13 +14,7 @@
 #include <complex>
 #include <omp.h>
 #include <chrono>
-#include <algorithm>
-#include <vector>
 using namespace std;
-#ifdef HAVE_MKL_PARDISO
-#include <mkl_pardiso.h>
-#include <mkl_types.h>
-#endif
 #else
 #include <assert.h>
 #include <ctype.h>
@@ -48,17 +42,11 @@ namespace {
     double t_relax        = 0;
     double t_Derivatives  = 0;
     double t_bicgstab_oth = 0;
-    double t_pardiso_setup  = 0;  /* CSR build */
-    double t_pardiso_analyze= 0;  /* phase 11 */
-    double t_pardiso_factor = 0;  /* phase 22 */
-    double t_pardiso_solve  = 0;  /* phase 33 */
     long   n_F_of_v       = 0;
     long   n_SetMatrix    = 0;
     long   n_J_times_dv   = 0;
     long   n_relax_sweeps = 0;
     long   n_Derivatives  = 0;
-    long   n_pardiso_solve  = 0;
-    long   n_pardiso_factor = 0;
   };
   TPTimers tp_timers;
   inline double tp_sec(std::chrono::time_point<TPClock> t0,
@@ -105,36 +93,10 @@ TwoPunctures::TwoPunctures(double mp, double mm, double b,
     int v = atoi(e);
     if (v > 0) nrelax_runtime = v;
   }
-
-  /* Pardiso persistent state: initialized to "not ready". */
-  pardiso_use_ = false;
-  pardiso_ready_ = false;
-  pardiso_csr_nnz_ = 0;
-  for (int i = 0; i < 64; i++) pardiso_pt_[i] = nullptr;
-  pardiso_csr_row_ = nullptr;
-  pardiso_csr_col_ = nullptr;
-  pardiso_csr_val_ = nullptr;
-#ifdef HAVE_MKL_PARDISO
-  if (const char *e = getenv("AMSS_TP_PARDISO")) {
-    pardiso_use_ = (atoi(e) != 0);
-  }
-#endif
 }
 
 TwoPunctures::~TwoPunctures()
 {
-#ifdef HAVE_MKL_PARDISO
-  if (pardiso_ready_) {
-    MKL_INT phase = -1, nrhs = 1, err = 0;
-    MKL_INT dum = 0;
-    pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
-            &phase, &pardiso_n_, nullptr, pardiso_csr_row_, pardiso_csr_col_,
-            &dum, &nrhs, pardiso_iparm_, &pardiso_msglvl_, nullptr, nullptr, &err);
-  }
-  free(pardiso_csr_row_);
-  free(pardiso_csr_col_);
-  free(pardiso_csr_val_);
-#endif
   free_dvector(F, 0, ntotal - 1);
   free_derivs(&u, ntotal);
   free_derivs(&v, ntotal);
@@ -260,10 +222,6 @@ void TwoPunctures::Solve()
          tp_timers.t_Derivatives, tp_timers.n_Derivatives);
   printf("  [Profile] relax (sweeps)     %8.3f  %6ld\n",
          tp_timers.t_relax, tp_timers.n_relax_sweeps);
-  printf("  [Profile] pardiso setup      %8.3f\n",         tp_timers.t_pardiso_setup);
-  printf("  [Profile] pardiso analyze    %8.3f  %6ld\n",   tp_timers.t_pardiso_analyze, tp_timers.n_pardiso_factor);
-  printf("  [Profile] pardiso factor     %8.3f  %6ld\n",   tp_timers.t_pardiso_factor,  tp_timers.n_pardiso_factor);
-  printf("  [Profile] pardiso solve      %8.3f  %6ld\n",   tp_timers.t_pardiso_solve,   tp_timers.n_pardiso_solve);
   fflush(stdout);
 }
 void TwoPunctures::Save(char *fname)
@@ -1540,82 +1498,6 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
   F_of_v(nvar, n1, n2, n3, v, F, u);
   SetMatrix_JFD(nvar, n1, n2, n3, u, ncols, cols, JFD);
 
-  /* ---------- Optional Pardiso direct-LU preconditioner ---------- */
-#ifdef HAVE_MKL_PARDISO
-  if (pardiso_use_) {
-    auto tp_setup_t0 = TPClock::now();
-    long long total_nnz = 0;
-    for (int r = 0; r < ntotal; r++) total_nnz += ncols[r];
-
-    if (!pardiso_ready_) {
-      pardiso_n_ = ntotal;
-      pardiso_csr_row_ = (MKL_INT*) malloc((ntotal + 1) * sizeof(MKL_INT));
-      pardiso_csr_col_ = (MKL_INT*) malloc(total_nnz * sizeof(MKL_INT));
-      pardiso_csr_val_ = (double *)  malloc(total_nnz * sizeof(double));
-      pardiso_csr_row_[0] = 0;
-      for (int r = 0; r < ntotal; r++)
-        pardiso_csr_row_[r + 1] = pardiso_csr_row_[r] + (MKL_INT)ncols[r];
-      pardiso_mtype_ = 11; pardiso_maxfct_ = 1; pardiso_mnum_ = 1;
-      pardiso_msglvl_ = 0; pardiso_err_ = 0;
-      for (int i = 0; i < 64; i++) pardiso_iparm_[i] = 0;
-      pardiso_iparm_[0]=1; pardiso_iparm_[1]=3; pardiso_iparm_[7]=0;
-      pardiso_iparm_[9]=13; pardiso_iparm_[10]=1; pardiso_iparm_[12]=1;
-      pardiso_iparm_[34]=1;
-    }
-
-#pragma omp parallel
-    {
-      std::vector<std::pair<int,double>> tmp;
-      tmp.reserve(StencilSize * nvar);
-#pragma omp for schedule(static)
-      for (int r = 0; r < ntotal; r++) {
-        int nc = ncols[r];
-        tmp.clear();
-        for (int k = 0; k < nc; k++) tmp.emplace_back(cols[r][k], JFD[r][k]);
-        std::sort(tmp.begin(), tmp.end(),
-                  [](const auto& a, const auto& b){ return a.first < b.first; });
-        MKL_INT off = pardiso_csr_row_[r];
-        for (int k = 0; k < nc; k++) {
-          if (!pardiso_ready_) pardiso_csr_col_[off+k] = (MKL_INT)tmp[k].first;
-          pardiso_csr_val_[off+k] = tmp[k].second;
-        }
-      }
-    }
-    tp_timers.t_pardiso_setup += tp_sec(tp_setup_t0, TPClock::now());
-
-    MKL_INT nrhs = 1, perm_dummy = 0;
-    if (!pardiso_ready_) {
-      auto tp_ana_t0 = TPClock::now();
-      MKL_INT phase = 11;
-      pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
-              &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
-              pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
-              &pardiso_msglvl_, nullptr, nullptr, &pardiso_err_);
-      tp_timers.t_pardiso_analyze += tp_sec(tp_ana_t0, TPClock::now());
-      tp_timers.n_pardiso_factor++;
-      if (pardiso_err_ != 0) {
-        fprintf(stderr, "Pardiso analyze error %d, falling back\n", (int)pardiso_err_);
-        pardiso_use_ = false;
-      } else {
-        pardiso_ready_ = true;
-      }
-    }
-    if (pardiso_ready_) {
-      auto tp_fac_t0 = TPClock::now();
-      MKL_INT phase = 22;
-      pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
-              &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
-              pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
-              &pardiso_msglvl_, nullptr, nullptr, &pardiso_err_);
-      tp_timers.t_pardiso_factor += tp_sec(tp_fac_t0, TPClock::now());
-      if (pardiso_err_ != 0) {
-        fprintf(stderr, "Pardiso factor error %d, falling back\n", (int)pardiso_err_);
-        pardiso_use_ = false;
-      }
-    }
-  }
-#endif
-
   /* temporary storage */
   r = dvector(0, ntotal - 1);
   p = dvector(0, ntotal - 1);
@@ -1677,19 +1559,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
 #pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
       ph.d0[j] = 0;
-#ifdef HAVE_MKL_PARDISO
-    if (pardiso_use_) {
-      auto tp_sol_t0 = TPClock::now();
-      MKL_INT phase = 33, nrhs = 1, perm_dummy = 0;
-      pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
-              &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
-              pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
-              &pardiso_msglvl_, p, ph.d0, &pardiso_err_);
-      tp_timers.t_pardiso_solve += tp_sec(tp_sol_t0, TPClock::now());
-      tp_timers.n_pardiso_solve += 1;
-    } else
-#endif
-    for (int j = 0; j < nrelax_runtime; j++)
+    for (int j = 0; j < nrelax_runtime; j++) /* solves JFD*ph = p by relaxation*/
       relax(ph.d0, nvar, n1, n2, n3, p, ncols, cols, JFD);
 
     J_times_dv(nvar, n1, n2, n3, ph, vv, u); /* vv=J*ph*/
@@ -1718,19 +1588,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
 #pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
       sh.d0[j] = 0;
-#ifdef HAVE_MKL_PARDISO
-    if (pardiso_use_) {
-      auto tp_sol_t0 = TPClock::now();
-      MKL_INT phase = 33, nrhs = 1, perm_dummy = 0;
-      pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
-              &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
-              pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
-              &pardiso_msglvl_, s, sh.d0, &pardiso_err_);
-      tp_timers.t_pardiso_solve += tp_sec(tp_sol_t0, TPClock::now());
-      tp_timers.n_pardiso_solve += 1;
-    } else
-#endif
-    for (int j = 0; j < nrelax_runtime; j++)
+    for (int j = 0; j < nrelax_runtime; j++) /* solves JFD*sh = s by relaxation*/
       relax(sh.d0, nvar, n1, n2, n3, s, ncols, cols, JFD);
 
     J_times_dv(nvar, n1, n2, n3, sh, t, u); /* t=J*sh*/
@@ -1776,8 +1634,6 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
   free_dmatrix(JFD, 0, ntotal - 1, 0, maxcol - 1);
   free_imatrix(cols, 0, ntotal - 1, 0, maxcol - 1);
   free_ivector(ncols, 0, ntotal - 1);
-
-  /* Pardiso internal memory is released in ~TwoPunctures() */
 
   /* iteration failed */
   if (ii > itmax)
