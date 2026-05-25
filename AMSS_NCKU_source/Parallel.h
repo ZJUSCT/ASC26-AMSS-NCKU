@@ -98,16 +98,6 @@ namespace Parallel
         MyList<var> *VarList1 /* source */, MyList<var> *VarList2 /*target */,
         int Symmetry
     );
-    // Pipelined variant that fuses two transfers (phase A = ghost, phase B = buffer)
-    // into a single staged flow: Irecv-B is posted alongside Irecv-A before any PACK
-    // runs, so its UCX rendezvous overlaps phase A's PACK and transfer. Single PACK
-    // host-wait, single Waitall, single UNPACK host-wait. Phase B uses MPI tag=101
-    // (phase A keeps tag=1) so both can be in flight to the same peer concurrently.
-    void gpu_transfer_pipelined(
-        MyList<gridseg> **src_a, MyList<gridseg> **dst_a,
-        MyList<gridseg> **src_b, MyList<gridseg> **dst_b,
-        MyList<var> *VarList, int Symmetry
-    );
 #endif /* USE_GPU */
     int data_packermix(double *data, MyList<gridseg> *src, MyList<gridseg> *dst, int rank_in, int dir,
                                          MyList<var> *VarLists, MyList<var> *VarListd, int Symmetry);
