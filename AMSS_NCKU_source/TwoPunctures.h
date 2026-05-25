@@ -2,10 +2,6 @@
 #ifndef TWO_PUNCTURES_H
 #define TWO_PUNCTURES_H
 
-#ifdef HAVE_MKL_PARDISO
-#include <mkl_types.h>
-#endif
-
 #define StencilSize 19
 #define N_PlaneRelax 1
 /* NRELAX is the number of inner Gauss-Seidel sweeps used as the bicgstab
@@ -52,17 +48,6 @@ private:
 
        int ntotal;
        int nrelax_runtime;  /* env-override of NRELAX; bicgstab reads this */
-       bool   pardiso_use_;    /* runtime: AMSS_TP_PARDISO=1 */
-       bool   pardiso_ready_;  /* true after first successful analyze */
-       long   pardiso_csr_nnz_; /* detect pattern change */
-       void  *pardiso_pt_[64];
-       MKL_INT pardiso_iparm_[64];
-       MKL_INT pardiso_n_;
-       MKL_INT *pardiso_csr_row_;
-       MKL_INT *pardiso_csr_col_;
-       double  *pardiso_csr_val_;
-       MKL_INT  pardiso_maxfct_, pardiso_mnum_, pardiso_mtype_, pardiso_msglvl_;
-       MKL_INT  pardiso_err_;
 
        struct parameters
        {
