@@ -1122,7 +1122,11 @@ __global__ void z4c_finalize_kernel(
     if (enable_damping) {
         const double kappa1 = Z4C_KAPPA1;
         const double kappa2 = Z4C_KAPPA2;
-        TZ_rhs[idx] -= alpha * (TWO + kappa2) * kappa1 * TZ[idx];
+        // Note: TZ damping is applied in z4c_tz_advection_dissipation_kernel
+        // BETWEEN the advection and the KO dissipation to match the CPU
+        // Fortran update sequence (Z4c_rhs.f90 lines 1226 → 1229 → 1262).
+        // Keeping it here breaks bit-exact agreement because (A + B - C + D) ≠
+        // (A - C) + (B + D) in floating point.
         trK_rhs[idx] += alpha * kappa1 * (ONE - kappa2) * TZ[idx];
         Gamx_rhs[idx] -= TWO * alpha * kappa1 * Gmx_d[idx];
         Gamy_rhs[idx] -= TWO * alpha * kappa1 * Gmy_d[idx];
@@ -1264,7 +1268,9 @@ __global__ void z4c_tz_advection_dissipation_kernel(
     const double* __restrict__ betay,
     const double* __restrict__ betaz,
     const double* __restrict__ TZ,
-    double* __restrict__ TZ_rhs)
+    const double* __restrict__ Lap,
+    double* __restrict__ TZ_rhs,
+    int enable_damping)
 {
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
     const int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -1274,15 +1280,28 @@ __global__ void z4c_tz_advection_dissipation_kernel(
     const int idx = z4c_idx3d(i, j, k, pex0, pex1);
     const int ex[3] = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
-    double tz_res = d_lopsided_point<ghost_width>(
+    // Match CPU Fortran ordering exactly:
+    //   TZ_rhs += advection  (line 1226 in Z4c_rhs.f90)
+    //   TZ_rhs -= damping    (line 1229)
+    //   TZ_rhs += KO         (line 1262)
+    // Each line is a separate accumulating update so the FP rounding
+    // matches the Fortran scalar evaluation order.
+    const double tz_advection = d_lopsided_point<ghost_width>(
         ex, pex, TZ, betax, betay, betaz, X, Y, Z,
         symmetry, ONE, ONE, ONE, i, j, k);
+    TZ_rhs[idx] += tz_advection;
+    if (enable_damping) {
+        const double alpha = Lap[idx] + ONE;
+        const double kappa1 = Z4C_KAPPA1;
+        const double kappa2 = Z4C_KAPPA2;
+        TZ_rhs[idx] -= alpha * (TWO + kappa2) * kappa1 * TZ[idx];
+    }
     if (eps > 0.0) {
-        tz_res += z4c_kodis_point<ghost_width>(
+        const double tz_kodis = z4c_kodis_point<ghost_width>(
             ex, pex, TZ, X, Y, Z, ONE, ONE, ONE,
             symmetry, eps, i, j, k);
+        TZ_rhs[idx] += tz_kodis;
     }
-    TZ_rhs[idx] += tz_res;
 
 }
 
@@ -1430,7 +1449,8 @@ void gpu_compute_rhs_z4c_common_launch(
 
     z4c_tz_advection_dissipation_kernel<<<grid_adv, block_adv, 0, stream>>>(
         ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
-        symmetry, eps, X, Y, Z, betax, betay, betaz, TZ, TZ_rhs);
+        symmetry, eps, X, Y, Z, betax, betay, betaz, TZ, Lap, TZ_rhs,
+        enable_damping);
 
     // Active Z4c_rhs.f90 ignores co and always returns constraints evaluated
     // with the unshifted trK after computing the Z4 RHS. The z4cnot wrapper
