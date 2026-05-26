@@ -972,17 +972,42 @@ __global__ void z4c_base_constraints_kernel(
         gxxz, gxyz, gxzz, gyyz, gyzz, gzzz,
         Gamx[idx], Gamy[idx], Gamz[idx], Gmx_Res[idx], Gmy_Res[idx], Gmz_Res[idx]);
 
-    double Au_d_xx = gupxx * l_Axx + gupxy * l_Axy + gupxz * l_Axz;
-    double Au_d_xy = gupxx * l_Axy + gupxy * l_Ayy + gupxz * l_Ayz;
-    double Au_d_xz = gupxx * l_Axz + gupxy * l_Ayz + gupxz * l_Azz;
-    double Au_d_yx = gupxy * l_Axx + gupyy * l_Axy + gupyz * l_Axz;
-    double Au_d_yy = gupxy * l_Axy + gupyy * l_Ayy + gupyz * l_Ayz;
-    double Au_d_yz = gupxy * l_Axz + gupyy * l_Ayz + gupyz * l_Azz;
-    double Au_d_zx = gupxz * l_Axx + gupyz * l_Axy + gupzz * l_Axz;
-    double Au_d_zy = gupxz * l_Axy + gupyz * l_Ayy + gupzz * l_Ayz;
-    double Au_d_zz = gupxz * l_Axz + gupyz * l_Ayz + gupzz * l_Azz;
-
-    double trA2 = Au_d_xx*Au_d_xx + Au_d_yy*Au_d_yy + Au_d_zz*Au_d_zz + TWO*(Au_d_xy*Au_d_yx + Au_d_xz*Au_d_zx + Au_d_yz*Au_d_zy);
+    // Compute A^{ij} A_{ij} = sum_{i,j,k,l} gup^{ij} gup^{kl} A_{ik} A_{jl}
+    // using the exact nested expression from Z4c_rhs.f90:1077-1102 to
+    // preserve Fortran floating-point summation order.
+    double trA2 =
+        gupxx * (
+            gupxx * l_Axx * l_Axx + gupyy * l_Axy * l_Axy + gupzz * l_Axz * l_Axz +
+            TWO * (gupxy * l_Axx * l_Axy + gupxz * l_Axx * l_Axz + gupyz * l_Axy * l_Axz)
+        ) +
+        gupyy * (
+            gupxx * l_Axy * l_Axy + gupyy * l_Ayy * l_Ayy + gupzz * l_Ayz * l_Ayz +
+            TWO * (gupxy * l_Axy * l_Ayy + gupxz * l_Axy * l_Ayz + gupyz * l_Ayy * l_Ayz)
+        ) +
+        gupzz * (
+            gupxx * l_Axz * l_Axz + gupyy * l_Ayz * l_Ayz + gupzz * l_Azz * l_Azz +
+            TWO * (gupxy * l_Axz * l_Ayz + gupxz * l_Axz * l_Azz + gupyz * l_Ayz * l_Azz)
+        ) +
+        TWO * (
+            gupxy * (
+                gupxx * l_Axx * l_Axy + gupyy * l_Axy * l_Ayy + gupzz * l_Axz * l_Ayz +
+                gupxy * (l_Axx * l_Ayy + l_Axy * l_Axy) +
+                gupxz * (l_Axx * l_Ayz + l_Axz * l_Axy) +
+                gupyz * (l_Axy * l_Ayz + l_Axz * l_Ayy)
+            ) +
+            gupxz * (
+                gupxx * l_Axx * l_Axz + gupyy * l_Axy * l_Ayz + gupzz * l_Axz * l_Azz +
+                gupxy * (l_Axx * l_Ayz + l_Axy * l_Axz) +
+                gupxz * (l_Axx * l_Azz + l_Axz * l_Axz) +
+                gupyz * (l_Axy * l_Azz + l_Axz * l_Ayz)
+            ) +
+            gupyz * (
+                gupxx * l_Axy * l_Axz + gupyy * l_Ayy * l_Ayz + gupzz * l_Ayz * l_Azz +
+                gupxy * (l_Axy * l_Ayz + l_Ayy * l_Axz) +
+                gupxz * (l_Axy * l_Azz + l_Ayz * l_Axz) +
+                gupyz * (l_Ayy * l_Azz + l_Ayz * l_Ayz)
+            )
+        );
 
     double conf_R = gupxx * Rxx_in[idx] + gupyy * Ryy_in[idx] + gupzz * Rzz_in[idx] + TWO * (gupxy * Rxy_in[idx] + gupxz * Rxz_in[idx] + gupyz * Ryz_in[idx]);
     ham_Res[idx] = chin1 * conf_R + F2o3 * val_trK * val_trK - trA2 - F16 * PI * rho[idx];
