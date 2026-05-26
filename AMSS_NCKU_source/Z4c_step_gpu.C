@@ -46,7 +46,7 @@ void Z4c_class::Step_GPU(int lev, int YN) {
 	double dT_lev = dT * pow(0.5, Mymax(lev, trfls));
 
 // new code 2013-2-15, zjcao
-#if (MAPBH == 1)
+#if 0  // Z4C: MAPBH=0 semantics regardless of macro (matches CPU Z4c_class::Step)
 	// for black hole position
 	if (BH_num > 0 && lev == GH->levels - 1) {
 		compute_Porg_rhs(Porg0, Porg_rhs, Sfx0, Sfy0, Sfz0, lev);
@@ -416,7 +416,7 @@ void Z4c_class::Step_GPU(int lev, int YN) {
 	}
 #endif
 
-#if (MAPBH == 0)
+#if 1  // Z4C: MAPBH=0 semantics regardless of macro (matches CPU Z4c_class::Step)
 	// for black hole position
 	if (BH_num > 0 && lev == GH->levels - 1)
 	{
@@ -798,7 +798,7 @@ void Z4c_class::Step_GPU(int lev, int YN) {
 		}
 #endif
 
-#if (MAPBH == 0)
+#if 1  // Z4C: MAPBH=0 semantics regardless of macro (matches CPU Z4c_class::Step)
 		// for black hole position
 		if (BH_num > 0 && lev == GH->levels - 1)
 		{
@@ -867,7 +867,7 @@ void Z4c_class::Step_GPU(int lev, int YN) {
 			}
 #endif
 
-#if (MAPBH == 0)
+#if 1  // Z4C: MAPBH=0 semantics regardless of macro (matches CPU Z4c_class::Step)
 			// for black hole position
 			if (BH_num > 0 && lev == GH->levels - 1)
 			{
