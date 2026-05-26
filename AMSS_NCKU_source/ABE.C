@@ -33,7 +33,11 @@ using namespace std;
 #elif (ABEtype == 2)
 #include "Z4c_class.h"
 #elif (ABEtype == 3)
-#include "bssnEM_class.h"
+  #ifdef USE_GPU
+    #include "bssnEM_gpu_class.h"
+  #else
+    #include "bssnEM_class.h"
+  #endif
 #else
 #error "not recognized ABEtype"
 #endif

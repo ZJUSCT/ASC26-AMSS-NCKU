@@ -2,7 +2,7 @@
 #include "Z4c_rhs.h"
 #include "bssn_constraint.h"
 #include "bssn_constraint_gpu.cuh"
-#include "bssn_rhs_gpu.cuh"
+#include "rhs_smem_common.cuh"
 #include "kodiss_gpu.cuh"
 #include "lopsidediff_gpu.cuh"
 #include "Z4c_rhs_gpu.cuh"

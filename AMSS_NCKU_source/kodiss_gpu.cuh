@@ -20,7 +20,7 @@ __device__ __forceinline__ double d_kodis_point(
     int i, int j, int k
 ) {
     constexpr int NO_SYMM = 0, EQ_SYMM = 1;
-    constexpr int ORD = GW - 1;
+    constexpr int ORD = GW;
     // cof = 2^(2*GW), sign = (-1)^(GW-1)
     // GW=2: cof=16, sign=-1 | GW=3: cof=64, sign=+1
     // GW=4: cof=256, sign=-1 | GW=5: cof=1024, sign=+1
