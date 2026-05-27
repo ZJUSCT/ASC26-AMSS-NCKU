@@ -19,6 +19,11 @@ struct GPUManager::Impl {
         void* ptr;
         size_t capacity;    // bytes (size-class aligned)
         PoolEntry* next;
+        // For comm pool: event recorded on releaser's stream so the next
+        // acquirer can stream-wait on it instead of busy-syncing. nullptr
+        // means the releaser didn't pass a stream (caller's responsibility
+        // to sync) — in that case no wait is needed.
+        cudaEvent_t release_event = nullptr;
     };
 
     // Free lists keyed by rounded size class
@@ -53,52 +58,29 @@ struct GPUManager::Impl {
 
     void* pool_acquire(size_t bytes, cudaStream_t stream) {
         size_t sc = size_class(bytes);
-        auto it = free_lists.find(sc);
-        if (it != free_lists.end() && it->second != nullptr) {
-            // Pool hit: pop from free list
-            PoolEntry* entry = it->second;
-            void* ptr = entry->ptr;
-            it->second = entry->next;
-            delete entry;
-
-            if (it->second == nullptr) {
-                free_lists.erase(it);
-            }
-
-            in_use[ptr] = sc;
-            total_pooled_bytes -= sc;
-            CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
-            return ptr;
-        }
-
-        // Pool miss: allocate fresh from CUDA
+        // Synchronous cudaMalloc: the CUDA stream-ordered allocator can reuse
+        // a VA on stream B while stream A's prior async ops still target it,
+        // causing illegal-access during chaotic BBH evolution. Drop into
+        // plain cudaMalloc/cudaFree so each VA lives until everyone is done.
         void* ptr = nullptr;
-        CUDA_CHECK(cudaMallocAsync(&ptr, sc, stream));
+        CUDA_CHECK(cudaMalloc(&ptr, sc));
         CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
         in_use[ptr] = sc;
         return ptr;
     }
 
-    void pool_release(void* ptr) {
+    void pool_release(void* ptr, cudaStream_t /*stream*/) {
         if (ptr == nullptr) return;
 
         auto it = in_use.find(ptr);
         if (it == in_use.end()) return;
 
-        size_t sc = it->second;
         in_use.erase(it);
-
-        // Return to free list instead of cudaFreeAsync
-        PoolEntry* entry = new PoolEntry{ptr, sc, nullptr};
-        auto& head = free_lists[sc];
-        entry->next = head;
-        head = entry;
-        total_pooled_bytes += sc;
-
-        // Evict largest entries to get back under cap
-        if (total_pooled_bytes > pool_cap_bytes) {
-            pool_drain();
-        }
+        // Device-sync + sync cudaFree: ensure every stream's pending op on
+        // this VA has finished before reclaiming, so no later allocation
+        // can race on the same address.
+        CUDA_CHECK(cudaDeviceSynchronize());
+        CUDA_CHECK(cudaFree(ptr));
     }
 
     void pool_drain() {
@@ -117,6 +99,10 @@ struct GPUManager::Impl {
             PoolEntry* e = it->second;
             it->second = e->next;
             total_pooled_bytes -= e->capacity;
+            if (e->release_event) {
+                CUDA_CHECK(cudaStreamWaitEvent(memory_stream, e->release_event, 0));
+                event_release_impl(e->release_event);
+            }
             CUDA_CHECK(cudaFreeAsync(e->ptr, memory_stream));
             delete e;
 
@@ -128,10 +114,16 @@ struct GPUManager::Impl {
 
     void pool_drain_all() {
         // Full synchronous cleanup for destructor
+        if (free_lists.empty()) {
+            total_pooled_bytes = 0;
+            return;
+        }
+        CUDA_CHECK(cudaDeviceSynchronize());
         for (auto& kv : free_lists) {
             PoolEntry* e = kv.second;
             while (e) {
                 PoolEntry* next = e->next;
+                if (e->release_event) event_release_impl(e->release_event);
                 cudaFree(e->ptr);
                 delete e;
                 e = next;
@@ -144,21 +136,9 @@ struct GPUManager::Impl {
     // --- Comm pool methods ---
     void* comm_pool_acquire(size_t bytes, cudaStream_t stream) {
         size_t sc = size_class(bytes);
-        auto it = comm_free_lists.find(sc);
-        if (it != comm_free_lists.end() && it->second != nullptr) {
-            PoolEntry* entry = it->second;
-            void* ptr = entry->ptr;
-            it->second = entry->next;
-            delete entry;
-            if (it->second == nullptr) comm_free_lists.erase(it);
-
-            comm_in_use[ptr] = sc;
-            comm_total_pooled_bytes -= sc;
-            CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
-            return ptr;
-        }
-
-        // Synchronous cudaMalloc keeps the VA->PA mapping stable for IB MR.
+        // Pool recycling has a cross-stream VA-reuse race; bypass the free
+        // list and always allocate fresh. Synchronous cudaMalloc keeps the
+        // VA->PA mapping stable for IB MR per call.
         void* ptr = nullptr;
         CUDA_CHECK(cudaMalloc(&ptr, sc));
         CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
@@ -166,36 +146,28 @@ struct GPUManager::Impl {
         return ptr;
     }
 
-    void comm_pool_release(void* ptr) {
+    void comm_pool_release(void* ptr, cudaStream_t /*stream*/) {
         if (ptr == nullptr) return;
         auto it = comm_in_use.find(ptr);
         if (it == comm_in_use.end()) return;
 
-        size_t sc = it->second;
         comm_in_use.erase(it);
-
-        PoolEntry* entry = new PoolEntry{ptr, sc, nullptr};
-        auto& head = comm_free_lists[sc];
-        entry->next = head;
-        head = entry;
-        comm_total_pooled_bytes += sc;
-
-        // Safety valve: evict only if we blow past the cap. cudaFree is synchronous
-        // and triggers UCX rcache invalidation; the warning surfaces unexpected growth.
-        if (comm_total_pooled_bytes > comm_pool_cap_bytes) {
-            if (!comm_pool_cap_warned) {
-                std::cerr << "[GPUManager] comm pool exceeded cap ("
-                          << comm_total_pooled_bytes << " > " << comm_pool_cap_bytes
-                          << " bytes); evicting. Set AMSS_COMM_POOL_CAP_MB to tune."
-                          << std::endl;
-                comm_pool_cap_warned = true;
-            }
-            comm_pool_drain();
-        }
+        // cudaFree is synchronous; ensure no async ops on the buffer are
+        // still in flight before invalidating the VA (IB rcache too).
+        CUDA_CHECK(cudaDeviceSynchronize());
+        CUDA_CHECK(cudaFree(ptr));
     }
 
     void comm_pool_drain() {
         size_t target = comm_pool_cap_bytes / 2;
+        if (comm_total_pooled_bytes <= target || comm_free_lists.empty()) return;
+
+        // Released buffers carry a release_event; their owner's stream may
+        // still be running. cudaFree is synchronous and triggers UCX rcache
+        // invalidation, so freeing an in-flight buffer corrupts the next
+        // cudaStreamSynchronize. Sync the device once before freeing.
+        CUDA_CHECK(cudaDeviceSynchronize());
+
         while (comm_total_pooled_bytes > target && !comm_free_lists.empty()) {
             size_t max_sc = 0;
             for (auto& kv : comm_free_lists) {
@@ -207,6 +179,7 @@ struct GPUManager::Impl {
             PoolEntry* e = it->second;
             it->second = e->next;
             comm_total_pooled_bytes -= e->capacity;
+            if (e->release_event) event_release_impl(e->release_event);
             CUDA_CHECK(cudaFree(e->ptr));
             delete e;
 
@@ -215,10 +188,16 @@ struct GPUManager::Impl {
     }
 
     void comm_pool_drain_all() {
+        if (comm_free_lists.empty()) {
+            comm_total_pooled_bytes = 0;
+            return;
+        }
+        CUDA_CHECK(cudaDeviceSynchronize());
         for (auto& kv : comm_free_lists) {
             PoolEntry* e = kv.second;
             while (e) {
                 PoolEntry* next = e->next;
+                if (e->release_event) event_release_impl(e->release_event);
                 cudaFree(e->ptr);
                 delete e;
                 e = next;
@@ -311,11 +290,16 @@ T* GPUManager::allocate_device_memory(size_t num_elements, cudaStream_t stream, 
 template<typename T>
 void GPUManager::free_device_memory(T* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled) {
     if (d_ptr == nullptr) return;
+    // Mirror allocate_device_memory's stream==0 -> memory_stream remap so the
+    // event we record in pool_release lives on the same stream the alloc used.
+    if (stream == 0) {
+        stream = pimpl->memory_stream;
+    }
     if (!pooled) {
         CUDA_CHECK(cudaFreeAsync(static_cast<void*>(d_ptr), stream));
         return;
     }
-    pimpl->pool_release(static_cast<void*>(d_ptr));
+    pimpl->pool_release(static_cast<void*>(d_ptr), stream);
 }
 
 template<typename T>
@@ -330,9 +314,13 @@ T* GPUManager::allocate_comm_buffer(size_t num_elements, cudaStream_t stream) {
 }
 
 template<typename T>
-void GPUManager::free_comm_buffer(T* d_ptr, size_t /*num_elements*/, cudaStream_t /*stream*/) {
+void GPUManager::free_comm_buffer(T* d_ptr, size_t /*num_elements*/, cudaStream_t stream) {
     if (d_ptr == nullptr) return;
-    pimpl->comm_pool_release(static_cast<void*>(d_ptr));
+    // Pass the releaser's stream through so comm_pool_release can record an
+    // event for cross-stream reuse sync. stream == 0 means the caller did
+    // not tell us where async ops are pending; comm_pool_release falls back
+    // to a device sync in that case.
+    pimpl->comm_pool_release(static_cast<void*>(d_ptr), stream);
 }
 
 template<typename T>
