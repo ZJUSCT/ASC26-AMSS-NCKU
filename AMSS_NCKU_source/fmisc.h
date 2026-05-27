@@ -496,6 +496,13 @@ void gpu_apply_symmetry_bd_fused_launch(
     double* dtSfx, double* dtSfy, double* dtSfz
 );
 
+void gpu_apply_scalar_symmetry_launch(
+    cudaStream_t stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* Sphi, double* Spi
+);
+
 #include "gpu_fusion.h"
 
 void gpu_apply_symmetry_bd_vars_launch(

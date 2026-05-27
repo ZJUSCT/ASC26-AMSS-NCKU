@@ -364,6 +364,19 @@ if (input_data.Initial_Data_Method == "Ansorg-TwoPuncture" ):
     else:
         print( " [Info] Run_TwoPuncture is set to 'no'. Skipping TwoPunctureABE execution." )
         print( " [Info] Assuming required TwoPuncture initial-data results already exist in output dictionary." )
+        # If AMSS_BASELINE_INITIAL_DATA env var is set, copy baseline TwoPuncture
+        # outputs (Ansorg.psid, puncture_parameters_new.txt) into output_directory.
+        # This lets us pin initial data to a known baseline for bit-exact reproducibility.
+        _baseline_init = os.environ.get('AMSS_BASELINE_INITIAL_DATA', '')
+        if _baseline_init and os.path.isdir(_baseline_init):
+            print( f" [Info] AMSS_BASELINE_INITIAL_DATA={_baseline_init}; copying initial-data files." )
+            for _fn in ('Ansorg.psid', 'puncture_parameters_new.txt', 'TwoPunctureinput.par', 'TwoPunctureABE_out.log'):
+                _src = os.path.join(_baseline_init, _fn)
+                if os.path.isfile(_src):
+                    shutil.copy2(_src, os.path.join(output_directory, _fn))
+                    print( f"   copied: {_fn}" )
+                else:
+                    print( f"   skip (not found): {_fn}" )
         print()
     
 ##################################################################

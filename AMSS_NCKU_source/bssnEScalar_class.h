@@ -50,9 +50,13 @@ public:
      void Read_Pablo();
      void Compute_Psi4(int lev);
      void Step(int lev, int YN);
+#ifdef USE_GPU
+     void Step_GPU(int lev, int YN);
+#endif
      void AnalysisStuff_EScalar(int lev, double dT_lev);
      void Interp_Constraint();
-     void Constraint_Out(); 
+     void Interp_Constraint(bool infg) override;
+     void Constraint_Out();
 
 protected:
      var *Sphio, *Spio;

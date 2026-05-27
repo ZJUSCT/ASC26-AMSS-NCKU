@@ -34,3 +34,6 @@ submission/
 /case1
 /case2
 /case3
+# debug-time pinned initial data for binary-search comparison
+# (regenerate via: cp /pool/nvme/asc26/AMSS/input_example/BSSN_EScalar_Input/AMSS_NCKU_output/{Ansorg.psid,puncture_parameters_new.txt,TwoPunctureinput.par,TwoPunctureABE_out.log} pinned_IC/)
+pinned_IC/

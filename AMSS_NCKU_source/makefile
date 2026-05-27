@@ -34,6 +34,7 @@ C++FILES_GPU = ABE.o Ansorg.o Block.o misc.o monitor.o Parallel.o MPatch.o var.o
            Parallel_bam.o scalar_class.o transpbh.o NullShellPatch2.o\
 	   NullShellPatch2_Evo.o \
 	   bssn_gpu_class.o bssn_step_gpu.o bssn_macro.o writefile_f.o\
+	   bssnEScalar_gpu_class.o bssnEScalar_step_gpu.o\
 	   Z4c_step_gpu.o Z4c_gpu_class.o\
 	   Parallel_GPU.o helper.o ShellPatch_GPU.o
 
@@ -81,8 +82,8 @@ $(C++FILES_GPU): Block.h enforce_algebra.h fmisc.h initial_puncture.h macrodef.h
 	     NullShellPatch.h initial_maxwell.h bssnEM_class.h getnpem2.h\
 	     empart.h NullNews.h kodiss.h Parallel_bam.h ricci_gamma.h\
              initial_null2.h NullShellPatch2.h \
-             bssn_gpu_class.h bssn_macro.h helper.h \
-			 gpu_fusion.h cpbc.h cpbc_gpu.cuh
+             bssn_gpu_class.h bssnEScalar_class.h bssn_macro.h helper.h \
+			 gpu_fusion.h cpbc.h cpbc_gpu.cuh bssnEScalar_rhs_gpu.cuh
              
 $(AHFDOBJS): cctk.h cctk_Config.h cctk_Types.h cctk_Constants.h myglobal.h
 
