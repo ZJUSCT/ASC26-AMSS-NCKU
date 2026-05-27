@@ -24,6 +24,10 @@ struct GPUManager::Impl {
         // means the releaser didn't pass a stream (caller's responsibility
         // to sync) — in that case no wait is needed.
         cudaEvent_t release_event = nullptr;
+        // For comm pool: the stream the buffer was last used on. Acquire
+        // prefers same-stream entries (same-stream queue is auto-serialized
+        // so no cudaStreamWaitEvent is needed).
+        cudaStream_t last_stream = nullptr;
     };
 
     // Free lists keyed by rounded size class
@@ -95,11 +99,54 @@ struct GPUManager::Impl {
     }
 
     // --- Comm pool methods ---
+    // Comm buffers stay on plain cudaMalloc/cudaFree (not stream-ordered)
+    // to keep the VA->PA mapping stable for IB MR cache. Recycling via
+    // free_lists is correct as long as cross-stream reuses honor the
+    // releaser's pending ops via per-entry event sync.
     void* comm_pool_acquire(size_t bytes, cudaStream_t stream) {
         size_t sc = size_class(bytes);
-        // Pool recycling has a cross-stream VA-reuse race; bypass the free
-        // list and always allocate fresh. Synchronous cudaMalloc keeps the
-        // VA->PA mapping stable for IB MR per call.
+        auto it = comm_free_lists.find(sc);
+        if (it != comm_free_lists.end() && it->second != nullptr) {
+            // First pass: same-stream match — no waitEvent needed (the
+            // releaser's tail and the new use are already serialized on
+            // this stream).
+            PoolEntry** pp = &it->second;
+            PoolEntry* picked = nullptr;
+            while (*pp) {
+                if ((*pp)->last_stream == stream) {
+                    picked = *pp;
+                    *pp = picked->next;
+                    break;
+                }
+                pp = &(*pp)->next;
+            }
+            // Fallback: any entry — cross-stream reuse, do waitEvent.
+            if (!picked) {
+                picked = it->second;
+                it->second = picked->next;
+            }
+            void* ptr = picked->ptr;
+            cudaEvent_t e = picked->release_event;
+            cudaStream_t prev = picked->last_stream;
+            delete picked;
+            if (it->second == nullptr) comm_free_lists.erase(it);
+
+            comm_in_use[ptr] = sc;
+            comm_total_pooled_bytes -= sc;
+
+            if (e) {
+                if (prev != stream && prev != nullptr) {
+                    // Cross-stream: ensure releaser's pending ops complete
+                    // before the new owner's first op on this VA.
+                    CUDA_CHECK(cudaStreamWaitEvent(stream, e, 0));
+                }
+                event_release_impl(e);
+            }
+            CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
+            return ptr;
+        }
+
+        // Pool miss: synchronous cudaMalloc keeps VA stable for IB MR.
         void* ptr = nullptr;
         CUDA_CHECK(cudaMalloc(&ptr, sc));
         CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
@@ -107,16 +154,39 @@ struct GPUManager::Impl {
         return ptr;
     }
 
-    void comm_pool_release(void* ptr, cudaStream_t /*stream*/) {
+    void comm_pool_release(void* ptr, cudaStream_t stream) {
         if (ptr == nullptr) return;
         auto it = comm_in_use.find(ptr);
         if (it == comm_in_use.end()) return;
 
+        size_t sc = it->second;
         comm_in_use.erase(it);
-        // cudaFree is synchronous; ensure no async ops on the buffer are
-        // still in flight before invalidating the VA (IB rcache too).
-        CUDA_CHECK(cudaDeviceSynchronize());
-        CUDA_CHECK(cudaFree(ptr));
+
+        // Record an event on the releaser's stream so the next acquirer can
+        // cudaStreamWaitEvent on it. stream==0 means the caller already
+        // synced (free_comm_buffer doesn't remap; this is the convention).
+        // Map to memory_stream so the event is still recordable; same-stream
+        // optimization still works for callers consistently passing 0.
+        if (stream == 0) stream = memory_stream;
+        cudaEvent_t e = event_acquire_impl();
+        CUDA_CHECK(cudaEventRecord(e, stream));
+
+        PoolEntry* entry = new PoolEntry{ptr, sc, nullptr, e, stream};
+        auto& head = comm_free_lists[sc];
+        entry->next = head;
+        head = entry;
+        comm_total_pooled_bytes += sc;
+
+        if (comm_total_pooled_bytes > comm_pool_cap_bytes) {
+            if (!comm_pool_cap_warned) {
+                std::cerr << "[GPUManager] comm pool exceeded cap ("
+                          << comm_total_pooled_bytes << " > " << comm_pool_cap_bytes
+                          << " bytes); evicting. Set AMSS_COMM_POOL_CAP_MB to tune."
+                          << std::endl;
+                comm_pool_cap_warned = true;
+            }
+            comm_pool_drain();
+        }
     }
 
     void comm_pool_drain() {
@@ -278,9 +348,9 @@ template<typename T>
 void GPUManager::free_comm_buffer(T* d_ptr, size_t /*num_elements*/, cudaStream_t stream) {
     if (d_ptr == nullptr) return;
     // Pass the releaser's stream through so comm_pool_release can record an
-    // event for cross-stream reuse sync. stream == 0 means the caller did
-    // not tell us where async ops are pending; comm_pool_release falls back
-    // to a device sync in that case.
+    // event for cross-stream reuse sync. stream == 0 means the caller has
+    // already synced (no pending ops); comm_pool_release maps it to
+    // memory_stream so the recorded event is still well-defined.
     pimpl->comm_pool_release(static_cast<void*>(d_ptr), stream);
 }
 
