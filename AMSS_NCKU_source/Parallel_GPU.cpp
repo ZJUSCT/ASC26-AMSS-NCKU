@@ -1175,11 +1175,6 @@ bool Parallel::PatList_Interp_Points_GPU(
         return false;
     }
 
-    double *d_local_shellf = GPUManager::getInstance().allocate_comm_buffer<double>(NN * num_var, stream);
-    int *d_local_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN, stream);
-    GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var, stream);
-    GPUManager::getInstance().memset_device_memory(d_local_weight, NN, stream);
-
     int ordn = 2 * ghost_width;
 
     Patch *selected_patch = nullptr;
@@ -1229,7 +1224,27 @@ bool Parallel::PatList_Interp_Points_GPU(
             }
             PL_select = PL_select->next;
         }
+
+        // NN==1 hot path: redirect *all* subsequent GPU work for this call
+        // onto the selected block's own stream. The PACK kernel below reads
+        // selected_block->d_fgfs[...] which was just written by the RHS/RK4
+        // chain on that same stream — by launching PACK there too we get
+        // automatic same-stream serialization (no event-wait, no host stall).
+        // The comm-pool buffers we allocate just below also follow this
+        // stream, so PACK reads the freshly memset'd zeros in order.
+        // Previously this function ran PACK on the caller's pool stream,
+        // which required either a cudaStreamSynchronize or cudaStreamWaitEvent
+        // against selected_block->stream to avoid a stale-data race
+        // amplified into ~1e-3 BH drift over ~10 RK4 steps (chaotic BBH).
+        if (selected_block && selected_block->rank == myrank) {
+            stream = selected_block->stream;
+        }
     }
+
+    double *d_local_shellf = GPUManager::getInstance().allocate_comm_buffer<double>(NN * num_var, stream);
+    int *d_local_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN, stream);
+    GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var, stream);
+    GPUManager::getInstance().memset_device_memory(d_local_weight, NN, stream);
 
     MyList<Patch> *PL = PatL;
     while (PL) {

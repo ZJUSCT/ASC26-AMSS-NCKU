@@ -5,7 +5,10 @@
 #include "lopsidediff_gpu.cuh"
 #include "kodiss_gpu.cuh"
 #include "kodiss_sh_gpu.cuh"
+#include "rhs_smem_common.cuh"
 #include "gpu_manager.h"
+#include "gpu_common.cuh"
+#include "gpu_info.h"
 #include "macrodef.fh"
 #include <cuda_runtime.h>
 #include <math_constants.h>
@@ -27,10 +30,16 @@ namespace {
 }
 
 // ============================================================================
-// Cartesian kernel: compute_rhs_empart per-point
+// Cartesian kernel: compute_rhs_empart
+// SMEM-tiled first-derivative load + per-point physics assembly.
+// Replaces the previous per-point d_fderivs_point_gw model — every derivative
+// is now reused from shared memory tiles loaded by the whole block in 7
+// batches (cf. bssn_ricci_kernel). Ghost zones must be pre-mirrored by
+// gpu_apply_symmetry_bd_empart_launch (see bssnEM_gpu_class::Step_GPU) so
+// that the smem load can read them directly.
 // ============================================================================
 template<int GW>
-__launch_bounds__(256, 2)
+__launch_bounds__(256, 1)
 __global__ void empart_rhs_kernel(
     const int ex0, const int ex1, const int ex2,
     const int pex0, const int pex1, const int pex2,
@@ -91,20 +100,35 @@ __global__ void empart_rhs_kernel(
     const int ex[3]  = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
+    // All threads in the block must participate in the cooperative SMEM
+    // loads below, so we *don't* early-return out-of-bounds threads yet —
+    // we only mark them invalid and skip the physics writes at the end.
+    const bool is_valid = (i < ex0 && j < ex1 && k < ex2);
+    const int idx = is_valid ? IDX3D_PAD(i, j, k, pex0, pex1) : 0;
+
+    // ---- Derivative bookkeeping (mirrors BSSN ricci kernel) ----
     const int imax = ex0 - 1;
     const int jmax = ex1 - 1;
     const int kmax = ex2 - 1;
+    int imin = 0, jmin = 0, kmin = 0;
+    constexpr int ORD = GW - 1;
+    const double dX_d = X[1] - X[0];
+    const double dY_d = Y[1] - Y[0];
+    const double dZ_d = Z[1] - Z[0];
+    if (symmetry > 0 && fabs(Z[0]) < dZ_d) kmin = -ORD;
+    if (symmetry > 1 && fabs(X[0]) < dX_d) imin = -ORD;
+    if (symmetry > 1 && fabs(Y[0]) < dY_d) jmin = -ORD;
 
-    if (i >= imax || j >= jmax || k >= kmax) return;
-
-    const int idx = IDX3D_PAD(i, j, k, pex0, pex1);
+    const int block_i = blockIdx.x * blockDim.x;
+    const int block_j = blockIdx.y * blockDim.y;
+    const int block_k = blockIdx.z * blockDim.z;
 
     // ---- Constants ----
     constexpr double PI = CUDART_PI;
     constexpr double FOUR_PI = 4.0 * CUDART_PI;
     constexpr double EIT = 8.0;
 
-    // ---- Load local field values ----
+    // ---- Load local field values (safe at idx=0 if invalid; result unused) ----
     const double val_chi  = chi[idx];
     const double val_Jx   = Jx[idx];
     const double val_Jy   = Jy[idx];
@@ -132,6 +156,12 @@ __global__ void empart_rhs_kernel(
 
     // ---- alpn1 and chin1 (point-wise) ----
     const double alpn1 = val_Lap + ONE;
+    // Clamp chin1 to prevent sqrt(negative) -> NaN and 1/0 -> inf when
+    // chi is near the puncture (chitiny safeguard matching CPU lowerboundset).
+    // On CPU, f_compute_rhs_bssn calls lowerboundset(chi, chitiny) before
+    // the RHS evaluation; the GPU EM kernel runs independently and must
+    // apply the same safeguard.  chitiny = -1 + delta, so chin1 >= delta > 0.
+    // Match Fortran: chin1 = chi + ONE, no clamping (CPU applies lowerboundset before RHS)
     const double chin1 = val_chi + ONE;
     const double chi3o2 = chin1 * sqrt(chin1);
     const double inv_chin1 = 1.0 / chin1;
@@ -145,94 +175,88 @@ __global__ void empart_rhs_kernel(
     double gyz = val_dyz;
 
     // ======================================================================
-    // Stage 3: First derivatives of 19 fields
+    // Stage 3: First derivatives of the 19 fields — collaborative SMEM tile.
+    // Layout: 3 dynamic-smem tiles, reused across 7 load batches.
     // ======================================================================
+    extern __shared__ double smem_raw[];
+    double (*smem3)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X] =
+        reinterpret_cast<double(*)[TileParams<GW>::Z][TileParams<GW>::Y][TileParams<GW>::X]>(smem_raw);
 
-    // --- Lapse ---
+    // ---- Batch 1: Lap, chi, betax ----
+    load_3_fields_to_smem<GW>(smem3, Lap, chi, betax, pex, block_i, block_j, block_k);
+    __syncthreads();
     double Lapx, Lapy, Lapz;
-    d_fderivs_point_gw<GW>(ex, pex, Lap, &Lapx, &Lapy, &Lapz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
-
-    // --- Shift vector ---
-    // Note: scalar betax/y/z values are not loaded here because
-    // lopsided advection uses the array pointers, and the RHS
-    // equations only need the shift derivatives (betaxx etc.).
-    double betaxx, betaxy, betaxz;
-    d_fderivs_point_gw<GW>(ex, pex, betax, &betaxx, &betaxy, &betaxz,
-        X, Y, Z, ANTI, SYM, SYM, symmetry, ONOFF, i, j, k);
-
-    double betayx, betayy, betayz;
-    d_fderivs_point_gw<GW>(ex, pex, betay, &betayx, &betayy, &betayz,
-        X, Y, Z, SYM, ANTI, SYM, symmetry, ONOFF, i, j, k);
-
-    double betazx, betazy, betazz;
-    d_fderivs_point_gw<GW>(ex, pex, betaz, &betazx, &betazy, &betazz,
-        X, Y, Z, SYM, SYM, ANTI, symmetry, ONOFF, i, j, k);
-
-    // --- Conformal factor ---
+    compute_first_derivs_smem<GW>(smem3[0], &Lapx, &Lapy, &Lapz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double chix, chiy, chiz;
-    d_fderivs_point_gw<GW>(ex, pex, chi, &chix, &chiy, &chiz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[1], &chix, &chiy, &chiz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    double betaxx, betaxy, betaxz;
+    compute_first_derivs_smem<GW>(smem3[2], &betaxx, &betaxy, &betaxz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
-    // --- Conformal metric perturbation derivatives ---
+    // ---- Batch 2: betay, betaz, dxx ----
+    load_3_fields_to_smem<GW>(smem3, betay, betaz, dxx, pex, block_i, block_j, block_k);
+    __syncthreads();
+    double betayx, betayy, betayz;
+    compute_first_derivs_smem<GW>(smem3[0], &betayx, &betayy, &betayz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    double betazx, betazy, betazz;
+    compute_first_derivs_smem<GW>(smem3[1], &betazx, &betazy, &betazz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double gxxx, gxxy, gxxz;
-    d_fderivs_point_gw<GW>(ex, pex, dxx, &gxxx, &gxxy, &gxxz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &gxxx, &gxxy, &gxxz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 3: dxy, dxz, dyy ----
+    load_3_fields_to_smem<GW>(smem3, dxy, dxz, dyy, pex, block_i, block_j, block_k);
+    __syncthreads();
     double gxyx, gxyy, gxyz;
-    d_fderivs_point_gw<GW>(ex, pex, dxy, &gxyx, &gxyy, &gxyz,
-        X, Y, Z, ANTI, ANTI, SYM, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[0], &gxyx, &gxyy, &gxyz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double gxzx, gxzy, gxzz;
-    d_fderivs_point_gw<GW>(ex, pex, dxz, &gxzx, &gxzy, &gxzz,
-        X, Y, Z, ANTI, SYM, ANTI, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[1], &gxzx, &gxzy, &gxzz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double gyyx, gyyy, gyyz;
-    d_fderivs_point_gw<GW>(ex, pex, dyy, &gyyx, &gyyy, &gyyz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &gyyx, &gyyy, &gyyz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 4: dyz, dzz, Kpsi ----
+    load_3_fields_to_smem<GW>(smem3, dyz, dzz, Kpsi, pex, block_i, block_j, block_k);
+    __syncthreads();
     double gyzx, gyzy, gyzz;
-    d_fderivs_point_gw<GW>(ex, pex, dyz, &gyzx, &gyzy, &gyzz,
-        X, Y, Z, SYM, ANTI, ANTI, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[0], &gyzx, &gyzy, &gyzz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double gzzx, gzzy, gzzz;
-    d_fderivs_point_gw<GW>(ex, pex, dzz, &gzzx, &gzzy, &gzzz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
-
-    // --- Constraint damping scalars ---
+    compute_first_derivs_smem<GW>(smem3[1], &gzzx, &gzzy, &gzzz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Kpsix, Kpsiy, Kpsiz;
-    d_fderivs_point_gw<GW>(ex, pex, Kpsi, &Kpsix, &Kpsiy, &Kpsiz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &Kpsix, &Kpsiy, &Kpsiz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 5: Kphi, Ex, Ey ----
+    load_3_fields_to_smem<GW>(smem3, Kphi, Ex, Ey, pex, block_i, block_j, block_k);
+    __syncthreads();
     double Kphix, Kphiy, Kphiz;
-    d_fderivs_point_gw<GW>(ex, pex, Kphi, &Kphix, &Kphiy, &Kphiz,
-        X, Y, Z, SYM, SYM, SYM, symmetry, ONOFF, i, j, k);
-
-    // --- Electric field ---
+    compute_first_derivs_smem<GW>(smem3[0], &Kphix, &Kphiy, &Kphiz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Exx, Exy, Exz;
-    d_fderivs_point_gw<GW>(ex, pex, Ex, &Exx, &Exy, &Exz,
-        X, Y, Z, ANTI, SYM, SYM, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[1], &Exx, &Exy, &Exz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Eyx, Eyy, Eyz;
-    d_fderivs_point_gw<GW>(ex, pex, Ey, &Eyx, &Eyy, &Eyz,
-        X, Y, Z, SYM, ANTI, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &Eyx, &Eyy, &Eyz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 6: Ez, Bx, By ----
+    load_3_fields_to_smem<GW>(smem3, Ez, Bx, By, pex, block_i, block_j, block_k);
+    __syncthreads();
     double Ezx, Ezy, Ezz;
-    d_fderivs_point_gw<GW>(ex, pex, Ez, &Ezx, &Ezy, &Ezz,
-        X, Y, Z, SYM, SYM, ANTI, symmetry, ONOFF, i, j, k);
-
-    // --- Magnetic field ---
+    compute_first_derivs_smem<GW>(smem3[0], &Ezx, &Ezy, &Ezz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Bxx, Bxy, Bxz;
-    d_fderivs_point_gw<GW>(ex, pex, Bx, &Bxx, &Bxy, &Bxz,
-        X, Y, Z, SYM, ANTI, ANTI, symmetry, ONOFF, i, j, k);
-
+    compute_first_derivs_smem<GW>(smem3[1], &Bxx, &Bxy, &Bxz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
     double Byx, Byy, Byz;
-    d_fderivs_point_gw<GW>(ex, pex, By, &Byx, &Byy, &Byz,
-        X, Y, Z, ANTI, SYM, ANTI, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[2], &Byx, &Byy, &Byz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    __syncthreads();
 
+    // ---- Batch 7: Bz alone ----
+    load_field_to_smem<GW>(smem3[0], Bz, ex, pex, block_i, block_j, block_k, ANTI, ANTI, SYM);
+    __syncthreads();
     double Bzx, Bzy, Bzz;
-    d_fderivs_point_gw<GW>(ex, pex, Bz, &Bzx, &Bzy, &Bzz,
-        X, Y, Z, ANTI, ANTI, SYM, symmetry, ONOFF, i, j, k);
+    compute_first_derivs_smem<GW>(smem3[0], &Bzx, &Bzy, &Bzz, dX_d, dY_d, dZ_d, i, j, k, imin, jmin, kmin, imax, jmax, kmax);
+    // No __syncthreads() needed — smem is no longer touched.
+
+    // From this point on no thread re-reads the tile; bail out the OOB ones.
+    if (!is_valid) return;
 
     // ======================================================================
     // Stage 4: Physical metric reconstruction
@@ -278,6 +302,7 @@ __global__ void empart_rhs_kernel(
         - gxz * gyy * gxz
         - gxy * gxy * gzz
         - gxx * gyz * gyz;
+    // Match Fortran: direct inverse, no fabs/fmax clamping
     const double inv_det = 1.0 / det;
 
     const double gupxx = (gyy * gzz - gyz * gyz) * inv_det;
@@ -387,76 +412,10 @@ __global__ void empart_rhs_kernel(
         - alpn1 * (Bxx + Byy + Bzz
             - F3o2 * inv_chin1 * (chix * val_Bx + chiy * val_By + chiz * val_Bz));
 
-    // ======================================================================
-    // Stage 6: Advection (lopsided) + Kreiss-Oliger dissipation
-    // ======================================================================
-
-    // --- Kpsi ---
-    val_Kpsi_rhs += d_lopsided_point<GW>(ex, pex, Kpsi,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, SYM, SYM, i, j, k);
-
-    // --- Kphi ---
-    val_Kphi_rhs += d_lopsided_point<GW>(ex, pex, Kphi,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, SYM, SYM, i, j, k);
-
-    // --- Ex (ANTI,SYM,SYM) ---
-    val_Ex_rhs += d_lopsided_point<GW>(ex, pex, Ex,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, ANTI, SYM, SYM, i, j, k);
-
-    // --- Ey (SYM,ANTI,SYM) ---
-    val_Ey_rhs += d_lopsided_point<GW>(ex, pex, Ey,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, ANTI, SYM, i, j, k);
-
-    // --- Ez (SYM,SYM,ANTI) ---
-    val_Ez_rhs += d_lopsided_point<GW>(ex, pex, Ez,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, SYM, ANTI, i, j, k);
-
-    // --- Bx (SYM,ANTI,ANTI) ---
-    val_Bx_rhs += d_lopsided_point<GW>(ex, pex, Bx,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, SYM, ANTI, ANTI, i, j, k);
-
-    // --- By (ANTI,SYM,ANTI) ---
-    val_By_rhs += d_lopsided_point<GW>(ex, pex, By,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, ANTI, SYM, ANTI, i, j, k);
-
-    // --- Bz (ANTI,ANTI,SYM) ---
-    val_Bz_rhs += d_lopsided_point<GW>(ex, pex, Bz,
-        betax, betay, betaz, X, Y, Z,
-        symmetry, ANTI, ANTI, SYM, i, j, k);
-
-    // --- Kreiss-Oliger dissipation ---
-    if (eps > 0.0) {
-        val_Kpsi_rhs += d_kodis_point<GW>(ex, pex, Kpsi,
-            X, Y, Z, SYM, SYM, SYM, symmetry, eps, i, j, k);
-
-        val_Kphi_rhs += d_kodis_point<GW>(ex, pex, Kphi,
-            X, Y, Z, SYM, SYM, SYM, symmetry, eps, i, j, k);
-
-        val_Ex_rhs += d_kodis_point<GW>(ex, pex, Ex,
-            X, Y, Z, ANTI, SYM, SYM, symmetry, eps, i, j, k);
-
-        val_Ey_rhs += d_kodis_point<GW>(ex, pex, Ey,
-            X, Y, Z, SYM, ANTI, SYM, symmetry, eps, i, j, k);
-
-        val_Ez_rhs += d_kodis_point<GW>(ex, pex, Ez,
-            X, Y, Z, SYM, SYM, ANTI, symmetry, eps, i, j, k);
-
-        val_Bx_rhs += d_kodis_point<GW>(ex, pex, Bx,
-            X, Y, Z, SYM, ANTI, ANTI, symmetry, eps, i, j, k);
-
-        val_By_rhs += d_kodis_point<GW>(ex, pex, By,
-            X, Y, Z, ANTI, SYM, ANTI, symmetry, eps, i, j, k);
-
-        val_Bz_rhs += d_kodis_point<GW>(ex, pex, Bz,
-            X, Y, Z, ANTI, ANTI, SYM, symmetry, eps, i, j, k);
-    }
+    // Stage 6 (lopsided advection + Kreiss-Oliger dissipation) has been
+    // split out into empart_advection_dissipation_kernel — see below. The
+    // current kernel only emits the "source" RHS for each field, the
+    // separate kernel finishes the sum with the upwind/KO contribution.
 
     // ======================================================================
     // Stage 7: Stress-energy tensor
@@ -520,6 +479,128 @@ __global__ void empart_rhs_kernel(
     Syz[idx] = val_Syz;
     Szz[idx] = val_Szz;
 
+    (void)lev;
+}
+
+// ============================================================================
+// Cartesian advection + Kreiss-Oliger dissipation kernel for EM fields
+// 8 fields (Kpsi, Kphi, Ex, Ey, Ez, Bx, By, Bz) over a fused 1D weight
+// stencil (lopsided upwind + KO). Mirrors bssn_advection_dissipation_kernel
+// in spirit but for the EM-only field set and without GAUGE skips.
+// Ghost zones for Kpsi..Bz must have been pre-mirrored (see Step_GPU).
+// ============================================================================
+#include "advection_dissipation_smem_gpu.cuh"
+
+template<int GW>
+__launch_bounds__(256, 2)
+__global__ void empart_advection_dissipation_kernel(
+    const int ex0, const int ex1, const int ex2,
+    const int pex0, const int pex1, const int pex2,
+    const int symmetry, const int lev, const double eps,
+    const double* __restrict__ X, const double* __restrict__ Y, const double* __restrict__ Z,
+    const double* __restrict__ betax, const double* __restrict__ betay, const double* __restrict__ betaz,
+    const double* __restrict__ Kpsi, const double* __restrict__ Kphi,
+    const double* __restrict__ Ex,   const double* __restrict__ Ey,   const double* __restrict__ Ez,
+    const double* __restrict__ Bx,   const double* __restrict__ By,   const double* __restrict__ Bz,
+    double* __restrict__ Kpsi_rhs, double* __restrict__ Kphi_rhs,
+    double* __restrict__ Ex_rhs,   double* __restrict__ Ey_rhs,   double* __restrict__ Ez_rhs,
+    double* __restrict__ Bx_rhs,   double* __restrict__ By_rhs,   double* __restrict__ Bz_rhs
+) {
+    constexpr int MAX_DIST = adv_diss::max_dist<GW>();
+    constexpr int WSIZE = 2 * MAX_DIST + 1;
+    constexpr int WCTR = MAX_DIST;
+
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    const int j = blockIdx.y * blockDim.y + threadIdx.y;
+    const int k = blockIdx.z * blockDim.z + threadIdx.z;
+
+    const int imax = ex0 - 1;
+    const int jmax = ex1 - 1;
+    const int kmax = ex2 - 1;
+    if (i > imax || j > jmax || k > kmax) return;
+
+    const int idx = i + pex0 * (j + pex1 * k);
+
+    const double dX = X[1] - X[0];
+    const double dY = Y[1] - Y[0];
+    const double dZ = Z[1] - Z[0];
+
+    // Note: imin = -GW (not -ORD = -(GW-1)) — the upwind+KO stencil reaches
+    // one cell further than the centered stencil, matching the BSSN base.
+    int imin = 0, jmin = 0, kmin = 0;
+    if (symmetry > 0 && fabs(Z[0]) < dZ) kmin = -GW;
+    if (symmetry > 1 && fabs(X[0]) < dX) imin = -GW;
+    if (symmetry > 1 && fabs(Y[0]) < dY) jmin = -GW;
+
+    const double vx = __ldg(&betax[idx]);
+    const double vy = __ldg(&betay[idx]);
+    const double vz = __ldg(&betaz[idx]);
+
+    double Wx[WSIZE] = {0};
+    double Wy[WSIZE] = {0};
+    double Wz[WSIZE] = {0};
+
+    // Per-axis lopsided / centered upwind stencil weights (from helper).
+    adv_diss::assemble_advect_weights_1d<GW>(Wx, vx, dX, i, imin, imax);
+    adv_diss::assemble_advect_weights_1d<GW>(Wy, vy, dY, j, jmin, jmax);
+    adv_diss::assemble_advect_weights_1d<GW>(Wz, vz, dZ, k, kmin, kmax);
+
+    // Fuse Kreiss-Oliger dissipation into the same weight array — same gating
+    // as d_kodis_point (stencil must fit entirely inside [imin, imax]).
+    const bool do_dissipation = (eps > 0.0
+        && adv_diss::ko_fits<GW>(i, imin, imax)
+        && adv_diss::ko_fits<GW>(j, jmin, jmax)
+        && adv_diss::ko_fits<GW>(k, kmin, kmax));
+    if (do_dissipation) {
+        constexpr double cof  = adv_diss::ko_cof<GW>();
+        constexpr double sgn  = adv_diss::ko_sign<GW>();
+        const double edx = sgn * eps / (cof * dX);
+        const double edy = sgn * eps / (cof * dY);
+        const double edz = sgn * eps / (cof * dZ);
+        adv_diss::assemble_ko_weights_1d<GW>(Wx, edx);
+        adv_diss::assemble_ko_weights_1d<GW>(Wy, edy);
+        adv_diss::assemble_ko_weights_1d<GW>(Wz, edz);
+    }
+
+    // 8-field batched __ldg sweep (Kpsi, Kphi, Ex, Ey, Ez, Bx, By, Bz).
+    const int dx_s = 1;
+    const int dy_s = pex0;
+    const int dz_s = pex0 * pex1;
+    const double center_weight = Wx[WCTR] + Wy[WCTR] + Wz[WCTR];
+
+    const double *f;
+    double *f_rhs;
+
+    #define GET_EMPART_STEP_POINTERS(step_idx) \
+        f = nullptr; f_rhs = nullptr; \
+        switch (step_idx) { \
+            case 0: f = Kpsi; f_rhs = Kpsi_rhs; break; \
+            case 1: f = Kphi; f_rhs = Kphi_rhs; break; \
+            case 2: f = Ex;   f_rhs = Ex_rhs;   break; \
+            case 3: f = Ey;   f_rhs = Ey_rhs;   break; \
+            case 4: f = Ez;   f_rhs = Ez_rhs;   break; \
+            case 5: f = Bx;   f_rhs = Bx_rhs;   break; \
+            case 6: f = By;   f_rhs = By_rhs;   break; \
+            case 7: f = Bz;   f_rhs = Bz_rhs;   break; \
+        }
+
+    #pragma unroll 1
+    for (int step = 0; step < 8; ++step) {
+        GET_EMPART_STEP_POINTERS(step);
+        double center_val = __ldg(&f[idx]);
+        double res = center_weight * center_val;
+
+        #pragma unroll
+        for (int d = 1; d <= MAX_DIST; ++d) {
+            res += Wx[WCTR-d] * __ldg(&f[idx - d * dx_s]) + Wx[WCTR+d] * __ldg(&f[idx + d * dx_s]);
+            res += Wy[WCTR-d] * __ldg(&f[idx - d * dy_s]) + Wy[WCTR+d] * __ldg(&f[idx + d * dy_s]);
+            res += Wz[WCTR-d] * __ldg(&f[idx - d * dz_s]) + Wz[WCTR+d] * __ldg(&f[idx + d * dz_s]);
+        }
+
+        f_rhs[idx] += res;
+    }
+
+    #undef GET_EMPART_STEP_POINTERS
     (void)lev;
 }
 
@@ -597,11 +678,8 @@ __global__ void empart_rhs_ss_kernel(
     const int ex[3]  = {ex0, ex1, ex2};
     const int pex[3] = {pex0, pex1, pex2};
 
-    const int imax = ex0 - 1;
-    const int jmax = ex1 - 1;
-    const int kmax = ex2 - 1;
-
-    if (i >= imax || j >= jmax || k >= kmax) return;
+    // Match BSSN kernel bounds: compute on all domain points [0, ex0-1]
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
 
     const int idx = IDX3D_PAD(i, j, k, pex0, pex1);
 
@@ -641,6 +719,9 @@ __global__ void empart_rhs_ss_kernel(
 
     // ---- alpn1 and chin1 (point-wise) ----
     const double alpn1 = val_Lap + ONE;
+    // Clamp chin1 to prevent sqrt(negative) -> NaN and 1/0 -> inf when
+    // chi is near the puncture (chitiny safeguard matching CPU lowerboundset).
+    // Match Fortran: chin1 = chi + ONE, no clamping (CPU applies lowerboundset before RHS)
     const double chin1 = val_chi + ONE;
     const double chi3o2 = chin1 * sqrt(chin1);
     const double inv_chin1 = 1.0 / chin1;
@@ -822,6 +903,7 @@ __global__ void empart_rhs_ss_kernel(
         - gxz * gyy * gxz
         - gxy * gxy * gzz
         - gxx * gyz * gyz;
+    // Match Fortran: direct inverse, no fabs/fmax clamping
     const double inv_det = 1.0 / det;
 
     const double gupxx = (gyy * gzz - gyz * gyz) * inv_det;
@@ -1059,14 +1141,24 @@ void gpu_compute_rhs_empart_launch(
     double* Syy, double* Syz, double* Szz,
     int symmetry, int lev, double eps
 ) {
-    const dim3 block(8, 8, 4);
+    const dim3 block(DIMX, DIMY, DIMZ);
     const dim3 grid(
         (ex[0] + block.x - 1) / block.x,
         (ex[1] + block.y - 1) / block.y,
         (ex[2] + block.z - 1) / block.z
     );
 
-    empart_rhs_kernel<ghost_width><<<grid, block, 0, stream>>>(
+    // 3 SMEM tiles of TileParams<GW>::SIZE doubles each — exceeds the 48KB
+    // static smem limit for GW>=4, so we must opt in via cudaFuncSetAttribute.
+    constexpr int smem_size = 3 * TileParams<ghost_width>::SIZE * sizeof(double);
+    static bool smem_attr_set = false;
+    if (!smem_attr_set) {
+        cudaFuncSetAttribute(empart_rhs_kernel<ghost_width>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size);
+        smem_attr_set = true;
+    }
+
+    empart_rhs_kernel<ghost_width><<<grid, block, smem_size, stream>>>(
         ex[0], ex[1], ex[2],
         pex[0], pex[1], pex[2],
         symmetry, lev, eps,
@@ -1081,6 +1173,28 @@ void gpu_compute_rhs_empart_launch(
         rho, Sx, Sy, Sz,
         Sxx, Sxy, Sxz,
         Syy, Syz, Szz
+    );
+
+    // Second stage: fused lopsided advection + KO dissipation on the same
+    // stream. Block shape (32, 8, 1) keeps the x-warp coalesced for the
+    // ldg-heavy stencil sweep — different from the (8, 8, 4) SMEM-source
+    // RHS kernel above. Same stream → serial after RHS.
+    const dim3 block_adv(32, 8, 1);
+    const dim3 grid_adv(
+        (ex[0] + block_adv.x - 1) / block_adv.x,
+        (ex[1] + block_adv.y - 1) / block_adv.y,
+        (ex[2] + block_adv.z - 1) / block_adv.z
+    );
+    empart_advection_dissipation_kernel<ghost_width><<<grid_adv, block_adv, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], pex[2],
+        symmetry, lev, eps,
+        X, Y, Z,
+        betax, betay, betaz,
+        Kpsi, Kphi,
+        Ex, Ey, Ez, Bx, By, Bz,
+        Kpsi_rhs, Kphi_rhs,
+        Ex_rhs, Ey_rhs, Ez_rhs,
+        Bx_rhs, By_rhs, Bz_rhs
     );
 
     CUDA_CHECK(cudaGetLastError());
@@ -1134,6 +1248,91 @@ void gpu_compute_rhs_empart_ss_launch(
         rho, Sx, Sy, Sz,
         Sxx, Sxy, Sxz,
         Syy, Syz, Szz
+    );
+
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// ============================================================================
+// Fused symmetry boundary condition kernel for EM fields
+// ============================================================================
+__global__ void empart_apply_symmetry_bd_kernel(
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* __restrict__ Ex,   double* __restrict__ Ey,   double* __restrict__ Ez,
+    double* __restrict__ Bx,   double* __restrict__ By,   double* __restrict__ Bz,
+    double* __restrict__ Kpsi, double* __restrict__ Kphi
+) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= pextc0 * pextc1 * pextc2) return;
+    int i_pad, j_pad, k_pad;
+    linear_to_ijk(tid, pextc0, pextc1, i_pad, j_pad, k_pad);
+
+    // i_pad/j_pad/k_pad walk the full padded buffer; (i,j,k) are the logical
+    // coordinates the d_fgfs[..] pointers are aligned to (Block.C arranges
+    // d_fgfs[i] = d_fgfs_base + offset so the pointer sits at logical (0,0,0)
+    // and negative-index reads land in the ghost zone).
+    int i = i_pad - GPU_PAD_X_LEFT;
+    int j = j_pad - ghost_width;
+    int k = k_pad - ghost_width;
+
+    if (i < -ghost_width) return; // skip the x-axis alignment padding
+    if (i >= 0 && j >= 0 && k >= 0) return;
+    if (i >= extc0 || j >= extc1 || k >= extc2) return;
+    if (i + extc0 <= 0 || j + extc1 <= 0 || k + extc2 <= 0) return;
+
+    // out_idx / src_idx are in LOGICAL coordinates (matching the
+    // apply_symmetry_bd_fused_kernel in fmisc_gpu.cu, line 1511) so that
+    // Ex[out_idx] addresses the correct cell relative to d_fgfs[i]'s
+    // logical-(0,0,0) origin.
+    int out_idx = (k * pextc1 + j) * pextc0 + i;
+
+    bool i_neg = (i < 0);
+    bool j_neg = (j < 0);
+    bool k_neg = (k < 0);
+#ifdef Vertex
+    int ri = i_neg ? (-i) : i;
+    int rj = j_neg ? (-j) : j;
+    int rk = k_neg ? (-k) : k;
+#else
+    int ri = i_neg ? (-i - 1) : i;
+    int rj = j_neg ? (-j - 1) : j;
+    int rk = k_neg ? (-k - 1) : k;
+#endif
+    int src_idx = (rk * pextc1 + rj) * pextc0 + ri;
+
+    double fi = i_neg ? -1.0 : 1.0;
+    double fj = j_neg ? -1.0 : 1.0;
+    double fk = k_neg ? -1.0 : 1.0;
+
+    // Ex: ANTI,SYM,SYM; Ey: SYM,ANTI,SYM; Ez: SYM,SYM,ANTI
+    // Bx: SYM,ANTI,ANTI; By: ANTI,SYM,ANTI; Bz: ANTI,ANTI,SYM
+    // Kpsi: SYM,SYM,SYM; Kphi: SYM,SYM,SYM
+    Ex[out_idx]   = Ex[src_idx]   * fi;
+    Ey[out_idx]   = Ey[src_idx]   * fj;
+    Ez[out_idx]   = Ez[src_idx]   * fk;
+    Bx[out_idx]   = Bx[src_idx]   * fj * fk;
+    By[out_idx]   = By[src_idx]   * fi * fk;
+    Bz[out_idx]   = Bz[src_idx]   * fi * fj;
+    Kpsi[out_idx] = Kpsi[src_idx];
+    Kphi[out_idx] = Kphi[src_idx];
+}
+
+void gpu_apply_symmetry_bd_empart_launch(
+    cudaStream_t stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* Ex,  double* Ey,  double* Ez,
+    double* Bx,  double* By,  double* Bz,
+    double* Kpsi, double* Kphi
+) {
+    int total = pextc0 * pextc1 * pextc2;
+    dim3 block(256);
+    dim3 grid((total + 255) / 256);
+
+    empart_apply_symmetry_bd_kernel<<<grid, block, 0, stream>>>(
+        extc0, extc1, extc2, pextc0, pextc1, pextc2,
+        Ex, Ey, Ez, Bx, By, Bz, Kpsi, Kphi
     );
 
     CUDA_CHECK(cudaGetLastError());

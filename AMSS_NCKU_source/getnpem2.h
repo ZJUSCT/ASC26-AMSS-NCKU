@@ -114,6 +114,32 @@ void gpu_getnpem1_launch(
     double* d_Rphi1, double* d_Iphi1,
     int symmetry
 );
+
+void gpu_getnpem2_ss_launch(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* d_X, const double* d_Y, const double* d_Z,
+    const double* d_chi,
+    const double* d_dxx, const double* d_gxy, const double* d_gxz,
+    const double* d_dyy, const double* d_gyz, const double* d_dzz,
+    const double* d_Ex, const double* d_Ey, const double* d_Ez,
+    const double* d_Bx, const double* d_By, const double* d_Bz,
+    double* d_Rphi2, double* d_Iphi2,
+    int symmetry
+);
+
+void gpu_getnpem1_ss_launch(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* d_X, const double* d_Y, const double* d_Z,
+    const double* d_chi,
+    const double* d_dxx, const double* d_gxy, const double* d_gxz,
+    const double* d_dyy, const double* d_gyz, const double* d_dzz,
+    const double* d_Ex, const double* d_Ey, const double* d_Ez,
+    const double* d_Bx, const double* d_By, const double* d_Bz,
+    double* d_Rphi1, double* d_Iphi1,
+    int symmetry
+);
 #endif /* USE_GPU */
 
 #endif /* GETNPEM2_H */

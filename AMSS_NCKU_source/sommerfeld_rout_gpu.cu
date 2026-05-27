@@ -801,3 +801,47 @@ void gpu_fused_sommerfeld_routbam_ss_launch(
         vars, Symmetry
     );
 }
+
+// ===== falloff_ss GPU kernel =====
+// Applies power-law falloff f ~ r^(-n) at the outer radial boundary
+// of a Shell patch. Only the outermost k-plane (k = extc2-1) is modified.
+// Formula: f(k) = f(k-1) * ((R_avg/(n*dR) - 1) / (R_avg/(n*dR) + 1))
+//   where R_avg = (R[k] + R[k-1]) / 2, dR = R[1] - R[0]
+__global__ void falloff_ss_kernel(
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1,
+    double* f, const double* R,
+    int n, double zmax
+) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    if (i >= extc0 || j >= extc1) return;
+
+    int k = extc2 - 1;
+    double dR = R[1] - R[0];
+    if (fabs(R[k] - zmax) >= dR) return;
+
+    int idx    = i + j * pextc0 +  k      * pextc0 * pextc1;
+    int idx_km1 = i + j * pextc0 + (k - 1) * pextc0 * pextc1;
+
+    double R_avg = 0.5 * (R[k] + R[k - 1]);
+    double ratio = R_avg / (n * dR);
+    double factor = (ratio - 1.0) / (ratio + 1.0);
+    f[idx] = f[idx_km1] * factor;
+}
+
+void gpu_falloff_ss_launch(
+    cudaStream_t &stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1,
+    double* d_f, const double* d_R,
+    int n, double zmax
+) {
+    dim3 block(16, 16);
+    dim3 grid((extc0 + block.x - 1) / block.x,
+              (extc1 + block.y - 1) / block.y);
+
+    falloff_ss_kernel<<<grid, block, 0, stream>>>(
+        extc0, extc1, extc2, pextc0, pextc1, d_f, d_R, n, zmax
+    );
+}

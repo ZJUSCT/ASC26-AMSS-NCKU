@@ -44,6 +44,15 @@ extern "C"
 }
 #ifdef USE_GPU
 
+void gpu_apply_symmetry_bd_empart_launch(
+    cudaStream_t stream,
+    int extc0, int extc1, int extc2,
+    int pextc0, int pextc1, int pextc2,
+    double* Ex,  double* Ey,  double* Ez,
+    double* Bx,  double* By,  double* Bz,
+    double* Kpsi, double* Kphi
+);
+
 void gpu_compute_rhs_empart_launch(
     cudaStream_t &stream,
     int* ex, int* pex,

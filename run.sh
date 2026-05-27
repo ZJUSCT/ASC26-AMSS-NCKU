@@ -411,11 +411,13 @@ prepare_case_input() {
     dst="$NEMP_WORKDIR/AMSS_NCKU_Input.py"
     cp "$src" "$dst"
 
-    # Permitted modification (1): MPI_processes. Defaults to whatever the input
-    # file declares (so AMSS_NCKU_Input.py is authoritative). Set AMSS_MPI_PROCS
-    # to override (useful for the single-GPU competition host where the per-case
-    # baseline files ship with MPI_processes>1).
-    if [ -n "${AMSS_MPI_PROCS:-}" ]; then
+    # Permitted modification (1): MPI_processes.
+    #   Competition mode: default 1 (ASC26 rules for host m701); AMSS_MPI_PROCS overrides.
+    #   Normal mode:      respect the user's Input.py; only override if AMSS_MPI_PROCS is set.
+    if [ "$COMPETITION_MODE" = "1" ]; then
+        mpi_procs=${AMSS_MPI_PROCS:-1}
+        sed -i -E "s/^([[:space:]]*MPI_processes[[:space:]]*=[[:space:]]*)[0-9]+/\1${mpi_procs}/" "$dst"
+    elif [ -n "${AMSS_MPI_PROCS:-}" ]; then
         sed -i -E "s/^([[:space:]]*MPI_processes[[:space:]]*=[[:space:]]*)[0-9]+/\1${AMSS_MPI_PROCS}/" "$dst"
     fi
     # Permitted modification (2): GPU_Calculation -> yes (parallelization parameter).

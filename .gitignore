@@ -26,6 +26,7 @@ AMSS_NCKU_source/TwoPunctureABE
 
 # ASC26 final-competition runtime artifacts
 AMSS-NCKU_result/
+binary_output/
 AMSS-NCKU-Final-Documents/
 submission/
 .amss_runspace_*/

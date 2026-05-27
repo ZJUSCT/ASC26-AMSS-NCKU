@@ -3,7 +3,7 @@
 #include "scalar_rhs.h"
 #include "bssnEScalar_rhs_gpu.cuh"
 
-#include "bssn_rhs_gpu.cuh"
+#include "rhs_smem_common.cuh"
 #include "diff_new_gpu.cuh"
 #include "diff_new_sh_gpu.cuh"
 #include "kodiss_gpu.cuh"

@@ -433,6 +433,7 @@ void gpu_compute_constraints_only_launch(
     double* Gmx_Res, double* Gmy_Res, double* Gmz_Res,
     int symmetry, int lev, double eps, int co
 );
+#endif /* USE_GPU */
 
 // EScalar f(R)-constraint pipeline: get4ricciscalar -> frfprim -> finalize.
 // Caller provides a scratch device buffer of the block's padded extent for RR.
