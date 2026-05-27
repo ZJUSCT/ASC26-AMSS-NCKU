@@ -1016,6 +1016,16 @@ __global__ void bssn_advection_dissipation_kernel(
     const double *f;
     double *f_rhs;
 
+    // For GW=4, MAX_DIST==5 but only GW=4 ghost cells are allocated. Threads
+    // at k=0 reading f[idx - 5*dz] would access an address before
+    // d_fgfs_base (~6000 doubles past the start of the previous field's
+    // allocation), which depending on the GPU memory layout (e.g., MPI=1
+    // vs MPI=4) lands in unmapped pages and triggers an illegal-access
+    // fault. The stencil-selection constraints ensure Wz[WCTR-d] == 0 in
+    // such cases (the +5/-5 upwind branches all require k - d >= kmin = -GW,
+    // i.e., k >= d - GW; at k=0, d=5 they're not taken), so clamping the
+    // negative-z read offset to (k + GW) keeps the memory access in-bounds
+    // and the numerical result unchanged.
     #pragma unroll 1
     for (int step = 0; step < 24; ++step) {
 #if (GAUGE == 1 || GAUGE == 4 || GAUGE == 5)
@@ -1026,12 +1036,17 @@ __global__ void bssn_advection_dissipation_kernel(
         double center_val = __ldg(&f[idx]);
         double res = center_weight * center_val;
 
-        // 核心修复 3：统一按照 MAX_DIST 收集数据。如果 GW < 3，多余的步长权重本身是 0.0，不影响物理意义
         #pragma unroll
         for (int d = 1; d <= MAX_DIST; ++d) {
+            // x and y negative reads stay within the (large) flat allocation
+            // even when offset-shifted past their padded ghost edge — the
+            // multi-dim stride is small enough that idx-d*1 or idx-d*pex0
+            // never underflows offset_to_interior. Only z-negative can
+            // underflow d_fgfs_base, so guard that one direction.
             res += Wx[WCTR-d] * __ldg(&f[idx - d * dx]) + Wx[WCTR+d] * __ldg(&f[idx + d * dx]);
             res += Wy[WCTR-d] * __ldg(&f[idx - d * dy]) + Wy[WCTR+d] * __ldg(&f[idx + d * dy]);
-            res += Wz[WCTR-d] * __ldg(&f[idx - d * dz]) + Wz[WCTR+d] * __ldg(&f[idx + d * dz]);
+            const int d_zn = (k + GW >= d) ? d : (k + GW);
+            res += Wz[WCTR-d] * __ldg(&f[idx - d_zn * dz]) + Wz[WCTR+d] * __ldg(&f[idx + d * dz]);
         }
 
         f_rhs[idx] += res;
