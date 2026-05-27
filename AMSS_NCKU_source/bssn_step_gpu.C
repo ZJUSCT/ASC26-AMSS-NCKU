@@ -118,7 +118,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 #endif
 
 				gpu_apply_symmetry_bd_fused_launch(
-					cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+					cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2], Symmetry,
 					cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
 					cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
 					cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
@@ -166,8 +166,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 					cg->d_fgfs[Cons_Px->sgfn], cg->d_fgfs[Cons_Py->sgfn], cg->d_fgfs[Cons_Pz->sgfn],
 					cg->d_fgfs[Cons_Gx->sgfn], cg->d_fgfs[Cons_Gy->sgfn], cg->d_fgfs[Cons_Gz->sgfn],
 					Symmetry, lev, ndeps, pre
-				);
-
+					);
 				MyList<var> *varl0 = StateList, *varl = SynchList_pre, *varlrhs = RHSList; // we do not check the correspondence here
 				while (varl0) {
                     FusedRK4Vars rk4_vars; rk4_vars.num_vars = 0;
@@ -328,6 +327,16 @@ void bssn_class::Step_GPU(int lev, int YN) {
 						Symmetry, lev, numepsh, sPp->data->sst, pre
 					);
 					cudaError_t err = cudaGetLastError();
+
+						// Mark Gamma/Ricci as GPU-modified
+						cg->mark_gpu_modified(Gamxxx->sgfn); cg->mark_gpu_modified(Gamxxy->sgfn); cg->mark_gpu_modified(Gamxxz->sgfn);
+						cg->mark_gpu_modified(Gamxyy->sgfn); cg->mark_gpu_modified(Gamxyz->sgfn); cg->mark_gpu_modified(Gamxzz->sgfn);
+						cg->mark_gpu_modified(Gamyxx->sgfn); cg->mark_gpu_modified(Gamyxy->sgfn); cg->mark_gpu_modified(Gamyxz->sgfn);
+						cg->mark_gpu_modified(Gamyyy->sgfn); cg->mark_gpu_modified(Gamyyz->sgfn); cg->mark_gpu_modified(Gamyzz->sgfn);
+						cg->mark_gpu_modified(Gamzxx->sgfn); cg->mark_gpu_modified(Gamzxy->sgfn); cg->mark_gpu_modified(Gamzxz->sgfn);
+						cg->mark_gpu_modified(Gamzyy->sgfn); cg->mark_gpu_modified(Gamzyz->sgfn); cg->mark_gpu_modified(Gamzzz->sgfn);
+						cg->mark_gpu_modified(Rxx->sgfn); cg->mark_gpu_modified(Rxy->sgfn); cg->mark_gpu_modified(Rxz->sgfn);
+						cg->mark_gpu_modified(Ryy->sgfn); cg->mark_gpu_modified(Ryz->sgfn); cg->mark_gpu_modified(Rzz->sgfn);
 					if (err != cudaSuccess) {
 						cout << "GPU SS RHS error: " << cudaGetErrorString(err) << " sst=" << sPp->data->sst << endl;
 						ERROR = 1;
@@ -360,13 +369,11 @@ void bssn_class::Step_GPU(int lev, int YN) {
 								varl0 = varl0->next; varl = varl->next; varlrhs = varlrhs->next;
 							}
 
-#if (SommerType == 0)
-							gpu_fused_sommerfeld_routbam_ss_launch(
-								cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
-								sPp->data->bbox[0], sPp->data->bbox[1], sPp->data->bbox[2], sPp->data->bbox[3], sPp->data->bbox[4], sPp->data->bbox[5],
-								somm_vars, Symmetry
-							);
-#endif
+						gpu_fused_sommerfeld_routbam_ss_launch(
+							cg->stream, cg->shape, cg->shape_pad, cg->d_X[0], cg->d_X[1], cg->d_X[2],
+							sPp->data->bbox[0], sPp->data->bbox[1], sPp->data->bbox[2], sPp->data->bbox[3], sPp->data->bbox[4], sPp->data->bbox[5],
+							somm_vars, Symmetry
+						);
 
 							gpu_fused_rungekutta4_rout_launch(cg->stream, cg->shape, cg->shape_pad, dT_lev, rk4_vars, iter_count);
 						}
@@ -467,7 +474,7 @@ void bssn_class::Step_GPU(int lev, int YN) {
 #endif
 
 					gpu_apply_symmetry_bd_fused_launch(
-						cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+						cg->stream, cg->shape[0], cg->shape[1], cg->shape[2], cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2], Symmetry,
 						cg->d_fgfs[phi->sgfn], cg->d_fgfs[trK->sgfn],
 						cg->d_fgfs[gxx->sgfn], cg->d_fgfs[gxy->sgfn], cg->d_fgfs[gxz->sgfn],
 						cg->d_fgfs[gyy->sgfn], cg->d_fgfs[gyz->sgfn], cg->d_fgfs[gzz->sgfn],
@@ -699,6 +706,15 @@ void bssn_class::Step_GPU(int lev, int YN) {
 							Symmetry, lev, numepsh, sPp->data->sst, cor
 						);
 						cudaError_t err = cudaGetLastError();
+						// Mark Gamma/Ricci as GPU-modified
+						cg->mark_gpu_modified(Gamxxx->sgfn); cg->mark_gpu_modified(Gamxxy->sgfn); cg->mark_gpu_modified(Gamxxz->sgfn);
+						cg->mark_gpu_modified(Gamxyy->sgfn); cg->mark_gpu_modified(Gamxyz->sgfn); cg->mark_gpu_modified(Gamxzz->sgfn);
+						cg->mark_gpu_modified(Gamyxx->sgfn); cg->mark_gpu_modified(Gamyxy->sgfn); cg->mark_gpu_modified(Gamyxz->sgfn);
+						cg->mark_gpu_modified(Gamyyy->sgfn); cg->mark_gpu_modified(Gamyyz->sgfn); cg->mark_gpu_modified(Gamyzz->sgfn);
+						cg->mark_gpu_modified(Gamzxx->sgfn); cg->mark_gpu_modified(Gamzxy->sgfn); cg->mark_gpu_modified(Gamzxz->sgfn);
+						cg->mark_gpu_modified(Gamzyy->sgfn); cg->mark_gpu_modified(Gamzyz->sgfn); cg->mark_gpu_modified(Gamzzz->sgfn);
+						cg->mark_gpu_modified(Rxx->sgfn); cg->mark_gpu_modified(Rxy->sgfn); cg->mark_gpu_modified(Rxz->sgfn);
+						cg->mark_gpu_modified(Ryy->sgfn); cg->mark_gpu_modified(Ryz->sgfn); cg->mark_gpu_modified(Rzz->sgfn);
 						if (err != cudaSuccess) {
 							cout << "GPU SS RHS error: " << cudaGetErrorString(err) << " sst=" << sPp->data->sst << endl;
 							ERROR = 1;

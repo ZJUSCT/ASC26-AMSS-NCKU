@@ -403,10 +403,10 @@ def generate_macrodef_fh():
     # Whether to use a shell-patch grid
     # use shell or not
 
-    if ( input_data.basic_grid_set == "Shell-Patch" ): 
+    if ( input_data.basic_grid_set == "Shell-Patch" ):
         print( "#define WithShell", file=file1 )
         print(                      file=file1 )
-    elif ( input_data.basic_grid_set == "Patch" ): 
+    elif ( input_data.basic_grid_set == "Patch" ):
         print(                      file=file1 )
     else:
         print( "basic_grid_set (grid type) setting error!!!" )
@@ -419,7 +419,7 @@ def generate_macrodef_fh():
     # only affects Z4c
     # CPBC requires WithShell
 
-    if ( input_data.basic_grid_set == "Shell-Patch" ): 
+    if ( input_data.basic_grid_set == "Shell-Patch" ):
         print( "#define CPBC", file=file1 )
         print(                 file=file1 )
     else:

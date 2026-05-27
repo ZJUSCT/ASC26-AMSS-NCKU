@@ -154,6 +154,61 @@ public:
    MyList<pointstru> **csatc_src, **csatc_dst;
    MyList<pointstru> **csats_src, **csats_dst;
 
+#ifdef USE_GPU
+   // GPU block metadata table — maps block index to GPU-accessible metadata.
+   // Stored as flat arrays for direct GPU kernel access.
+   // Built once during init, shared by all pointstru caches.
+   int gpu_num_blocks;
+   int    *d_gpu_block_shape;      // [num_blocks * 3]
+   int    *d_gpu_block_shape_pad;  // [num_blocks * 3]
+   double *d_gpu_block_bbox;       // [num_blocks * 6]
+   unsigned long long *d_gpu_block_fgfs; // [num_blocks * fngfs], device ptrs as uint64
+
+   void build_gpu_block_table(MyList<Patch> *CPatL);
+   void free_gpu_block_table();
+
+   // Persistent GPU cache for pointstru interpolation data.
+   // Built once during init, used by interdata_packer_GPU every RK4 substep.
+   // Eliminates per-point H2D transfers and enables batched kernels.
+   struct gpu_ps_cache {
+      int num_points;       // total points across all ranks
+      int max_coef;         // max coef entries per point (ordn * 3 for 3D)
+      int ordn;
+
+      double *d_coef;       // [num_points * max_coef], padded, row-major per point
+      int    *d_sind;       // [num_points * 3], 0-based starting indices
+      int    *d_dumyd;      // [num_points], -1=3D, 0=rho, 1=sigma
+      int    *d_ssst;       // [num_points], shell patch type or -1 for Cartesian
+
+      // For UNPACK: destination point local coordinates
+      double *d_dst_lpox;   // [num_points * 3]
+
+      // Block indices into gpu_block_table (src for PACK, dst for UNPACK)
+      int    *d_src_block_idx; // [num_points]
+      int    *d_dst_block_idx; // [num_points]
+
+      // Per-rank offset arrays: point range [offsets[r], offsets[r+1]) belongs to rank r
+      int    *d_rank_offsets; // [cpusize+1], GPU copy
+      int    *h_rank_offsets; // [cpusize+1], host copy (for index calculation in interdata_packer_GPU)
+
+      gpu_ps_cache() : num_points(0), max_coef(0), ordn(0),
+                       d_coef(nullptr), d_sind(nullptr), d_dumyd(nullptr), d_ssst(nullptr),
+                       d_dst_lpox(nullptr), d_src_block_idx(nullptr), d_dst_block_idx(nullptr),
+                       d_rank_offsets(nullptr), h_rank_offsets(nullptr) {}
+   };
+
+   gpu_ps_cache gpu_ss_cache;    // ss_src / ss_dst
+   gpu_ps_cache gpu_csatc_cache; // csatc_src / csatc_dst
+   gpu_ps_cache gpu_csats_cache; // csats_src / csats_dst
+
+   void build_gpu_pointstru_cache(gpu_ps_cache &cache,
+                                  MyList<pointstru> **src_lists,
+                                  MyList<pointstru> **dst_lists,
+                                  int cpusize,
+                                  MyList<Patch> *CPatL);
+   void free_gpu_pointstru_cache(gpu_ps_cache &cache);
+#endif
+
 public:
    ShellPatch(int ingfsi, int fngfsi, char *filename, int Symmetry, int myranki, monitor *ErrorMonitor);
 
@@ -193,13 +248,17 @@ public:
    void intertransfer_GPU(MyList<pointstru> **src, MyList<pointstru> **dst,
                            MyList<var> *VarList1, MyList<var> *VarList2,
                            int Symmetry);
-   int interdata_packer_GPU(double *d_data, int buf_size,
+   int interdata_packer_GPU(gpu_ps_cache &cache,
+                            double *d_data, int buf_size,
                             MyList<pointstru> *src, MyList<pointstru> *dst,
-                            int rank_in, int dir,
+                            int list_rank, int rank_in, int dir,
                             MyList<var> *VarLists, MyList<var> *VarListd,
                             int Symmetry);
    void Synch_GPU(MyList<var> *VarList, int Symmetry);
    void CS_Inter_GPU(MyList<var> *VarList, int Symmetry);
+   // GPU-accelerated Phase 2: Cartesian boundary point processing
+   void gpu_setup_phase2(int cpusize, MyList<Patch> *CPatL, int Symmetry,
+                         double Rrange[2], double DH_radial);
 #endif
    void destroypsuList(MyList<pointstru> *ct);
    int getdumydimension(int acsst, int posst); // -1 means no dumy dimension

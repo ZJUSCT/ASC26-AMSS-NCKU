@@ -4,6 +4,7 @@
 #include "derivatives.h"
 #include "macrodef.h"
 #include "diff_new_gpu.cuh"
+#include "point_diff_new_sh_gpu.cuh"
 #include "bssn2adm_gpu.cuh"
 #include "adm_ricci_gamma_gpu.cuh"
 #include "point_diff_new_sh_gpu.cuh"
@@ -517,6 +518,7 @@ __global__ void getnp4_ss_kernel(
     int ex0, int ex1, int ex2,
     int pex0, int pex1, int pex2,
     const double* X, const double* Y, const double* Z,
+    const double* phyx, const double* phyy, const double* phyz,
     const double* drhodx,  const double* drhody,  const double* drhodz,
     const double* dsigmadx, const double* dsigmady, const double* dsigmadz,
     const double* dRdx,    const double* dRdy,    const double* dRdz,
@@ -555,9 +557,9 @@ __global__ void getnp4_ss_kernel(
     const double ANTI = -1.0;
     const double TINYRR = 1e-14;
 
-    double cx = X[i];
-    double cy = Y[j];
-    double cz = Z[k];
+    double cx = phyx[idx];
+    double cy = phyy[idx];
+    double cz = phyz[idx];
 
     // Load physical metric
     double l_gxx = dxx[idx] + ONE;
@@ -838,6 +840,7 @@ void gpu_getnp4_ss_launch_impl(
     cudaStream_t stream,
     int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
+    const double* d_phyx, const double* d_phyy, const double* d_phyz,
     const double* d_drhodx, const double* d_drhody, const double* d_drhodz,
     const double* d_dsigmadx, const double* d_dsigmady, const double* d_dsigmadz,
     const double* d_dRdx, const double* d_dRdy, const double* d_dRdz,
@@ -868,6 +871,7 @@ void gpu_getnp4_ss_launch_impl(
         ex[0], ex[1], ex[2],
         pex[0], pex[1], pex[2],
         d_X, d_Y, d_Z,
+        d_phyx, d_phyy, d_phyz,
         d_drhodx, d_drhody, d_drhodz,
         d_dsigmadx, d_dsigmady, d_dsigmadz,
         d_dRdx, d_dRdy, d_dRdz,
@@ -891,6 +895,7 @@ void gpu_getnp4_ss_launch(
     cudaStream_t stream,
     int ex[3], int pex[3],
     const double* d_X, const double* d_Y, const double* d_Z,
+    const double* d_phyx, const double* d_phyy, const double* d_phyz,
     const double* d_drhodx, const double* d_drhody, const double* d_drhodz,
     const double* d_dsigmadx, const double* d_dsigmady, const double* d_dsigmadz,
     const double* d_dRdx, const double* d_dRdy, const double* d_dRdz,
@@ -913,6 +918,7 @@ void gpu_getnp4_ss_launch(
     gpu_getnp4_ss_launch_impl<ghost_width, tetradtype>(
         stream, ex, pex,
         d_X, d_Y, d_Z,
+        d_phyx, d_phyy, d_phyz,
         d_drhodx, d_drhody, d_drhodz,
         d_dsigmadx, d_dsigmady, d_dsigmadz,
         d_dRdx, d_dRdy, d_dRdz,
@@ -989,6 +995,46 @@ void gpu_bssn2adm_ricci_launch(
         d_Gamzxx, d_Gamzxy, d_Gamzxz,
         d_Gamzyy, d_Gamzyz, d_Gamzzz,
         d_Rxx, d_Rxy, d_Rxz, d_Ryy, d_Ryz, d_Rzz,
+        symmetry
+    );
+}
+// Non-template wrapper for calling from C++ code
+void gpu_bssn2adm_ricci_launch_wrapper(
+    cudaStream_t stream,
+    int ex[3], int pex[3],
+    const double* d_X, const double* d_Y, const double* d_Z,
+    const double* d_chi, const double* d_trK,
+    const double* d_dxx, const double* d_gxy, const double* d_gxz,
+    const double* d_dyy, const double* d_gyz, const double* d_dzz,
+    const double* d_Axx, const double* d_Axy, const double* d_Axz,
+    const double* d_Ayy, const double* d_Ayz, const double* d_Azz,
+    double* d_Gamxxx, double* d_Gamxxy, double* d_Gamxxz,
+    double* d_Gamxyy, double* d_Gamxyz, double* d_Gamxzz,
+    double* d_Gamyxx, double* d_Gamyxy, double* d_Gamyxz,
+    double* d_Gamyyy, double* d_Gamyyz, double* d_Gamyzz,
+    double* d_Gamzxx, double* d_Gamzxy, double* d_Gamzxz,
+    double* d_Gamzyy, double* d_Gamzyz, double* d_Gamzzz,
+    double* d_Rxx, double* d_Rxy, double* d_Rxz,
+    double* d_Ryy, double* d_Ryz, double* d_Rzz,
+    double* d_temp_adm_dxx, double* d_temp_adm_gxy, double* d_temp_adm_gxz,
+    double* d_temp_adm_dyy, double* d_temp_adm_gyz, double* d_temp_adm_dzz,
+    int symmetry
+) {
+    gpu_bssn2adm_ricci_launch<ghost_width>(
+        stream, ex, pex,
+        d_X, d_Y, d_Z,
+        d_chi, d_trK,
+        d_dxx, d_gxy, d_gxz, d_dyy, d_gyz, d_dzz,
+        d_Axx, d_Axy, d_Axz, d_Ayy, d_Ayz, d_Azz,
+        d_Gamxxx, d_Gamxxy, d_Gamxxz,
+        d_Gamxyy, d_Gamxyz, d_Gamxzz,
+        d_Gamyxx, d_Gamyxy, d_Gamyxz,
+        d_Gamyyy, d_Gamyyz, d_Gamyzz,
+        d_Gamzxx, d_Gamzxy, d_Gamzxz,
+        d_Gamzyy, d_Gamzyz, d_Gamzzz,
+        d_Rxx, d_Rxy, d_Rxz, d_Ryy, d_Ryz, d_Rzz,
+        d_temp_adm_dxx, d_temp_adm_gxy, d_temp_adm_gxz,
+        d_temp_adm_dyy, d_temp_adm_gyz, d_temp_adm_dzz,
         symmetry
     );
 }

@@ -40,13 +40,14 @@ EXTRA_CUFLAGS  =
 
 # CUDA-aware MPI
 ifeq ($(USE_CUDA_MPI), 1)
+MPI_DIR      = /home/jjsnam/hpcx/ompi4
 f90          = mpif90
 f77          = mpif77
 CXX          = mpicxx
 CC           = mpicc
 CLINKER      = mpicxx
-EXTRA_CXXFLAGS = -DMPI_CUDA_AWARE=1
-EXTRA_CUFLAGS  = -DMPI_CUDA_AWARE=1
+EXTRA_CXXFLAGS = -DMPI_CUDA_AWARE=1 -DGPU_DIAG
+EXTRA_CUFLAGS  = -DMPI_CUDA_AWARE=1 -DGPU_DIAG
 endif
 
 CXXAPPFLAGS  = -O3 -qopenmp $(ARCHFLAGS) -Wno-deprecated -Dfortran3 -Dnewc -I$(CUDA_INCLUDE_DIR) $(MPI_INCLUDE_FLAG) $(MKL_INCLUDE_FLAG) $(EXTRA_CXXFLAGS)

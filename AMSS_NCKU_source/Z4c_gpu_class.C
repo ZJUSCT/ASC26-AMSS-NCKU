@@ -85,7 +85,7 @@ void Z4c_class::Constraint_Out()
           {
             gpu_apply_symmetry_bd_fused_launch(
               cg->stream, cg->shape[0], cg->shape[1], cg->shape[2],
-              cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2],
+              cg->shape_pad[0], cg->shape_pad[1], cg->shape_pad[2], Symmetry,
               cg->d_fgfs[phi0->sgfn], cg->d_fgfs[trK0->sgfn],
               cg->d_fgfs[gxx0->sgfn], cg->d_fgfs[gxy0->sgfn], cg->d_fgfs[gxz0->sgfn],
               cg->d_fgfs[gyy0->sgfn], cg->d_fgfs[gyz0->sgfn], cg->d_fgfs[gzz0->sgfn],
