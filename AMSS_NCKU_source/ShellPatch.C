@@ -3593,12 +3593,12 @@ void ShellPatch::Interp_Points_GPU(
   GPUManager::getInstance().sync_to_gpu(h_sst, d_point_sst, NN, stream);
   delete[] h_lx; delete[] h_ly; delete[] h_lz; delete[] h_sst;
 
-  double *d_local_shellf = GPUManager::getInstance().allocate_device_memory<double>(NN * num_var);
-  int *d_local_weight = GPUManager::getInstance().allocate_device_memory<int>(NN);
+  double *d_local_shellf = GPUManager::getInstance().allocate_comm_buffer<double>(NN * num_var);
+  int *d_local_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN);
   GPUManager::getInstance().memset_device_memory(d_local_shellf, NN * num_var, stream);
   GPUManager::getInstance().memset_device_memory(d_local_weight, NN, stream);
 
-  int *d_global_weight = GPUManager::getInstance().allocate_device_memory<int>(NN, stream);
+  int *d_global_weight = GPUManager::getInstance().allocate_comm_buffer<int>(NN, stream);
   GPUManager::getInstance().memset_device_memory(d_global_weight, NN, stream);
   GPUManager::getInstance().synchronize_memory();
 
@@ -3793,9 +3793,9 @@ void ShellPatch::Interp_Points_GPU(
   GPUManager::getInstance().free_device_memory(d_ly, NN, stream);
   GPUManager::getInstance().free_device_memory(d_lz, NN, stream);
   GPUManager::getInstance().free_device_memory(d_point_sst, NN, stream);
-  GPUManager::getInstance().free_device_memory(d_local_shellf, NN * num_var);
-  GPUManager::getInstance().free_device_memory(d_local_weight, NN);
-  GPUManager::getInstance().free_device_memory(d_global_weight, NN, stream);
+  GPUManager::getInstance().free_comm_buffer(d_local_shellf, NN * num_var);
+  GPUManager::getInstance().free_comm_buffer(d_local_weight, NN);
+  GPUManager::getInstance().free_comm_buffer(d_global_weight, NN, stream);
   GPUManager::getInstance().free_device_memory(d_err_flag, 1, stream);
   GPUManager::synchronize_stream(stream);
 }

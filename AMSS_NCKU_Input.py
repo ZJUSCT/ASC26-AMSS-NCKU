@@ -13,13 +13,13 @@ import numpy   ## 导入 numpy 包
 
 ## 设置程序运行目录和计算资源
 
-File_directory   = "BSSN_ShellPatch_Input"
+File_directory   = "BSSN_EM_Input"
 Output_directory = "output_file"                 ## 存放二进制数据的子目录
-MPI_processes    = 4                             ## number of mpi processes used in the simulation
+MPI_processes    = 4                            ## 想要调用的进程数目
 
-GPU_Calculation  = "yes"                          ## Use GPU or not
-CPU_Part         = 0.0
-GPU_Part         = 1.0
+GPU_Calculation     = "yes"                          ## 是否开启 GPU 计算，可选 yes 或 no
+CPU_Part         = 1.0
+GPU_Part         = 0.0
 
 BSSN_Version     = "fortran"                     ## BSSN RHS computation version: choose "fortran" or "c"
                                                  ## "fortran": use Fortran implementation (default, well-tested)
@@ -58,19 +58,18 @@ Verify_Interp    = "no"                          ## Enable verification mode for
 ## 设置程序计算方法
 
 Symmetry                 = "equatorial-symmetry"   ## 系统对称性，可选 equatorial-symmetry、no-symmetry
-Equation_Class           = "BSSN"                  ## 设置方程形式，可选 BSSN、Z4C、BSSN-EScalar、BSSN-EM
+Equation_Class           = "BSSN-EM"               ## 设置方程形式，可选 BSSN、Z4C、BSSN-EScalar、BSSN-EM
                                                    ##       BSSN 和 Z4C   适合于 GR 旋转黑洞的真空计算
                                                    ##       BSSN-EM      涉及 GR 带电黑洞的真空计算
                                                    ##       BSSN-EScalar 涉及到标量张量-F(R) 理论的计算，需要在后面设定额外参数
                                                    ## 注意：GPU 计算仅支持 BSSN
-                                                   ## 这里选择 BSSN-EScalar，需要在后面设定 F(R) 理论的参数
+                                                   ## 这里没有选择 BSSN-EScalar， F(R) 理论的参数不是必须要设定的
 Initial_Data_Method      = "Ansorg-TwoPuncture"    ## 设置求解数值相对论初值的方法
-                                                   ## 可选 Ansorg-TwoPuncture、
-                                                   ##     Lousto-Analytical、Cao-Analytical、KerrSchild-Analytical 
+                                                   ## 可选 Ansorg-TwoPuncture、Lousto-Analytical、Cao-Analytical、KerrSchild-Analytical
                                                    ## 注意：当前 BSSN-EM 的计算不支持用解析公式 Lousto-Analytical、Cao-Analytical、KerrSchild-Analytical
                                                    ##       当前 BSSN-EScalar 的计算不支持用解析公式 Lousto-Analytical、Cao-Analytical、KerrSchild-Analytical
 Time_Evolution_Method    = "runge-kutta-45"        ## 时间演化方法，可选 runge-kutta-45
-Finite_Diffenence_Method = "6th-order"             ## 有限差分方法，可选 2nd-order、4th-order、6th-order、8th-order，可选 2nd-order、4th-order、6th-order、8th-order
+Finite_Diffenence_Method = "6th-order"             ## 有限差分方法，可选 2nd-order、4th-order、6th-order、8th-order
 
 #################################################
 
@@ -80,14 +79,14 @@ Finite_Diffenence_Method = "6th-order"             ## 有限差分方法，可�
 ## 设置时间演化信息
 
 Start_Evolution_Time     = 0.0                    ## 起始演化时间
-Final_Evolution_Time     = 4.0                    ## 最终演化时间
+Final_Evolution_Time     = 200.0                 ## 最终演化时间
 Check_Time               = 100.0
 Dump_Time                = 50.0                   ## 每隔一定时间间隔储存数据
-D2_Dump_Time             = 400.0
+D2_Dump_Time             = 300.0
 Analysis_Time            = 0.1
 Evolution_Step_Number    = 10000000               ## 时间迭代次数
 Courant_Factor           = 0.5                    ## Courant 因子（决定每一步时间演化的时间间隔）
-Dissipation              = 0.1                    ## 耗散因子
+Dissipation              = 0.2                    ## 耗散因子
 
 #################################################
 
@@ -96,22 +95,22 @@ Dissipation              = 0.1                    ## 耗散因子
 
 ## 设置多层格点信息
 
-basic_grid_set    = "Shell-Patch"                    ## 设定网格类型，可选 Patch 和 Shell-Patch
+basic_grid_set    = "Patch"                          ## 设定网格类型，可选 Patch 和 Shell-Patch
 grid_center_set   = "Cell"                           ## 网格中心设置，可选 Cell 和 Vertex
 
-grid_level        = 7                                ## 设置格点的总层数
-static_grid_level = 3                                ## 设置静态格点的层数
+grid_level        = 10                               ## 设置格点的总层数
+static_grid_level = 6                                ## 设置静态格点的层数
 moving_grid_level = grid_level - static_grid_level   ## 可移动格点的层数
 
 analysis_level    = 0
-refinement_level  = 1                                ## 从该层开始进行时间细化
+refinement_level  = 4                                ## 从该层开始进行时间细化
 
-largest_box_xyz_max = [100.0, 100.0, 100.0]          ## 设置最外层格点的坐标最大值
+largest_box_xyz_max = [500.0, 500.0, 500.0]          ## 设置最外层格点的坐标最大值
 largest_box_xyz_min = - numpy.array(largest_box_xyz_max)  ## 设置最外层格点的坐标最小值
 
 static_grid_number = 96                              ## 设置固定格点每一层每一维数的格点数目（这里对应的 x 轴格点数目，yz 轴格点自动调整）
 moving_grid_number = 48                              ## 设置可移动格点每一层每一维数的格点数目
-shell_grid_number  = [40, 40, 400]                   ## 设置最外层球状网格（shell patch）的格点数目
+shell_grid_number  = [32, 32, 100]                   ## 设置最外层球状网格（shell patch）的格点数目
                                                      ## 以 phi、theta、r 的顺序给定
 devide_factor      = 2.0                             ## 设置相邻两层网格分辨率的比例（不要轻易改变）
 static_grid_type   = 'Linear'                        ## 设置固定格点的类型，可选 'Linear'
@@ -143,19 +142,19 @@ puncture_data_set     = "Manually"                            ## 设置双星轨
 ## 用 Ansorg-TwoPuncture 求解初值，轨道坐标设置可以设置 Manually 和 Automatically-BBH 设置双星轨道坐标
 ## 但双星轨道坐标如果设置为 Manually 而不是 Automatically-BBH，则要细致设置 Puncture 的位置和动量取值，否则可能会使 TwoPuncture 程序无法正确读入输入而报错）
 
-Distance = 11.0
+Distance = 10.0
 e0       = 0.0
 
 ## 设置每个黑洞的参数 (M Q* a*)  
 ## 质量  无量纲电荷  无量纲自旋
-parameter_BH[0] = [ 0.487208758,  0.0,  0.0 ]   
-parameter_BH[1] = [ 0.487208758,  0.0, -0.0 ]  
+parameter_BH[0] = [ 36.0/(36.0+29.0),  0.5,  0.31 ]   
+parameter_BH[1] = [ 29.0/(36.0+29.0),  0.5, -0.46 ]  
 ## 注意，如果求解数值相对论初值的方法选为 Ansorg-TwoPuncture，第一个黑洞必须为质量较大的那个，且黑洞总质量会自动 rescale 为 M=1 （其它情况下必须手动 rescale）
 
 ## 设置每个黑洞的无量纲自旋
 ## 无对称性时 ，需要手动给 3 个方向的自旋角动量
-dimensionless_spin_BH[0] = [ 0.0,  0.0,  0.0 ]   
-dimensionless_spin_BH[1] = [ 0.0,  0.0, -0.0 ]  
+dimensionless_spin_BH[0] = [ 0.0,  0.0,  0.31 ]   
+dimensionless_spin_BH[1] = [ 0.0,  0.0, -0.46 ]  
 
 ## 注意，如果设置双星初始轨道坐标的方式选为 Automatically-BBH，则程序自动调整将较大质量黑洞放在 y 轴正向，将较小质量黑洞放在 y 轴负向
 ##       如果设置双星初始轨道坐标的方式选为 Manually，则需要手动调整到 y 轴方向 
@@ -168,12 +167,12 @@ dimensionless_spin_BH[1] = [ 0.0,  0.0, -0.0 ]
 ## 如果设置 puncture 初始轨道坐标的方式选为 Manually，还需要手动给定所有黑洞参数
 
 ## 设置每个黑洞的初始位置
-position_BH[0]  = [  0.0,  +5.5,  0.0 ]  
-position_BH[1]  = [  0.0,  -5.5,  0.0 ]  
+position_BH[0]  = [  0.0,  +4.4615385,  0.0 ]  
+position_BH[1]  = [  0.0,  -5.5384615,  0.0 ]  
 
 ## 设置每个黑洞的动量信息  
-momentum_BH[0]  = [ -0.090109887, -0.000703975,   0.0 ]
-momentum_BH[1]  = [ +0.090109887, +0.000703975,   0.0 ] 
+momentum_BH[0]  = [ -0.0953015, -0.00084515,   0.0 ]
+momentum_BH[1]  = [ +0.0953015, +0.00084515,   0.0 ]
 
 
 #################################################
@@ -206,34 +205,6 @@ AHF_Dump_Time  = 20.0
 
 #################################################
 
-## 标量-张量-f(R) 理论的一些参数
-## 仅对 BSSN-EScalar 的计算有影响
-
-FR_a2     = 3.0        ## f(R) = R + a2 * R^2    
-FR_l2     = 10000.0
-FR_phi0   = 0.00005
-FR_r0     = 120.0
-FR_sigma0 = 8.0
-FR_Choice = 2          ## Choice 可选为 1 2 3 4 5
-                       ## 1: phi(r) = phi0 * Exp(-(r-r0)**2/sigma0)   
-                       ##    V(r)   = 0
-                       ## 2: phi(r) =  phi0 * a2^2/(1+a2^2)  
-                       ##    V(r)   = Exp(-8*Sqrt(PI/3)*phi(r)) * (1-Exp(4*Sqrt(PI/3)*phi(r)))**2 / (32*PI*a2)
-                       ##    该 V(r) 由  f(R) = R + a2*R^2 诱导
-                       ## 3: Schrodinger-Newton 系统给定的 phi(r) 
-                       ##    V(r)   = Exp(-8*Sqrt(PI/3)*phi(r)) * (1-Exp(4*Sqrt(PI/3)*phi(r)))**2 / (32*PI*a2)
-                       ##    该 V(r) 由  f(R) = R + a2*R^2 诱导
-                       ## 4: phi(r) = phi0 * 0.5 * ( tanh((r+r0)/sigma0) - tanh((r-r0)/sigma0) )  
-                       ##    V(r)   = 0
-                       ##    f(R)   = R + a2*R^2  其中 a2 设定为 a2 = +oo
-                       ## 5: phi(r) = phi0 * Exp(-(r-r0)**2/sigma)   
-                       ##    V(r)   = 0
-
-#################################################
-
-
-#################################################
-
 ## 其它选项
 ## 还在测试中
 ## 但不建议用户轻易改动这些选项
@@ -241,7 +212,7 @@ FR_Choice = 2          ## Choice 可选为 1 2 3 4 5
 boundary_choice = "BAM-choice"     ## 索莫菲边界条件设定，可选 "BAM-choice" 和 "Shibata-choice"
                                    ## 目前的版本定建议选为 "BAM-choice"
 
-gauge_choice  = 2                  ## 规范条件选取
+gauge_choice  = 0                  ## 规范条件选取
                                    ## 0: B^i gauge
                                    ## 1: David's puncture gauge
                                    ## 2: MB B^i gauge               ## 对Z4C和GPU计算好像有bug
@@ -269,4 +240,5 @@ tetrad_type  = 2                   ## tetradtype 选取
                                    ## 目前的版本建议选为 2
                                    
 #################################################
+
                                    

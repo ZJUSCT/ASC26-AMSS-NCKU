@@ -11,6 +11,7 @@ using namespace std;
 
 #include "NullShellPatch2.h"
 #include "Parallel.h"
+#include "mpi_error_batch.h"
 #include "fmisc.h"
 #include "misc.h"
 #include "shellfunctions.h"
@@ -556,7 +557,7 @@ void NullShellPatch2::HyperSlice(double dT, double PhysTime, monitor *ErrorMonit
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -623,7 +624,7 @@ void NullShellPatch2::HyperSlice(double dT, double PhysTime, monitor *ErrorMonit
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -712,7 +713,7 @@ void NullShellPatch2::HyperSlice(double dT, double PhysTime, monitor *ErrorMonit
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {

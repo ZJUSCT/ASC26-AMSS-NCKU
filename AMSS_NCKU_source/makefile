@@ -30,10 +30,12 @@ C++FILES = ABE.o Ansorg.o Block.o misc.o monitor.o Parallel.o MPatch.o var.o\
 C++FILES_GPU = ABE.o Ansorg.o Block.o misc.o monitor.o Parallel.o MPatch.o var.o\
            cgh.o surface_integral.o ShellPatch.o\
 	   bssnEScalar_class.o perf.o Z4c_class.o NullShellPatch.o\
-	   bssnEM_class.o cpbc_util.o z4c_rhs_point.o checkpoint.o\
+	   bssnEM_gpu_class.o cpbc_util.o z4c_rhs_point.o checkpoint.o\
            Parallel_bam.o scalar_class.o transpbh.o NullShellPatch2.o\
 	   NullShellPatch2_Evo.o \
 	   bssn_gpu_class.o bssn_step_gpu.o bssn_macro.o writefile_f.o\
+	   bssnEScalar_gpu_class.o bssnEScalar_step_gpu.o\
+	   Z4c_step_gpu.o Z4c_gpu_class.o\
 	   Parallel_GPU.o helper.o ShellPatch_GPU.o
 
 F90FILES = enforce_algebra.o fmisc.o initial_puncture.o prolongrestrict.o\
@@ -61,7 +63,7 @@ TwoPunctureFILES = TwoPunctureABE.o TwoPunctures.o
 CUDAFILES = fmisc_gpu.o bssn_rhs_gpu.o bssn_rhs_ss_gpu.o bssnEScalar_rhs_gpu.o Z4c_rhs_gpu.o Z4c_rhs_ss_gpu.o bssn_constraint_gpu.o prolongrestrict_cell_gpu.o prolongrestrict_vertex_gpu.o gpu_manager.o enforce_algebra_gpu.o sommerfeld_rout_gpu.o rungekutta4_rout_gpu.o fadmquantites_bssn_gpu.o MPatch_gpu.o ShellPatch_gpu.o surface_integral_gpu.o getnp4_gpu.o diff_new_sh_gpu.o cpbc_gpu.o ricci_gamma_gpu.o getnp4EScalar_gpu.o getnpem2_gpu.o empart_gpu.o adm_ricci_gamma_gpu.o adm_constraint_gpu.o fourdcurvature_gpu.o Set_Rho_ADM_gpu.o
 
 # file dependences
-$(C++FILES) $(C++FILESGPU) $(F90FILES) $(AHFDOBJS) $(CUDAFILES): macrodef.fh
+$(C++FILES) $(C++FILES_GPU) $(F90FILES) $(AHFDOBJS) $(CUDAFILES): macrodef.fh
 
 $(C++FILES): Block.h enforce_algebra.h fmisc.h initial_puncture.h macrodef.h\
 	     misc.h monitor.h MyList.h Parallel.h MPatch.h prolongrestrict.h\
@@ -80,8 +82,8 @@ $(C++FILES_GPU): Block.h enforce_algebra.h fmisc.h initial_puncture.h macrodef.h
 	     NullShellPatch.h initial_maxwell.h bssnEM_class.h getnpem2.h\
 	     empart.h NullNews.h kodiss.h Parallel_bam.h ricci_gamma.h\
              initial_null2.h NullShellPatch2.h \
-             bssn_gpu_class.h bssn_macro.h helper.h \
-			 gpu_fusion.h cpbc.h cpbc_gpu.cuh
+             bssn_gpu_class.h bssnEScalar_class.h bssn_macro.h helper.h \
+			 gpu_fusion.h cpbc.h cpbc_gpu.cuh bssnEScalar_rhs_gpu.cuh
              
 $(AHFDOBJS): cctk.h cctk_Config.h cctk_Types.h cctk_Constants.h myglobal.h
 
@@ -90,7 +92,7 @@ $(C++FILES) $(C++FILES_GPU) $(AHFDOBJS) $(CUDAFILES): macrodef.h gpu_info.h
 TwoPunctureFILES: TwoPunctures.h
 
 $(CUDAFILES): kodiss.h derivatives.h gpu_manager.h fmisc.h rungekutta4_rout.h sommerfeld_rout.h derivatives.h \
-			  fmisc_gpu.cuh diff_new_gpu.cuh diff_new_sh_gpu.cuh kodiss_sh_gpu.cuh misc_gpu.cuh lopsidediff_gpu.cuh kodiss_gpu.cuh bssn_rhs_gpu.cuh bssnEScalar_rhs_gpu.cuh \
+			  fmisc_gpu.cuh diff_new_gpu.cuh diff_new_sh_gpu.cuh kodiss_sh_gpu.cuh misc_gpu.cuh lopsidediff_gpu.cuh kodiss_gpu.cuh rhs_smem_common.cuh bssnEScalar_rhs_gpu.cuh \
 			  bssn_constraint.h bssn_constraint_gpu.cuh adm_ricci_gamma_gpu.cuh bssn2adm_gpu.cuh gpu_common.cuh \
 			  gpu_fusion.h cpbc.h cpbc_gpu.cuh ricci_gamma.h Z4c_rhs.h Z4c_rhs_gpu.cuh Z4c_rhs_ss_gpu.cuh point_diff_new_sh_gpu.cuh getnpem2.h getnp4.h
 
@@ -109,5 +111,12 @@ ABEGPU: $(C++FILES_GPU) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_lin
 TwoPunctureABE: $(TwoPunctureFILES)
 	$(CLINKER) $(CXXAPPFLAGS) -o $@ $(TwoPunctureFILES) $(LDLIBS)
 
+C++FILES_GPU_NOTEST = $(filter-out ABE.o,$(C++FILES_GPU))
+test_em_kernels: test_em_kernels.o $(C++FILES_GPU_NOTEST) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_link.o
+	$(CLINKER) $(CXXAPPFLAGS) -o $@ test_em_kernels.o $(C++FILES_GPU_NOTEST) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_link.o $(LDLIBS)
+
+test_full_step: test_full_step.o $(C++FILES_GPU_NOTEST) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_link.o
+	$(CLINKER) $(CXXAPPFLAGS) -o $@ test_full_step.o $(C++FILES_GPU_NOTEST) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_link.o $(LDLIBS)
+
 clean:
-	rm *.o gpu_link.o ABE ABEGPU TwoPunctureABE make.log -f
+	rm *.o gpu_link.o ABE ABEGPU TwoPunctureABE test_em_kernels test_full_step make.log -f

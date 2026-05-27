@@ -18,6 +18,7 @@ using namespace std;
 #include "Parallel.h"
 #include "bssnEScalar_class.h"
 #include "bssn_rhs.h"
+#include "mpi_error_batch.h"
 #include "initial_puncture.h"
 #include "enforce_algebra.h"
 #include "rungekutta4_rout.h"
@@ -31,6 +32,11 @@ using namespace std;
 #include "myglobal.h"
 #endif
 
+#ifdef USE_GPU
+#include "gpu_manager.h"
+#include "helper.h"
+#endif
+
 //================================================================================================
 
 // Define bssnEScalar_class
@@ -41,7 +47,8 @@ using namespace std;
 
 //================================================================================================
 
-bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double TotalTimei, 
+#ifndef USE_GPU
+bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double TotalTimei,
                                      double DumpTimei, double d2DumpTimei,
                                      double CheckTimei, double AnasTimei,
                                      int Symmetryi, int checkruni, char *checkfilenamei, 
@@ -63,6 +70,7 @@ bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double 
     // myrank has been setup in bssn_class.C
   }
 }
+#endif /* !USE_GPU */
 
 //================================================================================================
 
@@ -74,6 +82,7 @@ bssnEScalar_class::bssnEScalar_class(double Couranti, double StartTimei, double 
 
 //================================================================================================
 
+#ifndef USE_GPU
 void bssnEScalar_class::Initialize()
 {
   Sphio = new var("Sphio", ngfs++, 1, 1, 1);
@@ -104,7 +113,7 @@ void bssnEScalar_class::Initialize()
   SynchList_cor->insert(Sphi1);
   SynchList_cor->insert(Spi1);
 
-  ConstraintList->insert(Cons_Gz);
+  ConstraintList->insert(Cons_fR);
 
   DumpList->insert(Sphi0);
   DumpList->insert(Spi0);
@@ -166,6 +175,7 @@ void bssnEScalar_class::Initialize()
     Setup_Black_Hole_position();
   }
 }
+#endif /* !USE_GPU */
 
 //================================================================================================
 
@@ -177,6 +187,7 @@ void bssnEScalar_class::Initialize()
 
 //================================================================================================
 
+#ifndef USE_GPU
 bssnEScalar_class::~bssnEScalar_class()
 {
   delete Sphio;
@@ -194,6 +205,7 @@ bssnEScalar_class::~bssnEScalar_class()
 
   delete MaxScalar_Monitor;
 }
+#endif /* !USE_GPU */
 
 //================================================================================================
 
@@ -832,7 +844,7 @@ void bssnEScalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_ESCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -979,7 +991,7 @@ void bssnEScalar_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_ESCALAR_NAN, erh);
   }
   if (ERROR)
   {
@@ -1178,7 +1190,7 @@ void bssnEScalar_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_ESCALAR_NAN, erh);
     }
     if (ERROR)
     {
@@ -1334,7 +1346,7 @@ void bssnEScalar_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_ESCALAR_NAN, erh);
     }
     if (ERROR)
     {
@@ -1537,6 +1549,12 @@ void bssnEScalar_class::Step(int lev, int YN)
 
 void bssnEScalar_class::Compute_Psi4(int lev)
 {
+  if (use_gpu == 1)
+  {
+    bssn_class::Compute_Psi4(lev);
+    return;
+  }
+
   MyList<Patch> *Pp = GH->PatL[lev];
   while (Pp)
   {
@@ -1744,6 +1762,20 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
     double XX[3], maxs[1];
 
     double XXh[3], maxsh[1];
+
+#ifdef USE_GPU
+    // GPU path: use Patch::Find_Maximum_GPU which reads Sphi0 directly from
+    // device memory and does the per-rank reduction in a kernel + MPI_MAXLOC.
+    // This avoids the integral-field GPU→CPU copy (`move_to_cpu(DG_List)` on
+    // every block of every level) that previously fragmented GPU utilisation
+    // every coarse step (AnasTime=0.1 << dT). We only sync the scalar result
+    // (1 double + 3 doubles) back to host per patch for the cross-patch /
+    // cross-level comparison below — that's <40 bytes / patch.
+    cudaStream_t fm_stream = GPUManager::getInstance().get_stream();
+    double *d_XXh    = GPUManager::getInstance().allocate_device_memory<double>(3);
+    double *d_maxsh  = GPUManager::getInstance().allocate_device_memory<double>(1);
+#endif
+
     for (int levh = GH->levels - 1; levh >= 0; levh--)
     {
       MyList<Patch> *Pp = GH->PatL[levh];
@@ -1752,7 +1784,18 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
       while (Pp)
       {
         double XXhh[3], maxshh[1];
+#ifdef USE_GPU
+        if (use_gpu == 1) {
+          Pp->data->Find_Maximum_GPU(fm_stream, DG_List, d_XXh, d_maxsh);
+          GPUManager::getInstance().sync_to_cpu(maxshh, d_maxsh, 1, fm_stream);
+          GPUManager::getInstance().sync_to_cpu(XXhh,   d_XXh,   3, fm_stream);
+          GPUManager::synchronize_stream(fm_stream);
+        } else {
+          Pp->data->Find_Maximum(DG_List, XXhh, maxshh);
+        }
+#else
         Pp->data->Find_Maximum(DG_List, XXhh, maxshh);
+#endif
         if (maxsh[0] < maxshh[0])
         {
           for (int i = 0; i < 3; i++)
@@ -1787,6 +1830,11 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
         }
       }
     }
+
+#ifdef USE_GPU
+    GPUManager::getInstance().free_device_memory(d_XXh,   3);
+    GPUManager::getInstance().free_device_memory(d_maxsh, 1);
+#endif
 
 #ifdef WithShell
     SH->Find_Maximum(DG_List, XXh, maxsh);
@@ -1834,6 +1882,13 @@ void bssnEScalar_class::AnalysisStuff_EScalar(int lev, double dT_lev)
 // This member function interpolates constraint data
 
 //================================================================================================
+
+void bssnEScalar_class::Interp_Constraint(bool infg)
+{
+  if (use_gpu == 1)
+    return;
+  Interp_Constraint();
+}
 
 void bssnEScalar_class::Interp_Constraint()
 {
@@ -2051,11 +2106,36 @@ void bssnEScalar_class::Interp_Constraint()
 
 //================================================================================================
 
+#ifndef USE_GPU
 void bssnEScalar_class::Constraint_Out()
 {
   // Use the same variables as in the parent class here
   // Otherwise the correct time will not be passed
   LastConsOut += dT * pow(0.5, Mymax(0, trfls));
+
+#ifdef USE_GPU
+  // For GPU runs we still produce the EScalar-specific 8-column output
+  // (with Cons_fR). The CPU evolution buffers are stale after Step_GPU's
+  // swapList; sync StateList back from GPU before f_compute_rhs_bssn_escalar
+  // and f_compute_constraint_fr re-fill the constraint variables on host.
+  if (use_gpu == 1 && LastConsOut >= AnasTime) {
+    for (int lev = 0; lev < GH->levels; lev++) {
+      MyList<Patch> *Pp_sync = GH->PatL[lev];
+      while (Pp_sync) {
+        MyList<Block> *BP_sync = Pp_sync->data->blb;
+        while (BP_sync) {
+          Block *cg_sync = BP_sync->data;
+          if (myrank == cg_sync->rank) {
+            cg_sync->move_to_cpu(StateList);
+          }
+          if (BP_sync == Pp_sync->data->ble) break;
+          BP_sync = BP_sync->next;
+        }
+        Pp_sync = Pp_sync->next;
+      }
+    }
+  }
+#endif
   
   if (LastConsOut >= AnasTime)
   // Constraint violation
@@ -2077,12 +2157,16 @@ void bssnEScalar_class::Constraint_Out()
             Block *cg = BP->data;
             if (myrank == cg->rank)
             {
-              if (lev > 0)
+              // In GPU mode, lev=0's CPU buffers (rho, Sxx, Rxx, Cons_*) are stale
+              // because the GPU evolution wrote results on device only.
+              // Re-running f_compute_rhs_bssn_escalar on CPU regenerates everything
+              // needed by f_compute_constraint_fr (Ricci, matter sources, constraints).
+              if (lev > 0 || use_gpu == 1)
                 f_compute_rhs_bssn_escalar(cg->shape, TRK4, cg->X[0], cg->X[1], cg->X[2],
                                            cg->fgfs[phi0->sgfn], cg->fgfs[trK0->sgfn],
-                                           cg->fgfs[gxx0->sgfn], cg->fgfs[gxy0->sgfn], cg->fgfs[gxz0->sgfn], 
+                                           cg->fgfs[gxx0->sgfn], cg->fgfs[gxy0->sgfn], cg->fgfs[gxz0->sgfn],
                                            cg->fgfs[gyy0->sgfn], cg->fgfs[gyz0->sgfn], cg->fgfs[gzz0->sgfn],
-                                           cg->fgfs[Axx0->sgfn], cg->fgfs[Axy0->sgfn], cg->fgfs[Axz0->sgfn], 
+                                           cg->fgfs[Axx0->sgfn], cg->fgfs[Axy0->sgfn], cg->fgfs[Axz0->sgfn],
                                            cg->fgfs[Ayy0->sgfn], cg->fgfs[Ayz0->sgfn], cg->fgfs[Azz0->sgfn],
                                            cg->fgfs[Gmx0->sgfn], cg->fgfs[Gmy0->sgfn], cg->fgfs[Gmz0->sgfn],
                                            cg->fgfs[Lap0->sgfn], 
@@ -2213,6 +2297,10 @@ void bssnEScalar_class::Constraint_Out()
     LastConsOut = 0;
   }
 }
+#else
+// GPU implementation lives in bssnEScalar_gpu_class.C (mirrors the
+// bssn_class.C / bssn_gpu_class.C split for the base BSSN class).
+#endif
 
 //================================================================================================
 

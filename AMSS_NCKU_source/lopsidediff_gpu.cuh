@@ -24,6 +24,10 @@ __device__ __forceinline__ double d_lopsided_point(
     int i, int j, int k
 ) {
     constexpr int NO_SYMM = 0, EQ_SYMM = 1;
+    // Lop-sided upwind advection at order 2*GW uses fh(i-GW..i+GW) at the
+    // interior-most stencil; the Fortran reference allocates fh(-GW+1:ex) and
+    // call symmetry_bd(GW, ...). Use ORD = GW so d_symmetry_bd_0b_pad's bound
+    // check (`i < -ord`) admits the deepest ghost index −GW.
     constexpr int ORD = GW;
 
     const double dX = X[1] - X[0];

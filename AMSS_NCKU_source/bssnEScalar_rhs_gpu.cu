@@ -3,7 +3,7 @@
 #include "scalar_rhs.h"
 #include "bssnEScalar_rhs_gpu.cuh"
 
-#include "bssn_rhs_gpu.cuh"
+#include "rhs_smem_common.cuh"
 #include "diff_new_gpu.cuh"
 #include "diff_new_sh_gpu.cuh"
 #include "kodiss_gpu.cuh"
@@ -838,4 +838,79 @@ void gpu_compute_rhs_bssn_escalar_ss_launch(
             ham_Res, movx_Res, movy_Res, movz_Res, Gmx_Res, Gmy_Res, Gmz_Res,
             symmetry, lev, sst);
     }
+}
+
+// ============================================================================
+// EScalar fR-constraint (Cons_fR) — full GPU pipeline
+//
+// Mirrors bssnEScalar_rhs.f90::compute_constraint_fr:
+//   call get4ricciscalar(...)              ! 4D Ricci scalar -> RR
+//   call frfprim(RR, fprim)                ! f'(R) = 1 + 2*a2*R (for CC=2/3)
+//   Cons_fR = Sphi - sqrt(3/pi)/4 * log(fprim)
+//
+// Caller supplies a scratch device buffer of the block's padded extent for RR.
+// We use Cons_fR itself as the fprim destination, so the finalize kernel reads
+// it and writes back in place (pointwise — safe).
+// ============================================================================
+
+// Forward declarations of host-side launch helpers defined in other TUs.
+extern "C" void gpu_get4ricciscalar_launch(
+    cudaStream_t stream, int ex[3], int pex[3],
+    double* chi, double* trK, double* rho,
+    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
+    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
+    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
+    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
+    double* RR);
+
+extern "C" void gpu_frfprim_launch(
+    cudaStream_t stream, int ex[3], int pex[3],
+    double* RR, double* fprim,
+    double a2, double r0, double phi0, double sigma, double l2);
+
+__global__ void finalize_cons_fr_kernel(
+    int ex0, int ex1, int ex2, int pex0, int pex1,
+    const double* __restrict__ Sphi, double* __restrict__ Cons_fR)
+{
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    const int j = blockIdx.y * blockDim.y + threadIdx.y;
+    const int k = blockIdx.z * blockDim.z + threadIdx.z;
+    if (i >= ex0 || j >= ex1 || k >= ex2) return;
+
+    const int idx = IDX3D_PAD(i, j, k, pex0, pex1);
+    // Cons_fR currently holds fprim from gpu_frfprim_launch.
+    Cons_fR[idx] = Sphi[idx] - sqrt(3.0 / M_PI) * 0.25 * log(Cons_fR[idx]);
+}
+
+extern "C" void gpu_compute_constraint_fr_launch(
+    cudaStream_t stream, int ex[3], int pex[3],
+    double* chi, double* trK, double* rho, double* Sphi,
+    double* dxx, double* gxy, double* gxz, double* dyy, double* gyz, double* dzz,
+    double* Axx, double* Axy, double* Axz, double* Ayy, double* Ayz, double* Azz,
+    double* Rxx, double* Rxy, double* Rxz, double* Ryy, double* Ryz, double* Rzz,
+    double* Sxx, double* Sxy, double* Sxz, double* Syy, double* Syz, double* Szz,
+    double* Cons_fR, double* d_scratch_RR)
+{
+    double a2, phi0_p, r0, sigma0, l2;
+    load_escalar_parameters(a2, phi0_p, r0, sigma0, l2);
+
+    // 1. RR = 4D Ricci scalar (written into the scratch buffer)
+    gpu_get4ricciscalar_launch(stream, ex, pex, chi, trK, rho,
+                               dxx, gxy, gxz, dyy, gyz, dzz,
+                               Axx, Axy, Axz, Ayy, Ayz, Azz,
+                               Rxx, Rxy, Rxz, Ryy, Ryz, Rzz,
+                               Sxx, Sxy, Sxz, Syy, Syz, Szz,
+                               d_scratch_RR);
+
+    // 2. f'(R) -> Cons_fR (initial)
+    gpu_frfprim_launch(stream, ex, pex, d_scratch_RR, Cons_fR,
+                       a2, r0, phi0_p, sigma0, l2);
+
+    // 3. Finalise: Cons_fR = Sphi - sqrt(3/pi)/4 * log(fprim)
+    dim3 block(8, 8, 4);
+    dim3 grid((ex[0] + block.x - 1) / block.x,
+              (ex[1] + block.y - 1) / block.y,
+              (ex[2] + block.z - 1) / block.z);
+    finalize_cons_fr_kernel<<<grid, block, 0, stream>>>(
+        ex[0], ex[1], ex[2], pex[0], pex[1], Sphi, Cons_fR);
 }

@@ -3,9 +3,9 @@ ABE::checkrun  =  0
 ABE::checkfile =  bssn.chk
 ABE::Steps     =  10000000
 ABE::StartTime =  0.0
-ABE::TotalTime =  1.0
-ABE::DumpTime  =  50.0
-ABE::d2DumpTime   =  400.0
+ABE::TotalTime =  10.0
+ABE::DumpTime  =  100.0
+ABE::d2DumpTime   =  100.0
 ABE::CheckTime    =  100.0
 ABE::AnalysisTime =  0.1
 ABE::Courant      =  0.5
@@ -22,6 +22,15 @@ ABE::cpu part   =  0.0
 ABE::gpu part   =  1.0
 ABE::output dir =  binary_output
 ABE::ID Type    = 0
+
+# --- Heterogeneous-GPU weighted partition (optional) ---
+# Default: enabled, auto-probed from GPU compute capacity (multiProcessorCount × clockRate).
+# Override priority (high → low): env AMSS_RANK_WEIGHTS > this file > hw probe > 1.0
+# Examples:
+#   ABE::rank weight[0] = 1.22         # H100 vs A100 measured kernel speedup
+#   ABE::rank weight[1] = 1.0
+#   ABE::weighted partition enable    = 0   # master off-switch (or env AMSS_WEIGHTED_PARTITION=0)
+#   ABE::weighted partition force 1d  = 0   # disable nxyz=(cpusize,1,1) override (or env AMSS_FORCE_1D=0)
 
 AHF::AHfindevery =  24
 AHF::AHdumptime  =  20.0

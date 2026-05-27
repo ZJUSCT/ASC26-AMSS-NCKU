@@ -31,11 +31,7 @@ using namespace std;
 
 #include "macrodef.h"
 
-#ifdef USE_GPU
-#include "bssn_gpu_class.h"
-#else
 #include "bssn_class.h"
-#endif
 
 class bssnEM_class : public bssn_class
 {

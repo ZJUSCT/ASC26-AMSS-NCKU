@@ -15,6 +15,7 @@ using namespace std;
 #include "Parallel.h"
 #include "bssn_gpu_class.h"
 #include "bssn_rhs.h"
+#include "mpi_error_batch.h"
 #include "initial_puncture.h"
 #include "enforce_algebra.h"
 #include "rungekutta4_rout.h"
@@ -2654,20 +2655,7 @@ void bssn_class::Step(int lev, int YN)
         Pp = Pp->next;
     }
     // check error information
-    {
-        int erh = ERROR;
-        MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-    }
-    if (ERROR)
-    {
-        Parallel::Dump_Data(GH->PatL[lev], StateList, 0, PhysTime, dT_lev);
-        if (myrank == 0)
-        {
-            if (ErrorMonitor->outfile)
-                ErrorMonitor->outfile << "find NaN in state variables at t = " << PhysTime << ", lev = " << lev << endl;
-            MPI_Abort(MPI_COMM_WORLD, 1);
-        }
-    }
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, ERROR);
 
     Parallel::Sync(GH->PatL[lev], SynchList_pre, Symmetry);
 
@@ -2781,23 +2769,7 @@ void bssn_class::Step(int lev, int YN)
         }
 
         // check error information
-        {
-            int erh = ERROR;
-            MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-        }
-
-        if (ERROR)
-        {
-            Parallel::Dump_Data(GH->PatL[lev], SynchList_pre, 0, PhysTime, dT_lev);
-            if (myrank == 0)
-            {
-                if (ErrorMonitor->outfile)
-                    ErrorMonitor->outfile << "find NaN in RK4 substep#" << iter_count 
-                                                                << " variables at t = " << PhysTime 
-                                                                << ", lev = " << lev << endl;
-                MPI_Abort(MPI_COMM_WORLD, 1);
-            }
-        }
+        MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, ERROR);
 
         Parallel::Sync(GH->PatL[lev], SynchList_cor, Symmetry);
 
@@ -2991,21 +2963,7 @@ void bssn_class::Step(int lev, int YN)
     Pp = Pp->next;
   }
   // check error information
-  {
-    int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-  }
-  if (ERROR)
-  {
-    Parallel::Dump_Data(GH->PatL[lev], StateList, 0, PhysTime, dT_lev);
-    if (myrank == 0)
-    {
-      if (ErrorMonitor->outfile)
-        ErrorMonitor->outfile << "find NaN in state variables at t = " << PhysTime 
-                              << ", lev = " << lev << endl;
-      MPI_Abort(MPI_COMM_WORLD, 1);
-    }
-  }
+  MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, ERROR);
 
 #ifdef WithShell
   // evolve Shell Patches
@@ -3149,20 +3107,7 @@ void bssn_class::Step(int lev, int YN)
 #endif
   }
   // check error information
-  {
-    int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-  }
-  if (ERROR)
-  {
-    SH->Dump_Data(StateList, 0, PhysTime, dT_lev);
-    if (myrank == 0)
-    {
-      if (ErrorMonitor->outfile)
-        ErrorMonitor->outfile << "find NaN in state variables on Shell Patches at t = " << PhysTime << endl;
-      MPI_Abort(MPI_COMM_WORLD, 1);
-    }
-  }
+  MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, ERROR);
 #endif
 
   Parallel::Sync(GH->PatL[lev], SynchList_pre, Symmetry);
@@ -3343,22 +3288,7 @@ void bssn_class::Step(int lev, int YN)
     }
 
     // check error information
-    {
-      int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-    }
-    if (ERROR)
-    {
-      Parallel::Dump_Data(GH->PatL[lev], SynchList_pre, 0, PhysTime, dT_lev);
-      if (myrank == 0)
-      {
-        if (ErrorMonitor->outfile)
-          ErrorMonitor->outfile << "find NaN in RK4 substep#" << iter_count 
-                                << " variables at t = " << PhysTime 
-                                << ", lev = " << lev << endl;
-        MPI_Abort(MPI_COMM_WORLD, 1);
-      }
-    }
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, ERROR);
 
 #ifdef WithShell
     // evolve Shell Patches
@@ -3499,21 +3429,7 @@ void bssn_class::Step(int lev, int YN)
       }
     }
     // check error information
-    {
-      int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-    }
-    if (ERROR)
-    {
-      SH->Dump_Data(SynchList_pre, 0, PhysTime, dT_lev);
-      if (myrank == 0)
-      {
-        if (ErrorMonitor->outfile)
-          ErrorMonitor->outfile << "find NaN on Shell Patches in RK4 substep#" << iter_count 
-                                << " variables at t = " << PhysTime << endl;
-        MPI_Abort(MPI_COMM_WORLD, 1);
-      }
-    }
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, ERROR);
 #endif
 
     Parallel::Sync(GH->PatL[lev], SynchList_cor, Symmetry);
@@ -3904,7 +3820,7 @@ void bssn_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, GH->Commlev[lev]);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
   }
   if (ERROR)
   {
@@ -4104,7 +4020,7 @@ void bssn_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, GH->Commlev[lev]);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, erh);
     }
     if (ERROR)
     {
@@ -4382,21 +4298,7 @@ void bssn_class::SHStep()
 //   misc::tillherecheck(GH->Commlev[lev],GH->start_rank[lev],"before Predictor's error check");
 #endif
   // check error information
-  {
-    int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-  }
-
-  if (ERROR)
-  {
-    SH->Dump_Data(StateList, 0, PhysTime, dT_lev);
-    if (myrank == 0)
-    {
-      if (ErrorMonitor->outfile)
-        ErrorMonitor->outfile << "find NaN in state variables on Shell Patches at t = " << PhysTime << endl;
-      MPI_Abort(MPI_COMM_WORLD, 1);
-    }
-  }
+  MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, ERROR);
 
   {
     clock_t prev_clock, curr_clock;
@@ -4528,21 +4430,7 @@ void bssn_class::SHStep()
       }
     }
     // check error information
-    {
-      int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-    }
-    if (ERROR)
-    {
-      SH->Dump_Data(SynchList_pre, 0, PhysTime, dT_lev);
-      if (myrank == 0)
-      {
-        if (ErrorMonitor->outfile)
-          ErrorMonitor->outfile << "find NaN on Shell Patches in RK4 substep#" << iter_count 
-                                << " variables at t = " << PhysTime << endl;
-        MPI_Abort(MPI_COMM_WORLD, 1);
-      }
-    }
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_BSSN_NAN, ERROR);
 
     {
       clock_t prev_clock, curr_clock;
@@ -4670,29 +4558,12 @@ void bssn_class::RestrictProlong(
             }
             Parallel::Restrict_GPU(GH->PatL[lev - 1], GH->PatL[lev], SL, SynchList_pre, Symmetry);
             Parallel::Sync_GPU(GH->PatL[lev - 1], SynchList_pre, Symmetry);
-            Ppc = GH->PatL[lev - 1];
-            while (Ppc) {
-                Pp = GH->PatL[lev];
-                while (Pp) {
-                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, SynchList_pre, SL, Symmetry);
-                    Pp = Pp->next;
-                }
-                Ppc = Ppc->next;
-            }
+            Parallel::OutBdLow2Hi_GPU(GH->PatL[lev - 1], GH->PatL[lev], SynchList_pre, SL, Symmetry);
         }
         else { // no time refinement levels and for all same time levels
             Parallel::Restrict_GPU(GH->PatL[lev - 1], GH->PatL[lev], SL, SL, Symmetry);
             Parallel::Sync_GPU(GH->PatL[lev - 1], SL, Symmetry);
-
-            Ppc = GH->PatL[lev - 1];
-            while (Ppc) {
-                Pp = GH->PatL[lev];
-                while (Pp) {
-                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, SL, SL, Symmetry);
-                    Pp = Pp->next;
-                }
-                Ppc = Ppc->next;
-            }
+            Parallel::OutBdLow2Hi_GPU(GH->PatL[lev - 1], GH->PatL[lev], SL, SL, Symmetry);
         }
         Parallel::Sync_GPU(GH->PatL[lev], SL, Symmetry);
     }
@@ -4849,17 +4720,7 @@ void bssn_class::RestrictProlong(int lev, int YN, bool BB)
 
             Parallel::Sync_GPU(GH->PatL[lev - 1], SynchList_pre, Symmetry);
 
-            Ppc = GH->PatL[lev - 1];
-            while (Ppc)
-            {
-                Pp = GH->PatL[lev];
-                while (Pp)
-                {
-                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, SynchList_pre, SynchList_cor, Symmetry);
-                    Pp = Pp->next;
-                }
-                Ppc = Ppc->next;
-            }
+            Parallel::OutBdLow2Hi_GPU(GH->PatL[lev - 1], GH->PatL[lev], SynchList_pre, SynchList_cor, Symmetry);
         }
         else // no time refinement levels and for all same time levels
         {
@@ -4869,17 +4730,7 @@ void bssn_class::RestrictProlong(int lev, int YN, bool BB)
 
             Parallel::Sync_GPU(GH->PatL[lev - 1], StateList, Symmetry);
 
-            Ppc = GH->PatL[lev - 1];
-            while (Ppc)
-            {
-                Pp = GH->PatL[lev];
-                while (Pp)
-                {
-                    Parallel::OutBdLow2Hi_GPU(Ppc->data, Pp->data, StateList, SynchList_cor, Symmetry);
-                    Pp = Pp->next;
-                }
-                Ppc = Ppc->next;
-            }
+            Parallel::OutBdLow2Hi_GPU(GH->PatL[lev - 1], GH->PatL[lev], StateList, SynchList_cor, Symmetry);
         }
 
         Parallel::Sync_GPU(GH->PatL[lev], SynchList_cor, Symmetry);
@@ -5518,9 +5369,20 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
     double *d_shellf = GPUManager::getInstance().allocate_device_memory<double>(InList);
     double h_shellf[3] = {0.0, 0.0, 0.0};
 
+    // Use ONE stream for the whole BH-tracking traversal so every write to
+    // d_shellf is in-order. A previous version called get_stream() inside the
+    // lev loop, which round-robins the stream pool — different lev iterations
+    // would enqueue async H2D into d_shellf on different streams; GPU commit
+    // order across streams is unspecified, so the final value of d_shellf was
+    // non-deterministic across runs. That shows up as ~1e-3 BH-position drift
+    // over ~150 RK4 steps in the chaotic BBH evolution (MPI=4 doesn't see this
+    // because per-rank lev loops are shorter and the per-rank stream pool
+    // happens to land on the same stream).
+    cudaStream_t bh_stream = GPUManager::getInstance().get_stream();
+
     for (int n = 0; n < BH_num; n++) {
         double h_pox[3] = { BH_PS[n][0], BH_PS[n][1], BH_PS[n][2] };
-        
+
         GPUManager::getInstance().sync_to_gpu(&h_pox[0], d_pox[0], 1);
         GPUManager::getInstance().sync_to_gpu(&h_pox[1], d_pox[1], 1);
         GPUManager::getInstance().sync_to_gpu(&h_pox[2], d_pox[2], 1);
@@ -5528,7 +5390,7 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
         int lev = ilev;
         GPUManager::getInstance().synchronize_memory();
         while (lev >= 0) {
-            bool found = Parallel::PatList_Interp_Points_GPU(GPUManager::getInstance().get_stream(), GH->PatL[lev], DG_List, 1, d_pox, d_shellf, Symmetry);
+            bool found = Parallel::PatList_Interp_Points_GPU(bh_stream, GH->PatL[lev], DG_List, 1, d_pox, d_shellf, Symmetry);
             if (found) {
                 break;
             }
@@ -5540,6 +5402,10 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
             ErrorMonitor->outfile << "(x,y,z) = (" << h_pox[0] << "," << h_pox[1] << "," << h_pox[2] << ")" << endl;
         }
         else {
+            // Drain the BH-tracking stream before the D2H read so the H2D into
+            // d_shellf from PatList_Interp_Points_GPU is guaranteed to land
+            // before sync_to_cpu kicks off on memory_stream.
+            GPUManager::synchronize_stream(bh_stream);
             GPUManager::getInstance().sync_to_cpu(h_shellf, d_shellf, InList);
             GPUManager::getInstance().synchronize_memory();
             BH_RHS[n][0] = -h_shellf[0];
@@ -5583,6 +5449,7 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev) {
 
     if (LastAnas >= AnasTime) {
         Compute_Psi4(lev);
+
         double *RP, *IP, *RoutMAP;
         int NN = 0;
         for (int pl = 2; pl < maxl + 1; pl++)

@@ -6,6 +6,7 @@
 #include <string>
 #include <cmath>
 #include <map>
+#include <vector>
 using namespace std;
 
 #include <mpi.h>
@@ -32,7 +33,11 @@ using namespace std;
 #elif (ABEtype == 2)
 #include "Z4c_class.h"
 #elif (ABEtype == 3)
-#include "bssnEM_class.h"
+  #ifdef USE_GPU
+    #include "bssnEM_gpu_class.h"
+  #else
+    #include "bssnEM_class.h"
+  #endif
 #else
 #error "not recognized ABEtype"
 #endif
@@ -64,6 +69,76 @@ int main(int argc, char *argv[])
       }
       cudaSetDevice(myrank % device_count);
       cout << "Process " << myrank << " is using GPU " << myrank % device_count << endl;
+
+      // ---------- Heterogeneous-GPU weighted partition: per-rank weights ----------
+      // Auto-probe local GPU "compute capacity" (multiProcessorCount × clockRate),
+      // gather across ranks, normalize so mean=1. Stored under __hw_rank_weight[i].
+      // Resolution priority (read in Parallel::read_rank_weights):
+      //   1. env AMSS_RANK_WEIGHTS="w0,w1,..."   (highest, runtime tuning)
+      //   2. input.par "ABE::rank weight[i]"     (project-specific override)
+      //   3. __hw_rank_weight[i]                 (auto-probe, this block)
+      //   4. 1.0                                 (uniform fallback)
+      // Two more env knobs:
+      //   AMSS_WEIGHTED_PARTITION=0/1  master switch (default 1)
+      //   AMSS_FORCE_1D=0/1            force nxyz=(cpusize,1,1) (default 1)
+      {
+        int sm_count = 1, clock_khz = 1;
+        int dev = myrank % device_count;
+        cudaDeviceGetAttribute(&sm_count,  cudaDevAttrMultiProcessorCount, dev);
+        cudaDeviceGetAttribute(&clock_khz, cudaDevAttrClockRate,           dev);
+        double local_perf = double(sm_count) * double(clock_khz);
+        if (!(local_perf > 0.0)) local_perf = 1.0;
+        std::vector<double> all_perf(nprocs, 0.0);
+        MPI_Allgather(&local_perf, 1, MPI_DOUBLE, all_perf.data(), 1, MPI_DOUBLE, MPI_COMM_WORLD);
+        double sum = 0.0;
+        for (int r = 0; r < nprocs; r++) sum += all_perf[r];
+        double mean = (sum > 0.0) ? sum / nprocs : 1.0;
+        char key[64];
+        for (int r = 0; r < nprocs; r++) {
+          snprintf(key, sizeof(key), "__hw_rank_weight[%d]", r);
+          parameters::dou_par[key] = (mean > 0.0) ? all_perf[r] / mean : 1.0;
+        }
+        if (myrank == 0) {
+          cout << "HW weight probe (SM*clock): ";
+          for (int r = 0; r < nprocs; r++) {
+            snprintf(key, sizeof(key), "__hw_rank_weight[%d]", r);
+            cout << "rank " << r << "=" << parameters::dou_par[key] << " ";
+          }
+          cout << endl;
+        }
+
+        // AMSS_RANK_WEIGHTS="w0,w1,..." env override (highest priority).
+        if (const char *env = std::getenv("AMSS_RANK_WEIGHTS")) {
+          std::string s = env;
+          int idx = 0;
+          size_t pos = 0;
+          while (idx < nprocs && pos < s.size()) {
+            size_t sep = s.find_first_of(", \t", pos);
+            std::string tok = (sep == std::string::npos) ? s.substr(pos) : s.substr(pos, sep - pos);
+            if (!tok.empty()) {
+              double v = atof(tok.c_str());
+              if (v > 0.0) {
+                snprintf(key, sizeof(key), "rank weight[%d]", idx);
+                parameters::dou_par[key] = v;
+              }
+              idx++;
+            }
+            pos = (sep == std::string::npos) ? s.size() : sep + 1;
+          }
+          if (myrank == 0) {
+            cout << "AMSS_RANK_WEIGHTS override: " << env;
+            if (idx < nprocs)
+              cout << "  (only " << idx << "/" << nprocs << " set, rest fall back to hw probe)";
+            cout << endl;
+          }
+        }
+
+        // Master switch + force_1d env overrides.
+        if (const char *env = std::getenv("AMSS_WEIGHTED_PARTITION"))
+          parameters::int_par["weighted partition enable"] = atoi(env);
+        if (const char *env = std::getenv("AMSS_FORCE_1D"))
+          parameters::int_par["weighted partition force 1d"] = atoi(env);
+      }
 #endif
 
       double Begin_clock, End_clock;
@@ -179,6 +254,16 @@ int main(int argc, char *argv[])
                               drex = atof(sval.c_str());
                         else if (skey == "output dir")
                               out_dir = sval;
+                        else if (skey == "rank weight")
+                        {
+                              char k[64];
+                              snprintf(k, sizeof(k), "rank weight[%d]", sind);
+                              parameters::dou_par[k] = atof(sval.c_str());
+                        }
+                        else if (skey == "weighted partition enable")
+                              parameters::int_par["weighted partition enable"] = atoi(sval.c_str());
+                        else if (skey == "weighted partition force 1d")
+                              parameters::int_par["weighted partition force 1d"] = atoi(sval.c_str());
                   }
             }
             inf.close();

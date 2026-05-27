@@ -18,6 +18,7 @@ using namespace std;
 #include "Parallel.h"
 #include "Z4c_class.h"
 #include "bssn_rhs.h"
+#include "mpi_error_batch.h"
 #include "initial_puncture.h"
 #include "enforce_algebra.h"
 #include "rungekutta4_rout.h"
@@ -165,6 +166,7 @@ Z4c_class::~Z4c_class()
 
 //================================================================================================
 
+#ifndef USE_GPU
 #define MRBD 0 // 0: fix BD for meshrefinement level; 1: sommerfeld_bam for them; 2: sommerfeld_yo for them
 
 #ifndef CPBC
@@ -324,7 +326,7 @@ void Z4c_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_Z4C_NAN, erh);
   }
   if (ERROR)
   {
@@ -471,7 +473,7 @@ void Z4c_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_Z4C_NAN, erh);
   }
   if (ERROR)
   {
@@ -696,7 +698,7 @@ void Z4c_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_Z4C_NAN, erh);
     }
     if (ERROR)
     {
@@ -853,7 +855,7 @@ void Z4c_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_Z4C_NAN, erh);
     }
     if (ERROR)
     {
@@ -1255,7 +1257,7 @@ void Z4c_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_Z4C_NAN, erh);
   }
   if (ERROR)
   {
@@ -1545,7 +1547,7 @@ void Z4c_class::Step(int lev, int YN)
   // check error information
   {
     int erh = ERROR;
-    MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_Z4C_NAN, erh);
   }
   if (ERROR)
   {
@@ -1844,7 +1846,7 @@ void Z4c_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_Z4C_NAN, erh);
     }
     if (ERROR)
     {
@@ -2106,7 +2108,7 @@ void Z4c_class::Step(int lev, int YN)
     // check error information
     {
       int erh = ERROR;
-      MPI_Allreduce(&erh, &ERROR, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+      MpiErrorBatch::instance().mark(MpiErrorBatch::TAG_Z4C_NAN, erh);
     }
     if (ERROR)
     {
@@ -2349,6 +2351,7 @@ void Z4c_class::Step(int lev, int YN)
 }
 #endif
 #undef MRBD
+#endif // !USE_GPU
 
 //================================================================================================
 
@@ -2360,6 +2363,7 @@ void Z4c_class::Step(int lev, int YN)
 
 //================================================================================================
 
+#ifndef USE_GPU
 void Z4c_class::Check_extrop()
 {
   MyList<ss_patch> *sPp;
@@ -2397,6 +2401,7 @@ void Z4c_class::Check_extrop()
   if (myrank == 0)
     MPI_Abort(MPI_COMM_WORLD, 1);
 }
+#endif // !USE_GPU
 
 //================================================================================================
 
@@ -2408,6 +2413,7 @@ void Z4c_class::Check_extrop()
 
 //================================================================================================
 
+#ifndef USE_GPU
 void Z4c_class::Constraint_Out()
 {
   // here we have to use the same variable name as in the parent class
@@ -2524,6 +2530,7 @@ void Z4c_class::Constraint_Out()
     LastConsOut = 0;
   }
 }
+#endif // !USE_GPU
 
 //================================================================================================
 
@@ -2535,6 +2542,7 @@ void Z4c_class::Constraint_Out()
 
 //================================================================================================
 
+#ifndef USE_GPU
 void Z4c_class::Interp_Constraint()
 {
   // we do not support a_lev != 0 yet.
@@ -2695,6 +2703,7 @@ void Z4c_class::Interp_Constraint()
 
   delete[] shellf;
 }
+#endif // !USE_GPU
 
 //================================================================================================
 
@@ -2706,6 +2715,7 @@ void Z4c_class::Interp_Constraint()
 
 //================================================================================================
 
+#ifndef USE_GPU
 void Z4c_class::Compute_Constraint()
 {
   double TRK4 = PhysTime;
@@ -2860,6 +2870,7 @@ void Z4c_class::Compute_Constraint()
   SH->Synch(ConstraintList, Symmetry);
 #endif
 }
+#endif // !USE_GPU
 
 //================================================================================================
 

@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <mutex>
 #include <atomic>
+#include <cstdlib>
 
 #include <cassert>
 
@@ -31,6 +32,16 @@ struct GPUManager::Impl {
 
     // Pool memory cap (default 4GB)
     size_t pool_cap_bytes = 4ULL * 1024 * 1024 * 1024;
+
+    // --- Communication Buffer Pool (cudaMalloc-backed for stable IB MR) ---
+    // Stream-ordered cudaMallocAsync would remap physical pages and invalidate
+    // IB memory-region cache entries; comm buffers use plain cudaMalloc so the
+    // VA->PA mapping is stable until cudaFree.
+    std::unordered_map<size_t, PoolEntry*> comm_free_lists;
+    std::unordered_map<void*, size_t> comm_in_use;
+    size_t comm_total_pooled_bytes = 0;
+    size_t comm_pool_cap_bytes = 1ULL * 1024 * 1024 * 1024;  // 1 GiB
+    bool comm_pool_cap_warned = false;
 
     static size_t size_class(size_t bytes) {
         if (bytes == 0) return 128;
@@ -129,6 +140,116 @@ struct GPUManager::Impl {
         free_lists.clear();
         total_pooled_bytes = 0;
     }
+
+    // --- Comm pool methods ---
+    void* comm_pool_acquire(size_t bytes, cudaStream_t stream) {
+        size_t sc = size_class(bytes);
+        auto it = comm_free_lists.find(sc);
+        if (it != comm_free_lists.end() && it->second != nullptr) {
+            PoolEntry* entry = it->second;
+            void* ptr = entry->ptr;
+            it->second = entry->next;
+            delete entry;
+            if (it->second == nullptr) comm_free_lists.erase(it);
+
+            comm_in_use[ptr] = sc;
+            comm_total_pooled_bytes -= sc;
+            CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
+            return ptr;
+        }
+
+        // Synchronous cudaMalloc keeps the VA->PA mapping stable for IB MR.
+        void* ptr = nullptr;
+        CUDA_CHECK(cudaMalloc(&ptr, sc));
+        CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
+        comm_in_use[ptr] = sc;
+        return ptr;
+    }
+
+    void comm_pool_release(void* ptr) {
+        if (ptr == nullptr) return;
+        auto it = comm_in_use.find(ptr);
+        if (it == comm_in_use.end()) return;
+
+        size_t sc = it->second;
+        comm_in_use.erase(it);
+
+        PoolEntry* entry = new PoolEntry{ptr, sc, nullptr};
+        auto& head = comm_free_lists[sc];
+        entry->next = head;
+        head = entry;
+        comm_total_pooled_bytes += sc;
+
+        // Safety valve: evict only if we blow past the cap. cudaFree is synchronous
+        // and triggers UCX rcache invalidation; the warning surfaces unexpected growth.
+        if (comm_total_pooled_bytes > comm_pool_cap_bytes) {
+            if (!comm_pool_cap_warned) {
+                std::cerr << "[GPUManager] comm pool exceeded cap ("
+                          << comm_total_pooled_bytes << " > " << comm_pool_cap_bytes
+                          << " bytes); evicting. Set AMSS_COMM_POOL_CAP_MB to tune."
+                          << std::endl;
+                comm_pool_cap_warned = true;
+            }
+            comm_pool_drain();
+        }
+    }
+
+    void comm_pool_drain() {
+        size_t target = comm_pool_cap_bytes / 2;
+        while (comm_total_pooled_bytes > target && !comm_free_lists.empty()) {
+            size_t max_sc = 0;
+            for (auto& kv : comm_free_lists) {
+                if (kv.second && kv.first > max_sc) max_sc = kv.first;
+            }
+            auto it = comm_free_lists.find(max_sc);
+            if (it == comm_free_lists.end() || it->second == nullptr) break;
+
+            PoolEntry* e = it->second;
+            it->second = e->next;
+            comm_total_pooled_bytes -= e->capacity;
+            CUDA_CHECK(cudaFree(e->ptr));
+            delete e;
+
+            if (it->second == nullptr) comm_free_lists.erase(it);
+        }
+    }
+
+    void comm_pool_drain_all() {
+        for (auto& kv : comm_free_lists) {
+            PoolEntry* e = kv.second;
+            while (e) {
+                PoolEntry* next = e->next;
+                cudaFree(e->ptr);
+                delete e;
+                e = next;
+            }
+        }
+        comm_free_lists.clear();
+        comm_total_pooled_bytes = 0;
+    }
+
+    // --- Event pool ---
+    std::vector<cudaEvent_t> event_pool;
+
+    cudaEvent_t event_acquire_impl() {
+        if (!event_pool.empty()) {
+            cudaEvent_t e = event_pool.back();
+            event_pool.pop_back();
+            return e;
+        }
+        cudaEvent_t e;
+        CUDA_CHECK(cudaEventCreateWithFlags(&e, cudaEventDisableTiming));
+        return e;
+    }
+
+    void event_release_impl(cudaEvent_t e) {
+        if (e) event_pool.push_back(e);
+    }
+
+    void event_pool_drain_all() {
+        for (auto e : event_pool) cudaEventDestroy(e);
+        event_pool.clear();
+    }
 };
 
 // 单例获取
@@ -143,16 +264,27 @@ GPUManager::GPUManager() : pimpl(new Impl()) {
         CUDA_CHECK(cudaStreamCreate(&pimpl->stream_pool[i]));
     }
     CUDA_CHECK(cudaStreamCreate(&pimpl->memory_stream));
+
+    if (const char* env = std::getenv("AMSS_COMM_POOL_CAP_MB")) {
+        size_t mb = static_cast<size_t>(std::strtoull(env, nullptr, 10));
+        if (mb > 0) pimpl->comm_pool_cap_bytes = mb * 1024ULL * 1024ULL;
+    }
 }
 
 GPUManager::~GPUManager() {
     pimpl->pool_drain_all();
+    pimpl->comm_pool_drain_all();
+    pimpl->event_pool_drain_all();
     // Free any buffers still in use (all GPU work should be done at this point)
     cudaDeviceSynchronize();
     for (auto& kv : pimpl->in_use) {
         cudaFree(kv.first);
     }
     pimpl->in_use.clear();
+    for (auto& kv : pimpl->comm_in_use) {
+        cudaFree(kv.first);
+    }
+    pimpl->comm_in_use.clear();
     for (int i = 0; i < Impl::NUM_STREAMS; ++i) {
         cudaStreamDestroy(pimpl->stream_pool[i]);
     }
@@ -184,6 +316,23 @@ void GPUManager::free_device_memory(T* d_ptr, size_t num_elements, cudaStream_t 
         return;
     }
     pimpl->pool_release(static_cast<void*>(d_ptr));
+}
+
+template<typename T>
+T* GPUManager::allocate_comm_buffer(size_t num_elements, cudaStream_t stream) {
+    if (stream == 0) {
+        stream = pimpl->memory_stream;
+    }
+    size_t bytes = num_elements * sizeof(T);
+    if (bytes == 0) bytes = sizeof(T);  // pool always returns a valid pointer
+    void* raw = pimpl->comm_pool_acquire(bytes, stream);
+    return static_cast<T*>(raw);
+}
+
+template<typename T>
+void GPUManager::free_comm_buffer(T* d_ptr, size_t /*num_elements*/, cudaStream_t /*stream*/) {
+    if (d_ptr == nullptr) return;
+    pimpl->comm_pool_release(static_cast<void*>(d_ptr));
 }
 
 template<typename T>
@@ -220,6 +369,20 @@ void GPUManager::synchronize_memory() {
     CUDA_CHECK(cudaStreamSynchronize(pimpl->memory_stream));
 }
 
+cudaStream_t GPUManager::memory_stream() const {
+    return pimpl->memory_stream;
+}
+
+void GPUManager::fence_pool_after_memory() {
+    // Record one event capturing memory_stream's current queue, then have every
+    // pool stream cudaStreamWaitEvent it. No host block.
+    cudaEvent_t e = pimpl->event_acquire_impl();
+    CUDA_CHECK(cudaEventRecord(e, pimpl->memory_stream));
+    for (int i = 0; i < Impl::NUM_STREAMS; ++i)
+        CUDA_CHECK(cudaStreamWaitEvent(pimpl->stream_pool[i], e, 0));
+    pimpl->event_release_impl(e);  // waitEvent ops already captured e's state
+}
+
 void GPUManager::synchronize_all() {
     CUDA_CHECK(cudaDeviceSynchronize());
 }
@@ -242,10 +405,22 @@ void GPUManager::set_buffer_pool_cap(size_t bytes) {
     pimpl->pool_cap_bytes = bytes;
 }
 
+void GPUManager::drain_comm_pool() {
+    pimpl->comm_pool_drain_all();
+}
+
+void GPUManager::set_comm_pool_cap(size_t bytes) {
+    pimpl->comm_pool_cap_bytes = bytes;
+}
+
 template double* GPUManager::allocate_device_memory<double>(size_t num_elements, cudaStream_t stream, bool pooled);
 template int* GPUManager::allocate_device_memory<int>(size_t num_elements, cudaStream_t stream, bool pooled);
 template void GPUManager::free_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
 template void GPUManager::free_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream, bool pooled);
+template double* GPUManager::allocate_comm_buffer<double>(size_t num_elements, cudaStream_t stream);
+template int* GPUManager::allocate_comm_buffer<int>(size_t num_elements, cudaStream_t stream);
+template void GPUManager::free_comm_buffer<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
+template void GPUManager::free_comm_buffer<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
 template void GPUManager::memset_device_memory<double>(double* d_ptr, size_t num_elements, cudaStream_t stream);
 template void GPUManager::memset_device_memory<int>(int* d_ptr, size_t num_elements, cudaStream_t stream);
 template void GPUManager::sync_to_gpu<double>(const double* h_ptr, double* d_ptr, size_t num_elements, cudaStream_t stream);
@@ -315,4 +490,20 @@ void GPUManager::pack_to_pad(const double* src, double* dst, int shape[3], int s
         shape[0], shape[1], shape[2],
         shape_pad[0], shape_pad[1]
     );
+}
+
+cudaEvent_t GPUManager::event_acquire() {
+    return pimpl->event_acquire_impl();
+}
+
+void GPUManager::event_release(cudaEvent_t e) {
+    pimpl->event_release_impl(e);
+}
+
+void GPUManager::event_record(cudaEvent_t e, cudaStream_t stream) {
+    CUDA_CHECK(cudaEventRecord(e, stream));
+}
+
+void GPUManager::event_host_wait(cudaEvent_t e) {
+    CUDA_CHECK(cudaEventSynchronize(e));
 }

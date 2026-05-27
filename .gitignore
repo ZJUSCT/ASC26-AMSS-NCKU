@@ -20,4 +20,20 @@ AMSS_NCKU_source/TwoPunctureABE
 *BSSN*/
 *Z4C*/
 *xiaoqu*/
-.build_cache/
+.build_cache*/
+*hostfile*
+.claude/
+
+# ASC26 final-competition runtime artifacts
+AMSS-NCKU_result/
+binary_output/
+AMSS-NCKU-Final-Documents/
+submission/
+.amss_runspace_*/
+# Top-level case symlinks that run.sh creates so output-results.py can find outputs
+/case1
+/case2
+/case3
+# debug-time pinned initial data for binary-search comparison
+# (regenerate via: cp /pool/nvme/asc26/AMSS/input_example/BSSN_EScalar_Input/AMSS_NCKU_output/{Ansorg.psid,puncture_parameters_new.txt,TwoPunctureinput.par,TwoPunctureABE_out.log} pinned_IC/)
+pinned_IC/

@@ -13,7 +13,14 @@
 #include <cstdio>
 #include <complex>
 #include <omp.h>
+#include <chrono>
+#include <algorithm>
+#include <vector>
 using namespace std;
+#ifdef HAVE_MKL_PARDISO
+#include <mkl_pardiso.h>
+#include <mkl_types.h>
+#endif
 #else
 #include <assert.h>
 #include <ctype.h>
@@ -28,6 +35,37 @@ using namespace std;
 #endif
 
 #include "TwoPunctures.h"
+
+/* Per-phase accumulated timing for tuning the TwoPuncture solver.
+ * Wrapped in a namespace-less anonymous struct so each phase records into
+ * its own slot; Solve() prints the breakdown at exit. */
+namespace {
+  using TPClock = std::chrono::steady_clock;
+  struct TPTimers {
+    double t_F_of_v       = 0;
+    double t_SetMatrix    = 0;
+    double t_J_times_dv   = 0;
+    double t_relax        = 0;
+    double t_Derivatives  = 0;
+    double t_bicgstab_oth = 0;
+    double t_pardiso_setup  = 0;  /* CSR build */
+    double t_pardiso_analyze= 0;  /* phase 11 */
+    double t_pardiso_factor = 0;  /* phase 22 */
+    double t_pardiso_solve  = 0;  /* phase 33 */
+    long   n_F_of_v       = 0;
+    long   n_SetMatrix    = 0;
+    long   n_J_times_dv   = 0;
+    long   n_relax_sweeps = 0;
+    long   n_Derivatives  = 0;
+    long   n_pardiso_solve  = 0;
+    long   n_pardiso_factor = 0;
+  };
+  TPTimers tp_timers;
+  inline double tp_sec(std::chrono::time_point<TPClock> t0,
+                       std::chrono::time_point<TPClock> t1) {
+    return std::chrono::duration<double>(t1 - t0).count();
+  }
+}
 
 TwoPunctures::TwoPunctures(double mp, double mm, double b,
                            double P_plusx, double P_plusy, double P_plusz,
@@ -60,10 +98,43 @@ TwoPunctures::TwoPunctures(double mp, double mm, double b,
   F = dvector(0, ntotal - 1);
   allocate_derivs(&u, ntotal);
   allocate_derivs(&v, ntotal);
+
+  /* Read NRELAX override from env (default to the compile-time #define). */
+  nrelax_runtime = NRELAX;
+  if (const char *e = getenv("AMSS_TP_NRELAX")) {
+    int v = atoi(e);
+    if (v > 0) nrelax_runtime = v;
+  }
+
+  /* Pardiso persistent state: initialized to "not ready". */
+  pardiso_use_ = false;
+  pardiso_ready_ = false;
+  pardiso_csr_nnz_ = 0;
+  for (int i = 0; i < 64; i++) pardiso_pt_[i] = nullptr;
+  pardiso_csr_row_ = nullptr;
+  pardiso_csr_col_ = nullptr;
+  pardiso_csr_val_ = nullptr;
+#ifdef HAVE_MKL_PARDISO
+  if (const char *e = getenv("AMSS_TP_PARDISO")) {
+    pardiso_use_ = (atoi(e) != 0);
+  }
+#endif
 }
 
 TwoPunctures::~TwoPunctures()
 {
+#ifdef HAVE_MKL_PARDISO
+  if (pardiso_ready_) {
+    MKL_INT phase = -1, nrhs = 1, err = 0;
+    MKL_INT dum = 0;
+    pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
+            &phase, &pardiso_n_, nullptr, pardiso_csr_row_, pardiso_csr_col_,
+            &dum, &nrhs, pardiso_iparm_, &pardiso_msglvl_, nullptr, nullptr, &err);
+  }
+  free(pardiso_csr_row_);
+  free(pardiso_csr_col_);
+  free(pardiso_csr_val_);
+#endif
   free_dvector(F, 0, ntotal - 1);
   free_derivs(&u, ntotal);
   free_derivs(&v, ntotal);
@@ -92,6 +163,7 @@ void TwoPunctures::Solve()
   // double admMass;
 
   /* initialise to 0 */
+#pragma omp parallel for schedule(static)
   for (int j = 0; j < ntotal; j++)
   {
     v.d0[j] = 0.0;
@@ -176,6 +248,23 @@ void TwoPunctures::Solve()
 
   target_M_plus = Mp_adm;
   target_M_minus = Mm_adm;
+
+  printf("  [Profile] phase                seconds   calls\n");
+  printf("  [Profile] F_of_v             %8.3f  %6ld\n",
+         tp_timers.t_F_of_v, tp_timers.n_F_of_v);
+  printf("  [Profile] SetMatrix_JFD      %8.3f  %6ld\n",
+         tp_timers.t_SetMatrix, tp_timers.n_SetMatrix);
+  printf("  [Profile] J_times_dv         %8.3f  %6ld\n",
+         tp_timers.t_J_times_dv, tp_timers.n_J_times_dv);
+  printf("  [Profile] Derivatives_AB3    %8.3f  %6ld   (subset of J_times_dv)\n",
+         tp_timers.t_Derivatives, tp_timers.n_Derivatives);
+  printf("  [Profile] relax (sweeps)     %8.3f  %6ld\n",
+         tp_timers.t_relax, tp_timers.n_relax_sweeps);
+  printf("  [Profile] pardiso setup      %8.3f\n",         tp_timers.t_pardiso_setup);
+  printf("  [Profile] pardiso analyze    %8.3f  %6ld\n",   tp_timers.t_pardiso_analyze, tp_timers.n_pardiso_factor);
+  printf("  [Profile] pardiso factor     %8.3f  %6ld\n",   tp_timers.t_pardiso_factor,  tp_timers.n_pardiso_factor);
+  printf("  [Profile] pardiso solve      %8.3f  %6ld\n",   tp_timers.t_pardiso_solve,   tp_timers.n_pardiso_solve);
+  fflush(stdout);
 }
 void TwoPunctures::Save(char *fname)
 {
@@ -1118,6 +1207,7 @@ void TwoPunctures::rx3_To_xyz(int nvar, double x, double r, double phi,
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
 {
+  auto tp_t0 = TPClock::now();
   /* OpenMP parallelized spectral derivative computation.
    *
    * Thread-local buffers are pre-allocated once per call (one set per thread),
@@ -1258,6 +1348,8 @@ void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
   delete[] r_tb;
   delete[] dr_tb;
   delete[] indx_tb;
+  tp_timers.t_Derivatives += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_Derivatives += 1;
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::Newton(int const nvar, int const n1, int const n2, int const n3,
@@ -1280,6 +1372,7 @@ void TwoPunctures::Newton(int const nvar, int const n1, int const n2, int const 
       F_of_v(nvar, n1, n2, n3, v, F, u);
       dmax = norm_inf(F, ntotal);
     }
+#pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
       dv.d0[j] = 0;
 
@@ -1291,6 +1384,7 @@ void TwoPunctures::Newton(int const nvar, int const n1, int const n2, int const 
     fflush(stdout);
     ii = bicgstab(nvar, n1, n2, n3, v, dv, 100, dmax * 1.e-3, &normres);
 
+#pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
       v.d0[j] -= dv.d0[j];
     F_of_v(nvar, n1, n2, n3, v, F, u);
@@ -1320,6 +1414,7 @@ void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, double *F,
   /*      and the function u (u.d0[]) as well as its derivatives*/
   /*      (u.d1[], u.d2[], u.d3[], u.d11[], u.d12[], u.d13[], u.d22[], u.d23[], u.d33[])*/
   /*      at interior points and at the boundaries "+/-"*/
+  auto tp_t0 = TPClock::now();
 
   int i, j, k, ivar, indx;
   double al, be, A, B, X, R, x, r, phi, y, z, Am1, *values;
@@ -1404,6 +1499,8 @@ void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, double *F,
   free(sources);
   free_dvector(values, 0, nvar - 1);
   free_derivs(&U, nvar);
+  tp_timers.t_F_of_v += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_F_of_v += 1;
 }
 /* --------------------------------------------------------------------------*/
 double TwoPunctures::norm_inf(double const *F, int const ntotal)
@@ -1443,6 +1540,82 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
   F_of_v(nvar, n1, n2, n3, v, F, u);
   SetMatrix_JFD(nvar, n1, n2, n3, u, ncols, cols, JFD);
 
+  /* ---------- Optional Pardiso direct-LU preconditioner ---------- */
+#ifdef HAVE_MKL_PARDISO
+  if (pardiso_use_) {
+    auto tp_setup_t0 = TPClock::now();
+    long long total_nnz = 0;
+    for (int r = 0; r < ntotal; r++) total_nnz += ncols[r];
+
+    if (!pardiso_ready_) {
+      pardiso_n_ = ntotal;
+      pardiso_csr_row_ = (MKL_INT*) malloc((ntotal + 1) * sizeof(MKL_INT));
+      pardiso_csr_col_ = (MKL_INT*) malloc(total_nnz * sizeof(MKL_INT));
+      pardiso_csr_val_ = (double *)  malloc(total_nnz * sizeof(double));
+      pardiso_csr_row_[0] = 0;
+      for (int r = 0; r < ntotal; r++)
+        pardiso_csr_row_[r + 1] = pardiso_csr_row_[r] + (MKL_INT)ncols[r];
+      pardiso_mtype_ = 11; pardiso_maxfct_ = 1; pardiso_mnum_ = 1;
+      pardiso_msglvl_ = 0; pardiso_err_ = 0;
+      for (int i = 0; i < 64; i++) pardiso_iparm_[i] = 0;
+      pardiso_iparm_[0]=1; pardiso_iparm_[1]=3; pardiso_iparm_[7]=0;
+      pardiso_iparm_[9]=13; pardiso_iparm_[10]=1; pardiso_iparm_[12]=1;
+      pardiso_iparm_[34]=1;
+    }
+
+#pragma omp parallel
+    {
+      std::vector<std::pair<int,double>> tmp;
+      tmp.reserve(StencilSize * nvar);
+#pragma omp for schedule(static)
+      for (int r = 0; r < ntotal; r++) {
+        int nc = ncols[r];
+        tmp.clear();
+        for (int k = 0; k < nc; k++) tmp.emplace_back(cols[r][k], JFD[r][k]);
+        std::sort(tmp.begin(), tmp.end(),
+                  [](const auto& a, const auto& b){ return a.first < b.first; });
+        MKL_INT off = pardiso_csr_row_[r];
+        for (int k = 0; k < nc; k++) {
+          if (!pardiso_ready_) pardiso_csr_col_[off+k] = (MKL_INT)tmp[k].first;
+          pardiso_csr_val_[off+k] = tmp[k].second;
+        }
+      }
+    }
+    tp_timers.t_pardiso_setup += tp_sec(tp_setup_t0, TPClock::now());
+
+    MKL_INT nrhs = 1, perm_dummy = 0;
+    if (!pardiso_ready_) {
+      auto tp_ana_t0 = TPClock::now();
+      MKL_INT phase = 11;
+      pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
+              &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
+              pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
+              &pardiso_msglvl_, nullptr, nullptr, &pardiso_err_);
+      tp_timers.t_pardiso_analyze += tp_sec(tp_ana_t0, TPClock::now());
+      tp_timers.n_pardiso_factor++;
+      if (pardiso_err_ != 0) {
+        fprintf(stderr, "Pardiso analyze error %d, falling back\n", (int)pardiso_err_);
+        pardiso_use_ = false;
+      } else {
+        pardiso_ready_ = true;
+      }
+    }
+    if (pardiso_ready_) {
+      auto tp_fac_t0 = TPClock::now();
+      MKL_INT phase = 22;
+      pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
+              &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
+              pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
+              &pardiso_msglvl_, nullptr, nullptr, &pardiso_err_);
+      tp_timers.t_pardiso_factor += tp_sec(tp_fac_t0, TPClock::now());
+      if (pardiso_err_ != 0) {
+        fprintf(stderr, "Pardiso factor error %d, falling back\n", (int)pardiso_err_);
+        pardiso_use_ = false;
+      }
+    }
+  }
+#endif
+
   /* temporary storage */
   r = dvector(0, ntotal - 1);
   p = dvector(0, ntotal - 1);
@@ -1464,6 +1637,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
 
   /* compute initial residual rt = r = F - J*dv */
   J_times_dv(nvar, n1, n2, n3, dv, r, u);
+#pragma omp parallel for schedule(static)
   for (int j = 0; j < ntotal; j++)
     rt[j] = r[j] = F[j] - r[j];
 
@@ -1487,24 +1661,40 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
     /* compute direction vector p */
     if (ii == 0)
     {
+#pragma omp parallel for schedule(static)
       for (int j = 0; j < ntotal; j++)
         p[j] = r[j];
     }
     else
     {
       beta = (rho / rho1) * (alpha / omega);
+#pragma omp parallel for schedule(static)
       for (int j = 0; j < ntotal; j++)
         p[j] = r[j] + beta * (p[j] - omega * vv[j]);
     }
 
     /* compute direction adjusting vector ph and scalar alpha */
+#pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
       ph.d0[j] = 0;
-    for (int j = 0; j < NRELAX; j++) /* solves JFD*ph = p by relaxation*/
+#ifdef HAVE_MKL_PARDISO
+    if (pardiso_use_) {
+      auto tp_sol_t0 = TPClock::now();
+      MKL_INT phase = 33, nrhs = 1, perm_dummy = 0;
+      pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
+              &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
+              pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
+              &pardiso_msglvl_, p, ph.d0, &pardiso_err_);
+      tp_timers.t_pardiso_solve += tp_sec(tp_sol_t0, TPClock::now());
+      tp_timers.n_pardiso_solve += 1;
+    } else
+#endif
+    for (int j = 0; j < nrelax_runtime; j++)
       relax(ph.d0, nvar, n1, n2, n3, p, ncols, cols, JFD);
 
     J_times_dv(nvar, n1, n2, n3, ph, vv, u); /* vv=J*ph*/
     alpha = rho / scalarproduct(rt, vv, ntotal);
+#pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
       s[j] = r[j] - alpha * vv[j];
 
@@ -1512,6 +1702,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
     *normres = norm2(s, ntotal);
     if (*normres <= tol)
     {
+#pragma omp parallel for schedule(static)
       for (int j = 0; j < ntotal; j++)
         dv.d0[j] += alpha * ph.d0[j];
       if (output == 1)
@@ -1524,15 +1715,29 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
     }
 
     /* compute stabilizer vector sh and scalar omega */
+#pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
       sh.d0[j] = 0;
-    for (int j = 0; j < NRELAX; j++) /* solves JFD*sh = s by relaxation*/
+#ifdef HAVE_MKL_PARDISO
+    if (pardiso_use_) {
+      auto tp_sol_t0 = TPClock::now();
+      MKL_INT phase = 33, nrhs = 1, perm_dummy = 0;
+      pardiso(pardiso_pt_, &pardiso_maxfct_, &pardiso_mnum_, &pardiso_mtype_,
+              &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
+              pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
+              &pardiso_msglvl_, s, sh.d0, &pardiso_err_);
+      tp_timers.t_pardiso_solve += tp_sec(tp_sol_t0, TPClock::now());
+      tp_timers.n_pardiso_solve += 1;
+    } else
+#endif
+    for (int j = 0; j < nrelax_runtime; j++)
       relax(sh.d0, nvar, n1, n2, n3, s, ncols, cols, JFD);
 
     J_times_dv(nvar, n1, n2, n3, sh, t, u); /* t=J*sh*/
     omega = scalarproduct(t, s, ntotal) / scalarproduct(t, t, ntotal);
 
     /* compute new solution approximation */
+#pragma omp parallel for schedule(static)
     for (int j = 0; j < ntotal; j++)
     {
       dv.d0[j] += alpha * ph.d0[j] + omega * sh.d0[j];
@@ -1571,6 +1776,8 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
   free_dmatrix(JFD, 0, ntotal - 1, 0, maxcol - 1);
   free_imatrix(cols, 0, ntotal - 1, 0, maxcol - 1);
   free_ivector(ncols, 0, ntotal - 1);
+
+  /* Pardiso internal memory is released in ~TwoPunctures() */
 
   /* iteration failed */
   if (ii > itmax)
@@ -1712,171 +1919,185 @@ double TwoPunctures::BY_KKofxyz(double x, double y, double z)
 void TwoPunctures::SetMatrix_JFD(int nvar, int n1, int n2, int n3, derivs u,
                                  int *ncols, int **cols, double **Matrix)
 {
-  int column, row, mcol;
-  int i, i1, i_0, i_1, j, j1, j_0, j_1, k, k1, k_0, k_1, N1, N2, N3,
-      ivar, ivar1, ntotal = nvar * n1 * n2 * n3;
-  double *values;
-  derivs dv;
+  auto tp_t0 = TPClock::now();
+  /* Parallel build of the JFD sparse matrix.
+   *
+   * Each (i,j,k,ivar) source cell sets dv = e_{column} and queries
+   * JFD_times_dv at every neighbor (i1,j1,k1) in its 3x3x3 box. To
+   * parallelize across source cells, every thread gets its own dv.d0
+   * buffer (the only field JFD_times_dv reads). Concurrent writers to
+   * the same row slot are serialized with an atomic capture on
+   * ncols[row], which yields each contributor a unique slot index. */
+  int N1 = n1 - 1, N2 = n2 - 1, N3 = n3 - 1;
+  int ntotal = nvar * n1 * n2 * n3;
+  (void) N3;
 
-  values = dvector(0, nvar - 1);
-  allocate_derivs(&dv, ntotal);
+  /* Zero ncols. */
+#pragma omp parallel for schedule(static)
+  for (int r = 0; r < ntotal; r++) ncols[r] = 0;
 
-  N1 = n1 - 1;
-  N2 = n2 - 1;
-  N3 = n3 - 1;
-
-  for (i = 0; i < n1; i++)
-  {
-    for (j = 0; j < n2; j++)
-    {
-      for (k = 0; k < n3; k++)
-      {
-        for (ivar = 0; ivar < nvar; ivar++)
-        {
-          row = Index(ivar, i, j, k, nvar, n1, n2, n3);
-          ncols[row] = 0;
-          dv.d0[row] = 0;
-        }
-      }
-    }
+  int nthreads = omp_get_max_threads();
+  double **dv_buf     = new double*[nthreads];
+  double **values_buf = new double*[nthreads];
+  for (int t = 0; t < nthreads; t++) {
+    dv_buf[t]     = (double*) calloc(ntotal, sizeof(double));
+    values_buf[t] = (double*) malloc(nvar * sizeof(double));
   }
-  for (i = 0; i < n1; i++)
+
+#pragma omp parallel
   {
-    for (j = 0; j < n2; j++)
+    int tid = omp_get_thread_num();
+    derivs dv_t;
+    dv_t.d0 = dv_buf[tid];
+    /* Other dv_t.d* are unused by JFD_times_dv; leave them as undefined.
+     * JFD_times_dv only reads dv.d0[…]. */
+    double *vals = values_buf[tid];
+
+#pragma omp for collapse(2) schedule(static)
+    for (int i = 0; i < n1; i++)
     {
-      for (k = 0; k < n3; k++)
+      for (int j = 0; j < n2; j++)
       {
-        for (ivar = 0; ivar < nvar; ivar++)
+        for (int k = 0; k < n3; k++)
         {
-          column = Index(ivar, i, j, k, nvar, n1, n2, n3);
-          dv.d0[column] = 1;
-
-          i_0 = maximum2(0, i - 1);
-          i_1 = minimum2(N1, i + 1);
-          j_0 = maximum2(0, j - 1);
-          j_1 = minimum2(N2, j + 1);
-          k_0 = k - 1;
-          k_1 = k + 1;
-          /*					i_0 = 0;
-                    i_1 = N1;
-                    j_0 = 0;
-                    j_1 = N2;
-                    k_0 = 0;
-                    k_1 = N3;*/
-
-          for (i1 = i_0; i1 <= i_1; i1++)
+          for (int ivar = 0; ivar < nvar; ivar++)
           {
-            for (j1 = j_0; j1 <= j_1; j1++)
+            int column = Index(ivar, i, j, k, nvar, n1, n2, n3);
+            dv_t.d0[column] = 1;
+
+            int i_0 = maximum2(0, i - 1);
+            int i_1 = minimum2(N1, i + 1);
+            int j_0 = maximum2(0, j - 1);
+            int j_1 = minimum2(N2, j + 1);
+            int k_0 = k - 1;
+            int k_1 = k + 1;
+
+            for (int i1 = i_0; i1 <= i_1; i1++)
             {
-              for (k1 = k_0; k1 <= k_1; k1++)
+              for (int j1 = j_0; j1 <= j_1; j1++)
               {
-                JFD_times_dv(i1, j1, k1, nvar, n1, n2, n3,
-                             dv, u, values);
-                for (ivar1 = 0; ivar1 < nvar; ivar1++)
+                for (int k1 = k_0; k1 <= k_1; k1++)
                 {
-                  if (values[ivar1] != 0)
+                  JFD_times_dv(i1, j1, k1, nvar, n1, n2, n3,
+                               dv_t, u, vals);
+                  for (int ivar1 = 0; ivar1 < nvar; ivar1++)
                   {
-                    row = Index(ivar1, i1, j1, k1, nvar, n1, n2, n3);
-                    mcol = ncols[row];
-                    cols[row][mcol] = column;
-                    Matrix[row][mcol] = values[ivar1];
-                    ncols[row] += 1;
+                    if (vals[ivar1] != 0)
+                    {
+                      int row = Index(ivar1, i1, j1, k1, nvar, n1, n2, n3);
+                      int mcol;
+#pragma omp atomic capture
+                      mcol = ncols[row]++;
+                      cols[row][mcol] = column;
+                      Matrix[row][mcol] = vals[ivar1];
+                    }
                   }
                 }
               }
             }
-          }
 
-          dv.d0[column] = 0;
+            dv_t.d0[column] = 0;
+          }
         }
       }
     }
+  } /* end omp parallel */
+
+  for (int t = 0; t < nthreads; t++) {
+    free(dv_buf[t]);
+    free(values_buf[t]);
   }
-  free_derivs(&dv, ntotal);
-  free_dvector(values, 0, nvar - 1);
+  delete[] dv_buf;
+  delete[] values_buf;
+  tp_timers.t_SetMatrix += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_SetMatrix += 1;
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::J_times_dv(int nvar, int n1, int n2, int n3, derivs dv, double *Jdv, derivs u)
 { /*      Calculates the left hand sides of the non-linear equations F_m(v_n)=0*/
   /*      and the function u (u.d0[]) as well as its derivatives*/
   /*      at interior points and at the boundaries "+/-"*/
-  int i, j, k, ivar, indx;
-  double al, be, A, B, X, R, x, r, phi, y, z, Am1, *values;
-  derivs dU, U;
+  auto tp_t0 = TPClock::now();
 
   Derivatives_AB3(nvar, n1, n2, n3, dv);
 
-  /* Each i-iteration allocates/frees its own values/dU/U: thread-safe.
-   * Jdv[Index(ivar,i,j,k,...)] writes are to disjoint indices per i. */
-#pragma omp parallel for schedule(static) \
-  private(j, k, ivar, indx, al, be, A, B, X, R, x, r, phi, y, z, Am1, values, dU, U)
-  for (i = 0; i < n1; i++)
+  /* Parallelize over (i,j) for finer granularity than the old per-i loop;
+   * dU/U/values live on the stack so there are no per-iter mallocs. */
+#pragma omp parallel
   {
-    values = dvector(0, nvar - 1);
-    allocate_derivs(&dU, nvar);
-    allocate_derivs(&U, nvar);
-    for (j = 0; j < n2; j++)
+    double dU_buf[10 * 4], U_buf[10 * 4], values[4];
+    derivs dU, U;
+    dU.d0 = dU_buf +  0 * nvar; dU.d1 = dU_buf +  1 * nvar;
+    dU.d2 = dU_buf +  2 * nvar; dU.d3 = dU_buf +  3 * nvar;
+    dU.d11 = dU_buf +  4 * nvar; dU.d12 = dU_buf +  5 * nvar;
+    dU.d13 = dU_buf +  6 * nvar; dU.d22 = dU_buf +  7 * nvar;
+    dU.d23 = dU_buf +  8 * nvar; dU.d33 = dU_buf +  9 * nvar;
+    U.d0 = U_buf +  0 * nvar; U.d1 = U_buf +  1 * nvar;
+    U.d2 = U_buf +  2 * nvar; U.d3 = U_buf +  3 * nvar;
+    U.d11 = U_buf +  4 * nvar; U.d12 = U_buf +  5 * nvar;
+    U.d13 = U_buf +  6 * nvar; U.d22 = U_buf +  7 * nvar;
+    U.d23 = U_buf +  8 * nvar; U.d33 = U_buf +  9 * nvar;
+
+#pragma omp for collapse(2) schedule(static)
+    for (int i = 0; i < n1; i++)
     {
-      for (k = 0; k < n3; k++)
+      for (int j = 0; j < n2; j++)
       {
-
-        al = Pih * (2 * i + 1) / n1;
-        A = -cos(al);
-        be = Pih * (2 * j + 1) / n2;
-        B = -cos(be);
-        phi = 2. * Pi * k / n3;
-
-        Am1 = A - 1;
-        for (ivar = 0; ivar < nvar; ivar++)
+        for (int k = 0; k < n3; k++)
         {
-          indx = Index(ivar, i, j, k, nvar, n1, n2, n3);
-          dU.d0[ivar] = Am1 * dv.d0[indx];                     /* dU*/
-          dU.d1[ivar] = dv.d0[indx] + Am1 * dv.d1[indx];       /* dU_A*/
-          dU.d2[ivar] = Am1 * dv.d2[indx];                     /* dU_B*/
-          dU.d3[ivar] = Am1 * dv.d3[indx];                     /* dU_3*/
-          dU.d11[ivar] = 2 * dv.d1[indx] + Am1 * dv.d11[indx]; /* dU_AA*/
-          dU.d12[ivar] = dv.d2[indx] + Am1 * dv.d12[indx];     /* dU_AB*/
-          dU.d13[ivar] = dv.d3[indx] + Am1 * dv.d13[indx];     /* dU_AB*/
-          dU.d22[ivar] = Am1 * dv.d22[indx];                   /* dU_BB*/
-          dU.d23[ivar] = Am1 * dv.d23[indx];                   /* dU_B3*/
-          dU.d33[ivar] = Am1 * dv.d33[indx];                   /* dU_33*/
-          U.d0[ivar] = u.d0[indx];                             /* U   */
-          U.d1[ivar] = u.d1[indx];                             /* U_x*/
-          U.d2[ivar] = u.d2[indx];                             /* U_y*/
-          U.d3[ivar] = u.d3[indx];                             /* U_z*/
-          U.d11[ivar] = u.d11[indx];                           /* U_xx*/
-          U.d12[ivar] = u.d12[indx];                           /* U_xy*/
-          U.d13[ivar] = u.d13[indx];                           /* U_xz*/
-          U.d22[ivar] = u.d22[indx];                           /* U_yy*/
-          U.d23[ivar] = u.d23[indx];                           /* U_yz*/
-          U.d33[ivar] = u.d33[indx];                           /* U_zz*/
-        }
-        /* Calculation of (X,R) and*/
-        /* (dU_X, dU_R, dU_3, dU_XX, dU_XR, dU_X3, dU_RR, dU_R3, dU_33)*/
-        AB_To_XR(nvar, A, B, &X, &R, dU);
-        /* Calculation of (x,r) and*/
-        /* (dU, dU_x, dU_r, dU_3, dU_xx, dU_xr, dU_x3, dU_rr, dU_r3, dU_33)*/
-        C_To_c(nvar, X, R, &x, &r, dU);
-        /* Calculation of (y,z) and*/
-        /* (dU, dU_x, dU_y, dU_z, dU_xx, dU_xy, dU_xz, dU_yy, dU_yz, dU_zz)*/
-        rx3_To_xyz(nvar, x, r, phi, &y, &z, dU);
-        LinEquations(A, B, X, R, x, r, phi, y, z, dU, U, values);
-        for (ivar = 0; ivar < nvar; ivar++)
-        {
-          indx = Index(ivar, i, j, k, nvar, n1, n2, n3);
-          Jdv[indx] = values[ivar] * FAC;
+          double al = Pih * (2 * i + 1) / n1;
+          double A = -cos(al);
+          double be = Pih * (2 * j + 1) / n2;
+          double B = -cos(be);
+          double phi = 2. * Pi * k / n3;
+
+          double Am1 = A - 1;
+          for (int ivar = 0; ivar < nvar; ivar++)
+          {
+            int indx = Index(ivar, i, j, k, nvar, n1, n2, n3);
+            dU.d0[ivar] = Am1 * dv.d0[indx];                     /* dU*/
+            dU.d1[ivar] = dv.d0[indx] + Am1 * dv.d1[indx];       /* dU_A*/
+            dU.d2[ivar] = Am1 * dv.d2[indx];                     /* dU_B*/
+            dU.d3[ivar] = Am1 * dv.d3[indx];                     /* dU_3*/
+            dU.d11[ivar] = 2 * dv.d1[indx] + Am1 * dv.d11[indx]; /* dU_AA*/
+            dU.d12[ivar] = dv.d2[indx] + Am1 * dv.d12[indx];     /* dU_AB*/
+            dU.d13[ivar] = dv.d3[indx] + Am1 * dv.d13[indx];     /* dU_AB*/
+            dU.d22[ivar] = Am1 * dv.d22[indx];                   /* dU_BB*/
+            dU.d23[ivar] = Am1 * dv.d23[indx];                   /* dU_B3*/
+            dU.d33[ivar] = Am1 * dv.d33[indx];                   /* dU_33*/
+            U.d0[ivar] = u.d0[indx];                             /* U   */
+            U.d1[ivar] = u.d1[indx];                             /* U_x*/
+            U.d2[ivar] = u.d2[indx];                             /* U_y*/
+            U.d3[ivar] = u.d3[indx];                             /* U_z*/
+            U.d11[ivar] = u.d11[indx];                           /* U_xx*/
+            U.d12[ivar] = u.d12[indx];                           /* U_xy*/
+            U.d13[ivar] = u.d13[indx];                           /* U_xz*/
+            U.d22[ivar] = u.d22[indx];                           /* U_yy*/
+            U.d23[ivar] = u.d23[indx];                           /* U_yz*/
+            U.d33[ivar] = u.d33[indx];                           /* U_zz*/
+          }
+          double X, R, x, r, y, z;
+          AB_To_XR(nvar, A, B, &X, &R, dU);
+          C_To_c(nvar, X, R, &x, &r, dU);
+          rx3_To_xyz(nvar, x, r, phi, &y, &z, dU);
+          LinEquations(A, B, X, R, x, r, phi, y, z, dU, U, values);
+          for (int ivar = 0; ivar < nvar; ivar++)
+          {
+            int indx = Index(ivar, i, j, k, nvar, n1, n2, n3);
+            Jdv[indx] = values[ivar] * FAC;
+          }
         }
       }
     }
-    free_dvector(values, 0, nvar - 1);
-    free_derivs(&dU, nvar);
-    free_derivs(&U, nvar);
-  }
+  } /* end omp parallel */
+  tp_timers.t_J_times_dv += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_J_times_dv += 1;
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::relax(double *dv, int const nvar, int const n1, int const n2, int const n3,
                          double const *rhs, int const *ncols, int **cols, double **JFD)
 {
+  auto tp_t0 = TPClock::now();
   /* OpenMP parallelized Gauss-Seidel relaxation.
    *
    * Original order: for each k (even then odd), do passes:
@@ -1897,76 +2118,71 @@ void TwoPunctures::relax(double *dv, int const nvar, int const n1, int const n2,
    */
   const int n_even_k = (n3 + 1) / 2;  /* count of even k: 0,2,4,...   */
   const int n_odd_k  =  n3 / 2;        /* count of odd  k: 1,3,5,...   */
+  const int n_ei_be_e = (n1 - 1) / 2; /* even-k Pass 1: i=2,4,...    */
+  const int n_oi_be   = n1 / 2;        /* Pass 2: i=1,3,...           */
+  const int n_oj_al   = n2 / 2;        /* Pass 3: j=1,3,...           */
+  const int n_ej_al   = (n2 + 1) / 2;  /* Pass 4: j=0,2,...           */
+  const int n_ei_be_o = (n1 + 1) / 2; /* odd-k Pass 1: i=0,2,...     */
 
-  /* ============ Even k planes (k=0,2,4,...) ============ */
-
-  /* Pass 1: even-i LineRelax_be (i=2,4,...) × all even-k — fully independent */
+  /* Single fork-join for the entire sweep. With NRELAX as low as 10, the
+   * outer relax-block runs ~33k times per Solve(); collapsing the previous
+   * 8 fork-joins per sweep into 1 saves a lot of parallel-region launch
+   * overhead at 256 threads on a 50x50x26 grid. The barriers between
+   * #pragma omp for blocks preserve the required pass ordering. */
+#pragma omp parallel
   {
-    const int n_ei = (n1 - 1) / 2;  /* i = (ii+1)*2, ii=0..n_ei-1: gives i=2,4,... */
-#pragma omp parallel for collapse(2) schedule(static)
+    /* ===== Even k planes (k=0,2,4,...) ===== */
+    /* Pass 1: even-i LineRelax_be (i=2,4,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_even_k; ik++)
-      for (int ii = 0; ii < n_ei; ii++)
+      for (int ii = 0; ii < n_ei_be_e; ii++)
         LineRelax_be(dv, (ii + 1) * 2, ik * 2, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 2: odd-i LineRelax_be (i=1,3,...) × all even-k */
-  {
-    const int n_oi = n1 / 2;  /* i = ii*2+1, ii=0..n_oi-1: gives i=1,3,... */
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 2: odd-i LineRelax_be (i=1,3,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_even_k; ik++)
-      for (int ii = 0; ii < n_oi; ii++)
+      for (int ii = 0; ii < n_oi_be; ii++)
         LineRelax_be(dv, ii * 2 + 1, ik * 2, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 3: odd-j LineRelax_al (j=1,3,...) × all even-k */
-  {
-    const int n_oj = n2 / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 3: odd-j LineRelax_al (j=1,3,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_even_k; ik++)
-      for (int jj = 0; jj < n_oj; jj++)
+      for (int jj = 0; jj < n_oj_al; jj++)
         LineRelax_al(dv, jj * 2 + 1, ik * 2, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 4: even-j LineRelax_al (j=0,2,...) × all even-k */
-  {
-    const int n_ej = (n2 + 1) / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 4: even-j LineRelax_al (j=0,2,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_even_k; ik++)
-      for (int jj = 0; jj < n_ej; jj++)
+      for (int jj = 0; jj < n_ej_al; jj++)
         LineRelax_al(dv, jj * 2, ik * 2, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
 
-  /* ============ Odd k planes (k=1,3,5,...) ============ */
-
-  /* Pass 1: even-i (i=0,2,...) × all odd-k */
-  {
-    const int n_ei = (n1 + 1) / 2;  /* i = ii*2, ii=0..n_ei-1: gives i=0,2,... */
-#pragma omp parallel for collapse(2) schedule(static)
+    /* ===== Odd k planes (k=1,3,5,...) ===== */
+    /* Pass 1: even-i (i=0,2,...) */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_odd_k; ik++)
-      for (int ii = 0; ii < n_ei; ii++)
+      for (int ii = 0; ii < n_ei_be_o; ii++)
         LineRelax_be(dv, ii * 2, ik * 2 + 1, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 2: odd-i × all odd-k */
-  {
-    const int n_oi = n1 / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 2: odd-i */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_odd_k; ik++)
-      for (int ii = 0; ii < n_oi; ii++)
+      for (int ii = 0; ii < n_oi_be; ii++)
         LineRelax_be(dv, ii * 2 + 1, ik * 2 + 1, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 3: odd-j × all odd-k */
-  {
-    const int n_oj = n2 / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 3: odd-j */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_odd_k; ik++)
-      for (int jj = 0; jj < n_oj; jj++)
+      for (int jj = 0; jj < n_oj_al; jj++)
         LineRelax_al(dv, jj * 2 + 1, ik * 2 + 1, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
-  }
-  /* Pass 4: even-j × all odd-k */
-  {
-    const int n_ej = (n2 + 1) / 2;
-#pragma omp parallel for collapse(2) schedule(static)
+
+    /* Pass 4: even-j */
+#pragma omp for collapse(2) schedule(static)
     for (int ik = 0; ik < n_odd_k; ik++)
-      for (int jj = 0; jj < n_ej; jj++)
+      for (int jj = 0; jj < n_ej_al; jj++)
         LineRelax_al(dv, jj * 2, ik * 2 + 1, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
   }
+  tp_timers.t_relax += tp_sec(tp_t0, TPClock::now());
+  tp_timers.n_relax_sweeps += 1;
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::LineRelax_be(double *dv,
@@ -2060,8 +2276,21 @@ void TwoPunctures::JFD_times_dv(int i, int j, int k, int nvar, int n1, int n2,
       ha, ga, ga2, hb, gb, gb2, hp, gp, gp2, gagb, gagp, gbgp;
   derivs dU, U;
 
-  allocate_derivs(&dU, nvar);
-  allocate_derivs(&U, nvar);
+  /* Stack-allocate derivs storage. SetMatrix_JFD calls this ~1.75M times
+   * per invocation; the previous allocate_derivs path did 20 malloc+free
+   * per call, dominating runtime. nvar is 1 in practice (asserted upstream),
+   * cap at 4 for safety so we can keep stack-only. */
+  double dU_buf[10 * 4], U_buf[10 * 4];
+  dU.d0 = dU_buf +  0 * nvar; dU.d1 = dU_buf +  1 * nvar;
+  dU.d2 = dU_buf +  2 * nvar; dU.d3 = dU_buf +  3 * nvar;
+  dU.d11 = dU_buf +  4 * nvar; dU.d12 = dU_buf +  5 * nvar;
+  dU.d13 = dU_buf +  6 * nvar; dU.d22 = dU_buf +  7 * nvar;
+  dU.d23 = dU_buf +  8 * nvar; dU.d33 = dU_buf +  9 * nvar;
+  U.d0 = U_buf +  0 * nvar; U.d1 = U_buf +  1 * nvar;
+  U.d2 = U_buf +  2 * nvar; U.d3 = U_buf +  3 * nvar;
+  U.d11 = U_buf +  4 * nvar; U.d12 = U_buf +  5 * nvar;
+  U.d13 = U_buf +  6 * nvar; U.d22 = U_buf +  7 * nvar;
+  U.d23 = U_buf +  8 * nvar; U.d33 = U_buf +  9 * nvar;
 
   if (k < 0)
     k = k + n3;
@@ -2180,8 +2409,7 @@ void TwoPunctures::JFD_times_dv(int i, int j, int k, int nvar, int n1, int n2,
   for (ivar = 0; ivar < nvar; ivar++)
     values[ivar] *= FAC;
 
-  free_derivs(&dU, nvar);
-  free_derivs(&U, nvar);
+  /* derivs storage is on the stack — no free needed */
 }
 #undef FAC
 /*-----------------------------------------------------------*/
