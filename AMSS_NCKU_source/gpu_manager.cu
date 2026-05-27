@@ -58,77 +58,38 @@ struct GPUManager::Impl {
 
     void* pool_acquire(size_t bytes, cudaStream_t stream) {
         size_t sc = size_class(bytes);
-        // Synchronous cudaMalloc: the CUDA stream-ordered allocator can reuse
-        // a VA on stream B while stream A's prior async ops still target it,
-        // causing illegal-access during chaotic BBH evolution. Drop into
-        // plain cudaMalloc/cudaFree so each VA lives until everyone is done.
+        // CUDA's stream-ordered allocator handles cross-stream VA reuse with
+        // implicit dependencies: a cudaMallocAsync that returns a VA freed
+        // earlier on a different stream auto-inserts a wait on the freeing
+        // stream's tail. Drop our custom free-list (which had a race because
+        // it bypassed those implicit deps) and trust the driver.
         void* ptr = nullptr;
-        CUDA_CHECK(cudaMalloc(&ptr, sc));
+        CUDA_CHECK(cudaMallocAsync(&ptr, sc, stream));
         CUDA_CHECK(cudaMemsetAsync(ptr, 0, sc, stream));
         in_use[ptr] = sc;
         return ptr;
     }
 
-    void pool_release(void* ptr, cudaStream_t /*stream*/) {
+    void pool_release(void* ptr, cudaStream_t stream) {
         if (ptr == nullptr) return;
-
         auto it = in_use.find(ptr);
         if (it == in_use.end()) return;
-
         in_use.erase(it);
-        // Device-sync + sync cudaFree: ensure every stream's pending op on
-        // this VA has finished before reclaiming, so no later allocation
-        // can race on the same address.
-        CUDA_CHECK(cudaDeviceSynchronize());
-        CUDA_CHECK(cudaFree(ptr));
+        // Caller's `stream` must be the last stream that queued work on ptr;
+        // cudaFreeAsync defers the actual free to that stream's tail so any
+        // subsequent cudaMallocAsync returning the same VA picks up the
+        // implicit dependency. free_device_memory remaps stream==0 to
+        // memory_stream upstream of this call.
+        CUDA_CHECK(cudaFreeAsync(ptr, stream));
     }
 
-    void pool_drain() {
-        // Evict only enough to get back under 50% of cap, using async free.
-        // This avoids the synchronous cudaFree stall that kills performance.
-        size_t target = pool_cap_bytes / 2;
-        while (total_pooled_bytes > target && !free_lists.empty()) {
-            // Find and free the largest entry
-            size_t max_sc = 0;
-            for (auto& kv : free_lists) {
-                if (kv.second && kv.first > max_sc) max_sc = kv.first;
-            }
-            auto it = free_lists.find(max_sc);
-            if (it == free_lists.end() || it->second == nullptr) break;
-
-            PoolEntry* e = it->second;
-            it->second = e->next;
-            total_pooled_bytes -= e->capacity;
-            if (e->release_event) {
-                CUDA_CHECK(cudaStreamWaitEvent(memory_stream, e->release_event, 0));
-                event_release_impl(e->release_event);
-            }
-            CUDA_CHECK(cudaFreeAsync(e->ptr, memory_stream));
-            delete e;
-
-            if (it->second == nullptr) {
-                free_lists.erase(it);
-            }
-        }
-    }
+    // Pool drain/drain_all are kept as no-ops: the custom free-list is gone
+    // and cudaMallocAsync owns the underlying memory pool. The setters/
+    // env-knob (AMSS_POOL_CAP_MB) are preserved as configuration hints in
+    // case we ever add an internal cache again.
+    void pool_drain() {}
 
     void pool_drain_all() {
-        // Full synchronous cleanup for destructor
-        if (free_lists.empty()) {
-            total_pooled_bytes = 0;
-            return;
-        }
-        CUDA_CHECK(cudaDeviceSynchronize());
-        for (auto& kv : free_lists) {
-            PoolEntry* e = kv.second;
-            while (e) {
-                PoolEntry* next = e->next;
-                if (e->release_event) event_release_impl(e->release_event);
-                cudaFree(e->ptr);
-                delete e;
-                e = next;
-            }
-        }
         free_lists.clear();
         total_pooled_bytes = 0;
     }
