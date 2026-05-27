@@ -46,13 +46,25 @@ public:
      ~Z4c_class();
 
      void Initialize();
-     void Check_extrop();
+
      // Since we have set zero to variables at very begining
      // we can neglect TZ for initial data setting
+
+#ifdef USE_GPU
+     // GPU build: Step dispatches to Step_GPU, Constraint_Out outputs 8 entries
+     // (including TZ0 L2-norm). Compute_Constraint / Interp_Constraint /
+     // Check_extrop are inherited from bssn_class (TZ0 is propagated via
+     // ConstraintList iterations automatically).
+     virtual void Step(int lev, int YN);
+     virtual void Step_GPU(int lev, int YN);
+     virtual void Constraint_Out();
+#else
+     void Check_extrop();
      void Step(int lev, int YN);
      void Interp_Constraint();
      void Constraint_Out();
      void Compute_Constraint();
+#endif
 
 protected:
      var *TZo;
