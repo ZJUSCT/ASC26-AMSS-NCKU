@@ -5496,20 +5496,6 @@ void bssn_class::AnalysisStuff(int lev, double dT_lev) {
             if (i == 0) {
                 ADMMass = RoutMAP[0];
             }
-            {
-                static int psi4_diag_count = 0;
-                if (psi4_diag_count < 2 && myrank == 0 && i == 0) {
-                    psi4_diag_count++;
-                    fprintf(stderr, "PSI4_DIAG Rex=%.1f NN=%d\n", Rex, NN);
-                    int lm_idx = 0;
-                    for (int pl = 2; pl <= maxl; pl++)
-                        for (int pm = -pl; pm <= pl; pm++) {
-                            fprintf(stderr, "  (%d,%+d): R=%.6e I=%.6e\n", pl, pm, RP[lm_idx], IP[lm_idx]);
-                            lm_idx++;
-                        }
-                    fflush(stderr);
-                }
-            }
             Psi4Monitor->writefile(PhysTime, NN, RP, IP);
             MAPMonitor->writefile(PhysTime, 7, RoutMAP);
             Rex = Rex - drex;
