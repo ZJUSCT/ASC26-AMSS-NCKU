@@ -1016,16 +1016,24 @@ __global__ void bssn_advection_dissipation_kernel(
     const double *f;
     double *f_rhs;
 
-    // For GW=4, MAX_DIST==5 but only GW=4 ghost cells are allocated. Threads
-    // at k=0 reading f[idx - 5*dz] would access an address before
-    // d_fgfs_base (~6000 doubles past the start of the previous field's
-    // allocation), which depending on the GPU memory layout (e.g., MPI=1
-    // vs MPI=4) lands in unmapped pages and triggers an illegal-access
-    // fault. The stencil-selection constraints ensure Wz[WCTR-d] == 0 in
-    // such cases (the +5/-5 upwind branches all require k - d >= kmin = -GW,
-    // i.e., k >= d - GW; at k=0, d=5 they're not taken), so clamping the
-    // negative-z read offset to (k + GW) keeps the memory access in-bounds
-    // and the numerical result unchanged.
+    // Stencil read loop. The if-elseif chain above only sets a Wx/Wy/Wz
+    // weight slot when the corresponding stencil branch's boundary check
+    // passes, so weights for stencils that would reach beyond the data
+    // are 0. The loop reads f[idx ± d*stride] unconditionally for
+    // d = 1..MAX_DIST; safe iff every (idx ± d*stride) is mapped.
+    //
+    // x/y negative reads stay inside d_fgfs_base because their stride is
+    // small (1 and pex0); the multi-dim flat-index offset to interior
+    // origin is large enough to absorb the shift.
+    //
+    // z negative is different: stride pex0*pex1 is huge, and for GW=4
+    // (this codebase's "6th-order") MAX_DIST=5 > GW so d=5 at k=0 would
+    // read pex0*pex1 ≈ 6000 doubles *before* d_fgfs_base — an unmapped
+    // page, kernel faults. Clamp d_zn = min(d, k + GW) only for that
+    // case; the corresponding Wz[WCTR-d] is 0 (the +5/-5 upwind branches
+    // require k - d >= kmin = -GW, i.e., d ≤ k + GW), so the numerical
+    // result is unchanged. For GW != 4 the if-constexpr drops out so
+    // there is zero runtime cost.
     #pragma unroll 1
     for (int step = 0; step < 24; ++step) {
 #if (GAUGE == 1 || GAUGE == 4 || GAUGE == 5)
@@ -1038,14 +1046,12 @@ __global__ void bssn_advection_dissipation_kernel(
 
         #pragma unroll
         for (int d = 1; d <= MAX_DIST; ++d) {
-            // x and y negative reads stay within the (large) flat allocation
-            // even when offset-shifted past their padded ghost edge — the
-            // multi-dim stride is small enough that idx-d*1 or idx-d*pex0
-            // never underflows offset_to_interior. Only z-negative can
-            // underflow d_fgfs_base, so guard that one direction.
             res += Wx[WCTR-d] * __ldg(&f[idx - d * dx]) + Wx[WCTR+d] * __ldg(&f[idx + d * dx]);
             res += Wy[WCTR-d] * __ldg(&f[idx - d * dy]) + Wy[WCTR+d] * __ldg(&f[idx + d * dy]);
-            const int d_zn = (k + GW >= d) ? d : (k + GW);
+            int d_zn = d;
+            if constexpr (MAX_DIST > GW) {
+                d_zn = min(d, k + GW);
+            }
             res += Wz[WCTR-d] * __ldg(&f[idx - d_zn * dz]) + Wz[WCTR+d] * __ldg(&f[idx + d * dz]);
         }
 
