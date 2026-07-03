@@ -298,7 +298,7 @@ mkdir -p "$RESULT_DIR"
 
 echo "Copying required source files to workspace..."
 cp "$NFS_WORKDIR"/*.py "$NEMP_WORKDIR/"
-cp -a "$NFS_WORKDIR/AMSS_NCKU_source" "$NEMP_WORKDIR/"
+rsync -a --no-perms --no-owner --no-group "$NFS_WORKDIR/AMSS_NCKU_source" "$NEMP_WORKDIR/"
 
 # Symlink Final-Documents into NEMP so the case input lookup also works there.
 if [ "$COMPETITION_MODE" = "1" ]; then

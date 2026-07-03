@@ -4808,10 +4808,6 @@ void bssn_class::ProlongRestrict(int lev, int YN, bool BB)
 
 void bssn_class::Compute_Psi4(int lev)
 {
-#ifdef GPU_DIAG
-    fprintf(stderr, "=== GPU_DIAG Compute_Psi4 called: lev=%d ===\n", lev);
-    fflush(stderr);
-#endif
     MyList<var> *DG_List = new MyList<var>(Rpsi4);
     DG_List->insert(Ipsi4);
 
@@ -4869,23 +4865,6 @@ void bssn_class::Compute_Psi4(int lev)
                     cg->d_fgfs[Rpsi4->sgfn], cg->d_fgfs[Ipsi4->sgfn],
                     Symmetry
                 );
-#ifdef GPU_DIAG
-                // --- DIAG: sample GPU Rpsi4/Ipsi4 at grid midpoints ---
-                {
-                    int ex0 = cg->shape[0], ex1 = cg->shape[1], ex2 = cg->shape[2];
-                    int pex0 = cg->shape_pad[0], pex1 = cg->shape_pad[1], pex2 = cg->shape_pad[2];
-                    int mid_i = ex0/2, mid_j = ex1/2, mid_k = ex2/2;
-                    size_t pad_idx = mid_i + mid_j*pex0 + mid_k*(size_t)pex0*pex1;
-                    double h_Rp = 0, h_Ip = 0;
-                    cudaMemcpy(&h_Rp, &cg->d_fgfs[Rpsi4->sgfn][pad_idx], sizeof(double), cudaMemcpyDeviceToHost);
-                    cudaMemcpy(&h_Ip, &cg->d_fgfs[Ipsi4->sgfn][pad_idx], sizeof(double), cudaMemcpyDeviceToHost);
-                    char fname[256];
-                    snprintf(fname, 256, "gpu_diag_getnp4_rank%d.txt", myrank);
-                    FILE *f = fopen(fname, "a");
-                    fprintf(f, "Rpsi4[mid]=%.15e Ipsi4=%.15e shape=(%d,%d,%d)\n", h_Rp, h_Ip, ex0, ex1, ex2);
-                    fclose(f);
-                }
-#endif
             }
             if (BP == Pp->data->ble)
                 break;
@@ -4962,36 +4941,6 @@ void bssn_class::Compute_Psi4(int lev)
                         cg->d_fgfs[Rpsi4->sgfn], cg->d_fgfs[Ipsi4->sgfn],
                         Symmetry, sPp->data->sst
                     );
-#ifdef GPU_DIAG
-                    {
-                        static int shell_getnp4_count = 0;
-                        if (shell_getnp4_count < 6) {
-                            shell_getnp4_count++;
-                            int gw = ghost_width;
-                            int j0 = cg->shape[1]/2;
-                            int i0 = cg->shape[0]/2;
-                            // Print Rpsi4 along radial direction at (i0, j0, k) for k near inner boundary
-                            int ks[6] = {gw, gw+5, gw+10, gw+20, cg->shape[2]/4, cg->shape[2]/2};
-                            double vals[6];
-                            GPUManager::synchronize_stream(cg->stream);
-                            for (int vi = 0; vi < 6; vi++) {
-                                int k = ks[vi];
-                                if (k >= cg->shape[2]) k = cg->shape[2]-1;
-                                size_t idx = i0 + j0*(size_t)cg->shape_pad[0] + k*(size_t)cg->shape_pad[0]*cg->shape_pad[1];
-                                cudaMemcpyAsync(&vals[vi], cg->d_fgfs[Rpsi4->sgfn] + idx, sizeof(double), cudaMemcpyDeviceToHost, cg->stream);
-                            }
-                            GPUManager::synchronize_stream(cg->stream);
-                            char fname[256];
-                            snprintf(fname, 256, "gpu_diag_getnp4_ss_rank%d.txt", myrank);
-                            FILE *fp = fopen(fname, "a");
-                            fprintf(fp, "Shell_getnp4_radial sst=%d shape=(%d,%d,%d) GW=%d: Rpsi4[k=%d]=%.6e [k=%d]=%.6e [k=%d]=%.6e [k=%d]=%.6e [k=%d]=%.6e [k=%d]=%.6e\n",
-                                    sPp->data->sst, cg->shape[0], cg->shape[1], cg->shape[2], gw,
-                                    ks[0], vals[0], ks[1], vals[1], ks[2], vals[2],
-                                    ks[3], vals[3], ks[4], vals[4], ks[5], vals[5]);
-                            fclose(fp);
-                        }
-                    }
-#endif
                 }
                 if (BL == sPp->data->ble)
                     break;
@@ -5411,19 +5360,6 @@ void bssn_class::compute_Porg_rhs(double **BH_PS, double **BH_RHS, var *forx, va
             BH_RHS[n][0] = -h_shellf[0];
             BH_RHS[n][1] = -h_shellf[1];
             BH_RHS[n][2] = -h_shellf[2];
-#ifdef GPU_DIAG
-            {
-                static int diag_count = 0;
-                if (diag_count < 4 && myrank == 0) {
-                    diag_count++;
-                    fprintf(stderr, "BH_INTERP_DIAG n=%d lev=%d t=%.6f pos=(%.10f,%.10f,%.10f) beta=(%.15e,%.15e,%.15e) -> rhs=(%.15e,%.15e,%.15e)\n",
-                            n, lev, PhysTime, h_pox[0], h_pox[1], h_pox[2],
-                            h_shellf[0], h_shellf[1], h_shellf[2],
-                            BH_RHS[n][0], BH_RHS[n][1], BH_RHS[n][2]);
-                    fflush(stderr);
-                }
-            }
-#endif
         }
     }
 

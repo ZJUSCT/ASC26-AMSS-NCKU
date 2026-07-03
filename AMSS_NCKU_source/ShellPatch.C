@@ -3521,67 +3521,6 @@ void ShellPatch::Interp_Points_GPU(
   for (int i = 0; i < dim; i++) delete[] XX[i];
   delete[] XX;
 
-#ifdef GPU_DIAG
-  {
-    static int coord_diag_count = 0;
-    if (coord_diag_count < 2 && myrank == 0) {
-      coord_diag_count++;
-      char fname[256];
-      snprintf(fname, 256, "gpu_diag_interp_coords_rank%d.txt", myrank);
-      FILE *fp = fopen(fname, "a");
-      fprintf(fp, "=== Interp_Points_GPU coord diag (call %d) ===\n", coord_diag_count);
-      fprintf(fp, "NN=%d num_var=%d ordn=%d\n", NN, num_var, ordn);
-      // Print first 5 sample points: Cartesian coords -> Shell coords
-      for (int j = 0; j < (NN < 5 ? NN : 5); j++) {
-        fprintf(fp, "  pt[%d] shell=(%.10f, %.10f, %.10f)\n", j, h_lx[j], h_ly[j], h_lz[j]);
-      }
-      // Print first block's bbox and d_X range
-      MyList<ss_patch> *sPp0 = PatL;
-      while (sPp0) {
-        MyList<Block> *Bp0 = sPp0->data->blb;
-        while (Bp0) {
-          Block *BP0 = Bp0->data;
-          if (myrank == BP0->rank) {
-            // Download first few X,Y,Z values to check coordinate system
-            double x_first, x_last, z_first, z_last;
-            // X[0]: first and last
-            cudaMemcpy(&x_first, BP0->d_X[0], sizeof(double), cudaMemcpyDeviceToHost);
-            cudaMemcpy(&x_last, BP0->d_X[0] + BP0->shape[0]-1, sizeof(double), cudaMemcpyDeviceToHost);
-            // Z[0]: first and last (radial)
-            size_t z_first_idx = (size_t)BP0->shape_pad[0] * BP0->shape_pad[1] * 0;
-            size_t z_last_idx = (size_t)BP0->shape_pad[0] * BP0->shape_pad[1] * (BP0->shape[2]-1);
-            cudaMemcpy(&z_first, BP0->d_X[2] + z_first_idx, sizeof(double), cudaMemcpyDeviceToHost);
-            cudaMemcpy(&z_last, BP0->d_X[2] + z_last_idx, sizeof(double), cudaMemcpyDeviceToHost);
-            // DH
-            double DH0 = getdX(0);
-            double DH2 = getdX(2);
-            fprintf(fp, "  block sst=%d shape=(%d,%d,%d) X[0]:first=%.10f last=%.10f Z[0]:first=%.10f last=%.10f DH=(%.10f,%.10f)\n",
-                    sPp0->data->sst, BP0->shape[0], BP0->shape[1], BP0->shape[2],
-                    x_first, x_last, z_first, z_last, DH0, DH2);
-            // Also print Rpsi4 at a known grid point near sample pt 0
-            // k=4 (inner boundary), j=shape[1]/2, i=shape[0]/2
-            int ig = BP0->shape[0]/2, jg = BP0->shape[1]/2, kg = 4;
-            size_t gidx = ig + jg*(size_t)BP0->shape_pad[0] + kg*(size_t)BP0->shape_pad[0]*BP0->shape_pad[1];
-            // Just print the sgfn info for the variables
-            MyList<var> *vl = VarList;
-            int vi = 0;
-            while (vl) {
-              fprintf(fp, "    var[%d] sgfn=%d SoA=(%.1f,%.1f,%.1f)\n", vi, vl->data->sgfn,
-                      vl->data->SoA[0], vl->data->SoA[1], vl->data->SoA[2]);
-              vl = vl->next;
-              vi++;
-            }
-          }
-          if (Bp0 == sPp0->data->ble) break;
-          Bp0 = Bp0->next;
-        }
-        sPp0 = sPp0->next;
-      }
-      fclose(fp);
-    }
-  }
-#endif
-
   // Copy local coords to GPU
   double *d_lx = GPUManager::getInstance().allocate_device_memory<double>(NN, stream);
   double *d_ly = GPUManager::getInstance().allocate_device_memory<double>(NN, stream);
@@ -3695,35 +3634,6 @@ void ShellPatch::Interp_Points_GPU(
   }
 
   GPUManager::getInstance().synchronize_all();
-
-#ifdef GPU_DIAG
-  {
-    static int post_interp_count = 0;
-    if (post_interp_count < 2 && myrank == 0) {
-      post_interp_count++;
-      int nsamp = 6;
-      double *h_local = new double[nsamp * num_var];
-      int *h_lw = new int[nsamp];
-      GPUManager::getInstance().sync_to_cpu(h_local, d_local_shellf, nsamp * num_var);
-      GPUManager::getInstance().sync_to_cpu(h_lw, d_local_weight, nsamp);
-      GPUManager::getInstance().synchronize_memory();
-      char fname[256];
-      snprintf(fname, 256, "gpu_diag_interp_vals_rank%d.txt", myrank);
-      FILE *fp = fopen(fname, "a");
-      fprintf(fp, "=== post-interp (call %d) NN=%d num_var=%d ===\n", post_interp_count, NN, num_var);
-      for (int ii = 0; ii < nsamp; ii++) {
-        fprintf(fp, "  pt[%d] weight=%d vals:", ii, h_lw[ii]);
-        for (int v = 0; v < num_var; v++) {
-          fprintf(fp, " %.6e", h_local[ii * num_var + v]);
-        }
-        fprintf(fp, "\n");
-      }
-      fclose(fp);
-      delete[] h_local;
-      delete[] h_lw;
-    }
-  }
-#endif
 
 #if MPI_CUDA_AWARE
   MPI_Allreduce(d_local_shellf, d_Shellf, NN * num_var, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
