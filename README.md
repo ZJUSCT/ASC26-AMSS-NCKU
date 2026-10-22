@@ -85,7 +85,3 @@ Below are the simulation results generated using the currently supported GPU con
 
 ## License
 This project is licensed under a custom Time-Delayed Academic License. It will automatically transition to the MIT License after the ASC26 Finals. See the [LICENSE](LICENSE) file for details. -->
-
-## 手写 mini V-cycle 初值求解器
-
-启用、独立构建和精度验证见 [tools/twopuncture/README.md](tools/twopuncture/README.md)，实测性能见 [RESULTS.md](tools/twopuncture/RESULTS.md)。

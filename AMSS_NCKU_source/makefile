@@ -1,15 +1,6 @@
 
 
-# The standalone CUDA initial-data target needs neither the evolution toolchain
-# nor its mandatory CUDA_DIR/MPI/MKL configuration. Other targets retain it.
-ifneq ($(strip $(MAKECMDGOALS)),)
-ifeq ($(strip $(filter-out TwoPunctureABE_cuda,$(MAKECMDGOALS))),)
-TP_CUDA_ONLY := 1
-endif
-endif
-ifndef TP_CUDA_ONLY
 include makefile.inc
-endif
 
 .SUFFIXES: .o .f90 .C .for .cu
 
@@ -69,16 +60,6 @@ initial_guess.o Newton.o Jacobian.o ilucg.o IntPnts0.o IntPnts.o
 
 TwoPunctureFILES = TwoPunctureABE.o TwoPunctures.o 
 
-# Self-contained, serial AMG preconditioner; the spectral operator remains OpenMP.
-TwoPunctureFILES += MiniAMGPreconditioner.o minihypre.o
-$(TwoPunctureFILES): override CXXAPPFLAGS += -DAMSS_ENABLE_MINIHYPRE
-MiniAMGPreconditioner.o: MiniAMGPreconditioner.cpp MiniAMGPreconditioner.h HYPRE.h
-	$(CXX) $(CXXAPPFLAGS) -c $< -o $@
-minihypre.o: minihypre.cpp HYPRE.h TinyCoarseLU.h
-	$(CXX) $(CXXAPPFLAGS) -c $< -o $@
-TwoPunctures.o: MiniAMGPreconditioner.h TpInterpolation.h
-TwoPunctureABE.o TwoPunctures.o: TpSolverOptions.h
-
 CUDAFILES = fmisc_gpu.o bssn_rhs_gpu.o bssn_rhs_ss_gpu.o bssnEScalar_rhs_gpu.o Z4c_rhs_gpu.o Z4c_rhs_ss_gpu.o bssn_constraint_gpu.o prolongrestrict_cell_gpu.o prolongrestrict_vertex_gpu.o gpu_manager.o enforce_algebra_gpu.o sommerfeld_rout_gpu.o rungekutta4_rout_gpu.o fadmquantites_bssn_gpu.o MPatch_gpu.o ShellPatch_gpu.o surface_integral_gpu.o getnp4_gpu.o diff_new_sh_gpu.o cpbc_gpu.o ricci_gamma_gpu.o getnp4EScalar_gpu.o getnpem2_gpu.o empart_gpu.o adm_ricci_gamma_gpu.o adm_constraint_gpu.o fourdcurvature_gpu.o Set_Rho_ADM_gpu.o
 
 # file dependences
@@ -108,7 +89,7 @@ $(AHFDOBJS): cctk.h cctk_Config.h cctk_Types.h cctk_Constants.h myglobal.h
 
 $(C++FILES) $(C++FILES_GPU) $(AHFDOBJS) $(CUDAFILES): macrodef.h gpu_info.h
 
-$(TwoPunctureFILES): TwoPunctures.h
+TwoPunctureFILES: TwoPunctures.h
 
 $(CUDAFILES): kodiss.h derivatives.h gpu_manager.h fmisc.h rungekutta4_rout.h sommerfeld_rout.h derivatives.h \
 			  fmisc_gpu.cuh diff_new_gpu.cuh diff_new_sh_gpu.cuh kodiss_sh_gpu.cuh misc_gpu.cuh lopsidediff_gpu.cuh kodiss_gpu.cuh rhs_smem_common.cuh bssnEScalar_rhs_gpu.cuh \
@@ -129,17 +110,6 @@ ABEGPU: $(C++FILES_GPU) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_lin
 
 TwoPunctureABE: $(TwoPunctureFILES)
 	$(CLINKER) $(CXXAPPFLAGS) -o $@ $(TwoPunctureFILES) $(LDLIBS)
-
-# Example: make TwoPunctureABE_cuda CUDA_HOME=/usr/local/cuda TP_CUDA_ARCH=80
-# This builds only initial data in ../build/twopuncture/cuda/TwoPunctureABE.
-# TP_CUDA_CXX is deliberately independent of the evolution MPI compiler.
-# Set TP_CUDA_TESTS=1 after tools/twopuncture/build.sh for component checks.
-TP_CUDA_CXX ?= g++
-TP_CUDA_ARCH ?= $(or $(CUDA_COMPUTE_CAPABILITY),80)
-TP_CUDA_TESTS ?= 0
-.PHONY: TwoPunctureABE_cuda
-TwoPunctureABE_cuda:
-	CXX="$(TP_CUDA_CXX)" CUDA_HOME="$(or $(CUDA_HOME),$(CUDA_DIR))" TP_CUDA_ARCH="$(TP_CUDA_ARCH)" TP_CUDA_TESTS="$(TP_CUDA_TESTS)" bash ../tools/twopuncture/build_cuda.sh
 
 C++FILES_GPU_NOTEST = $(filter-out ABE.o,$(C++FILES_GPU))
 test_em_kernels: test_em_kernels.o $(C++FILES_GPU_NOTEST) $(F90FILES) $(F77FILES) $(AHFDOBJS) $(CUDAFILES) gpu_link.o
