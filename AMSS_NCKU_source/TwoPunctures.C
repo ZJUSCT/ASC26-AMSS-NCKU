@@ -35,23 +35,6 @@ using namespace std;
 #endif
 
 #include "TwoPunctures.h"
-#include "TpInterpolation.h"
-#ifdef AMSS_ENABLE_CPU_JDV_CACHE
-#include "CpuJacobianCache.h"
-#endif
-#ifdef AMSS_ENABLE_CPU_FFTW
-#include "CpuSpectralTransforms.h"
-#endif
-#include <cstring>
-#ifdef AMSS_ENABLE_MINIHYPRE
-#include "MiniAMGPreconditioner.h"
-#endif
-#ifdef AMSS_ENABLE_CUDA_SPECTRAL
-#include "CudaSpectral.h"
-#endif
-#ifdef AMSS_ENABLE_CUDA_RELAX
-#include "CudaRelax.h"
-#endif
 
 /* Per-phase accumulated timing for tuning the TwoPuncture solver.
  * Wrapped in a namespace-less anonymous struct so each phase records into
@@ -64,11 +47,6 @@ namespace {
     double t_J_times_dv   = 0;
     double t_relax        = 0;
     double t_Derivatives  = 0;
-    double t_PunctEval    = 0;
-    double t_gpu_jdv_prepare = 0;
-    double t_gpu_jdv = 0;
-    double t_cpu_jdv_prepare = 0;
-    double t_cpu_jdv_point = 0;
     double t_bicgstab_oth = 0;
     double t_pardiso_setup  = 0;  /* CSR build */
     double t_pardiso_analyze= 0;  /* phase 11 */
@@ -79,13 +57,7 @@ namespace {
     long   n_J_times_dv   = 0;
     long   n_relax_sweeps = 0;
     long   n_Derivatives  = 0;
-    long   n_PunctEval    = 0;
-    long   n_gpu_jdv_prepare = 0;
-    long   n_gpu_jdv = 0;
-    long   n_cpu_jdv_prepare = 0;
-    long   n_cpu_jdv_point = 0;
     long   n_pardiso_solve  = 0;
-    long   n_pardiso_analyze = 0;
     long   n_pardiso_factor = 0;
   };
   TPTimers tp_timers;
@@ -106,33 +78,6 @@ TwoPunctures::TwoPunctures(double mp, double mm, double b,
                                               npoints_B(nB), npoints_phi(nphi), target_M_plus(Mp), target_M_minus(Mm),
                                               adm_tol(admtol), Newton_tol(Newtontol), Newton_maxit(Newtonmaxit)
 {
-  // Validate before allocating the class's raw derivative buffers.
-  if (const char* option = getenv("AMSS_TP_CPU_JDV_CACHE")) {
-    if (strcmp(option,"0") && strcmp(option,"1"))
-      throw std::invalid_argument("AMSS_TP_CPU_JDV_CACHE must be 0 or 1");
-    cpu_jdv_cache_use_ = !strcmp(option,"1");
-  }
-  if (cpu_jdv_cache_use_) {
-#ifndef AMSS_ENABLE_CPU_JDV_CACHE
-    throw std::invalid_argument("CPU Jacobian cache is not compiled in");
-#else
-    const char* selected_spectral = getenv("AMSS_TP_SPECTRAL_BACKEND");
-    const char* selected_gpu_jdv = getenv("AMSS_TP_GPU_JDV");
-    if ((selected_spectral && strcmp(selected_spectral,"cpu")) ||
-        (selected_gpu_jdv && !strcmp(selected_gpu_jdv,"1")))
-      throw std::invalid_argument("AMSS_TP_CPU_JDV_CACHE=1 requires CPU spectral and GPU_JDV=0");
-    CpuJacobianCache::validate_shape(1,nA,nB,nphi);
-#endif
-  }
-  if (const char* mode = getenv("AMSS_TP_INTERPOLATION")) {
-    if (!strcmp(mode, "legacy")) interpolation_mode_ = 0;
-    else if (!strcmp(mode, "table")) interpolation_mode_ = 1;
-    else if (!strcmp(mode, "weights")) interpolation_mode_ = 2;
-    else {
-      fprintf(stderr, "AMSS_TP_INTERPOLATION must be legacy, table or weights.\n");
-      exit(2);
-    }
-  }
   par_P_plus[0] = P_plusx;
   par_P_plus[1] = P_plusy;
   par_P_plus[2] = P_plusz;
@@ -173,108 +118,6 @@ TwoPunctures::TwoPunctures(double mp, double mm, double b,
   if (const char *e = getenv("AMSS_TP_PARDISO")) {
     pardiso_use_ = (atoi(e) != 0);
   }
-#else
-  if (const char *e = getenv("AMSS_TP_PARDISO")) {
-    if (atoi(e) != 0) {
-      fprintf(stderr, "AMSS_TP_PARDISO requested but HAVE_MKL_PARDISO is disabled.\n");
-      exit(2);
-    }
-  }
-#endif
-  const char *preconditioner = getenv("AMSS_TP_PRECONDITIONER");
-  if (preconditioner && strcmp(preconditioner, "mini") && strcmp(preconditioner, "relax") && strcmp(preconditioner, "hypre")) {
-    fprintf(stderr, "AMSS_TP_PRECONDITIONER must be mini, relax or hypre.\n");
-    exit(2);
-  }
-#ifdef AMSS_ENABLE_MINIHYPRE
-  mini_amg_.reset(new MiniAMGPreconditioner);
-  mini_use_ = !preconditioner || strcmp(preconditioner, "relax") != 0;
-  // Preserve an explicit Pardiso selection, including its historical fallback.
-  if (pardiso_use_) mini_use_ = false;
-#else
-  if (preconditioner && !strcmp(preconditioner, "mini")) {
-    fprintf(stderr, "mini requested but AMSS_ENABLE_MINIHYPRE is disabled.\n");
-    exit(2);
-  }
-#endif
-  if (preconditioner && !strcmp(preconditioner, "hypre"))
-    throw std::invalid_argument("official HYPRE support is not compiled in");
-  const char *spectral = getenv("AMSS_TP_SPECTRAL_BACKEND");
-  if (const char* transform = getenv("AMSS_TP_CPU_TRANSFORM")) {
-    if (strcmp(transform, "direct") && strcmp(transform, "fftw"))
-      throw std::invalid_argument("AMSS_TP_CPU_TRANSFORM must be direct or fftw");
-    cpu_fft_use_ = !strcmp(transform, "fftw");
-  }
-#ifndef AMSS_ENABLE_CPU_FFTW
-  if (cpu_fft_use_)
-    throw std::invalid_argument("FFTW CPU transforms are not compiled in");
-#endif
-  if (cpu_fft_use_ && spectral && strcmp(spectral, "cpu"))
-    throw std::invalid_argument("FFTW transforms require the CPU spectral backend");
-  if (cpu_fft_use_ && (npoints_A < 1 || npoints_B < 1 || npoints_phi < 2 || npoints_phi % 2))
-    throw std::invalid_argument("FFTW transforms require positive Chebyshev dimensions and even nphi >= 2");
-  if (const char* interval = getenv("AMSS_TP_AMG_REFRESH_INTERVAL")) {
-    if (strcmp(interval, "0") && strcmp(interval, "1") &&
-        strcmp(interval, "4") && strcmp(interval, "8")) {
-      fprintf(stderr, "AMSS_TP_AMG_REFRESH_INTERVAL must be 0, 1, 4 or 8.\n");
-      exit(2);
-    }
-    mini_refresh_interval_ = atoi(interval);
-  }
-  if (mini_refresh_interval_ != 0) {
-#ifdef AMSS_ENABLE_MINIHYPRE
-    const char* backend = getenv("AMSS_TP_AMG_BACKEND");
-    if (!mini_use_ || (backend && strcmp(backend, "cpu"))) {
-      fprintf(stderr, "AMSS_TP_AMG_REFRESH_INTERVAL requires the CPU mini backend.\n");
-      exit(2);
-    }
-#else
-    fprintf(stderr, "AMSS_TP_AMG_REFRESH_INTERVAL requires mini support.\n");
-    exit(2);
-#endif
-  }
-  if (spectral && strcmp(spectral, "cpu") && strcmp(spectral, "cuda")) {
-    fprintf(stderr, "AMSS_TP_SPECTRAL_BACKEND must be cpu or cuda.\n");
-    exit(2);
-  }
-  if (const char* option = getenv("AMSS_TP_GPU_JDV")) {
-    if (strcmp(option, "0") && strcmp(option, "1")) {
-      fprintf(stderr, "AMSS_TP_GPU_JDV must be 0 or 1.\n");
-      exit(2);
-    }
-    gpu_jdv_use_ = !strcmp(option, "1");
-  }
-  if (gpu_jdv_use_ && (!spectral || strcmp(spectral, "cuda"))) {
-    fprintf(stderr, "AMSS_TP_GPU_JDV=1 requires the CUDA spectral backend.\n");
-    exit(2);
-  }
-  if (gpu_jdv_use_) {
-    const char* count = getenv("AMSS_TP_SPECTRAL_GPUS");
-    if (count && strcmp(count, "1")) {
-      fprintf(stderr, "AMSS_TP_GPU_JDV=1 currently requires AMSS_TP_SPECTRAL_GPUS=1.\n");
-      exit(2);
-    }
-  }
-#ifdef AMSS_ENABLE_CUDA_SPECTRAL
-  cuda_spectral_use_ = spectral && !strcmp(spectral, "cuda");
-#else
-  if (spectral && !strcmp(spectral, "cuda")) {
-    fprintf(stderr, "CUDA spectral backend requested but AMSS_ENABLE_CUDA_SPECTRAL is disabled.\n");
-    exit(2);
-  }
-#endif
-  const char *relax_backend = getenv("AMSS_TP_RELAX_BACKEND");
-  if (relax_backend && strcmp(relax_backend, "cpu") && strcmp(relax_backend, "cuda")) {
-    fprintf(stderr, "AMSS_TP_RELAX_BACKEND must be cpu or cuda.\n");
-    exit(2);
-  }
-#ifdef AMSS_ENABLE_CUDA_RELAX
-  cuda_relax_use_ = relax_backend && !strcmp(relax_backend, "cuda");
-#else
-  if (relax_backend && !strcmp(relax_backend, "cuda")) {
-    fprintf(stderr, "CUDA relaxation requested but AMSS_ENABLE_CUDA_RELAX is disabled.\n");
-    exit(2);
-  }
 #endif
 }
 
@@ -299,34 +142,7 @@ TwoPunctures::~TwoPunctures()
 
 void TwoPunctures::Solve()
 {
-  // A hierarchy belongs to this solve, never to another instance/case.
-  tp_timers = TPTimers{};
-  cpu_reference_residual_ = false;
-#ifdef AMSS_ENABLE_CPU_JDV_CACHE
-  cpu_jdv_active_u_ = nullptr;
-  if (cpu_jdv_cache_) cpu_jdv_cache_->reset();
-#endif
-  printf("TP_INTERPOLATION mode=%s\n", interpolation_mode_ == 0 ? "legacy" :
-         interpolation_mode_ == 1 ? "table" : "weights");
-  printf("TP_GPU_JDV enabled=%d\n", int(gpu_jdv_use_));
-  printf("TP_CPU_TRANSFORM mode=%s\n", cpu_fft_use_ ? "fftw" : "direct");
-  printf("TP_CPU_JDV_CACHE enabled=%d\n", int(cpu_jdv_cache_use_));
-  printf("TP_MINI_REFRESH interval=%d\n", mini_refresh_interval_);
-  mini_linear_system_ = 0;
-#ifdef AMSS_ENABLE_MINIHYPRE
-  mini_amg_->reset();
-  printf("  [TwoPunctures] preconditioner=%s\n",
-         pardiso_use_ ? "pardiso" : (mini_use_ ? "mini (handwritten V-cycles)" : "relax"));
-#endif
-  const bool require_target_masses = par_m_plus < 0 || par_m_minus < 0;
-#ifdef AMSS_ENABLE_CUDA_SPECTRAL
-  printf("  [TwoPunctures] spectral_backend=%s\n", cuda_spectral_use_ ? "cuda (FP64)" : "cpu");
-#else
-  printf("  [TwoPunctures] spectral_backend=cpu\n");
-#endif
-#ifdef AMSS_ENABLE_CUDA_RELAX
-  printf("  [TwoPunctures] relax_backend=%s\n", cuda_relax_use_ ? "cuda (FP64, original line ordering)" : "cpu");
-#endif
+
   double mp = par_m_plus;
   double mm = par_m_minus;
 
@@ -414,25 +230,7 @@ void TwoPunctures::Solve()
 
   Newton(nvar, n1, n2, n3, v, Newton_tol, Newton_maxit);
 
-  // Fast transforms change floating-point summation, whose tiny errors are
-  // amplified by spectral second derivatives. Certify (and, when necessary,
-  // correct) the final solution with the original direct residual. The
-  // Jacobian products retain FFTW; both preconditioners use this same finish.
-  // This bounded certification cost is included in Solve() and wall time.
-  if (cpu_fft_use_) {
-    cpu_reference_residual_ = true;
-    F_of_v(nvar, n1, n2, n3, v, F, u);
-    const double before = norm_inf(F, ntotal);
-    const bool correct = before > Newton_tol;
-    if (correct)
-      Newton(nvar, n1, n2, n3, v, Newton_tol, std::min(Newton_maxit, 3));
-    F_of_v(nvar, n1, n2, n3, v, F, u);
-    printf("TP_CPU_REFERENCE_FINISH residual_backend=direct jacobian_backend=fftw "
-           "before=%.17g after=%.17g correction=%d max_steps=%d\n",
-           before, norm_inf(F, ntotal), correct ? 1 : 0, std::min(Newton_maxit, 3));
-  } else {
-    F_of_v(nvar, n1, n2, n3, v, F, u);
-  }
+  F_of_v(nvar, n1, n2, n3, v, F, u);
 
   up = PunctIntPolAtArbitPosition(0, nvar, n1, n2, n3, v, par_b, 0., 0.);
   um = PunctIntPolAtArbitPosition(0, nvar, n1, n2, n3, v, -par_b, 0., 0.);
@@ -448,31 +246,6 @@ void TwoPunctures::Solve()
   admMass = (mp + mm - 4 * par_b * PunctEvalAtArbitPosition(v.d0, 0, 1, 0, 0, nvar, n1, n2, n3));
   cout << "The total ADM mass is " << admMass << endl;
 
-  // Use the final residual from the unchanged spectral F_of_v operator.
-  // Positive bare masses specify a different input mode, with no ADM target gate.
-  double final_residual_inf = 0.0;
-  bool final_finite = std::isfinite(mp) && std::isfinite(mm) &&
-                      std::isfinite(Mp_adm) && std::isfinite(Mm_adm) &&
-                      std::isfinite(admMass);
-  for (int i = 0; i < ntotal; ++i) {
-    final_finite = final_finite && std::isfinite(v.d0[i]) && std::isfinite(F[i]);
-    if (fabs(F[i]) > final_residual_inf) final_residual_inf = fabs(F[i]);
-  }
-  const double final_Mp_error = fabs(M_p - Mp_adm);
-  const double final_Mm_error = fabs(M_m - Mm_adm);
-  const bool final_pass = final_finite && final_residual_inf <= Newton_tol &&
-      (!require_target_masses || (final_Mp_error <= adm_tol && final_Mm_error <= adm_tol));
-  printf("PROBE_RESULT finite=%d residual_inf=%.17g Newton_tol=%.17g "
-         "bare_mp=%.17g bare_mm=%.17g Mp=%.17g Mm=%.17g ADM=%.17g "
-         "Mp_error=%.17g Mm_error=%.17g adm_tol=%.17g mass_gate=%d pass=%d\n",
-         final_finite ? 1 : 0, final_residual_inf, Newton_tol, mp, mm,
-         Mp_adm, Mm_adm, admMass, final_Mp_error, final_Mm_error, adm_tol,
-         require_target_masses ? 1 : 0, final_pass ? 1 : 0);
-  if (!final_pass) {
-    fprintf(stderr, "Initial-data acceptance diagnostics failed.\n");
-    exit(2);
-  }
-
   target_M_plus = Mp_adm;
   target_M_minus = Mm_adm;
 
@@ -483,45 +256,20 @@ void TwoPunctures::Solve()
          tp_timers.t_SetMatrix, tp_timers.n_SetMatrix);
   printf("  [Profile] J_times_dv         %8.3f  %6ld\n",
          tp_timers.t_J_times_dv, tp_timers.n_J_times_dv);
-  printf("  [Profile] Derivatives_AB3    %8.3f  %6ld   (subset of F_of_v and J_times_dv)\n",
+  printf("  [Profile] Derivatives_AB3    %8.3f  %6ld   (subset of J_times_dv)\n",
          tp_timers.t_Derivatives, tp_timers.n_Derivatives);
-  printf("  [Profile] PunctEval          %8.3f  %6ld\n",
-         tp_timers.t_PunctEval, tp_timers.n_PunctEval);
-  if (gpu_jdv_use_) {
-    printf("  [Profile] GPU_Jdv_prepare    %8.3f  %6ld\n",
-           tp_timers.t_gpu_jdv_prepare, tp_timers.n_gpu_jdv_prepare);
-    printf("  [Profile] GPU_Jdv            %8.3f  %6ld   (subset of J_times_dv)\n",
-           tp_timers.t_gpu_jdv, tp_timers.n_gpu_jdv);
-  }
-  if (cpu_jdv_cache_use_) {
-    printf("  [Profile] CPU_Jdv_prepare    %8.6f  %6ld\n",
-           tp_timers.t_cpu_jdv_prepare, tp_timers.n_cpu_jdv_prepare);
-    printf("  [Profile] CPU_Jdv_point      %8.6f  %6ld   (subset of J_times_dv)\n",
-           tp_timers.t_cpu_jdv_point, tp_timers.n_cpu_jdv_point);
-  }
   printf("  [Profile] relax (sweeps)     %8.3f  %6ld\n",
          tp_timers.t_relax, tp_timers.n_relax_sweeps);
   printf("  [Profile] pardiso setup      %8.3f\n",         tp_timers.t_pardiso_setup);
-  printf("  [Profile] pardiso analyze    %8.3f  %6ld\n",   tp_timers.t_pardiso_analyze, tp_timers.n_pardiso_analyze);
+  printf("  [Profile] pardiso analyze    %8.3f  %6ld\n",   tp_timers.t_pardiso_analyze, tp_timers.n_pardiso_factor);
   printf("  [Profile] pardiso factor     %8.3f  %6ld\n",   tp_timers.t_pardiso_factor,  tp_timers.n_pardiso_factor);
   printf("  [Profile] pardiso solve      %8.3f  %6ld\n",   tp_timers.t_pardiso_solve,   tp_timers.n_pardiso_solve);
-#ifdef AMSS_ENABLE_MINIHYPRE
-  if (mini_use_) {
-    printf("  [Profile] mini setup         %8.3f  %6d\n",
-           mini_amg_->setup_seconds(), mini_amg_->ready() ? 1 : 0);
-    printf("  [Profile] mini apply         %8.3f  %6ld\n",
-           mini_amg_->apply_seconds(), mini_amg_->apply_count());
-    printf("  [Profile] mini refresh       %8.3f  %6ld\n",
-           mini_amg_->refresh_seconds(), mini_amg_->refresh_count());
-  }
-#endif
   fflush(stdout);
 }
 void TwoPunctures::Save(char *fname)
 {
   ofstream outfile;
   outfile.open(fname, ios::trunc);
-  outfile.precision(17);
 
   time_t tnow;
   time(&tnow);
@@ -993,12 +741,6 @@ int TwoPunctures::pow_int(int mantisse, int exponent)
 void TwoPunctures::chebft_Zeros(double u[], int n, int inv)
 /* eq. 5.8.7 and 5.8.8 at x = (5.8.4) of 2nd edition C++ NR */
 {
-#ifdef AMSS_ENABLE_CPU_FFTW
-  if (cpu_fft_use_) {
-    CpuSpectralTransforms::cheb_zeros(u, n, inv);
-    return;
-  }
-#endif
   int k, j, isignum;
   double fac, sum, Pion, *c;
 
@@ -1117,12 +859,6 @@ double TwoPunctures::chebev(double a, double b, double c[], int m, double x)
 void TwoPunctures::fourft(double *u, int N, int inv)
 /* a (slow) Fourier transform, seems to be just eq. 12.1.6 and 12.1.9 of C++ NR (2nd ed) */
 {
-#ifdef AMSS_ENABLE_CPU_FFTW
-  if (cpu_fft_use_) {
-    CpuSpectralTransforms::fourier(u, N, inv);
-    return;
-  }
-#endif
   int l, k, iy, M;
   double x, x1, fac, Pi_fac, *a, *b;
 
@@ -1298,15 +1034,6 @@ double TwoPunctures::PunctIntPolAtArbitPosition(int ivar, int nvar, int n1,
 double TwoPunctures::PunctEvalAtArbitPosition(double *v, int ivar, double A, double B, double phi,
                                               int nvar, int n1, int n2, int n3)
 {
-  const auto start = TPClock::now();
-  ++tp_timers.n_PunctEval;
-  if (interpolation_mode_ != 0) {
-    if (!interpolation_) interpolation_.reset(new TpInterpolation);
-    const double result = interpolation_->evaluate(v, ivar, nvar, n1, n2, n3,
-                                                   A, B, phi, interpolation_mode_ == 2);
-    tp_timers.t_PunctEval += tp_sec(start, TPClock::now());
-    return result;
-  }
   int i, j, k, N;
   double *p, *values1, **values2, result;
 
@@ -1341,7 +1068,6 @@ double TwoPunctures::PunctEvalAtArbitPosition(double *v, int ivar, double A, dou
   free_dvector(values1, 0, N);
   free_dmatrix(values2, 0, N, 0, N);
 
-  tp_timers.t_PunctEval += tp_sec(start, TPClock::now());
   return result;
 }
 /*-----------------------------------------------------------*/
@@ -1482,16 +1208,6 @@ void TwoPunctures::rx3_To_xyz(int nvar, double x, double r, double phi,
 void TwoPunctures::Derivatives_AB3(int nvar, int n1, int n2, int n3, derivs v)
 {
   auto tp_t0 = TPClock::now();
-#ifdef AMSS_ENABLE_CUDA_SPECTRAL
-  if (cuda_spectral_use_) {
-    if (!cuda_spectral_) cuda_spectral_.reset(new CudaSpectral);
-    cuda_spectral_->apply(nvar, n1, n2, n3, v.d0, v.d1, v.d2, v.d3,
-                         v.d11, v.d12, v.d13, v.d22, v.d23, v.d33);
-    tp_timers.t_Derivatives += tp_sec(tp_t0, TPClock::now());
-    tp_timers.n_Derivatives += 1;
-    return;
-  }
-#endif
   /* OpenMP parallelized spectral derivative computation.
    *
    * Thread-local buffers are pre-allocated once per call (one set per thread),
@@ -1710,16 +1426,7 @@ void TwoPunctures::F_of_v(int nvar, int n1, int n2, int n3, derivs v, double *F,
 
   sources = (double *)calloc(n1 * n2 * n3, sizeof(double));
 
-  {
-    struct RestoreTransform {
-      bool& selected;
-      const bool saved;
-      explicit RestoreTransform(bool& value) : selected(value), saved(value) {}
-      ~RestoreTransform() { selected = saved; }
-    } restore(cpu_fft_use_);
-    if (cpu_reference_residual_) cpu_fft_use_ = false;
-    Derivatives_AB3(nvar, n1, n2, n3, v);
-  }
+  Derivatives_AB3(nvar, n1, n2, n3, v);
   /* Parallel main loop: F[indx] and u.*[indx] writes are to disjoint indices
    * per (i,j,k) tuple. Each thread uses its own private U_p and values_p. */
 #pragma omp parallel                                              \
@@ -1826,76 +1533,12 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
   F = dvector(0, ntotal - 1);
   allocate_derivs(&u, ntotal);
 
+  JFD = dmatrix(0, ntotal - 1, 0, maxcol - 1);
+  cols = imatrix(0, ntotal - 1, 0, maxcol - 1);
+  ncols = ivector(0, ntotal - 1);
+
   F_of_v(nvar, n1, n2, n3, v, F, u);
-  bool build_jfd = true;
-#ifdef AMSS_ENABLE_CPU_JDV_CACHE
-  if (cpu_jdv_cache_use_ && !cpu_jdv_cache_) cpu_jdv_cache_.reset(new CpuJacobianCache);
-  struct ActiveCpuJacobianScope {
-    const double*& background;
-    CpuJacobianCache* cache;
-    ActiveCpuJacobianScope(const double*& value, CpuJacobianCache* object)
-        : background(value), cache(object) { background=nullptr; if(cache) cache->invalidate(); }
-    ~ActiveCpuJacobianScope() { background=nullptr; if(cache) cache->invalidate(); }
-  } active_cpu_jacobian_scope(cpu_jdv_active_u_,cpu_jdv_cache_use_ ? cpu_jdv_cache_.get() : nullptr);
-  if (cpu_jdv_cache_use_) {
-    // u is the physical current background returned by F_of_v, not v.d0.
-    // This refresh is unconditional across Newton/mass systems, even while
-    // the MiniAMG hierarchy is frozen. Scope exit also invalidates q on error.
-    prepare_cpu_jacobian(nvar,n1,n2,n3,u.d0);
-    cpu_jdv_active_u_=u.d0;
-  }
-#endif
-#ifdef AMSS_ENABLE_CUDA_SPECTRAL
-  // A background pointer only identifies this live linear solve. Never reuse
-  // it as a persistent cache key after u is freed or a caller changes its values.
-  struct ActiveJacobianScope {
-    const double*& background;
-    explicit ActiveJacobianScope(const double*& value) : background(value) { background = nullptr; }
-    ~ActiveJacobianScope() { background = nullptr; }
-  } active_jacobian_scope(gpu_jdv_active_u_);
-  if (gpu_jdv_use_) {
-    // F_of_v has initialized the CUDA instance and current physical u.
-    // Refresh every linear system, independently of the frozen AMG matrix.
-    prepare_gpu_jacobian(nvar, n1, n2, n3, u.d0);
-    gpu_jdv_active_u_ = u.d0;
-  }
-#endif
-#ifdef AMSS_ENABLE_MINIHYPRE
-  bool refresh_mini = false;
-  if (mini_use_) {
-    ++mini_linear_system_;
-    refresh_mini = mini_amg_->ready() && mini_refresh_interval_ > 0 &&
-                   (mini_linear_system_ - 1) % mini_refresh_interval_ == 0;
-    printf("MINIAMG_MATRIX system=%ld action=%s\n", mini_linear_system_,
-           !mini_amg_->ready() ? "setup" : refresh_mini ? "refresh" : "reuse");
-  }
-  build_jfd = !mini_use_ || !mini_amg_->ready() || refresh_mini;
-#endif
-  JFD = nullptr; cols = nullptr; ncols = nullptr;
-  if (build_jfd) {
-    JFD = dmatrix(0, ntotal - 1, 0, maxcol - 1);
-    cols = imatrix(0, ntotal - 1, 0, maxcol - 1);
-    ncols = ivector(0, ntotal - 1);
-    SetMatrix_JFD(nvar, n1, n2, n3, u, ncols, cols, JFD);
-#ifdef AMSS_ENABLE_MINIHYPRE
-    if (mini_use_) {
-      if (refresh_mini) mini_amg_->refresh(ntotal, ncols, cols, JFD);
-      else mini_amg_->setup(ntotal, ncols, cols, JFD);
-    }
-#endif
-#ifdef AMSS_ENABLE_CUDA_RELAX
-    if (cuda_relax_use_ && !pardiso_use_
-#ifdef AMSS_ENABLE_MINIHYPRE
-        && !mini_use_
-#endif
-       ) {
-      if (!cuda_relax_) cuda_relax_.reset(new CudaRelax);
-      cuda_relax_->setup(nvar, n1, n2, n3, ncols, cols, JFD);
-    }
-#endif
-  }
-  // Only the preconditioner uses JFD, fixed within this linear solve. J_times_dv always
-  // evaluates the full spectral Jacobian at the current Newton iterate.
+  SetMatrix_JFD(nvar, n1, n2, n3, u, ncols, cols, JFD);
 
   /* ---------- Optional Pardiso direct-LU preconditioner ---------- */
 #ifdef HAVE_MKL_PARDISO
@@ -1949,7 +1592,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
               pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
               &pardiso_msglvl_, nullptr, nullptr, &pardiso_err_);
       tp_timers.t_pardiso_analyze += tp_sec(tp_ana_t0, TPClock::now());
-      tp_timers.n_pardiso_analyze++;
+      tp_timers.n_pardiso_factor++;
       if (pardiso_err_ != 0) {
         fprintf(stderr, "Pardiso analyze error %d, falling back\n", (int)pardiso_err_);
         pardiso_use_ = false;
@@ -1965,7 +1608,6 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
               pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
               &pardiso_msglvl_, nullptr, nullptr, &pardiso_err_);
       tp_timers.t_pardiso_factor += tp_sec(tp_fac_t0, TPClock::now());
-      tp_timers.n_pardiso_factor++;
       if (pardiso_err_ != 0) {
         fprintf(stderr, "Pardiso factor error %d, falling back\n", (int)pardiso_err_);
         pardiso_use_ = false;
@@ -2006,10 +1648,8 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
     fflush(stdout);
   }
 
-  if (*normres <= tol) {
-    ii = -1;
-    goto bicg_cleanup;
-  }
+  if (*normres <= tol)
+    return 0;
 
   /* cgs iteration */
   for (ii = 0; ii < itmax; ii++)
@@ -2045,24 +1685,8 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
               &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
               pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
               &pardiso_msglvl_, p, ph.d0, &pardiso_err_);
-      if (pardiso_err_ != 0) {
-        fprintf(stderr, "Pardiso solve error %d (phase 33)\n", (int)pardiso_err_);
-        exit(2);
-      }
       tp_timers.t_pardiso_solve += tp_sec(tp_sol_t0, TPClock::now());
       tp_timers.n_pardiso_solve += 1;
-    } else
-#endif
-#ifdef AMSS_ENABLE_MINIHYPRE
-    if (mini_use_) mini_amg_->apply(p, ph.d0);
-    else
-#endif
-#ifdef AMSS_ENABLE_CUDA_RELAX
-    if (cuda_relax_use_) {
-      auto start = TPClock::now();
-      cuda_relax_->apply(p, ph.d0, nrelax_runtime);
-      tp_timers.t_relax += tp_sec(start, TPClock::now());
-      tp_timers.n_relax_sweeps += nrelax_runtime;
     } else
 #endif
     for (int j = 0; j < nrelax_runtime; j++)
@@ -2102,24 +1726,8 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
               &phase, &pardiso_n_, pardiso_csr_val_, pardiso_csr_row_,
               pardiso_csr_col_, &perm_dummy, &nrhs, pardiso_iparm_,
               &pardiso_msglvl_, s, sh.d0, &pardiso_err_);
-      if (pardiso_err_ != 0) {
-        fprintf(stderr, "Pardiso solve error %d (phase 33)\n", (int)pardiso_err_);
-        exit(2);
-      }
       tp_timers.t_pardiso_solve += tp_sec(tp_sol_t0, TPClock::now());
       tp_timers.n_pardiso_solve += 1;
-    } else
-#endif
-#ifdef AMSS_ENABLE_MINIHYPRE
-    if (mini_use_) mini_amg_->apply(s, sh.d0);
-    else
-#endif
-#ifdef AMSS_ENABLE_CUDA_RELAX
-    if (cuda_relax_use_) {
-      auto start = TPClock::now();
-      cuda_relax_->apply(s, sh.d0, nrelax_runtime);
-      tp_timers.t_relax += tp_sec(start, TPClock::now());
-      tp_timers.n_relax_sweeps += nrelax_runtime;
     } else
 #endif
     for (int j = 0; j < nrelax_runtime; j++)
@@ -2150,8 +1758,7 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
       break;
   }
 
-  bicg_cleanup:
-  /* free temporary storage, including the initially converged path */
+  /* free temporary storage */
   free_dvector(r, 0, ntotal - 1);
   free_dvector(p, 0, ntotal - 1);
   /*      free_dvector(ph,  0, ntotal-1);*/
@@ -2166,14 +1773,11 @@ int TwoPunctures::bicgstab(int const nvar, int const n1, int const n2, int const
   free_dvector(F, 0, ntotal - 1);
   free_derivs(&u, ntotal);
 
-  if (build_jfd) {
-    free_dmatrix(JFD, 0, ntotal - 1, 0, maxcol - 1);
-    free_imatrix(cols, 0, ntotal - 1, 0, maxcol - 1);
-    free_ivector(ncols, 0, ntotal - 1);
-  }
+  free_dmatrix(JFD, 0, ntotal - 1, 0, maxcol - 1);
+  free_imatrix(cols, 0, ntotal - 1, 0, maxcol - 1);
+  free_ivector(ncols, 0, ntotal - 1);
 
   /* Pardiso internal memory is released in ~TwoPunctures() */
-  if (ii == -1) return 0;
 
   /* iteration failed */
   if (ii > itmax)
@@ -2409,98 +2013,11 @@ void TwoPunctures::SetMatrix_JFD(int nvar, int n1, int n2, int n3, derivs u,
   tp_timers.n_SetMatrix += 1;
 }
 /* --------------------------------------------------------------------------*/
-#ifdef AMSS_ENABLE_CUDA_SPECTRAL
-void TwoPunctures::prepare_gpu_jacobian(int nvar, int n1, int n2, int n3,
-                                      const double* background)
-{
-  const auto start = TPClock::now();
-  CudaSpectral::JacobianParameters p{};
-  p.b = par_b; p.mass_plus = par_m_plus; p.mass_minus = par_m_minus;
-  for (int axis = 0; axis < 3; ++axis) {
-    p.momentum_plus[axis] = par_P_plus[axis];
-    p.momentum_minus[axis] = par_P_minus[axis];
-    p.spin_plus[axis] = par_S_plus[axis];
-    p.spin_minus[axis] = par_S_minus[axis];
-  }
-  if (!cuda_spectral_) cuda_spectral_.reset(new CudaSpectral);
-  cuda_spectral_->prepare_jacobian(nvar, n1, n2, n3, background, p);
-  tp_timers.t_gpu_jdv_prepare += tp_sec(start, TPClock::now());
-  ++tp_timers.n_gpu_jdv_prepare;
-}
-#endif
-
-#ifdef AMSS_ENABLE_CPU_JDV_CACHE
-void TwoPunctures::prepare_cpu_jacobian(int nvar,int n1,int n2,int n3,const double* background)
-{
-  const auto start=TPClock::now();
-  CpuJacobianCache::Parameters p;
-  p.b=par_b; p.mass_plus=par_m_plus; p.mass_minus=par_m_minus;
-  for(int axis=0;axis<3;++axis) {
-    p.momentum_plus[axis]=par_P_plus[axis]; p.momentum_minus[axis]=par_P_minus[axis];
-    p.spin_plus[axis]=par_S_plus[axis]; p.spin_minus[axis]=par_S_minus[axis];
-  }
-  if(!cpu_jdv_cache_) cpu_jdv_cache_.reset(new CpuJacobianCache);
-  const bool rebuilt=cpu_jdv_cache_->prepare(nvar,n1,n2,n3,background,p);
-  tp_timers.t_cpu_jdv_prepare+=tp_sec(start,TPClock::now());
-  ++tp_timers.n_cpu_jdv_prepare;
-  printf("CPU_JACOBIAN_PREPARED system=%llu rows=%d geometry_rebuilt=%d q_refreshed=1\n",
-         cpu_jdv_cache_->preparations(),n1*n2*n3,int(rebuilt));
-  if(cpu_jdv_cache_->preparations()==1)
-    printf("CPU_JACOBIAN_BACKEND backend=cpu_cached_original_formula rows=%d nvar=1\n",n1*n2*n3);
-}
-#endif
-
 void TwoPunctures::J_times_dv(int nvar, int n1, int n2, int n3, derivs dv, double *Jdv, derivs u)
 { /*      Calculates the left hand sides of the non-linear equations F_m(v_n)=0*/
   /*      and the function u (u.d0[]) as well as its derivatives*/
   /*      at interior points and at the boundaries "+/-"*/
   auto tp_t0 = TPClock::now();
-
-#ifdef AMSS_ENABLE_CPU_JDV_CACHE
-  if(cpu_jdv_cache_use_) {
-    try {
-      CpuJacobianCache::validate_shape(nvar,n1,n2,n3);
-      const CpuJacobianCache::Fields fields={dv.d0,dv.d1,dv.d2,dv.d3,dv.d11,dv.d12,dv.d13,dv.d22,dv.d23,dv.d33};
-      CpuJacobianCache::validate_fields(fields,Jdv);
-      // A public J outside the current bicgstab must consume its supplied
-      // background again, including a same-address in-place update.
-      if(!cpu_jdv_active_u_ || cpu_jdv_active_u_!=u.d0) {
-        cpu_jdv_active_u_=nullptr;
-        prepare_cpu_jacobian(nvar,n1,n2,n3,u.d0);
-      }
-      Derivatives_AB3(nvar,n1,n2,n3,dv);
-      const auto point_start=TPClock::now();
-      cpu_jdv_cache_->apply(nvar,n1,n2,n3,fields,Jdv);
-      tp_timers.t_cpu_jdv_point+=tp_sec(point_start,TPClock::now());
-      ++tp_timers.n_cpu_jdv_point;
-    } catch(...) {
-      cpu_jdv_active_u_=nullptr;
-      if(cpu_jdv_cache_) cpu_jdv_cache_->invalidate();
-      throw;
-    }
-    tp_timers.t_J_times_dv+=tp_sec(tp_t0,TPClock::now());
-    ++tp_timers.n_J_times_dv;
-    return;
-  }
-#endif
-
-#ifdef AMSS_ENABLE_CUDA_SPECTRAL
-  if (gpu_jdv_use_) {
-    // Public calls outside bicgstab must honor their supplied background even
-    // if the same allocation was modified in place since the previous call.
-    if (!gpu_jdv_active_u_ || gpu_jdv_active_u_ != u.d0) {
-      gpu_jdv_active_u_ = nullptr;
-      prepare_gpu_jacobian(nvar, n1, n2, n3, u.d0);
-    }
-    cuda_spectral_->apply_jacobian(nvar, n1, n2, n3, dv.d0, Jdv);
-    const double duration = tp_sec(tp_t0, TPClock::now());
-    tp_timers.t_gpu_jdv += duration;
-    tp_timers.t_J_times_dv += duration;
-    ++tp_timers.n_gpu_jdv;
-    ++tp_timers.n_J_times_dv;
-    return;
-  }
-#endif
 
   Derivatives_AB3(nvar, n1, n2, n3, dv);
 

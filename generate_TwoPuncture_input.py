@@ -13,7 +13,6 @@ import numpy
 import os 
 import AMSS_NCKU_Input as input_data          ## import program input file
 import math
-from tp_runtime_config import get_twopuncture_settings
 
 ##################################################################
 
@@ -165,8 +164,6 @@ def _resolve_output_dir():
     return out_dir
 
 def generate_AMSSNCKU_TwoPuncture_input(): 
-    # Validate before opening the output so an invalid setting cannot truncate it.
-    tp_settings = get_twopuncture_settings(input_data)
     out_dir = _resolve_output_dir()
     file1 = open(os.path.join(out_dir, "AMSS-NCKU-TwoPuncture.input"), "w")
 
@@ -196,10 +193,6 @@ def generate_AMSSNCKU_TwoPuncture_input():
     print( "ABE::nB        =  50",                        file=file1 )
     print( "ABE::nphi      =  26",                        file=file1 )
     print( "ABE::Newtonmaxit =  50",                      file=file1 )
-    print( "# Initial-data solver selection (CLI options may override these)", file=file1 )
-    print( "ABE::TP_preconditioner =", tp_settings["preconditioner"], file=file1 )
-    print( "ABE::TP_backend =", tp_settings["backend"], file=file1 )
-    print( "ABE::TP_spectral_backend =", tp_settings["spectral_backend"], file=file1 )
     
     file1.close()
 

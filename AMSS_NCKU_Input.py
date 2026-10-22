@@ -25,11 +25,6 @@ GPU_Part         = 1.0
 
 Run_TwoPuncture  = "yes"
 
-## TwoPuncture initial-data solver, independent of GPU_Calculation for evolution.
-TwoPuncture_Preconditioner   = "mini"  ## "mini" (handwritten V-cycle) or "relax" (original solver)
-TwoPuncture_Backend          = "cpu"   ## "cpu" or "cuda" for the selected preconditioner
-TwoPuncture_Spectral_Backend = "cpu"   ## "cpu" or "cuda" for spectral derivatives
-
 #################################################
 
 

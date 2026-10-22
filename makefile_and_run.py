@@ -11,9 +11,6 @@
 import AMSS_NCKU_Input as input_data
 import subprocess
 import os
-from pathlib import Path
-import shutil
-from tp_runtime_config import get_twopuncture_settings
 
 
 ##################################################################
@@ -72,47 +69,24 @@ def makefile_ABE():
 
 ## Compile the AMSS-NCKU TwoPuncture program TwoPunctureABE
 
-def makefile_TwoPunctureABE(jobs=None):
+def makefile_TwoPunctureABE():
 
     print(                                                            )
     print( " Compiling the AMSS-NCKU executable file TwoPunctureABE " )
     print(                                                            )
     
-    tp_settings = get_twopuncture_settings(input_data)
-    job_args = []
-    if jobs is not None:
-        if not isinstance(jobs, int) or jobs < 1:
-            raise ValueError("TwoPuncture build jobs must be a positive integer")
-        job_args = ["-j" + str(jobs)]
-    needs_cuda = (tp_settings["backend"] == "cuda" or
-                  tp_settings["spectral_backend"] == "cuda")
-    cuda_binary = None
-    if needs_cuda:
-        # AMSS_NCKU_Program builds from a source copy, whose parent may not
-        # contain tools/. Use the repository target and install its exact binary
-        # in the current build directory, where the existing driver expects it.
-        root = Path(__file__).resolve().parent
-        build_dir = Path(os.environ.get("TP_BUILD_DIR") or root / "build" / "twopuncture")
-        cuda_out = Path(os.environ.get("TP_CUDA_OUT_DIR") or build_dir / "cuda").resolve()
-        cuda_binary = cuda_out / "TwoPunctureABE"
-        makefile_command = [
-            "make", *job_args, "-C", str(root / "AMSS_NCKU_source"), "TwoPunctureABE_cuda",
-            "TP_CUDA_OUT_DIR=" + str(cuda_out), "TP_CUDA_TESTS=0",
-        ]
-    else:
-        # Force this small CPU-only target to rebuild: a preceding CUDA build
-        # may have installed a newer binary with incompatible feature macros.
-        makefile_command = [
-            "make", "-B", *job_args,
-            f"USE_CUDA_MPI={os.environ.get('USE_CUDA_MPI', '0')}",
-            f"CUDA_DIR={os.environ.get('CUDA_DIR', '')}",
-            f"MPI_DIR={os.environ.get('MPI_DIR', '')}",
-            f"MKL_DIR={os.environ.get('MKL_DIR', '')}",
-            "TwoPunctureABE",
-        ]
+    make_args = [
+        f"USE_CUDA_MPI={os.environ.get('USE_CUDA_MPI', '0')}",
+        f"CUDA_DIR={os.environ.get('CUDA_DIR', '')}",
+        f"MPI_DIR={os.environ.get('MPI_DIR', '')}",
+        f"MKL_DIR={os.environ.get('MKL_DIR', '')}",
+    ]
+
+    ## Build command
+    makefile_command = "make " + " ".join(make_args) + " TwoPunctureABE"
 
     ## Execute the command with subprocess.Popen and stream output
-    makefile_process = subprocess.Popen(makefile_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    makefile_process = subprocess.Popen(makefile_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) 
     
     ## Read and print output lines as they arrive
     for line in makefile_process.stdout:
@@ -122,10 +96,6 @@ def makefile_TwoPunctureABE(jobs=None):
     makefile_return_code = makefile_process.wait()
     if makefile_return_code != 0:
         raise subprocess.CalledProcessError(makefile_return_code, makefile_command)
-    if cuda_binary is not None:
-        destination = Path.cwd() / "TwoPunctureABE"
-        if cuda_binary != destination.resolve():
-            shutil.copy2(cuda_binary, destination)
         
     print(                                                                             )
     print( " Compilation of the AMSS-NCKU executable file TwoPunctureABE is finished " )
@@ -276,9 +246,6 @@ def run_TwoPunctureABE():
 
     ## Wait for the process to finish
     TwoPuncture_command_return_code = TwoPuncture_process.wait()
-    if TwoPuncture_command_return_code != 0:
-        raise subprocess.CalledProcessError(
-            TwoPuncture_command_return_code, TwoPuncture_command)
     
     print(                                               )
     print( " The TwoPunctureABE simulation is finished " ) 
