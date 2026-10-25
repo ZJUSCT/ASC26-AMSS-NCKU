@@ -249,7 +249,11 @@ if [ "$MODE" == "full" ]; then
 fi
 
 echo -e "   [Make] TwoPunctureABE..."
-make "${MAKE_ENV[@]}" -j"${J_NUM}" TwoPunctureABE
+# Use the same validated Python settings as the input generator. The wrapper
+# builds CUDA initial data in isolation when requested and installs that exact
+# executable here; the CPU branch retains USE_CUDA_MPI and J_NUM.
+PYTHONPATH="${PROJECT_ROOT}${PYTHONPATH:+:${PYTHONPATH}}" USE_CUDA_MPI="${USE_CUDA_MPI}" \
+    python3 -c "import makefile_and_run; makefile_and_run.makefile_TwoPunctureABE(jobs=${J_NUM})"
 if [ $? -ne 0 ]; then echo "Error: TwoPunctureABE build failed!"; exit 1; fi
 
 echo -e "   [Make] ABEGPU..."

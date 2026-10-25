@@ -13,6 +13,8 @@ golden/
 CLAUDE.md
 *.o
 *golden*
+!tools/twopuncture/compare_golden.py
+!tools/twopuncture/test_compare_golden.py
 *.log
 AMSS_NCKU_source/ABEGPU
 AMSS_NCKU_source/ABE
