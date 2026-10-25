@@ -4,6 +4,23 @@
 
 #ifdef HAVE_MKL_PARDISO
 #include <mkl_types.h>
+#elif !defined(MKL_INT)
+typedef int MKL_INT;
+#endif
+
+#include <memory>
+class TpInterpolation;
+#ifdef AMSS_ENABLE_CPU_JDV_CACHE
+class CpuJacobianCache;
+#endif
+#ifdef AMSS_ENABLE_MINIHYPRE
+class MiniAMGPreconditioner;
+#endif
+#ifdef AMSS_ENABLE_CUDA_SPECTRAL
+class CudaSpectral;
+#endif
+#ifdef AMSS_ENABLE_CUDA_RELAX
+class CudaRelax;
 #endif
 
 #define StencilSize 19
@@ -52,6 +69,33 @@ private:
 
        int ntotal;
        int nrelax_runtime;  /* env-override of NRELAX; bicgstab reads this */
+       int interpolation_mode_ = 0; // 0 legacy, 1 cached tables, 2 tensor weights
+       std::unique_ptr<TpInterpolation> interpolation_;
+       bool gpu_jdv_use_ = false;
+       bool cpu_fft_use_ = false;
+       bool cpu_reference_residual_ = false;
+       bool cpu_jdv_cache_use_ = false;
+#ifdef AMSS_ENABLE_CPU_JDV_CACHE
+       std::unique_ptr<CpuJacobianCache> cpu_jdv_cache_;
+       const double* cpu_jdv_active_u_ = nullptr;
+       void prepare_cpu_jacobian(int nvar, int n1, int n2, int n3, const double* background);
+#endif
+       int mini_refresh_interval_ = 0;
+       long mini_linear_system_ = 0;
+#ifdef AMSS_ENABLE_MINIHYPRE
+       std::unique_ptr<MiniAMGPreconditioner> mini_amg_;
+       bool mini_use_;
+#endif
+#ifdef AMSS_ENABLE_CUDA_SPECTRAL
+       std::unique_ptr<CudaSpectral> cuda_spectral_;
+       bool cuda_spectral_use_;
+       const double* gpu_jdv_active_u_ = nullptr;
+       void prepare_gpu_jacobian(int nvar, int n1, int n2, int n3, const double* background);
+#endif
+#ifdef AMSS_ENABLE_CUDA_RELAX
+       std::unique_ptr<CudaRelax> cuda_relax_;
+       bool cuda_relax_use_;
+#endif
        bool   pardiso_use_;    /* runtime: AMSS_TP_PARDISO=1 */
        bool   pardiso_ready_;  /* true after first successful analyze */
        long   pardiso_csr_nnz_; /* detect pattern change */

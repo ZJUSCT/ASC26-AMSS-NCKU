@@ -31,6 +31,7 @@ static double elapsed_sec(TimePoint t0, TimePoint t1) {
 #endif
 
 #include "TwoPunctures.h"
+#include "TpSolverOptions.h"
 
 inline string &lTrim(string &ss)
 {
@@ -94,7 +95,30 @@ int parse_parts(string str, string &sgrp, string &skey, string &sval, int &ind)
   return 1;
 }
 //=======================================
-int main(int argc, char *argv[])
+// Configuration validation is separate so MPI workers never enter a solve
+// for --help, --check-options, or a rejected option. This function uses no GPU.
+static int configure_initial_data(int argc, char *argv[])
+{
+  try {
+    amss_tp::SolverOptions options;
+    options.parse_cli(argc, argv);
+    if (options.help) {
+      options.print_help(cout);
+      return 1;
+    }
+    options.read_parameter_options("TwoPunctureinput.par");
+    options.resolve();
+    options.print(cout);
+    if (options.check_only) return 1;
+    options.install_environment();
+  } catch (const std::exception& error) {
+    cerr << "TP_OPTIONS_ERROR: " << error.what() << endl;
+    return 2;
+  }
+  return 0;
+}
+
+static int run_initial_data()
 {
   TimePoint t_total_start = Clock::now();
 
@@ -118,7 +142,7 @@ int main(int argc, char *argv[])
     if (!inf.good())
     {
       cout << "Can not open parameter file " << pname << endl;
-      exit(0);
+      throw std::runtime_error("cannot open initial-data parameter file");
     }
 
     for (int i = 1; inf.good(); i++)
@@ -130,7 +154,7 @@ int main(int argc, char *argv[])
       if (status == -1)
       {
         cout << "error reading parameter file " << pname << " in line " << i << endl;
-        exit(0);
+        throw std::runtime_error("invalid initial-data parameter line");
       }
       else if (status == 0)
         continue;
@@ -244,5 +268,17 @@ int main(int argc, char *argv[])
   cout << "  [Timing] Total             : " << elapsed_sec(t_total_start, t_total_end) << " s" << endl;
   cout << "===============================================================" << endl;
 
-  exit(0);
+  return 0;
+}
+
+int main(int argc, char *argv[])
+{
+  const int mode = configure_initial_data(argc, argv);
+  if (mode != 0) return mode == 1 ? 0 : 2;
+  try {
+    return run_initial_data();
+  } catch (const std::exception& error) {
+    cerr << "TP_INITIAL_DATA_ERROR: " << error.what() << endl;
+    return 2;
+  }
 }
