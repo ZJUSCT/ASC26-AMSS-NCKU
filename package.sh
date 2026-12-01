@@ -177,12 +177,12 @@ rsync -a \
 
 # Top-level toolchain (Python + the run driver)
 for f in AMSS_NCKU_Program.py plot_xiaoqu.py plot_binary_data.py \
-         plot_GW_strain_amplitude_xiaoqu.py plot_binary_data_test.py \
+         plot_GW_strain_amplitude_xiaoqu.py \
          BBH_orbit_parameter.py generate_macrodef.py makefile_and_run.py \
          setup.py print_information.py renew_puncture_parameter.py \
-         generate_TwoPuncture_input.py derivative.py derivative_xiaoqu.py \
-         numerical_grid.py check.py check_divergency.py check_hy.py \
-         cal_RMS.py run.sh; do
+         generate_TwoPuncture_input.py derivative.py \
+         numerical_grid.py check.py check_hy.py \
+         run.sh; do
     [ -f "$NFS_WORKDIR/$f" ] && cp "$NFS_WORKDIR/$f" "$SRC_PKG/"
 done
 

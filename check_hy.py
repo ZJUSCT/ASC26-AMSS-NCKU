@@ -107,8 +107,8 @@ def resolve_bh_dat_path(path: str) -> str:
 
 def main():
     if len(sys.argv) != 3:
-        print("Usage: python cal_RMS.py <baseline_dir|file.dat> <optimized_dir|file.dat>")
-        print("Example: python cal_RMS.py GW150914_baseline GW150914")
+        print("Usage: python check_hy.py <baseline_dir|file.dat> <optimized_dir|file.dat>")
+        print("Example: python check_hy.py GW150914_baseline GW150914")
         sys.exit(1)
 
     file1 = resolve_bh_dat_path(sys.argv[1])
